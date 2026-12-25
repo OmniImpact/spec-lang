@@ -480,11 +480,13 @@ Class is IrReachabilityAnalyzer{
 		Sort:sortStrings(values: ancNames);
 		range 0 ancNames:length() { (Int is ai)
 			local String is ancName: ancNames:get(index: ai, default: '');
-			if { ancName != '' && !primarySet:has(key: ancName) } then {
+			if { ancName != '' } then {
 				local IrStruct is ancSt: b:mod:findStruct(name: ancName);
 				local Int is aLen: ancSt:vtableMethodNames:length();
-				if { ancSt:name != '' && aLen > 3 } then {
-					local Boolean is matchesPrimary: st:vtableMethodNames:length() >= aLen;
+				local Int is ifaceFieldCount: if({ ancSt:isInterface && ancSt:fieldNames:length() > 2 }, { ancSt:fieldNames:length() - 2 }, { 0 });
+				local Boolean is needItable: (!primarySet:has(key: ancName) && aLen > 3) || (ancSt:isInterface && ifaceFieldCount > 0);
+				if { ancSt:name != '' && needItable } then {
+					local Boolean is matchesPrimary: st:vtableMethodNames:length() >= aLen && ifaceFieldCount == 0;
 					local [String] is fns: [];
 					fns:push(item: if({ st:vtableFns:length() > 0 }, { st:vtableFns:get(index: 0) }, { 'null' }));
 					fns:push(item: if({ st:vtableFns:length() > 1 }, { st:vtableFns:get(index: 1) }, { 'null' }));
@@ -495,6 +497,15 @@ Class is IrReachabilityAnalyzer{
 						if { cSlot != si } then { matchesPrimary: false; }
 						local String is fnSym: if({ cSlot >= 0 && cSlot < st:vtableFns:length() }, { st:vtableFns:get(index: cSlot) }, { 'null' });
 						fns:push(item: fnSym);
+					}
+					range 0 ifaceFieldCount { (Int is fi)
+						local String is fname: ancSt:fieldNames:get(index: fi + 2);
+						local Int is cFieldIdx: st:fieldIndex(name: fname);
+						if { cFieldIdx >= 2 } then {
+							fns:push(item: "__field__:{{st:name}}:{{cFieldIdx}}");
+						} else {
+							fns:push(item: 'null');
+						}
 					}
 					if { !matchesPrimary } then {
 						st:addItable(ifaceName: ancName, fns: fns);

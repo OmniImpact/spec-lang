@@ -1184,6 +1184,7 @@ Class is IrBuilder{
 				st:baseNames:push(item: bnRaw);
 			}
 		}
+		st:isInterface: cls:declKind == 'Interface';
 		st:addField(name: '_type_name', ty: IrType:Ptr);
 		st:addField(name: '_vtable', ty: IrType:Ptr);
 		local Map of Boolean is seenFields: Map();
@@ -1477,7 +1478,7 @@ Class is IrBuilder{
 				local Int is rji: 0;
 				while { rji < itRow:length() } {
 					local String is ifn: itRow:get(index: rji);
-					if { ifn != 'null' && !seenFns:has(key: ifn) } then {
+					if { ifn != 'null' && !ifn:startsWith(prefix: '__field__:') && !seenFns:has(key: ifn) } then {
 						itRow:set(index: rji, item: 'null');
 					}
 					rji++;
@@ -1667,6 +1668,36 @@ Class is IrBuilder{
 			local String is finalVal: :nextTmp();
 			:emit(inst: IrInst:Load(dst: finalVal, slot: resSlot, ty: fty));
 			return finalVal;
+		}
+		if { st:isInterface && fidx >= 2 } then {
+			local Int is baseVtLen: if({ st:vtableFns:length() >= 3 }, { st:vtableFns:length() }, { 3 });
+			local Int is slotIdx: baseVtLen + (fidx - 2);
+			local String is vtPtrAddr: :nextTmp();
+			:emit(inst: IrInst:FieldPtr(dst: vtPtrAddr, objPtr: objPtr, structName: sname, fieldIndex: 1));
+			local String is vtRaw: :nextTmp();
+			:emit(inst: IrInst:Load(dst: vtRaw, slot: vtPtrAddr, ty: IrType:Ptr));
+			local String is tagPtr: :nextTmp();
+			:emit(inst: IrInst:GlobalAddr(dst: tagPtr, globalName: ".typename.{{sname}}"));
+			local String is tblPtr: :nextTmp();
+			:emit(inst: IrInst:IrCall(
+				dst: tblPtr, hasDst: true, retType: IrType:Ptr,
+				callee: '__spec_vtable_for', argTypes: [IrType:Ptr, IrType:Ptr], args: [vtRaw, tagPtr]
+			));
+			local String is slotAddr: :nextTmp();
+			:emit(inst: IrInst:PtrElem(dst: slotAddr, basePtr: tblPtr, index: slotIdx));
+			local String is rawOffPtr: :nextTmp();
+			:emit(inst: IrInst:Load(dst: rawOffPtr, slot: slotAddr, ty: IrType:Ptr));
+			local String is offI64: :nextTmp();
+			:emit(inst: IrInst:IrCast(dst: offI64, val: rawOffPtr, fromType: IrType:Ptr, toType: IrType:I64));
+			local String is baseI64: :nextTmp();
+			:emit(inst: IrInst:IrCast(dst: baseI64, val: objPtr, fromType: IrType:Ptr, toType: IrType:I64));
+			local String is fldAddrI64: :nextTmp();
+			:emit(inst: IrInst:BinOp(dst: fldAddrI64, op: '+', lhs: baseI64, rhs: offI64, ty: IrType:I64));
+			local String is fldPtr: :nextTmp();
+			:emit(inst: IrInst:IrCast(dst: fldPtr, val: fldAddrI64, fromType: IrType:I64, toType: IrType:Ptr));
+			local String is idst: :nextTmp();
+			:emit(inst: IrInst:Load(dst: idst, slot: fldPtr, ty: fty));
+			return idst;
 		}
 		local String is ptr: :nextTmp();
 		local String is dst: :nextTmp();

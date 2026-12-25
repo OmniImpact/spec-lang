@@ -6,9 +6,10 @@ Class of ProcessAbi is LinuxProcessAbi{
 	replace [String] is namespace: ['base', 'sysabi', 'linux'];
 
 	merge [[String]] is using: [
+		['base', 'struct', Map],
 		['base', 'sys', [CStructBuf, as DynLib(), as Mem(), as Time()]],
 		['base', 'sysabi', 'interfaces', ProcessAbi],
-		['base', 'sysabi', 'linux', [LinuxLibcProcess, LinuxProcessLayout]]
+		['base', 'sysabi', 'linux', [LinuxDirAbi, LinuxLibcProcess, LinuxProcessLayout]]
 	];
 
 	replace Function of Int is execute(Int is cmdCstr, Int is argvAddr, Int is nargs){
@@ -257,6 +258,231 @@ Class of ProcessAbi is LinuxProcessAbi{
 		return threads;
 	}
 
+	local Function of Int is parsePositiveIntPtr(Int is namePtr){
+		local Int is val: 0;
+		local Int is i: 0;
+		local Int is b: Mem:loadByte(ptr: namePtr, byteOffset: i);
+		if { b == 0 } then { return 0; }
+		while { b != 0 } {
+			if { b < 48 || b > 57 } then { return 0; }
+			val: val * 10 + (b - 48);
+			i++;
+			b: Mem:loadByte(ptr: namePtr, byteOffset: i);
+		}
+		return val;
+	}
+
+	local Function of Int is findFirstOpenParen(Int is buf, Int is len){
+		local Int is i: 0;
+		while { i < len } {
+			if { Mem:loadByte(ptr: buf, byteOffset: i) == 40 } then { return i; }
+			i++;
+		}
+		return -1;
+	}
+
+	local Function of Int is findLastCloseParen(Int is buf, Int is len){
+		local Int is i: len - 1;
+		while { i >= 0 } {
+			if { Mem:loadByte(ptr: buf, byteOffset: i) == 41 } then { return i; }
+			i--;
+		}
+		return -1;
+	}
+
+	local Function of Int is writeIntAscii(Int is dst, Int is pos, Int is cap, Int is val){
+		local Int is v: if({ val < 0 }, { 0 }, { val });
+		local [Int] is digits: [];
+		if { v == 0 } then {
+			digits:push(item: 48);
+		} else {
+			while { v > 0 } {
+				digits:push(item: 48 + (v % 10));
+				v: v / 10;
+			}
+		}
+		local Int is p: pos;
+		local Int is i: digits:length() - 1;
+		while { i >= 0 } {
+			if { dst != 0 && p < cap - 1 } then {
+				Mem:storeByte(ptr: dst, byteOffset: p, val: digits:get(index: i, default: 48));
+			}
+			p++;
+			i--;
+		}
+		return p;
+	}
+
+	local Function of Int is parseStatusId(Int is buf, Int is len, String is key){
+		local Int is kLen: key:length();
+		local Int is i: 0;
+		while { i + kLen < len } {
+			local Boolean is atLineStart: i == 0 || Mem:loadByte(ptr: buf, byteOffset: i - 1) == 10;
+			if { atLineStart } then {
+				local Boolean is matched: true;
+				local Int is j: 0;
+				while { j < kLen && matched } {
+					if { Mem:loadByte(ptr: buf, byteOffset: i + j) != key:byteAt(index: j, default: -1) } then {
+						matched: false;
+					}
+					j++;
+				}
+				if { matched } then {
+					return parseNthUnsigned(buf: buf, startOff: i + kLen, len: len, fieldIdx: 0);
+				}
+			}
+			i++;
+		}
+		return -1;
+	}
+
+	local Function of String is resolveCachedUser(LinuxDirAbi is dirAbi, Map[String, String] is cache, Int is uid, Int is nameBuf){
+		if { uid < 0 } then { return ''; }
+		local String is key: uid as String;
+		if { cache:has(key: key) } then { return cache:getString(key: key, default: key); }
+		local Int is n: dirAbi:uidName(uid: uid, outBufAddr: nameBuf, cap: 128);
+		local String is resolved: if({ n > 0 }, { Mem:strFromBytes(srcAddr: nameBuf, len: n) }, { key });
+		cache:set(key: key, value: resolved);
+		return resolved;
+	}
+
+	local Function of String is resolveCachedGroup(LinuxDirAbi is dirAbi, Map[String, String] is cache, Int is gid, Int is nameBuf){
+		if { gid < 0 } then { return ''; }
+		local String is key: gid as String;
+		if { cache:has(key: key) } then { return cache:getString(key: key, default: key); }
+		local Int is n: dirAbi:gidName(gid: gid, outBufAddr: nameBuf, cap: 128);
+		local String is resolved: if({ n > 0 }, { Mem:strFromBytes(srcAddr: nameBuf, len: n) }, { key });
+		cache:set(key: key, value: resolved);
+		return resolved;
+	}
+
+	local Function of Int is appendSanitizedString(Int is dst, Int is pos, Int is cap, String is s){
+		local Int is p: pos;
+		local Int is n: s:byteLength();
+		local Int is i: 0;
+		while { i < n } {
+			local Int is b: s:byteAt(index: i, default: 32);
+			if { b == 9 || b == 10 || b == 13 } then { b: 32; }
+			if { dst != 0 && p < cap - 1 } then { Mem:storeByte(ptr: dst, byteOffset: p, val: b); }
+			p++;
+			i++;
+		}
+		return p;
+	}
+
+	local Function of Int is appendProcLine(
+		Int is outBuf,
+		Int is outCap,
+		Int is pos,
+		Int is pid,
+		Int is ppid,
+		Int is statBuf,
+		Int is nameStart,
+		Int is nameLen,
+		String is user,
+		String is group
+	){
+		local Int is p: writeIntAscii(dst: outBuf, pos: pos, cap: outCap, val: pid);
+		if { outBuf != 0 && p < outCap - 1 } then { Mem:storeByte(ptr: outBuf, byteOffset: p, val: 9); }
+		p++;
+		p: writeIntAscii(dst: outBuf, pos: p, cap: outCap, val: ppid);
+		if { outBuf != 0 && p < outCap - 1 } then { Mem:storeByte(ptr: outBuf, byteOffset: p, val: 9); }
+		p++;
+		local Int is i: 0;
+		while { i < nameLen } {
+			local Int is b: Mem:loadByte(ptr: statBuf, byteOffset: nameStart + i);
+			if { b == 9 || b == 10 || b == 13 } then { b: 32; }
+			if { outBuf != 0 && p < outCap - 1 } then { Mem:storeByte(ptr: outBuf, byteOffset: p, val: b); }
+			p++;
+			i++;
+		}
+		if { outBuf != 0 && p < outCap - 1 } then { Mem:storeByte(ptr: outBuf, byteOffset: p, val: 9); }
+		p++;
+		p: appendSanitizedString(dst: outBuf, pos: p, cap: outCap, s: user);
+		if { outBuf != 0 && p < outCap - 1 } then { Mem:storeByte(ptr: outBuf, byteOffset: p, val: 9); }
+		p++;
+		p: appendSanitizedString(dst: outBuf, pos: p, cap: outCap, s: group);
+		if { outBuf != 0 && p < outCap - 1 } then { Mem:storeByte(ptr: outBuf, byteOffset: p, val: 10); }
+		p++;
+		return p;
+	}
+
+	replace Function of Int is listProcesses(Int is outBuf, Int is outCap){
+		local LinuxLibcProcess is lc: ();
+		if { !lc:load() } then { return 0; }
+		local LinuxDirAbi is dirAbi: ();
+		local Int is procPath: CStructBuf:allocCStr(s: '/proc');
+		if { procPath == 0 } then { return 0; }
+		local Int is dh: dirAbi:dirOpen(pathCstr: procPath);
+		Mem:free(ptr: procPath);
+		if { dh == 0 } then { return 0; }
+
+		local Int is statBuf: Mem:alloc(bytes: 1024);
+		local Int is statusBuf: Mem:alloc(bytes: 2048);
+		local Int is nameBuf: Mem:alloc(bytes: 128);
+		if { statBuf == 0 || statusBuf == 0 || nameBuf == 0 } then {
+			if { statBuf != 0 } then { Mem:free(ptr: statBuf); }
+			if { statusBuf != 0 } then { Mem:free(ptr: statusBuf); }
+			if { nameBuf != 0 } then { Mem:free(ptr: nameBuf); }
+			dirAbi:dirClose(handle: dh);
+			return 0;
+		}
+		local Map[String, String] is uidCache: Map();
+		local Map[String, String] is gidCache: Map();
+		local Int is pos: 0;
+		local Int is namePtr: dirAbi:dirNext(handle: dh);
+		while { namePtr != 0 } {
+			local Int is pid: parsePositiveIntPtr(namePtr: namePtr);
+			if { pid > 0 } then {
+				local Int is n: readProcFile(lc: lc, path: "/proc/{{pid}}/stat", buf: statBuf, cap: 1024);
+				if { n > 0 } then {
+					local Int is openP: findFirstOpenParen(buf: statBuf, len: n);
+					local Int is closeP: findLastCloseParen(buf: statBuf, len: n);
+					if { openP >= 0 && closeP > openP } then {
+						local Int is afterOff: if({ closeP + 2 < n }, { closeP + 2 }, { -1 });
+						# After ') ': field 0=state, field 1=ppid
+						local Int is ppid: if({ afterOff >= 0 }, {
+							parseNthUnsigned(buf: statBuf, startOff: afterOff, len: n, fieldIdx: 1)
+						}, { 0 });
+						if { ppid < 0 } then { ppid: 0; }
+						local String is user: '';
+						local String is group: '';
+						local Int is sn: readProcFile(lc: lc, path: "/proc/{{pid}}/status", buf: statusBuf, cap: 2048);
+						if { sn > 0 } then {
+							local Int is uid: parseStatusId(buf: statusBuf, len: sn, key: 'Uid:');
+							local Int is gid: parseStatusId(buf: statusBuf, len: sn, key: 'Gid:');
+							user: resolveCachedUser(dirAbi: dirAbi, cache: uidCache, uid: uid, nameBuf: nameBuf);
+							group: resolveCachedGroup(dirAbi: dirAbi, cache: gidCache, gid: gid, nameBuf: nameBuf);
+						}
+						pos: appendProcLine(
+							outBuf: outBuf,
+							outCap: outCap,
+							pos: pos,
+							pid: pid,
+							ppid: ppid,
+							statBuf: statBuf,
+							nameStart: openP + 1,
+							nameLen: closeP - openP - 1,
+							user: user,
+							group: group
+						);
+					}
+				}
+			}
+			namePtr: dirAbi:dirNext(handle: dh);
+		}
+		Mem:free(ptr: nameBuf);
+		Mem:free(ptr: statusBuf);
+		Mem:free(ptr: statBuf);
+		dirAbi:dirClose(handle: dh);
+		if { outBuf != 0 && outCap > 0 } then {
+			local Int is termIdx: if({ pos < outCap }, { pos }, { outCap - 1 });
+			Mem:storeByte(ptr: outBuf, byteOffset: termIdx, val: 0);
+		}
+		if { pos >= outCap } then { return -(pos + 1); }
+		return pos;
+	}
+
 	## Returns the current process ID via `getpid()`.
 	Function of Int is getPid(){
 		local LinuxLibcProcess is lc: ();
@@ -325,5 +551,109 @@ Class of ProcessAbi is LinuxProcessAbi{
 		if { !lc:load() || lc:fnSysconf == 0 } then { return 1; }
 		local Int is n: DynLib:callI64(lc:fnSysconf, LinuxProcessLayout:_SC_NPROCESSORS_ONLN);
 		return if({ n > 0 }, { n }, { 1 });
+	}
+
+	replace Function of Int is supportedActions(){
+		local LinuxLibcProcess is lc: ();
+		if { !lc:load() || lc:fnKill == 0 } then { return 0; }
+		return 63;
+	}
+
+	replace Function of Boolean is sendAction(Int is pid, Int is action){
+		if { pid <= 0 } then { return false; }
+		local LinuxLibcProcess is lc: ();
+		if { !lc:load() || lc:fnKill == 0 } then { return false; }
+		local Int is sig: 0;
+		if { action == 1 } then { sig: LinuxProcessLayout:SIGTERM; }
+		else if { action == 2 } then { sig: LinuxProcessLayout:SIGKILL; }
+		else if { action == 4 } then { sig: LinuxProcessLayout:SIGSTOP; }
+		else if { action == 8 } then { sig: LinuxProcessLayout:SIGCONT; }
+		else if { action == 16 } then { sig: LinuxProcessLayout:SIGINT; }
+		else if { action == 32 } then { sig: LinuxProcessLayout:SIGHUP; }
+		if { sig == 0 } then { return false; }
+		return DynLib:callI32(lc:fnKill, pid, sig) == 0;
+	}
+
+	replace Function of Boolean is canInspectPid(Int is pid){
+		if { pid <= 0 } then { return false; }
+		local LinuxLibcProcess is lc: ();
+		if { !lc:load() || lc:fnOpen == 0 || lc:fnClose == 0 } then { return false; }
+		local Int is pCstr: CStructBuf:allocCStr(s: "/proc/{{pid}}/stat");
+		if { pCstr == 0 } then { return false; }
+		local Int is fd: DynLib:callI32(lc:fnOpen, pCstr as RawPtr, LinuxProcessLayout:O_RDONLY);
+		Mem:free(ptr: pCstr);
+		if { fd < 0 } then { return false; }
+		DynLib:callI32(lc:fnClose, fd);
+		return true;
+	}
+
+	replace Function of Int is supportedPidMetrics(){
+		return 1 | 8;
+	}
+
+	local Function of Int is writeOutStr(String is text, Int is outBuf, Int is outCap){
+		local Int is len: text:byteLength();
+		if { outCap < len + 1 || outBuf == 0 } then { return -(len + 1); }
+		times len { (Int is i)
+			Mem:storeByte(ptr: outBuf, byteOffset: i, val: text:byteAt(index: i, default: 0));
+		}
+		Mem:storeByte(ptr: outBuf, byteOffset: len, val: 0);
+		return len;
+	}
+
+	local Function of String is readSmallProc(LinuxLibcProcess is lc, String is path){
+		if { lc:fnOpen == 0 || lc:fnRead == 0 || lc:fnClose == 0 } then { return ''; }
+		local Int is pCstr: CStructBuf:allocCStr(s: path);
+		if { pCstr == 0 } then { return ''; }
+		local Int is fd: DynLib:callI32(lc:fnOpen, pCstr as RawPtr, LinuxProcessLayout:O_RDONLY);
+		Mem:free(ptr: pCstr);
+		if { fd < 0 } then { return ''; }
+		local Int is buf: Mem:alloc(bytes: 4096);
+		local String is out: '';
+		if { buf != 0 } then {
+			local Int is n: DynLib:callI64(lc:fnRead, fd, buf as RawPtr, 4095);
+			if { n > 0 } then { out: Mem:strFromBytes(srcAddr: buf, len: n); }
+			Mem:free(ptr: buf);
+		}
+		DynLib:callI32(lc:fnClose, fd);
+		return out;
+	}
+
+	local Function of Int is parseProcUint(String is s){
+		local Int is val: 0;
+		times s:length() { (Int is i)
+			local Int is b: s:byteAt(index: i, default: 0);
+			if { b >= 48 && b <= 57 } then { val: val * 10 + (b - 48); }
+		}
+		return val;
+	}
+
+	replace Function of Int is pidIoBytes(Int is pid, Int is outBuf, Int is outCap){
+		if { pid <= 0 } then { return 0; }
+		local LinuxLibcProcess is lc: ();
+		if { !lc:load() } then { return 0; }
+		local String is raw: readSmallProc(lc: lc, path: "/proc/{{pid}}/io");
+		if { raw:length() == 0 } then { return 0; }
+		local Int is rBytes: 0;
+		local Int is wBytes: 0;
+		local Array of String is lines: raw:split(delimiter: "\n");
+		times lines:length() { (Int is i)
+			local String is ln: lines:get(index: i, default: '');
+			if { ln:startsWith(prefix: 'read_bytes:') } then { rBytes: parseProcUint(s: ln:substring(start: 11, end: ln:length())); }
+			if { ln:startsWith(prefix: 'write_bytes:') } then { wBytes: parseProcUint(s: ln:substring(start: 12, end: ln:length())); }
+		}
+		return writeOutStr(text: "{{rBytes}}\t{{wBytes}}", outBuf: outBuf, outCap: outCap);
+	}
+
+	replace Function of Int is pidGpuPct(Int is _pid){
+		return -1;
+	}
+
+	replace Function of Int is pidDetails(Int is pid, Int is outBuf, Int is outCap){
+		if { pid <= 0 } then { return 0; }
+		local LinuxLibcProcess is lc: ();
+		if { !lc:load() } then { return 0; }
+		local String is cmdRaw: readSmallProc(lc: lc, path: "/proc/{{pid}}/cmdline"):trim();
+		return writeOutStr(text: "{{cmdRaw}}\t0\t0\t0", outBuf: outBuf, outCap: outCap);
 	}
 }

@@ -22,7 +22,12 @@ Class is IrStmtLowerer{
 	Function is buildMethod(ClassInfo is cls, Member is m, String is fnName){
 		local IrType is retTy: b:methodReturnType(mt: m:memberType);
 		local Boolean is isHeldMethod: m:hasModifier(kw: Keyword:HELD);
-		local IrFunction is fn: (name: fnName, retType: retTy);
+		local Boolean is isInstanceInit: m:name == 'init' && !isHeldMethod;
+		local String is actualFnName: if({ isInstanceInit }, { fnName . '__body' }, { fnName });
+		if { isInstanceInit } then {
+			buildInitWrapper(cls: cls, m: m, fnName: fnName, bodyFnName: actualFnName);
+		}
+		local IrFunction is fn: (name: actualFnName, retType: retTy);
 		fn:isCAbi: cls:isSysAbi() && isHeldMethod && !m:isAbstract;
 		fn:sysAbiOs: cls:sysAbiTargetOs();
 		fn:sourceFile: cls:sourceFile;
@@ -103,10 +108,6 @@ Class is IrStmtLowerer{
 
 		bindMethodParams(m: m, hasSelf: !isHeldMethod);
 
-		if { m:name == 'init' } then {
-			b:emitFieldDefaults(cls: cls, seen: Map());
-		}
-
 		local Boolean is isManagedCAbi: fn:isCAbi && cls:hasManagedCallbacks();
 		local String is savedCatchLbl: b:curInlineCatchLbl;
 		if { isManagedCAbi } then {
@@ -138,6 +139,64 @@ Class is IrStmtLowerer{
 		b:curFnDeferExitRan: false;
 
 		b:mod:addFunction(fn: fn);
+	}
+
+	local Function is buildInitWrapper(ClassInfo is cls, Member is m, String is fnName, String is bodyFnName){
+		local IrFunction is wfn: (name: fnName, retType: IrType:Void);
+		wfn:sourceFile: cls:sourceFile;
+		wfn:line: m:line;
+		b:currentLine: m:line;
+		b:currentMethod: m:name;
+		wfn:addParam(name: '%self', ty: IrType:Ptr);
+		local [IrType] is callArgTypes: [IrType:Ptr];
+		local [String] is callArgVals: ['%self'];
+		local Int is wpi: 0;
+		while { wpi < m:params:length() } {
+			local Parameter is wp: m:params:get(index: wpi);
+			local IrType is wpTy: b:irTypeForNode(t: wp:paramType);
+			local String is wpName: '%p_' . wp:name;
+			wfn:addParam(name: wpName, ty: wpTy);
+			callArgTypes:push(item: wpTy);
+			callArgVals:push(item: wpName);
+			wpi++;
+		}
+		local IrBlock is wentry: wfn:addBlock(label: 'entry');
+		b:curFn: wfn;
+		b:switchBlock(blk: wentry);
+		b:tmpCounter: 0;
+		b:lblCounter: 0;
+		b:localSlots: Map();
+		b:localTypes: Map();
+		b:localIsArc: Map();
+		b:localSemTypes: Map();
+		b:boxedLocals: Map();
+		b:capturedNames: Map();
+		b:byValCapturedNames: Map();
+		b:nonEscapingMutatedNames: Map();
+		b:ownedSlots: [];
+		b:resetScopes();
+		b:curFnRetIsArc: false;
+		b:curFnRetSem: SemTypes:fromAstType(t: b:methodReturnTypeNode(mt: m:memberType));
+		b:curFnErrHandlerCallee: '';
+		b:curFnErrHandlerClass: '';
+		b:curFnErrPushedSlot: '';
+		b:curFnUsesDefer: false;
+		b:curFnDeferExitRan: false;
+		b:emitPoolEnter();
+		b:localSlots:set(key: ':', value: '%self_slot');
+		b:localTypes:set(key: ':', value: IrType:Ptr);
+		b:localIsArc:set(key: ':', value: !b:isUnmanagedClass);
+		b:localSemTypes:set(key: ':', value: SemTypes:named(name: b:currentClass));
+		b:emit(inst: IrInst:Alloca(slot: '%self_slot', ty: IrType:Ptr));
+		b:emit(inst: IrInst:Store(slot: '%self_slot', val: '%self', ty: IrType:Ptr));
+		b:emitFieldDefaults(cls: cls, seen: Map());
+		b:emit(inst: IrInst:IrCall(dst: '', hasDst: false, retType: IrType:Void, callee: bodyFnName, argTypes: callArgTypes, args: callArgVals));
+		if { !b:blkTerminated } then {
+			b:emitPoolExit();
+			b:terminate(inst: IrInst:Ret(hasVal: false, val: '', ty: IrType:Void));
+		}
+		b:curPoolMark: '';
+		b:mod:addFunction(fn: wfn);
 	}
 
 	local Function is emitManagedCAbiCatchBlock(IrFunction is fn, IrType is retTy){
@@ -694,7 +753,8 @@ Class is IrStmtLowerer{
 		local Boolean is fHasDst: fRetTy != IrType:Void;
 		local String is fDst: '';
 		if { fHasDst } then { fDst: b:nextTmp(); }
-		b:emit(inst: IrInst:IrCall(dst: fDst, hasDst: fHasDst, retType: fRetTy, callee: parentFn, argTypes: fArgT, args: fArgV));
+		local String is callCallee: if({ b:currentMethod == 'init' }, { parentFn . '__body' }, { parentFn });
+		b:emit(inst: IrInst:IrCall(dst: fDst, hasDst: fHasDst, retType: fRetTy, callee: callCallee, argTypes: fArgT, args: fArgV));
 		if { fHasDst } then {
 			if { b:curFnRetIsArc && fRetTy == IrType:Ptr && fDst != 'null' } then {
 				b:emit(inst: IrInst:Retain(val: fDst));

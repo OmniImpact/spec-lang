@@ -25,11 +25,11 @@ Class of MenuBar is MenuBar{
 		(
 			menus,
 			trailing,
-			StitchBind:bool(prop: drawChrome, onUpdate: local Function(Boolean is v){ :drawChrome: v; invalidate(); }),
-			StitchBind:bool(prop: useOsMenuBar, onUpdate: local Function(Boolean is v){ :useOsMenuBar: v; invalidate(); }),
-			StitchBind:bool(prop: showTopShortcutBadges, onUpdate: local Function(Boolean is v){ :showTopShortcutBadges: v; invalidate(); }),
-			StitchBind:float(prop: widthPt, onUpdate: local Function(Float is v){ :widthPt: v; invalidate(); })
+			StitchBind:bool(bag: signals(), prop: drawChrome, onUpdate: local Function(Boolean is v){ :drawChrome: v; invalidate(); }),
+			StitchBind:bool(bag: signals(), prop: useOsMenuBar, onUpdate: local Function(Boolean is v){ :useOsMenuBar: v; invalidate(); }),
+			StitchBind:bool(bag: signals(), prop: showTopShortcutBadges, onUpdate: local Function(Boolean is v){ :showTopShortcutBadges: v; invalidate(); }),
+			StitchBind:float(bag: signals(), prop: widthPt, onUpdate: local Function(Float is v){ :widthPt: v; invalidate(); })
 		);
-		:visible: StitchBind:bool(prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
+		bindVisible(prop: visible);
 	}
 }

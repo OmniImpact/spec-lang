@@ -24,13 +24,13 @@ Class of ImageSvg is ImageSvg{
 		Boolean | BoolEmitter is visible: true
 	){
 		(
-			StitchBind:svg(prop: svg, onUpdate: local Function(String is v){ setSvg(next: v); invalidate(); }),
-			StitchBind:float(prop: widthPt, onUpdate: local Function(Float is v){ :widthPt: v; invalidate(); }),
-			StitchBind:float(prop: heightPt, onUpdate: local Function(Float is v){ :heightPt: v; invalidate(); }),
+			StitchBind:svg(bag: signals(), prop: svg, onUpdate: local Function(String is v){ setSvg(next: v); invalidate(); }),
+			StitchBind:float(bag: signals(), prop: widthPt, onUpdate: local Function(Float is v){ :widthPt: v; invalidate(); }),
+			StitchBind:float(bag: signals(), prop: heightPt, onUpdate: local Function(Float is v){ :heightPt: v; invalidate(); }),
 			tintMaterial,
-			StitchBind:bool(prop: useTint, onUpdate: local Function(Boolean is v){ :useTint: v; invalidate(); }),
-			StitchBind:text(prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); })
+			StitchBind:bool(bag: signals(), prop: useTint, onUpdate: local Function(Boolean is v){ :useTint: v; invalidate(); }),
+			StitchBind:text(bag: signals(), prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); })
 		);
-		:visible: StitchBind:bool(prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
+		bindVisible(prop: visible);
 	}
 }

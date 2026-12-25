@@ -24,15 +24,15 @@ Class of Accordion is Accordion{
 		Boolean | BoolEmitter is visible: true
 	){
 		(
-			StitchBind:text(prop: title, onUpdate: local Function(String is v){ :title: v; invalidate(); }),
-			StitchBind:bool(prop: expanded, onUpdate: local Function(Boolean is v){ setExpanded(next: v); invalidate(); }),
+			StitchBind:text(bag: signals(), prop: title, onUpdate: local Function(String is v){ :title: v; invalidate(); }),
+			StitchBind:bool(bag: signals(), prop: expanded, onUpdate: local Function(Boolean is v){ setExpanded(next: v); invalidate(); }),
 			child,
-			StitchBind:float(prop: padPt, onUpdate: local Function(Float is v){ :padPt: v; invalidate(); }),
-			StitchBind:text(prop: collapsedIconSvg, onUpdate: local Function(String is v){ :collapsedIconSvg: v; invalidate(); }),
-			StitchBind:text(prop: expandedIconSvg, onUpdate: local Function(String is v){ :expandedIconSvg: v; invalidate(); }),
+			StitchBind:float(bag: signals(), prop: padPt, onUpdate: local Function(Float is v){ :padPt: v; invalidate(); }),
+			StitchBind:text(bag: signals(), prop: collapsedIconSvg, onUpdate: local Function(String is v){ :collapsedIconSvg: v; invalidate(); }),
+			StitchBind:text(bag: signals(), prop: expandedIconSvg, onUpdate: local Function(String is v){ :expandedIconSvg: v; invalidate(); }),
 			onToggle,
-			StitchBind:text(prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); })
+			StitchBind:text(bag: signals(), prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); })
 		);
-		:visible: StitchBind:bool(prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
+		bindVisible(prop: visible);
 	}
 }

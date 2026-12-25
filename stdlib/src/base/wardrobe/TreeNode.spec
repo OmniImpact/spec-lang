@@ -17,7 +17,9 @@ Class is TreeNode{
 	Boolean is hasToggle: false;
 	Boolean is toggled: true;
 	Boolean is canDropInto: false;
+	Boolean is canActivate: true;
 	Array of TreeNode is children: Array();
+	Array of String is columns: Array();
 
 	## Initializes a new [TreeNode] instance with [id], [label], [expandable], [expanded], ....
 	replace Function is init(
@@ -30,7 +32,9 @@ Class is TreeNode{
 		Boolean is hasToggle: false,
 		Boolean is toggled: true,
 		Boolean is canDropInto: false,
-		Array of TreeNode is children: Array()
+		Boolean is canActivate: true,
+		Array of TreeNode is children: Array(),
+		Array of String is columns: Array()
 	){
 		:id: id;
 		:label: label;
@@ -41,6 +45,8 @@ Class is TreeNode{
 		:hasToggle: hasToggle;
 		:toggled: toggled;
 		:canDropInto: canDropInto;
+		:canActivate: canActivate;
 		:children: children;
+		:columns: columns;
 	}
 }

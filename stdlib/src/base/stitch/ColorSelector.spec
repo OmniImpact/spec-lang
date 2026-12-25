@@ -27,14 +27,14 @@ Class of ColorSelector is ColorSelector{
 		(
 			color,
 			currentColor,
-			StitchBind:bool(prop: hasCurrent, onUpdate: local Function(Boolean is v){ :hasCurrent: v; invalidate(); }),
-			StitchBind:bool(prop: linear, onUpdate: local Function(Boolean is v){ :linear: v; invalidate(); }),
-			StitchBind:bool(prop: compact, onUpdate: local Function(Boolean is v){ :compact: v; invalidate(); }),
-			StitchBind:bool(prop: showAlpha, onUpdate: local Function(Boolean is v){ :showAlpha: v; invalidate(); }),
+			StitchBind:bool(bag: signals(), prop: hasCurrent, onUpdate: local Function(Boolean is v){ :hasCurrent: v; invalidate(); }),
+			StitchBind:bool(bag: signals(), prop: linear, onUpdate: local Function(Boolean is v){ :linear: v; invalidate(); }),
+			StitchBind:bool(bag: signals(), prop: compact, onUpdate: local Function(Boolean is v){ :compact: v; invalidate(); }),
+			StitchBind:bool(bag: signals(), prop: showAlpha, onUpdate: local Function(Boolean is v){ :showAlpha: v; invalidate(); }),
 			onChange,
 			onCommit,
-			StitchBind:text(prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); })
+			StitchBind:text(bag: signals(), prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); })
 		);
-		:visible: StitchBind:bool(prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
+		bindVisible(prop: visible);
 	}
 }

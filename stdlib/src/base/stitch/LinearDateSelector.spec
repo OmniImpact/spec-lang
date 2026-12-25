@@ -33,11 +33,11 @@ Class of LinearDateSelector is LinearDateSelector{
 			maxDate,
 			highlightedDates,
 			highlightFill,
-			StitchBind:text(prop: upIconSvg, onUpdate: local Function(String is v){ :upIconSvg: v; invalidate(); }),
-			StitchBind:text(prop: downIconSvg, onUpdate: local Function(String is v){ :downIconSvg: v; invalidate(); }),
+			StitchBind:text(bag: signals(), prop: upIconSvg, onUpdate: local Function(String is v){ :upIconSvg: v; invalidate(); }),
+			StitchBind:text(bag: signals(), prop: downIconSvg, onUpdate: local Function(String is v){ :downIconSvg: v; invalidate(); }),
 			onChange,
-			StitchBind:text(prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); })
+			StitchBind:text(bag: signals(), prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); })
 		);
-		:visible: StitchBind:bool(prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
+		bindVisible(prop: visible);
 	}
 }

@@ -29,13 +29,13 @@ Class of TimeSelector is TimeSelector{
 			value,
 			minTime,
 			maxTime,
-			StitchBind:bool(prop: use24Hour, onUpdate: local Function(Boolean is v){ :use24Hour: v; invalidate(); }),
-			StitchBind:bool(prop: showSeconds, onUpdate: local Function(Boolean is v){ :showSeconds: v; invalidate(); }),
-			StitchBind:text(prop: upIconSvg, onUpdate: local Function(String is v){ :upIconSvg: v; invalidate(); }),
-			StitchBind:text(prop: downIconSvg, onUpdate: local Function(String is v){ :downIconSvg: v; invalidate(); }),
+			StitchBind:bool(bag: signals(), prop: use24Hour, onUpdate: local Function(Boolean is v){ :use24Hour: v; invalidate(); }),
+			StitchBind:bool(bag: signals(), prop: showSeconds, onUpdate: local Function(Boolean is v){ :showSeconds: v; invalidate(); }),
+			StitchBind:text(bag: signals(), prop: upIconSvg, onUpdate: local Function(String is v){ :upIconSvg: v; invalidate(); }),
+			StitchBind:text(bag: signals(), prop: downIconSvg, onUpdate: local Function(String is v){ :downIconSvg: v; invalidate(); }),
 			onChange,
-			StitchBind:text(prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); })
+			StitchBind:text(bag: signals(), prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); })
 		);
-		:visible: StitchBind:bool(prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
+		bindVisible(prop: visible);
 	}
 }

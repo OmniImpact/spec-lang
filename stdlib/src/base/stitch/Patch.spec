@@ -33,23 +33,23 @@ Class of Patch is Patch{
 		Boolean is hasLoadingDraw: false
 	){
 		(
-			widthPt: StitchBind:float(prop: widthPt, onUpdate: local Function(Float is v){ :widthPt: v; markLayoutDirty(); invalidate(); }),
-			heightPt: StitchBind:float(prop: heightPt, onUpdate: local Function(Float is v){ :heightPt: v; markLayoutDirty(); invalidate(); }),
+			widthPt: StitchBind:float(bag: signals(), prop: widthPt, onUpdate: local Function(Float is v){ :widthPt: v; markLayoutDirty(); invalidate(); }),
+			heightPt: StitchBind:float(bag: signals(), prop: heightPt, onUpdate: local Function(Float is v){ :heightPt: v; markLayoutDirty(); invalidate(); }),
 			minWidthPt: minWidthPt,
 			minHeightPt: minHeightPt,
 			aspectRatio: aspectRatio,
-			opacity: StitchBind:int(prop: opacity, onUpdate: local Function(Int is v){ :opacity: v; invalidate(); }),
-			useTint: StitchBind:bool(prop: useTint, onUpdate: local Function(Boolean is v){ :useTint: v; invalidate(); }),
-			tintColor: StitchBind:int(prop: tintColor, onUpdate: local Function(Int is v){ :tintColor: v; invalidate(); }),
+			opacity: StitchBind:int(bag: signals(), prop: opacity, onUpdate: local Function(Int is v){ :opacity: v; invalidate(); }),
+			useTint: StitchBind:bool(bag: signals(), prop: useTint, onUpdate: local Function(Boolean is v){ :useTint: v; invalidate(); }),
+			tintColor: StitchBind:int(bag: signals(), prop: tintColor, onUpdate: local Function(Int is v){ :tintColor: v; invalidate(); }),
 			fadeIn: fadeIn,
-			revision: StitchBind:int(prop: revision, onUpdate: local Function(Int is v){ :revision: v; invalidate(); }),
+			revision: StitchBind:int(bag: signals(), prop: revision, onUpdate: local Function(Int is v){ :revision: v; invalidate(); }),
 			pointerTransparent: pointerTransparent,
-			tooltip: StitchBind:text(prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); }),
+			tooltip: StitchBind:text(bag: signals(), prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); }),
 			onDraw: onDraw,
 			onDrawLoading: onDrawLoading,
 			hasLoadingDraw: hasLoadingDraw
 		);
-		:visible: StitchBind:bool(prop: visible, onUpdate: local Function(Boolean is v){ setVisible(next: v); markLayoutDirty(); invalidate(); });
-		:enabled: StitchBind:bool(prop: enabled, onUpdate: local Function(Boolean is v){ setEnabled(next: v); invalidate(); });
+		:visible: StitchBind:bool(bag: signals(), prop: visible, onUpdate: local Function(Boolean is v){ setVisible(next: v); markLayoutDirty(); invalidate(); });
+		:enabled: StitchBind:bool(bag: signals(), prop: enabled, onUpdate: local Function(Boolean is v){ setEnabled(next: v); invalidate(); });
 	}
 }

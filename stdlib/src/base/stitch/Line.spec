@@ -22,13 +22,13 @@ Class of Line is Line{
 		Boolean | BoolEmitter is visible: true
 	){
 		(
-			StitchBind:int(prop: orientation, onUpdate: local Function(Int is v){ :orientation: v; invalidate(); }),
-			StitchBind:float(prop: lengthPt, onUpdate: local Function(Float is v){ :lengthPt: v; invalidate(); }),
-			StitchBind:float(prop: thicknessPt, onUpdate: local Function(Float is v){ :thicknessPt: v; invalidate(); }),
-			StitchBind:int(prop: color, onUpdate: local Function(Int is v){ :color: v; invalidate(); }),
-			StitchBind:int(prop: secondaryColor, onUpdate: local Function(Int is v){ :secondaryColor: v; invalidate(); }),
-			StitchBind:strokeStyle(prop: style, onUpdate: local Function(StrokeStyle is v){ :style: v; invalidate(); })
+			StitchBind:int(bag: signals(), prop: orientation, onUpdate: local Function(Int is v){ :orientation: v; invalidate(); }),
+			StitchBind:float(bag: signals(), prop: lengthPt, onUpdate: local Function(Float is v){ :lengthPt: v; invalidate(); }),
+			StitchBind:float(bag: signals(), prop: thicknessPt, onUpdate: local Function(Float is v){ :thicknessPt: v; invalidate(); }),
+			StitchBind:int(bag: signals(), prop: color, onUpdate: local Function(Int is v){ :color: v; invalidate(); }),
+			StitchBind:int(bag: signals(), prop: secondaryColor, onUpdate: local Function(Int is v){ :secondaryColor: v; invalidate(); }),
+			StitchBind:strokeStyle(bag: signals(), prop: style, onUpdate: local Function(StrokeStyle is v){ :style: v; invalidate(); })
 		);
-		:visible: StitchBind:bool(prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
+		bindVisible(prop: visible);
 	}
 }

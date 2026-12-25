@@ -24,16 +24,16 @@ Class of TextArea is TextArea{
 		Boolean | BoolEmitter is visible: true
 	){
 		(
-			StitchBind:text(prop: text, onUpdate: local Function(String is v){ setText(next: v); invalidate(); }),
-			StitchBind:text(prop: placeholder, onUpdate: local Function(String is v){ :placeholder: v; invalidate(); }),
-			StitchBind:int(prop: minLines, onUpdate: local Function(Int is v){ :minLines: v; invalidate(); }),
-			StitchBind:float(prop: minWidthPt, onUpdate: local Function(Float is v){ :minWidthPt: v; invalidate(); }),
-			StitchBind:float(prop: heightPt, onUpdate: local Function(Float is v){ :heightPt: v; invalidate(); }),
-			StitchBind:bool(prop: borderless, onUpdate: local Function(Boolean is v){ :borderless: v; invalidate(); }),
-			StitchBind:bool(prop: borderEffect, onUpdate: local Function(Boolean is v){ :borderEffect: v; invalidate(); }),
-			StitchBind:text(prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); }),
+			StitchBind:text(bag: signals(), prop: text, onUpdate: local Function(String is v){ setText(next: v); invalidate(); }),
+			StitchBind:text(bag: signals(), prop: placeholder, onUpdate: local Function(String is v){ :placeholder: v; invalidate(); }),
+			StitchBind:int(bag: signals(), prop: minLines, onUpdate: local Function(Int is v){ :minLines: v; invalidate(); }),
+			StitchBind:float(bag: signals(), prop: minWidthPt, onUpdate: local Function(Float is v){ :minWidthPt: v; invalidate(); }),
+			StitchBind:float(bag: signals(), prop: heightPt, onUpdate: local Function(Float is v){ :heightPt: v; invalidate(); }),
+			StitchBind:bool(bag: signals(), prop: borderless, onUpdate: local Function(Boolean is v){ :borderless: v; invalidate(); }),
+			StitchBind:bool(bag: signals(), prop: borderEffect, onUpdate: local Function(Boolean is v){ :borderEffect: v; invalidate(); }),
+			StitchBind:text(bag: signals(), prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); }),
 			onChange
 		);
-		:visible: StitchBind:bool(prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
+		bindVisible(prop: visible);
 	}
 }

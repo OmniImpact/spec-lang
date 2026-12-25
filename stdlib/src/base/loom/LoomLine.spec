@@ -97,6 +97,90 @@ Class is LoomLine{
 		}
 	}
 
+	## Draws a sub-pixel line segment from ([x0], [y0]) to ([x1], [y1]) with a per-pixel color gradient.
+	held Function is drawLineGradientF(
+		FiberTarget is target,
+		Float is x0, Float is y0,
+		Float is x1, Float is y1,
+		Int is color0, Int is color1,
+		Float is thickness: 1.0,
+		RenderQuality is quality: RenderQuality:MEDIUM
+	){
+		if { color0 == color1 } then {
+			LoomLine:drawLineF(target: target, x0: x0, y0: y0, x1: x1, y1: y1, color: color0, thickness: thickness, quality: quality);
+			return;
+		}
+		if { !target:isValid() || thickness <= 0.0 } then { return; }
+		local Int is a0: (color0 >> 24) & 255;
+		local Int is a1: (color1 >> 24) & 255;
+		if { a0 == 0 && a1 == 0 } then { return; }
+
+		local Float is halfT: thickness * 0.5;
+		local Int is pad: (halfT + 1.5) as Int;
+		local Int is minX: (Math:floor(value: if({ x0 < x1 }, { x0 }, { x1 })) as Int) - pad;
+		local Int is maxX: (Math:ceil(value: if({ x0 > x1 }, { x0 }, { x1 })) as Int) + pad;
+		local Int is minY: (Math:floor(value: if({ y0 < y1 }, { y0 }, { y1 })) as Int) - pad;
+		local Int is maxY: (Math:ceil(value: if({ y0 > y1 }, { y0 }, { y1 })) as Int) + pad;
+
+		local Int is cX0: target:minX();
+		local Int is cY0: target:minY();
+		local Int is cX1: target:maxX();
+		local Int is cY1: target:maxY();
+		if { minX < cX0 } then { minX: cX0; }
+		if { minY < cY0 } then { minY: cY0; }
+		if { maxX >= cX1 } then { maxX: cX1 - 1; }
+		if { maxY >= cY1 } then { maxY: cY1 - 1; }
+		if { minX > maxX || minY > maxY } then { return; }
+
+		local Int is pixelsPtr: target:pixelsPtr;
+		local Int is cw: target:width;
+		local Float is vx: x1 - x0;
+		local Float is vy: y1 - y0;
+		local Float is lenSq: vx * vx + vy * vy;
+		local Int is r0: (color0 >> 16) & 255;
+		local Int is g0: (color0 >> 8) & 255;
+		local Int is b0: color0 & 255;
+		local Int is r1: (color1 >> 16) & 255;
+		local Int is g1: (color1 >> 8) & 255;
+		local Int is b1: color1 & 255;
+
+		local Int is py: minY;
+		while { py <= maxY } {
+			local Float is pcy: (py as Float) + 0.5;
+			local Int is px: minX;
+			while { px <= maxX } {
+				local Float is pcx: (px as Float) + 0.5;
+				local Float is dx: pcx - x0;
+				local Float is dy: pcy - y0;
+				local Float is t: if({ lenSq > 0.0001 }, {
+					Math:clamp01(val: (dx * vx + dy * vy) / lenSq)
+				}, { 0.0 });
+				local Float is qx: dx - vx * t;
+				local Float is qy: dy - vy * t;
+				local Float is dist: Math:sqrt(value: qx * qx + qy * qy);
+				local Float is cov: Math:clamp01(val: halfT + 0.5 - dist);
+				if { quality == RenderQuality:LOW } then {
+					cov: if({ dist <= halfT + 0.25 }, { 1.0 }, { 0.0 });
+				}
+				if { cov > 0.001 } then {
+					local Float is inv: 1.0 - t;
+					local Int is interpA: (((a0 as Float) * inv + (a1 as Float) * t) + 0.5) as Int;
+					local Int is a: (((interpA as Float) * cov) + 0.5) as Int;
+					if { a > 0 } then {
+						local Int is srcR: (((r0 as Float) * inv + (r1 as Float) * t) + 0.5) as Int;
+						local Int is srcG: (((g0 as Float) * inv + (g1 as Float) * t) + 0.5) as Int;
+						local Int is srcB: (((b0 as Float) * inv + (b1 as Float) * t) + 0.5) as Int;
+						local Int is off: (py * cw + px) * 4;
+						local Int is dst: Mem:loadI32(ptr: pixelsPtr, byteOffset: off);
+						Mem:storeI32(ptr: pixelsPtr, byteOffset: off, val: FiberBlend:srcOver(dst: dst, srcA: a, srcR: srcR, srcG: srcG, srcB: srcB));
+					}
+				}
+				px: px + 1;
+			}
+			py: py + 1;
+		}
+	}
+
 	## Draws a connected polyline through ([xs], [ys]), optionally closing the loop.
 	held Function is drawPolyline(
 		FiberTarget is target,

@@ -20,12 +20,12 @@ Class of RadioButton is RadioButton{
 		Boolean | BoolEmitter is visible: true
 	){
 		(
-			StitchBind:text(prop: label, onUpdate: local Function(String is v){ :label: v; invalidate(); }),
-			StitchBind:bool(prop: selected, onUpdate: local Function(Boolean is v){ setSelected(next: v); invalidate(); }),
-			StitchBind:bool(prop: enabled, onUpdate: local Function(Boolean is v){ :enabled: v; invalidate(); }),
+			StitchBind:text(bag: signals(), prop: label, onUpdate: local Function(String is v){ :label: v; invalidate(); }),
+			StitchBind:bool(bag: signals(), prop: selected, onUpdate: local Function(Boolean is v){ setSelected(next: v); invalidate(); }),
+			StitchBind:bool(bag: signals(), prop: enabled, onUpdate: local Function(Boolean is v){ :enabled: v; invalidate(); }),
 			onSelect,
-			StitchBind:text(prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); })
+			StitchBind:text(bag: signals(), prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); })
 		);
-		:visible: StitchBind:bool(prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
+		bindVisible(prop: visible);
 	}
 }

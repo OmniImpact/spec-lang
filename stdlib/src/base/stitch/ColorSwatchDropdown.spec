@@ -26,16 +26,16 @@ Class of ColorSwatchDropdown is ColorSwatchDropdown{
 		Boolean | BoolEmitter is visible: true
 	){
 		(
-			StitchBind:color(prop: color, onUpdate: local Function(Color is c){ setColor(next: c); invalidate(); }),
-			StitchBind:bool(prop: showPicker, onUpdate: local Function(Boolean is v){ :showPicker: v; invalidate(); }),
-			StitchBind:bool(prop: showHistory, onUpdate: local Function(Boolean is v){ :showHistory: v; invalidate(); }),
-			StitchBind:bool(prop: linearPicker, onUpdate: local Function(Boolean is v){ :linearPicker: v; picker:linear: v; invalidate(); }),
-			StitchBind:bool(prop: compactPicker, onUpdate: local Function(Boolean is v){ :compactPicker: v; picker:compact: v; invalidate(); }),
-			StitchBind:bool(prop: showAlpha, onUpdate: local Function(Boolean is v){ :showAlpha: v; picker:showAlpha: v; invalidate(); }),
+			StitchBind:color(bag: signals(), prop: color, onUpdate: local Function(Color is c){ setColor(next: c); invalidate(); }),
+			StitchBind:bool(bag: signals(), prop: showPicker, onUpdate: local Function(Boolean is v){ :showPicker: v; invalidate(); }),
+			StitchBind:bool(bag: signals(), prop: showHistory, onUpdate: local Function(Boolean is v){ :showHistory: v; invalidate(); }),
+			StitchBind:bool(bag: signals(), prop: linearPicker, onUpdate: local Function(Boolean is v){ :linearPicker: v; picker:linear: v; invalidate(); }),
+			StitchBind:bool(bag: signals(), prop: compactPicker, onUpdate: local Function(Boolean is v){ :compactPicker: v; picker:compact: v; invalidate(); }),
+			StitchBind:bool(bag: signals(), prop: showAlpha, onUpdate: local Function(Boolean is v){ :showAlpha: v; picker:showAlpha: v; invalidate(); }),
 			historyColors,
 			onChange,
-			StitchBind:text(prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); })
+			StitchBind:text(bag: signals(), prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); })
 		);
-		:visible: StitchBind:bool(prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
+		bindVisible(prop: visible);
 	}
 }

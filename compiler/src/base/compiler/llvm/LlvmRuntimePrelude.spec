@@ -1151,12 +1151,16 @@ chk_b_empty:
   %b_empty = icmp sle i64 %b_len, 0
   br i1 %b_empty, label %ret_a, label %chk_uniq
 ret_a:
-  ret ptr %a
+  %ac0 = call ptr @spec_string_copy(ptr %a)
+  call ptr @spec_claim_pool(ptr %ac0)
+  ret ptr %ac0
 ret_b:
   %b_is_null = icmp eq ptr %b, null
   br i1 %b_is_null, label %ret_emp, label %ret_b_ok
 ret_b_ok:
-  ret ptr %b
+  %bc0 = call ptr @spec_string_copy(ptr %b)
+  call ptr @spec_claim_pool(ptr %bc0)
+  ret ptr %bc0
 ret_emp:
   %emp = getelementptr inbounds i8, ptr @.spec_empty_str_obj, i64 16
   ret ptr %emp

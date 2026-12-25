@@ -28,20 +28,20 @@ Class of DecoratedTextInput is DecoratedTextInput{
 		Boolean | BoolEmitter is visible: true
 	){
 		(
-			StitchBind:text(prop: text, onUpdate: local Function(String is v){ setText(next: v); invalidate(); }),
-			StitchBind:text(prop: placeholder, onUpdate: local Function(String is v){ input:placeholder: v; invalidate(); }),
-			StitchBind:text(prop: leftLabel, onUpdate: local Function(String is v){ :leftLabel: v; invalidate(); }),
-			StitchBind:text(prop: rightLabel, onUpdate: local Function(String is v){ :rightLabel: v; invalidate(); }),
-			StitchBind:text(prop: leftIconSvg, onUpdate: local Function(String is v){ :leftIconSvg: v; invalidate(); }),
-			StitchBind:text(prop: rightIconSvg, onUpdate: local Function(String is v){ :rightIconSvg: v; invalidate(); }),
+			StitchBind:text(bag: signals(), prop: text, onUpdate: local Function(String is v){ setText(next: v); invalidate(); }),
+			StitchBind:text(bag: signals(), prop: placeholder, onUpdate: local Function(String is v){ input:placeholder: v; invalidate(); }),
+			StitchBind:text(bag: signals(), prop: leftLabel, onUpdate: local Function(String is v){ :leftLabel: v; invalidate(); }),
+			StitchBind:text(bag: signals(), prop: rightLabel, onUpdate: local Function(String is v){ :rightLabel: v; invalidate(); }),
+			StitchBind:text(bag: signals(), prop: leftIconSvg, onUpdate: local Function(String is v){ :leftIconSvg: v; invalidate(); }),
+			StitchBind:text(bag: signals(), prop: rightIconSvg, onUpdate: local Function(String is v){ :rightIconSvg: v; invalidate(); }),
 			onLeftClick,
 			onRightClick,
 			onChange,
 			onSubmit,
-			StitchBind:float(prop: inputMinWidthPt, onUpdate: local Function(Float is v){ :inputMinWidthPt: v; input:minWidthPt: v; invalidate(); }),
-			StitchBind:text(prop: suffix, onUpdate: local Function(String is v){ input:suffix: v; invalidate(); }),
-			StitchBind:text(prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; input:tooltip: v; invalidate(); })
+			StitchBind:float(bag: signals(), prop: inputMinWidthPt, onUpdate: local Function(Float is v){ :inputMinWidthPt: v; input:minWidthPt: v; invalidate(); }),
+			StitchBind:text(bag: signals(), prop: suffix, onUpdate: local Function(String is v){ input:suffix: v; invalidate(); }),
+			StitchBind:text(bag: signals(), prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; input:tooltip: v; invalidate(); })
 		);
-		:visible: StitchBind:bool(prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
+		bindVisible(prop: visible);
 	}
 }

@@ -16,9 +16,12 @@ Class is MacOsProcessLayout{
 	held Int is EAGAIN: 35;
 	held Int is EWOULDBLOCK: 35;
 	held Int is SIGHUP: 1;
+	held Int is SIGINT: 2;
 	held Int is SIGKILL: 9;
 	held Int is SIGPIPE: 13;
 	held Int is SIGTERM: 15;
+	held Int is SIGSTOP: 17;
+	held Int is SIGCONT: 18;
 	held Int is SIGWINCH: 28;
 	held Int is TIOCSWINSZ: 2148037735;
 	held Int is TIOCSCTTY: 536900705;

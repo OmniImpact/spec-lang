@@ -27,8 +27,8 @@ Class of Button is Button{
 		Function is onClose: local Function(){}
 	){
 		(
-			StitchBind:text(prop: label, onUpdate: local Function(String is v){ :label: v; invalidate(); }),
-			StitchBind:bool(prop: enabled, onUpdate: local Function(Boolean is v){
+			StitchBind:text(bag: signals(), prop: label, onUpdate: local Function(String is v){ :label: v; invalidate(); }),
+			StitchBind:bool(bag: signals(), prop: enabled, onUpdate: local Function(Boolean is v){
 				:enabled: v;
 				if { !v } then {
 					hovered: false;
@@ -36,17 +36,16 @@ Class of Button is Button{
 				}
 				invalidate();
 			}),
-			StitchBind:bool(prop: selected, onUpdate: local Function(Boolean is v){ :selected: v; invalidate(); }),
-			StitchBind:bool(prop: compact, onUpdate: local Function(Boolean is v){ :compact: v; invalidate(); }),
-			StitchBind:bool(prop: expand, onUpdate: local Function(Boolean is v){ :expand: v; invalidate(); }),
-			StitchBind:bool(prop: closable, onUpdate: local Function(Boolean is v){ :closable: v; invalidate(); }),
-			StitchBind:text(prop: dragPayload, onUpdate: local Function(String is v){ :dragPayload: v; invalidate(); }),
-			StitchBind:float(prop: padXPt, onUpdate: local Function(Float is v){ :padXPt: v; invalidate(); }),
-			StitchBind:float(prop: padYPt, onUpdate: local Function(Float is v){ :padYPt: v; invalidate(); }),
+			StitchBind:bool(bag: signals(), prop: selected, onUpdate: local Function(Boolean is v){ :selected: v; invalidate(); }),
+			StitchBind:bool(bag: signals(), prop: compact, onUpdate: local Function(Boolean is v){ :compact: v; invalidate(); }),
+			StitchBind:bool(bag: signals(), prop: expand, onUpdate: local Function(Boolean is v){ :expand: v; invalidate(); }),
+			StitchBind:bool(bag: signals(), prop: closable, onUpdate: local Function(Boolean is v){ :closable: v; invalidate(); }),
+			StitchBind:text(bag: signals(), prop: dragPayload, onUpdate: local Function(String is v){ :dragPayload: v; invalidate(); }),
+			StitchBind:float(bag: signals(), prop: padXPt, onUpdate: local Function(Float is v){ :padXPt: v; invalidate(); }),
+			StitchBind:float(bag: signals(), prop: padYPt, onUpdate: local Function(Float is v){ :padYPt: v; invalidate(); }),
 			onClick,
 			onClose
 		);
-		:visible: StitchBind:bool(prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
-		:tooltip: StitchBind:text(prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); });
+		bindCommon(visible: visible, tooltip: tooltip);
 	}
 }

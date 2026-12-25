@@ -22,11 +22,10 @@ Class of MouseFollow is MouseFollow{
 	){
 		(
 			child,
-			StitchBind:text(prop: badgeText, onUpdate: local Function(String is v){ :badgeText: v; invalidate(); }),
-			StitchBind:bool(prop: showCrosshair, onUpdate: local Function(Boolean is v){ :showCrosshair: v; invalidate(); }),
+			StitchBind:text(bag: signals(), prop: badgeText, onUpdate: local Function(String is v){ :badgeText: v; invalidate(); }),
+			StitchBind:bool(bag: signals(), prop: showCrosshair, onUpdate: local Function(Boolean is v){ :showCrosshair: v; invalidate(); }),
 			onFollow
 		);
-		:visible: StitchBind:bool(prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
-		:tooltip: StitchBind:text(prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); });
+		bindCommon(visible: visible, tooltip: tooltip);
 	}
 }

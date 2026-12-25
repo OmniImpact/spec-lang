@@ -33,6 +33,7 @@ Class of Node is TextInput{
 	Boolean is borderEffect: true;
 	Boolean is submitOnBlur: false;
 	Float is minWidthPt: 0.0;
+	Float is maxWidthPt: 0.0;
 	Float is heightPt: 0.0;
 	Function is onChange: local Function(String is next){};
 	Function is onSubmit: local Function(String is val){};
@@ -61,6 +62,7 @@ Class of Node is TextInput{
 		Boolean is submitOnBlur: false,
 		Boolean is enabled: true,
 		Float is minWidthPt: 0.0,
+		Float is maxWidthPt: 0.0,
 		Float is heightPt: 0.0,
 		String is tooltip: '',
 		Function is onChange: local Function(String is next){},
@@ -77,6 +79,7 @@ Class of Node is TextInput{
 		:submitOnBlur: submitOnBlur;
 		:enabled: enabled;
 		:minWidthPt: minWidthPt;
+		:maxWidthPt: maxWidthPt;
 		:heightPt: heightPt;
 		:tooltip: tooltip;
 		cursor: text:length();
@@ -356,6 +359,10 @@ Class of Node is TextInput{
 		});
 		local Int is minW: px(pt: (if({ minWidthPt > 0.0 }, { minWidthPt }, { 180.0 })) * uiSf);
 		local Int is w: if({ c:isBoundedW() && !borderless }, { c:maxW }, { minW });
+		if { maxWidthPt > 0.0 } then {
+			local Int is capW: px(pt: maxWidthPt * uiSf);
+			if { w > capW } then { w: capW; }
+		}
 		return Size(width: c:clampW(w: w), height: c:clampH(h: h));
 	}
 
@@ -376,14 +383,15 @@ Class of Node is TextInput{
 
 		if { clearBtnVisible() } then {
 			local Rect is cr: clearBtnRect();
-			local Int is cw: DrawContext:measureWidth(text: 'x', pixelHeight: ph);
-			ctx:drawText(
-				x: cr:x + ((cr:width - cw) / 2),
-				y: cr:y + ((cr:height - th) / 2),
-				text: 'x',
-				color: if({ clearHovered }, { fg }, { muted }),
-				pixelHeight: ph
-			);
+			local Float is cx: (cr:x as Float) + ((cr:width as Float) * 0.5);
+			local Float is cy: (cr:y as Float) + ((cr:height as Float) * 0.5);
+			local Float is arm: 3.5 * uiSf;
+			if { arm < 3.0 } then { arm: 3.0; }
+			local Float is thick: 1.2 * uiSf;
+			if { thick < 1.1 } then { thick: 1.1; }
+			local Int is col: if({ clearHovered }, { fg }, { muted });
+			ctx:drawLineF(x0: cx - arm, y0: cy - arm, x1: cx + arm, y1: cy + arm, color: col, thickness: thick);
+			ctx:drawLineF(x0: cx + arm, y0: cy - arm, x1: cx - arm, y1: cy + arm, color: col, thickness: thick);
 		}
 
 		local Int is txStart: textStartX();

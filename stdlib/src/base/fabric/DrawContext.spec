@@ -13,7 +13,7 @@ Class is DrawContext{
 		['base', 'math', as Math()],
 		['base', 'struct', Array],
 		['base', 'fiber', [FiberBlend, FiberBlit, FiberTarget, RenderQuality]],
-		['base', 'loom', [LoomCurve, LoomLine, LoomPolygon, LoomRect, LoomShadow]],
+		['base', 'loom', [LoomCurve, LoomLine, LoomLineAccum, LoomPolygon, LoomRect, LoomShadow]],
 		['base', 'fabric', [Color, FillStyle, PixelCanvas, StrokeStyle, VectorPath]]
 	];
 
@@ -1607,6 +1607,53 @@ Class is DrawContext{
 			x1: txXF(x: x1), y1: txYF(y: y1),
 			color: txColor(color: color), thickness: thickness, quality: quality
 		);
+	}
+
+	## Draws a sub-pixel line segment from ([x0], [y0]) to ([x1], [y1]) with a per-pixel color gradient.
+	Function is drawLineGradientF(
+		Float is x0, Float is y0,
+		Float is x1, Float is y1,
+		Int is color0, Int is color1,
+		Float is thickness: 1.0
+	){
+		LoomLine:drawLineGradientF(
+			target: fiberTarget(),
+			x0: txXF(x: x0), y0: txYF(y: y0),
+			x1: txXF(x: x1), y1: txYF(y: y1),
+			color0: txColor(color: color0), color1: txColor(color: color1),
+			thickness: thickness, quality: quality
+		);
+	}
+
+	## Prepares [accum] for a per-pixel blended line pass covering ([x], [y], [w], [h]).
+	Function is beginLineAccum(LoomLineAccum is accum, Int is x, Int is y, Int is w, Int is h){
+		local Int is x0: txX(x: x);
+		local Int is y0: txY(y: y);
+		local Int is x1: txX(x: x + w);
+		local Int is y1: txY(y: y + h);
+		accum:begin(originX: x0, originY: y0, width: x1 - x0, height: y1 - y0);
+	}
+
+	## Accumulates a sub-pixel gradient line segment into [accum] using this context's transform and quality.
+	Function is accumLineGradientF(
+		LoomLineAccum is accum,
+		Float is x0, Float is y0,
+		Float is x1, Float is y1,
+		Int is color0, Int is color1,
+		Float is thickness: 1.0,
+		Boolean is tintWeighted: false
+	){
+		accum:drawLineGradientF(
+			x0: txXF(x: x0), y0: txYF(y: y0),
+			x1: txXF(x: x1), y1: txYF(y: y1),
+			color0: txColor(color: color0), color1: txColor(color: color1),
+			thickness: thickness, quality: quality, tintWeighted: tintWeighted
+		);
+	}
+
+	## Composites all accumulated strokes in [accum] onto this context's target.
+	Function is compositeLineAccum(LoomLineAccum is accum){
+		accum:composite(target: fiberTarget());
 	}
 
 	## Fills a sub-pixel closed polygon defined by ([xs], [ys]) using a [FillStyle].

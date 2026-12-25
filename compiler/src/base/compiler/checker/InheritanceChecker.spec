@@ -544,18 +544,24 @@ Class is InheritanceChecker{
 	local Function is checkParentAbstractMembers(ClassInfo is classDef, ClassInfo is parent, String is baseName){
 		times parent:members:length() { (Int is pmi)
 			local Member is parentM: parent:members:get(index: pmi);
-			local Boolean is isAbstract: (parentM:kind == MemberKind:FIELD && !parentM:hasInit)
-				|| (parentM:kind == MemberKind:METHOD && (parentM:isAbstract || (!parent:bodiesOmitted && parentM:body:length() == 0)));
-			if { isAbstract } then {
+			local Boolean is isAbstractField: parentM:kind == MemberKind:FIELD && !parentM:hasInit && !parentM:hasModifier(kw: Keyword:HELD);
+			local Boolean is isAbstractMethod: parentM:kind == MemberKind:METHOD && (parentM:isAbstract || (!parent:bodiesOmitted && parentM:body:length() == 0));
+			if { isAbstractField || isAbstractMethod } then {
 				local Boolean is isImplemented: false;
 				local Int is mIdx: 0;
 				while { !isImplemented && mIdx < classDef:members:length() } {
 					local Member is subM: classDef:members:get(index: mIdx);
 					if { subM:name == parentM:name } then {
-						local Boolean is hasImplMethod: subM:kind == MemberKind:METHOD
-							&& (subM:body:length() > 0 || (classDef:bodiesOmitted && !subM:isAbstract));
-						if { hasImplMethod || (subM:kind == MemberKind:FIELD && subM:hasInit) } then {
-							isImplemented: true;
+						if { isAbstractField } then {
+							if { subM:kind == MemberKind:FIELD && !subM:hasModifier(kw: Keyword:HELD) } then {
+								isImplemented: true;
+							}
+						} else {
+							local Boolean is hasImplMethod: subM:kind == MemberKind:METHOD
+								&& (subM:body:length() > 0 || (classDef:bodiesOmitted && !subM:isAbstract));
+							if { hasImplMethod } then {
+								isImplemented: true;
+							}
 						}
 					}
 					mIdx++;
@@ -644,6 +650,13 @@ Class is InheritanceChecker{
 		}
 		if { subM:kind == MemberKind:METHOD && parentM:kind == MemberKind:METHOD } then {
 			checkOverrideMethodSignature(classDef: classDef, subM: subM, parentM: parentM, baseName: baseName);
+		} else if { subM:kind == MemberKind:FIELD && parentM:kind == MemberKind:FIELD } then {
+			local SemType is subFieldSem: tc:semTypeFromAst(t: subM:memberType);
+			local SemType is parentFieldSem: tc:semTypeFromAst(t: parentM:memberType);
+			if { !subFieldSem:isEmpty() && !parentFieldSem:isEmpty() && !tc:isAssignableSem(targetSem: parentFieldSem, sourceSem: subFieldSem) } then {
+				local String is msg: "Field '{{subM:name}}' in class '{{classDef:name}}' type '{{subFieldSem:toDisplayString()}}' does not match ancestor field type '{{parentFieldSem:toDisplayString()}}'.";
+				tc:addError(line: subM:line, msg: msg);
+			}
 		}
 	}
 
@@ -997,7 +1010,7 @@ Class is InheritanceChecker{
 						tc:addError(line: fm:line, msg: "Held field '{{fm:name}}' of type '{{fSem:toDisplayString()}}' in class '{{classDef:name}}' must be initialized (Spec does not have null).");
 					} else {
 						local Boolean is isPubDefaultStr: !fm:hasModifier(kw: Keyword:LOCAL) && fSem:isStringLike();
-						if { !classHasInit && !isPubDefaultStr } then {
+						if { !classHasInit && !isPubDefaultStr && classDef:declKind != 'Interface' } then {
 							tc:addError(line: fm:line, msg: "Field '{{fm:name}}' of type '{{fSem:toDisplayString()}}' in class '{{classDef:name}}' must be initialized or assigned in 'init' (Spec does not have null).");
 						}
 					}

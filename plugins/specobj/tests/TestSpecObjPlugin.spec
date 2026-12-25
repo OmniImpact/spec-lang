@@ -36,7 +36,7 @@ Class is MainApp{ replace Function is init(){} }
 			expect: 'cannot have a body'
 		);
 
-		# Interface cannot declare instance fields
+		# Interface field cannot have an initializer
 		Assert:compilerRejects(
 			source: '''
 Interface is BadIfaceField{
@@ -44,7 +44,18 @@ Interface is BadIfaceField{
 }
 Class is MainApp{ replace Function is init(){} }
 ''',
-			expect: 'cannot declare instance field'
+			expect: 'cannot have an initializer'
+		);
+
+		# Interface field cannot be local
+		Assert:compilerRejects(
+			source: '''
+Interface is BadLocalIfaceField{
+	local Int is count;
+}
+Class is MainApp{ replace Function is init(){} }
+''',
+			expect: 'cannot declare local field'
 		);
 
 		# Cannot instantiate Interface directly
@@ -172,6 +183,128 @@ Class is MainApp{ replace Function is init(){} }
 			expect: "must implement abstract method 'IGrandParent:rootVal'"
 		);
 	}
+
+	local Function of String is readAlpha(IPluginAlpha is a){
+		return "{{a:label}}={{a:code}}";
+	}
+
+	local Function of String is readBeta(IPluginBeta is b){
+		return "{{b:tag}}#{{b:weight}}";
+	}
+
+	Function is testInterfaceReadOnlyFields(){
+		local IPluginAlpha is a1: PluginAlphaBeta();
+		local IPluginBeta is b1: PluginAlphaBeta();
+		local IPluginAlpha is a2: PluginBetaAlpha();
+		local IPluginBeta is b2: PluginBetaAlpha();
+
+		Assert:areEqualString('alpha-ab=11', readAlpha(a: a1));
+		Assert:areEqualString('beta-ab#22', readBeta(b: b1));
+		Assert:areEqualString('alpha-ba=33', readAlpha(a: a2));
+		Assert:areEqualString('beta-ba#44', readBeta(b: b2));
+
+		local IPluginSubAlpha is sub: PluginSubAlpha();
+		Assert:areEqualString('sub-a=77', readAlpha(a: sub));
+		Assert:areEqualString('extra-sub', sub:extra);
+	}
+
+	Function is testInterfaceFieldNegativeRules(){
+		# Missing interface field on concrete Class
+		Assert:compilerRejects(
+			source: '''
+Interface is IHasTitle{
+	String is title;
+}
+Class of IHasTitle is MissingTitle{}
+Class is MainApp{ replace Function is init(){} }
+''',
+			expect: "must implement interface field 'IHasTitle:title'"
+		);
+
+		# Interface field is read-only through Interface receiver
+		Assert:compilerRejects(
+			source: '''
+Interface is IHasTitle{
+	String is title;
+}
+Class of IHasTitle is GoodTitle{
+	replace String is title: 'ok';
+}
+Class is MainApp{
+	Function is mutate(IHasTitle is h){
+		h:title: 'nope';
+	}
+	replace Function is init(){}
+}
+''',
+			expect: 'Cannot assign to read-only interface field'
+		);
+
+		# Local field cannot satisfy interface field
+		Assert:compilerRejects(
+			source: '''
+Interface is IHasTitle{
+	String is title;
+}
+Class of IHasTitle is LocalTitle{
+	local replace String is title: 'secret';
+}
+Class is MainApp{ replace Function is init(){} }
+''',
+			expect: 'cannot satisfy interface field'
+		);
+
+		# Wrong field type on concrete Class
+		Assert:compilerRejects(
+			source: '''
+Interface is IHasTitle{
+	String is title;
+}
+Class of IHasTitle is WrongTypeTitle{
+	replace Int is title: 42;
+}
+Class is MainApp{ replace Function is init(){} }
+''',
+			expect: 'does not match ancestor field type'
+		);
+	}
+}
+
+Interface is IPluginAlpha{
+	String is label;
+	Int is code;
+}
+
+Interface is IPluginBeta{
+	String is tag;
+	Int is weight;
+}
+
+Interface of IPluginAlpha is IPluginSubAlpha{
+	String is extra;
+}
+
+Class of IPluginAlpha, IPluginBeta is PluginAlphaBeta{
+	Int is pad0: 999;
+	replace String is label: 'alpha-ab';
+	replace Int is code: 11;
+	replace String is tag: 'beta-ab';
+	replace Int is weight: 22;
+}
+
+Class of IPluginBeta, IPluginAlpha is PluginBetaAlpha{
+	String is padLead: 'lead';
+	replace String is tag: 'beta-ba';
+	replace Int is weight: 44;
+	Int is padMid: 555;
+	replace String is label: 'alpha-ba';
+	replace Int is code: 33;
+}
+
+Class of IPluginSubAlpha is PluginSubAlpha{
+	replace String is extra: 'extra-sub';
+	replace String is label: 'sub-a';
+	replace Int is code: 77;
 }
 
 Interface is IPluginGreeter{

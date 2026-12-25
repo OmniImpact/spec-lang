@@ -22,14 +22,13 @@ Class of Slider is Slider{
 		String | TextEmitter is tooltip: ''
 	){
 		(
-			StitchBind:float(prop: minVal, onUpdate: local Function(Float is v){ :minVal: v; invalidate(); }),
-			StitchBind:float(prop: maxVal, onUpdate: local Function(Float is v){ :maxVal: v; invalidate(); }),
-			StitchBind:float(prop: value, onUpdate: local Function(Float is v){ setValue(next: v); invalidate(); }),
-			StitchBind:float(prop: step, onUpdate: local Function(Float is v){ :step: v; invalidate(); }),
-			StitchBind:float(prop: widthPt, onUpdate: local Function(Float is v){ :widthPt: v; markLayoutDirty(); invalidate(); }),
+			StitchBind:float(bag: signals(), prop: minVal, onUpdate: local Function(Float is v){ :minVal: v; invalidate(); }),
+			StitchBind:float(bag: signals(), prop: maxVal, onUpdate: local Function(Float is v){ :maxVal: v; invalidate(); }),
+			StitchBind:float(bag: signals(), prop: value, onUpdate: local Function(Float is v){ setValue(next: v); invalidate(); }),
+			StitchBind:float(bag: signals(), prop: step, onUpdate: local Function(Float is v){ :step: v; invalidate(); }),
+			StitchBind:float(bag: signals(), prop: widthPt, onUpdate: local Function(Float is v){ :widthPt: v; markLayoutDirty(); invalidate(); }),
 			onChange
 		);
-		:visible: StitchBind:bool(prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
-		:tooltip: StitchBind:text(prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); });
+		bindCommon(visible: visible, tooltip: tooltip);
 	}
 }

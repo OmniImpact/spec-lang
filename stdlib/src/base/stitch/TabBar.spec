@@ -28,11 +28,15 @@ Class of TabBar is TabBar{
 	){
 		(
 			tabs: tabs,
-			selectedIndex: StitchBind:int(prop: selectedIndex, onUpdate: local Function(Int is v){ setSelectedIndex(idx: v); invalidate(); }),
-			axis: StitchBind:axis(prop: axis, onUpdate: local Function(Axis is v){ :axis: v; invalidate(); }),
-			draggable: StitchBind:bool(prop: draggable, onUpdate: local Function(Boolean is v){ :draggable: v; invalidate(); }),
-			closable: StitchBind:bool(prop: closable, onUpdate: local Function(Boolean is v){ :closable: v; invalidate(); }),
-			useBackgroundSurface: StitchBind:bool(prop: useBackgroundSurface, onUpdate: local Function(Boolean is v){ :useBackgroundSurface: v; invalidate(); }),
+			selectedIndex: StitchBind:int(bag: signals(), prop: selectedIndex, onUpdate: local Function(Int is v){ setSelectedIndex(idx: v); invalidate(); }),
+			axis: StitchBind:axis(bag: signals(), prop: axis, onUpdate: local Function(Axis is v){ :axis: v; invalidate(); }),
+			draggable: StitchBind:bool(bag: signals(), prop: draggable, onUpdate: local Function(Boolean is v){ :draggable: v; invalidate(); }),
+			closable: StitchBind:bool(bag: signals(), prop: closable, onUpdate: local Function(Boolean is v){ :closable: v; invalidate(); }),
+			useBackgroundSurface: StitchBind:bool(
+				bag: signals(),
+				prop: useBackgroundSurface,
+				onUpdate: local Function(Boolean is v){ :useBackgroundSurface: v; invalidate(); }
+			),
 			onSelect: onSelect,
 			onReorder: onReorder,
 			onRightClickTab: onRightClickTab,
@@ -40,6 +44,6 @@ Class of TabBar is TabBar{
 			compact: false,
 			dragPayloadPrefix: ''
 		);
-		:visible: StitchBind:bool(prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
+		bindVisible(prop: visible);
 	}
 }

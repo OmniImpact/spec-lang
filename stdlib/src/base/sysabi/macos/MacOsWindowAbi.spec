@@ -909,7 +909,7 @@ Class of WindowAbi is MacOsWindowAbi{
 		local Int is idx: findIdx(handle: handle);
 		if { idx < 0 || titleCstr == 0 } then { return 0; }
 		local MacOsWindowState is w: windows:get(index: idx);
-		if { w:nswindow == 0 } then { return 0; }
+		if { w:closed || w:nswindow == 0 } then { return 0; }
 		if { !isMainThread() } then {
 			local String is owned: MacOsLibSystem:shared:cstrToOwnedStr(addr: titleCstr);
 			pendingLock:lock();
@@ -1002,7 +1002,7 @@ Class of WindowAbi is MacOsWindowAbi{
 		local Int is idx: findIdx(handle: handle);
 		if { idx < 0 } then { return 0; }
 		local MacOsWindowState is w: windows:get(index: idx);
-		if { w:nswindow == 0 } then { return 0; }
+		if { w:closed || w:nswindow == 0 } then { return 0; }
 		if { !isMainThread() } then {
 			pendingLock:lock();
 			w:pendingMinW: minW;
@@ -1132,7 +1132,7 @@ Class of WindowAbi is MacOsWindowAbi{
 		local Int is idx: findIdx(handle: handle);
 		if { idx < 0 || width <= 0 || height <= 0 } then { return 0; }
 		local MacOsWindowState is w: windows:get(index: idx);
-		if { w:nswindow == 0 } then { return 0; }
+		if { w:closed || w:nswindow == 0 } then { return 0; }
 		local Float is sf: w:scale();
 		local Float is ptW: (width as Float) / sf;
 		local Float is ptH: (height as Float) / sf;
@@ -1147,7 +1147,7 @@ Class of WindowAbi is MacOsWindowAbi{
 		local Int is idx: findIdx(handle: handle);
 		if { idx < 0 } then { return 0; }
 		local MacOsWindowState is w: windows:get(index: idx);
-		if { w:nswindow == 0 } then { return 0; }
+		if { w:closed || w:nswindow == 0 } then { return 0; }
 		objc:m0(obj: w:nswindow, name: 'center');
 		return 1;
 	}
@@ -1156,7 +1156,7 @@ Class of WindowAbi is MacOsWindowAbi{
 		local Int is idx: findIdx(handle: handle);
 		if { idx < 0 } then { return 0; }
 		local MacOsWindowState is w: windows:get(index: idx);
-		if { w:nswindow == 0 } then { return 0; }
+		if { w:closed || w:nswindow == 0 } then { return 0; }
 		if { !objc:m0Bool(obj: w:nswindow, name: 'isZoomed') } then {
 			objc:m1Ptr(obj: w:nswindow, name: 'zoom:', arg: 0);
 		}
@@ -1170,6 +1170,41 @@ Class of WindowAbi is MacOsWindowAbi{
 		local MacOsWindowState is w: windows:get(index: idx);
 		if { w:nswindow == 0 || w:lastMouseDownEv == 0 } then { return 0; }
 		objc:m1Ptr(obj: w:nswindow, name: 'performWindowDragWithEvent:', arg: w:lastMouseDownEv);
+		return 1;
+	}
+
+	replace Function of Int is setDecorated(Int is handle, Int is enabled){
+		local Int is idx: findIdx(handle: handle);
+		if { idx < 0 } then { return 0; }
+		local MacOsWindowState is w: windows:get(index: idx);
+		if { w:closed || w:nswindow == 0 } then { return 0; }
+		# NSWindowStyleMaskTitled=1, NSWindowStyleMaskClosable=2, NSWindowStyleMaskMiniaturizable=4, NSWindowStyleMaskResizable=8
+		local Int is mask: if({ enabled != 0 }, { 15 }, { 0 });
+		objc:m1I64(obj: w:nswindow, name: 'setStyleMask:', arg: mask);
+		return 1;
+	}
+
+	replace Function of Int is setAlwaysOnTop(Int is handle, Int is enabled){
+		local Int is idx: findIdx(handle: handle);
+		if { idx < 0 } then { return 0; }
+		local MacOsWindowState is w: windows:get(index: idx);
+		if { w:closed || w:nswindow == 0 } then { return 0; }
+		# NSFloatingWindowLevel=3, NSNormalWindowLevel=0
+		local Int is level: if({ enabled != 0 }, { 3 }, { 0 });
+		objc:m1I64(obj: w:nswindow, name: 'setLevel:', arg: level);
+		return 1;
+	}
+
+	replace Function of Int is setOpacity(Int is handle, Int is percent){
+		local Int is idx: findIdx(handle: handle);
+		if { idx < 0 } then { return 0; }
+		local MacOsWindowState is w: windows:get(index: idx);
+		if { w:closed || w:nswindow == 0 } then { return 0; }
+		local Int is pct: percent;
+		if { pct < 0 } then { pct: 0; }
+		if { pct > 100 } then { pct: 100; }
+		local Float is alpha: (pct as Float) / 100.0;
+		objc:m1F64Void(obj: w:nswindow, name: 'setAlphaValue:', arg: alpha);
 		return 1;
 	}
 

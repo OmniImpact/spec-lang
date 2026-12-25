@@ -23,14 +23,14 @@ Class of Badge is Badge{
 		Function is onClose: local Function(){}
 	){
 		(
-			StitchBind:text(prop: text, onUpdate: local Function(String is v){ :text: v; invalidate(); }),
+			StitchBind:text(bag: signals(), prop: text, onUpdate: local Function(String is v){ :text: v; invalidate(); }),
 			accentColor,
-			StitchBind:text(prop: tint, onUpdate: local Function(String is v){ :tint: v; invalidate(); }),
-			StitchBind:bool(prop: accent, onUpdate: local Function(Boolean is v){ :accent: v; invalidate(); }),
-			StitchBind:bool(prop: closable, onUpdate: local Function(Boolean is v){ :closable: v; pointerTransparent: !v; invalidate(); }),
-			StitchBind:text(prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); }),
+			StitchBind:text(bag: signals(), prop: tint, onUpdate: local Function(String is v){ :tint: v; invalidate(); }),
+			StitchBind:bool(bag: signals(), prop: accent, onUpdate: local Function(Boolean is v){ :accent: v; invalidate(); }),
+			StitchBind:bool(bag: signals(), prop: closable, onUpdate: local Function(Boolean is v){ :closable: v; pointerTransparent: !v; invalidate(); }),
+			StitchBind:text(bag: signals(), prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); }),
 			onClose
 		);
-		:visible: StitchBind:bool(prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
+		bindVisible(prop: visible);
 	}
 }

@@ -374,8 +374,14 @@ Class is StmtAndFlowChecker{
 							}
 						},
 						Expression:FieldAccess: local Function(Expression is faTgt, String is faFld){
-							if { faTgt:getSemType():isReadOnly() } then {
-								tc:addError(line: stmt:line, msg: "Cannot mutate field '{{faFld}}' on read-only type '{{faTgt:getSemType():toDisplayString()}}'.");
+							local SemType is faTgtSem: faTgt:getSemType();
+							local ClassInfo is faTgtCls: if({ !faTgtSem:isEmpty() && !faTgtSem:isAny() && !faTgtSem:isPrimitive() }, {
+								tc:findClass(name: faTgtSem:baseName())
+							}, { ClassInfo(name: '', baseClass: '', members: []) });
+							if { faTgtCls:name != '' && faTgtCls:declKind == 'Interface' } then {
+								tc:addError(line: stmt:line, msg: "Cannot assign to read-only interface field '{{faFld}}' on '{{faTgtCls:name}}'.");
+							} else if { faTgtSem:isReadOnly() } then {
+								tc:addError(line: stmt:line, msg: "Cannot mutate field '{{faFld}}' on read-only type '{{faTgtSem:toDisplayString()}}'.");
 							} else {
 								if { targetSem:isReadOnly() } then {
 									tc:addError(line: stmt:line, msg: "Cannot reassign read-only field '{{faFld}}' of type '{{targetSem:toDisplayString()}}'.");
@@ -392,7 +398,12 @@ Class is StmtAndFlowChecker{
 								}, {
 									tc:fieldTypes:get(key: pRoot, default: SemTypes:EMPTY)
 								});
-								if { pRootSem:isReadOnly() } then {
+								local ClassInfo is pRecvCls: if({ pSegs:length() == 2 && !pRootSem:isEmpty() && !pRootSem:isAny() && !pRootSem:isPrimitive() }, {
+									tc:findClass(name: pRootSem:baseName())
+								}, { ClassInfo(name: '', baseClass: '', members: []) });
+								if { pRecvCls:name != '' && pRecvCls:declKind == 'Interface' } then {
+									tc:addError(line: stmt:line, msg: "Cannot assign to read-only interface field '{{pSegs:get(index: 1)}}' on '{{pRecvCls:name}}'.");
+								} else if { pRootSem:isReadOnly() } then {
 									tc:addError(line: stmt:line, msg: "Cannot mutate field '{{pSegs:get(index: 1)}}' on read-only type '{{pRootSem:toDisplayString()}}'.");
 								} else {
 									if { targetSem:isReadOnly() } then {

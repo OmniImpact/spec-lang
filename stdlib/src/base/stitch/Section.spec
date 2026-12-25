@@ -28,18 +28,18 @@ Class of Section is Section{
 		Boolean | BoolEmitter is visible: true
 	){
 		(
-			StitchBind:axis(prop: axis, onUpdate: local Function(Axis is v){ :axis: v; invalidate(); }),
-			StitchBind:text(prop: title, onUpdate: local Function(String is v){ :title: v; invalidate(); }),
+			StitchBind:axis(bag: signals(), prop: axis, onUpdate: local Function(Axis is v){ :axis: v; invalidate(); }),
+			StitchBind:text(bag: signals(), prop: title, onUpdate: local Function(String is v){ :title: v; invalidate(); }),
 			children,
 			flexFlags,
-			StitchBind:float(prop: gapPt, onUpdate: local Function(Float is v){ :gapPt: v; invalidate(); }),
-			StitchBind:bool(prop: segmented, onUpdate: local Function(Boolean is v){ :segmented: v; invalidate(); }),
-			StitchBind:bool(prop: draggable, onUpdate: local Function(Boolean is v){ :draggable: v; invalidate(); }),
+			StitchBind:float(bag: signals(), prop: gapPt, onUpdate: local Function(Float is v){ :gapPt: v; invalidate(); }),
+			StitchBind:bool(bag: signals(), prop: segmented, onUpdate: local Function(Boolean is v){ :segmented: v; invalidate(); }),
+			StitchBind:bool(bag: signals(), prop: draggable, onUpdate: local Function(Boolean is v){ :draggable: v; invalidate(); }),
 			options,
-			StitchBind:int(prop: selectedIndex, onUpdate: local Function(Int is v){ setSelectedIndex(index: v); invalidate(); }),
+			StitchBind:int(bag: signals(), prop: selectedIndex, onUpdate: local Function(Int is v){ setSelectedIndex(index: v); invalidate(); }),
 			onSelect,
 			onReorder
 		);
-		:visible: StitchBind:bool(prop: visible, onUpdate: local Function(Boolean is v){ setVisible(next: v); markLayoutDirty(); invalidate(); });
+		:visible: StitchBind:bool(bag: signals(), prop: visible, onUpdate: local Function(Boolean is v){ setVisible(next: v); markLayoutDirty(); invalidate(); });
 	}
 }

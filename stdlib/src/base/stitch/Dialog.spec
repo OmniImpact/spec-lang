@@ -23,7 +23,7 @@ Class of Dialog is Dialog{
 		Boolean is hasContent: true,
 		Function is onTick: local Function(Int is _nowMs){}
 	){
-		local String is initTitle: StitchBind:text(prop: title, onUpdate: local Function(String is v){ :title: v; requestRedraw(); });
+		local String is initTitle: StitchBind:text(bag: signals(), prop: title, onUpdate: local Function(String is v){ :title: v; requestRedraw(); });
 		(
 			title: initTitle,
 			open: open,

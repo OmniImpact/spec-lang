@@ -191,7 +191,14 @@ Class is LlvmEmitter{
 			local Array of String is fnParts: Array();
 			range 0 fns:length() { (Int is fi)
 				local String is fnSym: fns:get(index: fi);
-				fnParts:add(item: if({ fnSym == 'null' }, { 'ptr null' }, { "ptr @{{fnSym}}" }));
+				if { fnSym:startsWith(prefix: '__field__:') } then {
+					local Array of String is fParts: fnSym:split(delimiter: ':');
+					local String is cStName: fParts:get(index: 1, default: st:name);
+					local String is cFidx: fParts:get(index: 2, default: '0');
+					fnParts:add(item: "ptr getelementptr (%struct.{{cStName}}, ptr null, i32 0, i32 {{cFidx}})");
+				} else {
+					fnParts:add(item: if({ fnSym == 'null' }, { 'ptr null' }, { "ptr @{{fnSym}}" }));
+				}
 			}
 			lines:add(item: "@.itbl.{{st:name}}.{{ifName}} = internal constant [{{fns:length()}} x ptr] [{{fnParts:join(separator: ', ')}}]\n");
 			entries:add(item: "ptr @.typename.{{ifName}}");

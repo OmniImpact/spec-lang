@@ -18,10 +18,9 @@ Class of Switch is Switch{
 		String | TextEmitter is tooltip: ''
 	){
 		(
-			StitchBind:bool(prop: checked, onUpdate: local Function(Boolean is v){ :checked: v; invalidate(); }),
+			StitchBind:bool(bag: signals(), prop: checked, onUpdate: local Function(Boolean is v){ :checked: v; invalidate(); }),
 			onChange
 		);
-		:visible: StitchBind:bool(prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
-		:tooltip: StitchBind:text(prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); });
+		bindCommon(visible: visible, tooltip: tooltip);
 	}
 }

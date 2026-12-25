@@ -6,9 +6,9 @@ Class of ISuitDialog, IThemeable is Dialog{
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'signal', BoolEmitter],
+		['base', 'signal', [BoolEmitter, SignalBag]],
 		['base', 'suit', [ISuitDialog, IThemeable, SuitWindow, SuitCanvas, InputEvent, KeyCode, KeyMod]],
-		['base', 'fabric', [ThemePreset, DrawContext]],
+		['base', 'fabric', [DrawContext, PatchWorkerPool, ThemePreset]],
 		['base', 'fabric', 'svg', SvgAsset],
 		['base', 'suit', [FocusNav, Theme]],
 		['base', 'suit', 'layout', [Node, Size, Constraints, Rect, Scale, Column, Row, Padding]],
@@ -38,7 +38,9 @@ Class of ISuitDialog, IThemeable is Dialog{
 	local Int is lastW: 0;
 	local Int is lastH: 0;
 	local Int is lastAppliedCursor: -1;
+	local Int is lastPatchGen: 0;
 	local SvgAsset is iconAsset: ();
+	local SignalBag is dialogSignals: ();
 
 	## Initializes a new [Dialog] instance with [title], [open].
 	replace Function is init(
@@ -136,7 +138,7 @@ Class of ISuitDialog, IThemeable is Dialog{
 		local DrawContext is ctx: paintCtx;
 		theme:background:render(ctx: ctx, x: 0, y: 0, w: w, h: h, scaleFactor: scale:factor * theme:sizes:uiScaleFactor);
 		if { hasContent } then {
-			if { layoutDirty } then {
+			if { layoutDirty || content:layoutDirty } then {
 				content:applyTheme(theme: theme);
 				content:setScale(scale: scale);
 				content:measure(c: Constraints(minW: w, maxW: w, minH: h, maxH: h));
@@ -252,6 +254,12 @@ Class of ISuitDialog, IThemeable is Dialog{
 	replace Function of Boolean is tick(Int is nowMs){
 		if { !isShown } then { return false; }
 		local Boolean is wasDirty: isDirty;
+		PatchWorkerPool:shared:drainCompleted();
+		local Int is curPatchGen: PatchWorkerPool:shared:completedGeneration();
+		if { curPatchGen != lastPatchGen } then {
+			lastPatchGen: curPatchGen;
+			isDirty: true;
+		}
 		local Function is cb: onTick;
 		cb(nowMs);
 		if { hasContent && content:stepAnimations(nowMs: nowMs) } then {
@@ -355,8 +363,18 @@ Class of ISuitDialog, IThemeable is Dialog{
 		return active;
 	}
 
-	## Releases native window and canvas resources.
+	## Returns this dialog's [SignalBag] for automatic subscription cleanup on [dispose].
+	Function of SignalBag is signals(){
+		return dialogSignals;
+	}
+
+	## Releases native window, content subtree, and canvas resources.
 	replace Function is dispose(){
+		dialogSignals:clear();
+		if { hasContent } then {
+			content:setOnInvalidate(fn: {});
+			content:dispose();
+		}
 		closeWindow();
 	}
 
@@ -372,7 +390,7 @@ Class of ISuitDialog, IThemeable is Dialog{
 		Float is heightPt: 200.0,
 		Float is minWidthPt: 300.0,
 		Float is minHeightPt: 140.0,
-		Float is padPt: 20.0,
+		Float is padPt: 12.0,
 		Boolean is centerMessage: true,
 		Boolean is closeOnAction: true
 	){
@@ -410,7 +428,7 @@ Class of ISuitDialog, IThemeable is Dialog{
 			child: Column(
 				children: Array([bodyMsg, buttonRow]),
 				flexFlags: Array([true, false]),
-				gapPt: 16.0
+				gapPt: 10.0
 			)
 		);
 		return Dialog(

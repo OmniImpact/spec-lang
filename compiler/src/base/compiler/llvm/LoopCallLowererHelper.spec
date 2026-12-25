@@ -479,7 +479,18 @@ Class is LoopCallLowererHelper{
 					}
 					local String is fnEndLbl: b:nextLabel(prefix: 'inlfn_end');
 					local String is effContLbl: if({ b:loopBreakLbl != '' }, { fnEndLbl }, { b:loopContLbl });
-					b:withLoopTargets(contLbl: effContLbl, breakLbl: b:loopBreakLbl, iterMark: b:loopIterMark, body: {
+					local String is fnIterMark: '';
+					if {
+						b:curPoolMark != ''
+						&& b:loopBreakLbl != ''
+						&& (effRetTy == IrType:Void || isBoolLoopEarlyStop)
+						&& !stmtsAssignOuterUnboxedArcLocal(b: b, stmts: bd)
+					} then {
+						fnIterMark: b:nextTmp();
+						b:emit(inst: IrInst:IrCall(dst: fnIterMark, hasDst: true, retType: IrType:I64, callee: 'spec_pool_frame', argTypes: [], args: []));
+					}
+					local String is effIterMark: if({ fnIterMark != '' }, { fnIterMark }, { b:loopIterMark });
+					b:withLoopTargets(contLbl: effContLbl, breakLbl: b:loopBreakLbl, iterMark: effIterMark, body: {
 						if { isBoolLoopEarlyStop } then {
 							local String is boolSlot: b:nextSlot(prefix: 'inlfn_keep');
 							b:emitAllocaInit(slot: boolSlot, ty: IrType:I1, val: 'true');
@@ -493,6 +504,9 @@ Class is LoopCallLowererHelper{
 								}
 							});
 							b:enterBlock(label: fnEndLbl);
+							if { fnIterMark != '' } then {
+								b:emit(inst: IrInst:IrCall(dst: '', hasDst: false, retType: IrType:Void, callee: 'spec_pool_release_to', argTypes: [IrType:I64], args: [fnIterMark]));
+							}
 							local String is keepGoing: b:emitLoadSlot(slot: boolSlot, ty: IrType:I1);
 							local String is contAfterLbl: b:nextLabel(prefix: 'inlfn_cont');
 							b:terminate(inst: IrInst:CondBr(cond: keepGoing, thenLabel: contAfterLbl, elseLabel: b:loopBreakLbl));
@@ -528,6 +542,9 @@ Class is LoopCallLowererHelper{
 									});
 								}
 								b:enterBlock(label: fnEndLbl);
+								if { fnIterMark != '' } then {
+									b:emit(inst: IrInst:IrCall(dst: '', hasDst: false, retType: IrType:Void, callee: 'spec_pool_release_to', argTypes: [IrType:I64], args: [fnIterMark]));
+								}
 								if { retTy == IrType:Ptr } then { resVal: 'null'; }
 							}
 						}

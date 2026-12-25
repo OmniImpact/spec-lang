@@ -23,10 +23,10 @@ Class of DropTarget is DropTarget{
 		(
 			child,
 			onDrop,
-			StitchBind:text(prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); }),
+			StitchBind:text(bag: signals(), prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); }),
 			onClick,
-			StitchBind:bool(prop: armed, onUpdate: local Function(Boolean is v){ :armed: v; invalidate(); })
+			StitchBind:bool(bag: signals(), prop: armed, onUpdate: local Function(Boolean is v){ :armed: v; invalidate(); })
 		);
-		:visible: StitchBind:bool(prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
+		bindVisible(prop: visible);
 	}
 }

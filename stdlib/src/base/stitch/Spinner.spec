@@ -22,14 +22,14 @@ Class of Spinner is Spinner{
 		Boolean | BoolEmitter is visible: true
 	){
 		(
-			StitchBind:bool(prop: active, onUpdate: local Function(Boolean is v){ :active: v; invalidate(); }),
-			StitchBind:float(prop: sizePt, onUpdate: local Function(Float is v){ :sizePt: v; invalidate(); }),
-			StitchBind:bool(prop: indeterminate, onUpdate: local Function(Boolean is v){ setIndeterminate(next: v); invalidate(); }),
-			StitchBind:float(prop: progress, onUpdate: local Function(Float is v){ setProgress(next: v); invalidate(); }),
-			StitchBind:bool(prop: showLabel, onUpdate: local Function(Boolean is v){ :showLabel: v; invalidate(); }),
-			StitchBind:text(prop: label, onUpdate: local Function(String is v){ :label: v; invalidate(); }),
-			StitchBind:text(prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); })
+			StitchBind:bool(bag: signals(), prop: active, onUpdate: local Function(Boolean is v){ :active: v; invalidate(); }),
+			StitchBind:float(bag: signals(), prop: sizePt, onUpdate: local Function(Float is v){ :sizePt: v; invalidate(); }),
+			StitchBind:bool(bag: signals(), prop: indeterminate, onUpdate: local Function(Boolean is v){ setIndeterminate(next: v); invalidate(); }),
+			StitchBind:float(bag: signals(), prop: progress, onUpdate: local Function(Float is v){ setProgress(next: v); invalidate(); }),
+			StitchBind:bool(bag: signals(), prop: showLabel, onUpdate: local Function(Boolean is v){ :showLabel: v; invalidate(); }),
+			StitchBind:text(bag: signals(), prop: label, onUpdate: local Function(String is v){ :label: v; invalidate(); }),
+			StitchBind:text(bag: signals(), prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); })
 		);
-		:visible: StitchBind:bool(prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
+		bindVisible(prop: visible);
 	}
 }

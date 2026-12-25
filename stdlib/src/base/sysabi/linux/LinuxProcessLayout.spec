@@ -16,9 +16,12 @@ Class is LinuxProcessLayout{
 	held Int is EAGAIN: 11;
 	held Int is EWOULDBLOCK: 11;
 	held Int is SIGHUP: 1;
+	held Int is SIGINT: 2;
 	held Int is SIGKILL: 9;
 	held Int is SIGPIPE: 13;
 	held Int is SIGTERM: 15;
+	held Int is SIGCONT: 18;
+	held Int is SIGSTOP: 19;
 	held Int is SIGWINCH: 28;
 	held Int is TIOCSWINSZ: 21524;
 	held Int is TIOCSCTTY: 21518;

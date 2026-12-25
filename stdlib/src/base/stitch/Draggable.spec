@@ -25,14 +25,14 @@ Class of Draggable is Draggable{
 	){
 		(
 			child,
-			StitchBind:text(prop: payload, onUpdate: local Function(String is v){ :payload: v; invalidate(); }),
-			StitchBind:text(prop: dragLabel, onUpdate: local Function(String is v){ :dragLabel: v; invalidate(); }),
-			StitchBind:bool(prop: showGrip, onUpdate: local Function(Boolean is v){ :showGrip: v; invalidate(); }),
+			StitchBind:text(bag: signals(), prop: payload, onUpdate: local Function(String is v){ :payload: v; invalidate(); }),
+			StitchBind:text(bag: signals(), prop: dragLabel, onUpdate: local Function(String is v){ :dragLabel: v; invalidate(); }),
+			StitchBind:bool(bag: signals(), prop: showGrip, onUpdate: local Function(Boolean is v){ :showGrip: v; invalidate(); }),
 			onDragStart,
 			onDragEnd,
-			StitchBind:text(prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); }),
+			StitchBind:text(bag: signals(), prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); }),
 			onClick
 		);
-		:visible: StitchBind:bool(prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
+		bindVisible(prop: visible);
 	}
 }

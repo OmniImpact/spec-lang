@@ -101,10 +101,18 @@ Class of ICompilerPlugin is SpecObjPlugin{
 				if { m:kind == MemberKind:FIELD && !m:hasModifier(kw: Keyword:HELD) } then {
 					local Boolean is isMeta: m:name == 'namespace' || m:name == 'using' || m:name == 'castable';
 					if { !isMeta } then {
-						ctx:addError(
-							line: m:line,
-							msg: "Interface '{{cls:name}}' cannot declare instance field '{{m:name}}'."
-						);
+						if { m:hasModifier(kw: Keyword:LOCAL) || m:hasModifier(kw: Keyword:CONTAINED) } then {
+							local String is vis: if({ m:hasModifier(kw: Keyword:LOCAL) }, { 'local' }, { 'contained' });
+							ctx:addError(
+								line: m:line,
+								msg: "Interface '{{cls:name}}' cannot declare {{vis}} field '{{m:name}}'."
+							);
+						} else if { m:hasInit } then {
+							ctx:addError(
+								line: m:line,
+								msg: "Interface '{{cls:name}}' field '{{m:name}}' cannot have an initializer; declare it with ';'."
+							);
+						}
 					}
 				}
 			}
@@ -154,10 +162,11 @@ Class of ICompilerPlugin is SpecObjPlugin{
 	}
 
 	## Verifies that a concrete `Class` extending an `Interface` or `Partial`
-	## implements every abstract method declared on any transitive ancestor.
+	## implements every abstract method and interface field declared on any transitive ancestor.
 	local Function is checkConcreteClassImplementsAbstracts(ClassInfo is cls, PluginCheckContext is ctx){
 		local [ClassInfo] is ancestors: collectAncestors(cls: cls, ctx: ctx);
 		local Map of Boolean is reported: [:];
+		local Map of Boolean is reportedFields: [:];
 		times ancestors:length() { (Int is ai)
 			local ClassInfo is anc: ancestors:get(index: ai);
 			if { anc:declKind == 'Interface' || anc:declKind == 'Partial' } then {
@@ -171,10 +180,52 @@ Class of ICompilerPlugin is SpecObjPlugin{
 								msg: "Class '{{cls:name}}' must implement abstract method '{{anc:name}}:{{pm:name}}'."
 							);
 						}
+					} else if { anc:declKind == 'Interface' && pm:kind == MemberKind:FIELD && !pm:hasModifier(kw: Keyword:HELD) } then {
+						local Boolean is isMeta: pm:name == 'namespace' || pm:name == 'using' || pm:name == 'castable';
+						if { !isMeta && !reportedFields:has(key: pm:name) } then {
+							local String is fErr: checkConcreteFieldImpl(cls: cls, ancestors: ancestors, ancName: anc:name, fieldName: pm:name);
+							if { fErr != '' } then {
+								reportedFields[pm:name]: true;
+								ctx:addError(line: cls:line, msg: fErr);
+							}
+						}
 					}
 				}
 			}
 		}
+	}
+
+	local Function of String is checkConcreteFieldImpl(ClassInfo is cls, [ClassInfo] is ancestors, String is ancName, String is fieldName){
+		local Int is mi: 0;
+		while { mi < cls:members:length() } {
+			local Member is m: cls:members:get(index: mi);
+			if { m:kind == MemberKind:FIELD && !m:hasModifier(kw: Keyword:HELD) && m:name == fieldName } then {
+				if { m:hasModifier(kw: Keyword:LOCAL) || m:hasModifier(kw: Keyword:CONTAINED) } then {
+					return "Class '{{cls:name}}' cannot satisfy interface field '{{ancName}}:{{fieldName}}' with a non-public field.";
+				}
+				return '';
+			}
+			mi++;
+		}
+		local Int is ai: 0;
+		while { ai < ancestors:length() } {
+			local ClassInfo is anc: ancestors:get(index: ai);
+			if { anc:declKind != 'Interface' } then {
+				local Int is ami: 0;
+				while { ami < anc:members:length() } {
+					local Member is am: anc:members:get(index: ami);
+					if { am:kind == MemberKind:FIELD && !am:hasModifier(kw: Keyword:HELD) && am:name == fieldName } then {
+						if { am:hasModifier(kw: Keyword:LOCAL) || am:hasModifier(kw: Keyword:CONTAINED) } then {
+							return "Class '{{cls:name}}' cannot satisfy interface field '{{ancName}}:{{fieldName}}' with a non-public field.";
+						}
+						return '';
+					}
+					ami++;
+				}
+			}
+			ai++;
+		}
+		return "Class '{{cls:name}}' must implement interface field '{{ancName}}:{{fieldName}}'.";
 	}
 
 	local Function of Boolean is hasConcreteImpl(ClassInfo is cls, [ClassInfo] is ancestors, String is methodName, PluginCheckContext is ctx){

@@ -7,7 +7,7 @@ Class of Node is Clickable{
 	replace [String] is namespace: ['base', 'scrap'];
 
 	merge [[String]] is using: [
-		['base', 'fabric', DrawContext],
+		['base', 'fabric', [Color, DrawContext]],
 		['base', 'suit', [AccessibleRole, EffectConfig, InputEvent, KeyCode, MouseButton]],
 		['base', 'suit', 'layout', [Constraints, Node, Rect, Size]]
 	];
@@ -19,6 +19,8 @@ Class of Node is Clickable{
 	Boolean is compact: false;
 	Boolean is expand: false;
 	Boolean is showChrome: true;
+	Boolean is circular: false;
+	Float is diameterPt: -1.0;
 	Float is padXPt: -1.0;
 	Float is padYPt: -1.0;
 	Function() is onClick: local Function(){};
@@ -31,6 +33,8 @@ Class of Node is Clickable{
 		Boolean is compact: false,
 		Boolean is expand: false,
 		Boolean is showChrome: true,
+		Boolean is circular: false,
+		Float is diameterPt: -1.0,
 		Float is padXPt: -1.0,
 		Float is padYPt: -1.0,
 		Function() is onClick: local Function(){}
@@ -40,6 +44,8 @@ Class of Node is Clickable{
 		:compact: compact;
 		:expand: expand;
 		:showChrome: showChrome;
+		:circular: circular;
+		:diameterPt: diameterPt;
 		:padXPt: padXPt;
 		:padYPt: padYPt;
 		:onClick: onClick;
@@ -106,9 +112,25 @@ Class of Node is Clickable{
 			ch: csz:height;
 		}
 		local Int is w: cw + (pxX * 2);
-		if { expand && c:isBoundedW() && c:maxW > w } then { w: c:maxW; }
 		local Int is h: ch + (pxY * 2);
+		if { circular } then {
+			local Float is uiSf: activeTheme:sizes:uiScaleFactor;
+			local Int is d: if({ diameterPt >= 0.0 }, { px(pt: diameterPt * uiSf) }, { if({ w > h }, { w }, { h }) });
+			return Size(width: c:clampW(w: d), height: c:clampH(h: d));
+		}
+		if { expand && c:isBoundedW() && c:maxW > w } then { w: c:maxW; }
 		return Size(width: c:clampW(w: w), height: c:clampH(h: h));
+	}
+
+	local Function of Boolean is hitPoint(Int is x, Int is y){
+		if { !containsPoint(x: x, y: y) } then { return false; }
+		if { !circular } then { return true; }
+		local Int is cx: bounds:x + bounds:width / 2;
+		local Int is cy: bounds:y + bounds:height / 2;
+		local Int is r: if({ bounds:width < bounds:height }, { bounds:width }, { bounds:height }) / 2;
+		local Int is dx: x - cx;
+		local Int is dy: y - cy;
+		return (dx * dx + dy * dy) <= (r * r);
 	}
 
 	## Centers the child inside the padded content rect of [bounds].
@@ -133,6 +155,19 @@ Class of Node is Clickable{
 	replace Function is onPaint(DrawContext is ctx){
 		if { !showChrome || bounds:width <= 0 || bounds:height <= 0 } then { return; }
 		local Float is sf: activeScale:factor * activeTheme:sizes:uiScaleFactor;
+		if { circular } then {
+			local EffectConfig is fx: resolveEffect();
+			local Color is bg: fx:applyToColor(c: activeTheme:button:background:fill:baseColorA());
+			local Color is edge: fx:applyToColor(c: activeTheme:button:edge:color);
+			local Int is cx: bounds:x + bounds:width / 2;
+			local Int is cy: bounds:y + bounds:height / 2;
+			local Int is r: if({ bounds:width < bounds:height }, { bounds:width }, { bounds:height }) / 2;
+			if { r > 1 } then {
+				ctx:fillCircle(cx: cx, cy: cy, r: r - 1, color: bg:toArgb());
+				ctx:strokeCircle(cx: cx, cy: cy, r: r - 1, color: edge:toArgb());
+			}
+			return;
+		}
 		activeTheme:button:render(
 			ctx: ctx,
 			x: bounds:x,
@@ -157,7 +192,7 @@ Class of Node is Clickable{
 				}
 			},
 			InputEvent:PointerMotion: local Function(Int is x, Int is y){
-				local Boolean is inside: containsPoint(x: x, y: y);
+				local Boolean is inside: hitPoint(x: x, y: y);
 				if { inside != hovered } then {
 					hovered: inside;
 					anim:hoverT:animateTo(target: if({ inside }, { 1.0 }, { 0.0 }), durationMs: 110);
@@ -171,7 +206,7 @@ Class of Node is Clickable{
 			},
 			InputEvent:PointerButton: local Function(Int is button, Boolean is isPressed, Int is x, Int is y){
 				if { button == 1 || button == MouseButton:LEFT:value() } then {
-					local Boolean is inside: containsPoint(x: x, y: y);
+					local Boolean is inside: hitPoint(x: x, y: y);
 					if { isPressed && inside } then {
 						pressed: true;
 						anim:pressT:animateTo(target: 1.0, durationMs: 70);
