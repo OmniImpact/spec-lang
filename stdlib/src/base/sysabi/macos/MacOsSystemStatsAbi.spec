@@ -215,6 +215,9 @@ Class of SystemStatsAbi is MacOsSystemStatsAbi{
 		if { readCpuTempMillicSafe() > 0 } then {
 			caps: caps | 8;
 		}
+		if { readCpuFreqMhz() > 0 } then {
+			caps: caps | 64;
+		}
 		return caps;
 	}
 

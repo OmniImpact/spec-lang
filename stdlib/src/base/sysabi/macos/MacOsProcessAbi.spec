@@ -413,21 +413,100 @@ Class of ProcessAbi is MacOsProcessAbi{
 		return ok;
 	}
 
-	replace Function of Int is supportedPidMetrics(){
-		return 0;
+	local Function of Int is writeOutStr(String is text, Int is outBuf, Int is outCap){
+		local Int is len: text:byteLength();
+		if { outCap < len + 1 || outBuf == 0 } then { return -(len + 1); }
+		times len { (Int is i)
+			Mem:storeByte(ptr: outBuf, byteOffset: i, val: text:byteAt(index: i, default: 0));
+		}
+		Mem:storeByte(ptr: outBuf, byteOffset: len, val: 0);
+		return len;
 	}
 
-	replace Function of Int is pidIoBytes(Int is _pid, Int is outBuf, Int is outCap){
-		if { outCap > 0 && outBuf != 0 } then { Mem:storeByte(ptr: outBuf, byteOffset: 0, val: 0); }
-		return 0;
+	replace Function of Int is supportedPidMetrics(){
+		local MacOsLibcProcess is lc: ();
+		if { !lc:load() || lc:hLibc == 0 } then { return 0; }
+		local Int is caps: 0;
+		if { DynLib:sym(handle: lc:hLibc, name: 'proc_pid_rusage') != 0 } then {
+			caps: caps | 1;
+		}
+		if { lc:fnProcPidinfo != 0 || DynLib:sym(handle: lc:hLibc, name: 'proc_pidpath') != 0 } then {
+			caps: caps | 8;
+		}
+		return caps;
+	}
+
+	## Reads cumulative disk I/O transfer bytes via `proc_pid_rusage(pid, RUSAGE_INFO_V2, ...)`.
+	## Darwin arm64 `struct rusage_info_v2` (sizeof = 160): ri_diskio_bytesread @ 144, ri_diskio_byteswritten @ 152.
+	replace Function of Int is pidIoBytes(Int is pid, Int is outBuf, Int is outCap){
+		if { pid <= 0 } then { return writeOutStr(text: '', outBuf: outBuf, outCap: outCap); }
+		local MacOsLibcProcess is lc: ();
+		if { !lc:load() || lc:hLibc == 0 } then { return writeOutStr(text: '', outBuf: outBuf, outCap: outCap); }
+		local Int is fnRusage: DynLib:sym(handle: lc:hLibc, name: 'proc_pid_rusage');
+		if { fnRusage == 0 } then { return writeOutStr(text: '', outBuf: outBuf, outCap: outCap); }
+		local CStructBuf is riBox: (bytes: 160);
+		local String is out: '';
+		if { riBox:addr() != 0 } then {
+			local Int is rc: DynLib:callI32(fnRusage, pid, 2, riBox:addr() as RawPtr);
+			if { rc == 0 } then {
+				local Int is rBytes: riBox:getI64(offset: 144);
+				local Int is wBytes: riBox:getI64(offset: 152);
+				out: "{{rBytes}}\t{{wBytes}}";
+			}
+		}
+		riBox:free();
+		return writeOutStr(text: out, outBuf: outBuf, outCap: outCap);
 	}
 
 	replace Function of Int is pidGpuPct(Int is _pid){
 		return -1;
 	}
 
-	replace Function of Int is pidDetails(Int is _pid, Int is outBuf, Int is outCap){
-		if { outCap > 0 && outBuf != 0 } then { Mem:storeByte(ptr: outBuf, byteOffset: 0, val: 0); }
-		return 0;
+	## Reads extended per-PID details: `<exePath>\t<startTimeMs>\t<priority>\t<handles>`.
+	## Uses `proc_pidpath`, `PROC_PIDTBSDINFO` (pbi_nice @ 116, pbi_start_tvsec @ 120, pbi_start_tvusec @ 128),
+	## and `PROC_PIDLISTFDS` (1, sizeof(proc_fdinfo) = 8).
+	replace Function of Int is pidDetails(Int is pid, Int is outBuf, Int is outCap){
+		if { pid <= 0 } then { return writeOutStr(text: '', outBuf: outBuf, outCap: outCap); }
+		local MacOsLibcProcess is lc: ();
+		if { !lc:load() || lc:hLibc == 0 } then { return writeOutStr(text: '', outBuf: outBuf, outCap: outCap); }
+
+		local String is exePath: '';
+		local Int is fnPidPath: DynLib:sym(handle: lc:hLibc, name: 'proc_pidpath');
+		if { fnPidPath != 0 } then {
+			local Int is pBuf: Mem:alloc(bytes: 4096);
+			if { pBuf != 0 } then {
+				local Int is pLen: DynLib:callI32(fnPidPath, pid, pBuf as RawPtr, 4096);
+				if { pLen > 0 && pLen <= 4096 } then {
+					exePath: Mem:strFromBytes(srcAddr: pBuf, len: pLen);
+				}
+				Mem:free(ptr: pBuf);
+			}
+		}
+
+		local Int is startMs: 0;
+		local Int is priority: 0;
+		local Int is handles: 0;
+		local Boolean is gotBsd: false;
+		if { lc:fnProcPidinfo != 0 } then {
+			local CStructBuf is bsdBox: (bytes: 136);
+			if { bsdBox:addr() != 0 } then {
+				if { DynLib:callI32(lc:fnProcPidinfo, pid, 3, 0, bsdBox:addr() as RawPtr, 136) >= 136 } then {
+					gotBsd: true;
+					priority: bsdBox:getS32(offset: 116);
+					local Int is sec: bsdBox:getI64(offset: 120);
+					local Int is usec: bsdBox:getI64(offset: 128);
+					startMs: sec * 1000 + usec / 1000;
+				}
+			}
+			bsdBox:free();
+			local Int is fdBytes: DynLib:callI32(lc:fnProcPidinfo, pid, 1, 0, 0 as RawPtr, 0);
+			if { fdBytes > 0 } then {
+				handles: fdBytes / 8;
+			}
+		}
+		if { exePath == '' && !gotBsd } then {
+			return writeOutStr(text: '', outBuf: outBuf, outCap: outCap);
+		}
+		return writeOutStr(text: "{{exePath}}\t{{startMs}}\t{{priority}}\t{{handles}}", outBuf: outBuf, outCap: outCap);
 	}
 }
