@@ -642,6 +642,12 @@ Class of WindowAbi is MacOsWindowAbi{
 		return false;
 	}
 
+	local Function of Boolean is isWindowAlive(MacOsWindowState is w){
+		if { w:closed || w:nswindow == 0 } then { return false; }
+		if { objc:m0Bool(obj: w:nswindow, name: 'isVisible') } then { return true; }
+		return objc:m0Bool(obj: w:nswindow, name: 'isMiniaturized');
+	}
+
 	replace Function of Int is pollTimeout(Int is handle, Int is timeoutMs){
 		local Int is wIdx: findIdx(handle: handle);
 		if { wIdx < 0 } then { return 0; }
@@ -651,11 +657,7 @@ Class of WindowAbi is MacOsWindowAbi{
 		local Int is cbSt: MacOsWindowCallbacks:stateBuf;
 		local Int is pool: objc:pushAutoreleasePool();
 		flushPendingMainThreadOps();
-		if { w:closed || w:nswindow == 0 } then {
-			objc:popAutoreleasePool(pool: pool);
-			return 0;
-		}
-		if { !objc:m0Bool(obj: w:nswindow, name: 'isVisible') } then {
+		if { !isWindowAlive(w: w) } then {
 			w:closed: true;
 			objc:popAutoreleasePool(pool: pool);
 			return 0;
@@ -748,7 +750,7 @@ Class of WindowAbi is MacOsWindowAbi{
 				}
 			}
 		}
-		if { !objc:m0Bool(obj: w:nswindow, name: 'isVisible') } then {
+		if { !isWindowAlive(w: w) } then {
 			w:closed: true;
 			objc:popAutoreleasePool(pool: pool);
 			return 0;
