@@ -7,7 +7,7 @@ Class of WindowAbi is LinuxWindowAbi{
 	merge [[String]] is using: [
 		['base', 'sys', [as DynLib(), as Mem()]],
 		['base', 'sysabi', 'interfaces', WindowAbi],
-		['base', 'sysabi', 'linux', [LinuxWaylandRuntime, LinuxWindowInputCallbacks, LinuxWindowLayout, LinuxWindowShellCallbacks, LinuxWindowState]]
+		['base', 'sysabi', 'linux', [as LinuxKWinAbove(), LinuxWaylandRuntime, LinuxWindowInputCallbacks, LinuxWindowLayout, LinuxWindowShellCallbacks, LinuxWindowState]]
 	];
 
 	local Function is destroyWithFlag(Int is proxy){
@@ -32,6 +32,8 @@ Class of WindowAbi is LinuxWindowAbi{
 		if { clipOut != 0 } then { Mem:free(ptr: clipOut); }
 		local Int is clipIn: LinuxWindowState:getI(w: w, slot: LinuxWindowState:W_CLIP_IN);
 		if { clipIn != 0 } then { Mem:free(ptr: clipIn); }
+		local Int is titleBuf: LinuxWindowState:getI(w: w, slot: LinuxWindowState:W_TITLE);
+		if { titleBuf != 0 } then { Mem:free(ptr: titleBuf); }
 
 		LinuxWindowState:proxyDestroy(proxy: LinuxWindowState:getI(w: w, slot: LinuxWindowState:W_DATA_SOURCE));
 		local Int is curOff: LinuxWindowState:getI(w: w, slot: LinuxWindowState:W_CURRENT_OFFER);
@@ -274,6 +276,7 @@ Class of WindowAbi is LinuxWindowAbi{
 			shellOk: initLibdecorShell(w: w, titlePtr: titlePtr, decorated: decorated);
 		}
 		if { !shellOk } then { freeWindowResources(w: w); return -1; }
+		LinuxWindowState:storeTitle(w: w, titleCstr: titlePtr);
 		if { useVulkan == 0 } then { LinuxWindowState:surfacePresent(w: w); }
 		LinuxWindowState:displayFlush(display: disp);
 		local Int is handle: LinuxWindowState:allocSlot(win: w);
@@ -494,6 +497,7 @@ Class of WindowAbi is LinuxWindowAbi{
 	replace Function of Int is setTitle(Int is handle, Int is titleCstr){
 		local Int is w: LinuxWindowState:getWindow(handle: handle);
 		if { w == 0 || titleCstr == 0 } then { return 0; }
+		LinuxWindowState:storeTitle(w: w, titleCstr: titleCstr);
 		local Int is disp: LinuxWindowState:getI(w: w, slot: LinuxWindowState:W_DISPLAY);
 		if { LinuxWindowState:getI(w: w, slot: LinuxWindowState:W_USE_XDG) != 0 } then {
 			local Int is xt: LinuxWindowState:getI(w: w, slot: LinuxWindowState:W_XDG_TOPLEVEL);
@@ -897,15 +901,49 @@ Class of WindowAbi is LinuxWindowAbi{
 	}
 
 	replace Function of Int is setDecorated(Int is handle, Int is enabled){
+		local Int is w: LinuxWindowState:getWindow(handle: handle);
+		if { w == 0 } then { return 0; }
+		local Int is disp: LinuxWindowState:getI(w: w, slot: LinuxWindowState:W_DISPLAY);
+		if { LinuxWindowState:getI(w: w, slot: LinuxWindowState:W_USE_XDG) != 0 } then {
+			local Int is xd: LinuxWindowState:getI(w: w, slot: LinuxWindowState:W_XDG_DECORATION);
+			if { xd != 0 } then {
+				local Int is fMarshal: LinuxWaylandRuntime:get(slot: LinuxWaylandRuntime:FN_WL_PROXY_MARSHAL_FLAGS);
+				local Int is mode: if { enabled != 0 } then { 2 } else { 1 };
+				DynLib:callVarI64(fMarshal, 5, xd as RawPtr, 1, 0 as RawPtr, 1, 0, mode);
+				local Int is surf: LinuxWindowState:getI(w: w, slot: LinuxWindowState:W_SURFACE);
+				if { surf != 0 } then {
+					local Int is sv: LinuxWindowState:proxyVersion(proxy: surf);
+					DynLib:callVarI64(fMarshal, 5, surf as RawPtr, 6, 0 as RawPtr, sv, 0);
+				}
+				LinuxWindowState:displayFlush(display: disp);
+				return 1;
+			}
+			return 0;
+		}
+		local Int is frame: LinuxWindowState:getI(w: w, slot: LinuxWindowState:W_FRAME);
+		local Int is fSetVis: LinuxWaylandRuntime:get(slot: LinuxWaylandRuntime:FN_LIBDECOR_FRAME_SET_VISIBILITY);
+		if { frame != 0 && fSetVis != 0 } then {
+			local Int is vis: if { enabled != 0 } then { 1 } else { 0 };
+			DynLib:callVoid(fSetVis, frame as RawPtr, vis);
+			LinuxWindowState:displayFlush(display: disp);
+			return 1;
+		}
 		return 0;
 	}
 
 	replace Function of Int is setAlwaysOnTop(Int is handle, Int is enabled){
-		return 0;
+		local Int is w: LinuxWindowState:getWindow(handle: handle);
+		if { w == 0 } then { return 0; }
+		local Int is titlePtr: LinuxWindowState:getI(w: w, slot: LinuxWindowState:W_TITLE);
+		return LinuxKWinAbove:setAlwaysOnTop(titlePtr: titlePtr, enabled: enabled);
 	}
 
 	replace Function of Int is setOpacity(Int is handle, Int is percent){
-		return 0;
+		local Int is w: LinuxWindowState:getWindow(handle: handle);
+		if { w == 0 } then { return 0; }
+		local Int is p: if { percent < 0 } then { 0 } else { if { percent > 100 } then { 100 } else { percent } };
+		LinuxWindowState:setI(w: w, slot: LinuxWindowState:W_OPACITY_INV, val: 100 - p);
+		return 1;
 	}
 
 	replace Function of Int is supportsOsMenuBar(){ return 0; }
@@ -927,6 +965,27 @@ Class of WindowAbi is LinuxWindowAbi{
 	replace Function of Int is menuCommit(){ return 0; }
 	replace Function of Int is pollMenuAction(){ return 0; }
 
+	local Function is copyWithOpacity(Int is dst, Int is src, Int is copyW, Int is copyH, Int is srcStridePx, Int is dstStridePx, Int is opacityPct){
+		local Int is alphaNum: (opacityPct * 255) / 100;
+		local Int is y: 0;
+		while { y < copyH } {
+			local Int is sRow: src + y * srcStridePx * 4;
+			local Int is dRow: dst + y * dstStridePx * 4;
+			local Int is x: 0;
+			while { x < copyW } {
+				local Int is off: x * 4;
+				local Int is px: Mem:loadS32(ptr: sRow, byteOffset: off);
+				local Int is a: (((px >> 24) & 255) * alphaNum) / 255;
+				local Int is r: (((px >> 16) & 255) * alphaNum) / 255;
+				local Int is g: (((px >> 8) & 255) * alphaNum) / 255;
+				local Int is b: ((px & 255) * alphaNum) / 255;
+				Mem:storeI32(ptr: dRow, byteOffset: off, val: (a << 24) | (r << 16) | (g << 8) | b);
+				x: x + 1;
+			}
+			y: y + 1;
+		}
+	}
+
 	replace Function of Int is present(Int is handle, Int is pixelsAddr, Int is width, Int is height){
 		local Int is w: LinuxWindowState:getWindow(handle: handle);
 		if { w == 0 || pixelsAddr == 0 || width <= 0 || height <= 0 } then { return 0; }
@@ -936,7 +995,12 @@ Class of WindowAbi is LinuxWindowAbi{
 		if { dst == 0 || ww <= 0 || wh <= 0 } then { return 0; }
 		local Int is copyW: if({ width < ww }, { width }, { ww });
 		local Int is copyH: if({ height < wh }, { height }, { wh });
-		if { copyW == width && copyW == ww } then {
+		local Int is opacityInv: LinuxWindowState:getI(w: w, slot: LinuxWindowState:W_OPACITY_INV);
+		if { opacityInv > 0 } then {
+			local Int is pct: 100 - opacityInv;
+			if { pct < 0 } then { pct: 0; }
+			copyWithOpacity(dst: dst, src: pixelsAddr, copyW: copyW, copyH: copyH, srcStridePx: width, dstStridePx: ww, opacityPct: pct);
+		} else if { copyW == width && copyW == ww } then {
 			Mem:copy(dst: dst, src: pixelsAddr, bytes: copyW * copyH * 4);
 		} else {
 			local Int is rowBytes: copyW * 4;

@@ -5,7 +5,8 @@
   "source": "src/SpecBind.spec",
   "sourceDirs": [
     "src",
-    "../../stdlib/src"
+    "../../stdlib/src",
+    "../../compiler/src"
   ],
   "output": "../../bin/specbind",
   "tests": {
