@@ -141,7 +141,9 @@ Class is LinuxWindowState{
 	held Int is W_KEY_CAP: 128;
 	held Int is W_DECOR: 129;
 	held Int is W_FRAME: 130;
-	held Int is WIN_BYTES: 1056;
+	held Int is W_OPACITY_INV: 131;
+	held Int is W_TITLE: 132;
+	held Int is WIN_BYTES: 1064;
 
 	# SpecWaylandOutput flat 8-byte slots (8 slots = 64 bytes):
 	held Int is O_WIN: 0;
@@ -231,6 +233,26 @@ Class is LinuxWindowState{
 		local Int is w: Mem:loadI64(ptr: arr, byteOffset: idx * 8);
 		Mem:storeI64(ptr: arr, byteOffset: idx * 8, val: 0);
 		return w;
+	}
+
+	## Copies NUL-terminated [titleCstr] into [w]'s `W_TITLE` slot, freeing any prior value.
+	held Function is storeTitle(Int is w, Int is titleCstr){
+		if { w == 0 } then { return; }
+		local Int is prev: LinuxWindowState:getI(w: w, slot: LinuxWindowState:W_TITLE);
+		if { prev != 0 } then { Mem:free(ptr: prev); }
+		if { titleCstr == 0 } then {
+			LinuxWindowState:setI(w: w, slot: LinuxWindowState:W_TITLE, val: 0);
+			return;
+		}
+		local Int is len: Mem:cstrLen(cstrAddr: titleCstr);
+		local Int is buf: Mem:alloc(bytes: len + 1);
+		if { buf == 0 } then {
+			LinuxWindowState:setI(w: w, slot: LinuxWindowState:W_TITLE, val: 0);
+			return;
+		}
+		if { len > 0 } then { Mem:copy(dst: buf, src: titleCstr, bytes: len); }
+		Mem:storeByte(ptr: buf, byteOffset: len, val: 0);
+		LinuxWindowState:setI(w: w, slot: LinuxWindowState:W_TITLE, val: buf);
 	}
 
 	## Returns `wl_proxy_get_version(proxy)`.

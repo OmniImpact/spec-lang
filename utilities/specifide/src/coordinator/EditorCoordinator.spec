@@ -150,14 +150,14 @@ Class of IEditorCoordinator is EditorCoordinator{
 	}
 
 	local Function of String is toolSentinel(EditorPageKind is kind){
-		match kind when [
-			EditorPageKind:LINT: { return "__specifide_tool__:lint"; },
-			EditorPageKind:TESTS: { return "__specifide_tool__:tests"; },
-			EditorPageKind:SETTINGS: { return "__specifide_tool__:settings"; },
-			EditorPageKind:DOCS: { return "__specifide_tool__:docs"; },
-			EditorPageKind:DOC_SEARCH: { return "__specifide_tool__:doc_search"; },
-			EditorPageKind:EDITOR: { return "__specifide_tool__:editor"; }
-		]
+		return match(on: kind, when: [
+			EditorPageKind:LINT:       { '__specifide_tool__:lint' },
+			EditorPageKind:TESTS:      { '__specifide_tool__:tests' },
+			EditorPageKind:SETTINGS:   { '__specifide_tool__:settings' },
+			EditorPageKind:DOCS:       { '__specifide_tool__:docs' },
+			EditorPageKind:DOC_SEARCH: { '__specifide_tool__:doc_search' },
+			EditorPageKind:EDITOR:     { '__specifide_tool__:editor' }
+		]);
 	}
 
 	replace Function is openToolTab(EditorPageKind is kind, String is title){
