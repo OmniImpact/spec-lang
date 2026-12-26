@@ -61,6 +61,12 @@ Enum is SemType {
 		return :primitive() != Primitive:NONE;
 	}
 
+	## True when this type is an unboxed machine scalar primitive (excludes Any and Function).
+	Function of Boolean is isScalarPrimitive(){
+		local Primitive is p: :primitive();
+		return p != Primitive:NONE && p != Primitive:ANY && p != Primitive:FUNCTION;
+	}
+
 	## True when this type is Void.
 	Function of Boolean is isVoid(){
 		return :primitive() == Primitive:VOID;
@@ -108,7 +114,11 @@ Enum is SemType {
 	## True when this type is String or Str.
 	Function of Boolean is isStringLike(){
 		return match(on: :, when: [
-			SemType:Prim: local Function of Boolean(Primitive is kind){ return kind == Primitive:STRING; },
+			SemType:Named: local Function of Boolean([String] is path, [SemType] is _p){
+				if { path:length() == 0 } then { return false; }
+				local String is last: path:get(index: path:length() - 1);
+				return last == 'String' || last == 'Str';
+			},
 			SemType:StrView: { true },
 			else: { false }
 		]);

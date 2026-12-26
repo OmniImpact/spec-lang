@@ -350,7 +350,7 @@ Class is MatchChecker{
 		local Boolean is bad: false;
 		local Boolean is handledStr: match(on: one, when: [
 			Expression:StringLit: local Function of Boolean(String is value){
-				if { subjT != Primitive:STRING:value() } then {
+				if { subjT != tc:names:stringName() } then {
 					tc:addError(line: tc:currentLine, msg: "String-literal match keys match String subjects; '{{subjT}}' is not one.");
 					bad: true;
 				} else {
@@ -491,7 +491,7 @@ Class is MatchChecker{
 			tc:addError(line: tc:currentLine, msg: "Conditional:match subjects must be class-typed values; '{{subjT}}' cannot be matched.");
 			return SemTypes:ANY;
 		}
-		if { tc:isPrimitive(t: subjT) && subjT != Primitive:STRING:value() && subjT != 'Str' } then {
+		if { tc:isScalarPrimitive(t: subjT) } then {
 			tc:addError(line: tc:currentLine, msg: 'Match subjects are class instances; primitive-typed held constants are compared directly with == or spec_string_equals.');
 			return SemTypes:ANY;
 		}

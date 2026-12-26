@@ -179,6 +179,12 @@ Class is Type{
 		return Primitive:of(name) != Primitive:NONE;
 	}
 
+	## True when this type is an unboxed machine scalar primitive (excludes Any and Function).
+	Function of Boolean is isScalarPrimitive(){
+		local Primitive is p: Primitive:of(name);
+		return p != Primitive:NONE && p != Primitive:ANY && p != Primitive:FUNCTION;
+	}
+
 	## True when this type is Void.
 	Function of Boolean is isVoid(){
 		return Primitive:of(name) == Primitive:VOID;
@@ -225,7 +231,7 @@ Class is Type{
 
 	## True when this type is String or Str.
 	Function of Boolean is isStringLike(){
-		return Primitive:of(name) == Primitive:STRING || name == 'Str';
+		return name == 'String' || name == 'Str';
 	}
 
 	## True when this type is Array (bare or parameterized).

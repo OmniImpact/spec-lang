@@ -410,7 +410,7 @@ Class is InheritanceChecker{
 				local Parameter is nameP: m:params:get(index: 0);
 				local Parameter is missP: m:params:get(index: 1);
 				local Type is missT: missP:paramType;
-				if { nameP:paramType:name == Primitive:STRING:value() && missT:name == 'Function' && missT:params:length() > 0 } then {
+				if { nameP:paramType:name == tc:names:stringName() && missT:name == 'Function' && missT:params:length() > 0 } then {
 					local Type is missRet: missT:params:get(index: 0);
 					sigOk: missRet:name == resRetName && resRetName != '' && resRetName != Primitive:VOID:value();
 				}
@@ -726,13 +726,13 @@ Class is InheritanceChecker{
 				if { m:name == MetadataField:USING:value() } then {
 					local Boolean is okUsing: mt:name == 'List' && mt:params:length() == 1
 						&& mt:params:get(index: 0):name == 'List' && mt:params:get(index: 0):params:length() == 1
-						&& mt:params:get(index: 0):params:get(index: 0):name == Primitive:STRING:value();
+						&& mt:params:get(index: 0):params:get(index: 0):name == tc:names:stringName();
 					if { !okUsing } then {
 						tc:addError(line: m:line, msg: "Metadata field 'using' in class '{{classDef:name}}' must have type '[[String]]'.");
 					}
 				}
 				if { m:name == MetadataField:NAMESPACE:value() } then {
-					local Boolean is okNs: mt:name == 'List' && mt:params:length() == 1 && mt:params:get(index: 0):name == Primitive:STRING:value();
+					local Boolean is okNs: mt:name == 'List' && mt:params:length() == 1 && mt:params:get(index: 0):name == tc:names:stringName();
 					if { !okNs } then {
 						tc:addError(line: m:line, msg: "Metadata field 'namespace' in class '{{classDef:name}}' must have type '[String]'.");
 					}

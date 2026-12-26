@@ -907,7 +907,7 @@ Class is AccessAndVisibilityChecker{
 				tc:addError(line: line, msg: "'{{t:name}}' is not imported by '{{tc:currentClassName}}'; add it to the using declaration (§I.6).");
 			}
 		} else {
-			local Boolean is isUnknownType: !tc:isPrimitive(t: t:name) && !tc:isRegisteredClassName(name: t:name)
+			local Boolean is isUnknownType: !tc:isBuiltinTypeName(t: t:name) && !tc:isRegisteredClassName(name: t:name)
 				&& !tc:isSimpleEnumName(name: t:name)
 				&& !tc:strListHas(xs: tc:currentClassDef:typeParams, target: t:name)
 				&& !tc:currentMethodTypeParams:has(key: t:name);

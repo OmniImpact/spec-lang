@@ -1145,7 +1145,7 @@ Class is CallTypeInferrer{
 			tc:addError(line: tc:currentLine, msg: tc:errText:errMemberNotDeclared(member: method, targetType: targetType));
 			return SemTypes:ANY;
 		}
-		if { targetSem:isPrimitive() && !targetSem:isStringLike() } then {
+		if { targetSem:isScalarPrimitive() } then {
 			if { method == 'toString' && call:args:length() == 0 && targetSem:primitive() != Primitive:VOID } then {
 				return SemTypes:STRING;
 			}

@@ -25,7 +25,7 @@ Class is SemTypes{
 	held SemType is FLOAT: SemType:Prim(kind: Primitive:FLOAT);
 	held SemType is FLOAT32: SemType:Prim(kind: Primitive:FLOAT32);
 	held SemType is BOOLEAN: SemType:Prim(kind: Primitive:BOOLEAN);
-	held SemType is STRING: SemType:Prim(kind: Primitive:STRING);
+	held SemType is STRING: SemType:Named(path: ['String'], params: []);
 	held SemType is STR: SemType:StrView;
 	held SemType is BYTE: SemType:Prim(kind: Primitive:BYTE);
 	held SemType is UINT8: SemType:Prim(kind: Primitive:UINT8);
@@ -54,7 +54,6 @@ Class is SemTypes{
 			Primitive:FLOAT: { SemTypes:FLOAT },
 			Primitive:FLOAT32: { SemTypes:FLOAT32 },
 			Primitive:BOOLEAN: { SemTypes:BOOLEAN },
-			Primitive:STRING: { SemTypes:STRING },
 			Primitive:BYTE: { SemTypes:BYTE },
 			Primitive:UINT8: { SemTypes:UINT8 },
 			Primitive:UINT16: { SemTypes:UINT16 },

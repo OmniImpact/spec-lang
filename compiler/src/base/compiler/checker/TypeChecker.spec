@@ -407,6 +407,17 @@ Class is TypeChecker{
 		return Primitive:of(t) != Primitive:NONE;
 	}
 
+	## True when [t] is an unboxed machine scalar primitive (excludes Any and Function).
+	Function of Boolean is isScalarPrimitive(String is t){
+		local Primitive is p: Primitive:of(t);
+		return p != Primitive:NONE && p != Primitive:ANY && p != Primitive:FUNCTION;
+	}
+
+	## True when [t] is a builtin primitive or core string class name (for standalone checks without Loader).
+	Function of Boolean is isBuiltinTypeName(String is t){
+		return isPrimitive(t: t) || t == names:stringName() || t == names:strName();
+	}
+
 	Function of Boolean is isSignedInt(String is t){
 		local Primitive is p: Primitive:of(t);
 		return p == Primitive:INT || p == Primitive:INT8 || p == Primitive:INT16 || p == Primitive:INT32 || p == Primitive:INT128 || p == Primitive:ISIZE;
@@ -1142,7 +1153,7 @@ Class is TypeChecker{
 					}
 					if { !isArrayInit } then {
 						allEnumVariants:set(key: m:name, value: c:name);
-						if { m:memberType:name == Primitive:STRING:value() } then {
+						if { m:memberType:name == names:stringName() } then {
 							allStringBackedEnums:set(key: enumKey, value: 'true');
 						}
 					}

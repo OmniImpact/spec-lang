@@ -331,7 +331,7 @@ Class is IrBuilder{
 			SemType:AtomicOf: local Function of Boolean(SemType is _scalar){ return true; },
 			SemType:LockedOf: local Function of Boolean(SemType is _inner){ return true; },
 			SemType:Prim: local Function of Boolean(Primitive is kind){
-				return kind == Primitive:STRING || kind == Primitive:FUNCTION;
+				return kind == Primitive:FUNCTION;
 			},
 			SemType:Named: local Function of Boolean([String] is path, [SemType] is params){
 				if { path:length() == 1 && params:length() == 0 && curClassTypeParams:has(key: path:get(index: 0)) } then {
@@ -769,6 +769,7 @@ Class is IrBuilder{
 	## 0 String/Any (value-hashed), 1 integer/Boolean (raw bits), 2 Float/Float32,
 	## 3 object identity.
 	Function of Int is mapKeyKindFor(String is specType){
+		if { specType == 'String' || specType == 'Str' } then { return 0; }
 		return match(on: Primitive:of(specType), when: [
 			[
 				Primitive:INT, Primitive:INT8, Primitive:INT16, Primitive:INT32, Primitive:ISIZE,
@@ -776,7 +777,7 @@ Class is IrBuilder{
 				Primitive:USIZE, Primitive:RUNE, Primitive:BOOLEAN
 			]: { 1 },
 			[Primitive:FLOAT, Primitive:FLOAT32]: { 2 },
-			[Primitive:STRING, Primitive:ANY]: { 0 },
+			Primitive:ANY: { 0 },
 			else: { 3 }
 		]);
 	}

@@ -35,7 +35,7 @@ Class is IrReachabilityAnalyzer{
 			return !b:hasMethodBodies(cls: cls);
 		}
 		local Primitive is cp: Primitive:of(cls:name);
-		if { (cp != Primitive:NONE && cp != Primitive:STRING) || cls:name == 'Object' } then { return true; }
+		if { cp != Primitive:NONE || cls:name == 'Object' } then { return true; }
 		return false;
 	}
 
@@ -858,7 +858,7 @@ Class is IrReachabilityAnalyzer{
 					if { call:name == 'toHex' || call:name == 'toBin' || call:name == 'toOct' || call:name == 'toBase' } then {
 						markClassMethodHierarchy(sname: 'Str', mname: 'intToBase');
 					}
-					if { call:name == 'toString' && call:target:semType:isPrimitive() && !call:target:semType:isStringLike() } then {
+					if { call:name == 'toString' && call:target:semType:isScalarPrimitive() } then {
 						markClassMethodHierarchy(sname: 'Str', mname: 'intToString');
 					}
 					if { recvSn == 'SyncQueue' || call:target:semType:isQueue() } then {

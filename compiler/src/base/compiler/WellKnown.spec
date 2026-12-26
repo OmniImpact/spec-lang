@@ -38,6 +38,16 @@ Class is WellKnown{
 		return 'List';
 	}
 
+	## The core String class name (literal target for `"..."`).
+	Function of String is stringName(){
+		return 'String';
+	}
+
+	## The core Str class name.
+	Function of String is strName(){
+		return 'Str';
+	}
+
 	## The void spelling for untyped method member types — delegates to
 	## [voidName]: one canonical void spelling across the AST (the
 	## lowercase split was historical legacy; normalized).

@@ -96,7 +96,7 @@ Class is ExprTypeInferrer{
 				local SemType is keySem: targetSem:mapKeyType();
 				local SemType is valSem: targetSem:mapValType();
 				local Type is keyNode: if({ !keySem:isEmpty() }, { keySem:toAstType() }, { Type(name: 'String') });
-				local Type is valNode: if({ !valSem:isEmpty() }, { valSem:toAstType() }, { Type(name: Primitive:STRING:value()) });
+				local Type is valNode: if({ !valSem:isEmpty() }, { valSem:toAstType() }, { Type(name: tc:names:stringName()) });
 				times cd:args:length() { (Int is ai)
 					local Expression is av: cd:args:get(index: ai):value;
 					match av when [
@@ -660,7 +660,7 @@ Class is ExprTypeInferrer{
 		if { tc:castableMethod(srcSem: innerSem, target: target) != '' } then {
 			return targetSem;
 		}
-		if { targetSem:isPrimitive() && !targetSem:isAny() } then {
+		if { targetSem:isScalarPrimitive() || targetSem:isStringLike() } then {
 			if { !tc:isCastable(src: src, target: target) } then {
 				tc:addError(line: tc:currentLine, msg: "Cannot cast '{{src}}' to '{{targetDisplay}}'.");
 			}

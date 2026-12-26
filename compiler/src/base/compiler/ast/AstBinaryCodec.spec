@@ -13,7 +13,7 @@ Class is AstBinaryCodec{
 	];
 
 	String is magic: 'SPAC';
-	Int is version: 5;
+	Int is version: 6;
 	local Boolean is streamTruncated: false;
 
 	local Function of Int is readCount(BinaryReader is r){
@@ -29,10 +29,10 @@ Class is AstBinaryCodec{
 		return match(on: p, when: [
 			Primitive:NONE: { 0 }, Primitive:INT: { 1 }, Primitive:INT8: { 2 }, Primitive:INT16: { 3 },
 			Primitive:INT32: { 4 }, Primitive:INT128: { 5 }, Primitive:ISIZE: { 6 }, Primitive:FLOAT: { 7 },
-			Primitive:FLOAT32: { 8 }, Primitive:BOOLEAN: { 9 }, Primitive:STRING: { 10 }, Primitive:BYTE: { 11 },
-			Primitive:UINT8: { 12 }, Primitive:UINT16: { 13 }, Primitive:UINT32: { 14 }, Primitive:UINT64: { 15 },
-			Primitive:UINT128: { 16 }, Primitive:USIZE: { 17 }, Primitive:RUNE: { 18 }, Primitive:RAWPTR: { 19 },
-			Primitive:VOID: { 20 }, Primitive:ANY: { 21 }, Primitive:FUNCTION: { 22 }
+			Primitive:FLOAT32: { 8 }, Primitive:BOOLEAN: { 9 }, Primitive:BYTE: { 10 },
+			Primitive:UINT8: { 11 }, Primitive:UINT16: { 12 }, Primitive:UINT32: { 13 }, Primitive:UINT64: { 14 },
+			Primitive:UINT128: { 15 }, Primitive:USIZE: { 16 }, Primitive:RUNE: { 17 }, Primitive:RAWPTR: { 18 },
+			Primitive:VOID: { 19 }, Primitive:ANY: { 20 }, Primitive:FUNCTION: { 21 }
 		]);
 	}
 
@@ -40,7 +40,7 @@ Class is AstBinaryCodec{
 		local [Primitive] is tbl: [
 			Primitive:NONE, Primitive:INT, Primitive:INT8, Primitive:INT16,
 			Primitive:INT32, Primitive:INT128, Primitive:ISIZE, Primitive:FLOAT,
-			Primitive:FLOAT32, Primitive:BOOLEAN, Primitive:STRING, Primitive:BYTE,
+			Primitive:FLOAT32, Primitive:BOOLEAN, Primitive:BYTE,
 			Primitive:UINT8, Primitive:UINT16, Primitive:UINT32, Primitive:UINT64,
 			Primitive:UINT128, Primitive:USIZE, Primitive:RUNE, Primitive:RAWPTR,
 			Primitive:VOID, Primitive:ANY, Primitive:FUNCTION
