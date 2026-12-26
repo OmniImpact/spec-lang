@@ -22,16 +22,46 @@ Class is SyncQueue{
 	local Int is waitConsumers: 0;
 	local Int is waitProducers: 0;
 	local Boolean is closed: false;
+	local Boolean is lfMode: false;
+	local Int is lfStatePtr: 0;
+	local Int is lfSlotsPtr: 0;
+	local Int is lfCap: 0;
+	local Int is lfMask: 0;
 
 	replace Function is init(){
 		mtx: Thread:mutexCreate();
 		cv: Thread:condCreate();
 	}
 
+	local Function is lfInit(Int is cap){
+		lfStatePtr: Mem:alloc(bytes: 512);
+		Mem:set(dst: lfStatePtr, byteVal: 0, bytes: 512);
+		lfSlotsPtr: Mem:alloc(bytes: cap * 16);
+		local Int is i: 0;
+		while { i < cap } {
+			Mem:storeI64(ptr: lfSlotsPtr, byteOffset: i * 16, val: i);
+			Mem:storeI64(ptr: lfSlotsPtr, byteOffset: i * 16 + 8, val: 0);
+			i++;
+		}
+		lfCap: cap;
+		lfMask: cap - 1;
+		maxCap: cap;
+		lfMode: true;
+	}
+
 	## Sets an optional maximum capacity bound (`<= 0` means unbounded).
 	## When bounded, [push]/[pushBits] block while full until a consumer dequeues or [close] is called.
 	Function is setCapacity(Int is limit){
 		Thread:mutexLock(handle: mtx);
+		if { lfMode } then {
+			Thread:mutexUnlock(handle: mtx);
+			return;
+		}
+		if { limit >= 2 && (limit & (limit - 1)) == 0 && count == 0 && ringPtr == 0 && !closed } then {
+			lfInit(cap: limit);
+			Thread:mutexUnlock(handle: mtx);
+			return;
+		}
 		maxCap: if({ limit > 0 }, { limit }, { 0 });
 		if { maxCap > 0 && notFullCv == 0 } then {
 			notFullCv: Thread:condCreate();
@@ -44,14 +74,97 @@ Class is SyncQueue{
 
 	## Returns the configured capacity bound (`0` when unbounded).
 	Function of Int is capacity(){
+		if { lfMode } then { return lfCap; }
 		Thread:mutexLock(handle: mtx);
 		local Int is res: maxCap;
 		Thread:mutexUnlock(handle: mtx);
 		return res;
 	}
 
+	local Function is lfParkProducer(){
+		local Int is epoch: Mem:atomicLoadI64(addr: lfStatePtr + 384);
+		Mem:atomicAddI64(addr: lfStatePtr + 320, delta: 1);
+		local Int is pos: Mem:atomicLoadI64(addr: lfStatePtr);
+		local Int is seq: Mem:atomicLoadI64(addr: lfSlotsPtr + (pos & lfMask) * 16);
+		if { seq - pos < 0 && Mem:atomicLoadI64(addr: lfStatePtr + 128) == 0 } then {
+			Mem:waitWord(addr: lfStatePtr + 384, expected: epoch, timeoutMs: 10);
+		}
+		Mem:atomicAddI64(addr: lfStatePtr + 320, delta: -1);
+	}
+
+	local Function is lfParkConsumer(){
+		local Int is epoch: Mem:atomicLoadI64(addr: lfStatePtr + 256);
+		Mem:atomicAddI64(addr: lfStatePtr + 192, delta: 1);
+		local Int is pos: Mem:atomicLoadI64(addr: lfStatePtr + 64);
+		local Int is seq: Mem:atomicLoadI64(addr: lfSlotsPtr + (pos & lfMask) * 16);
+		if { seq - (pos + 1) < 0 && Mem:atomicLoadI64(addr: lfStatePtr + 128) == 0 } then {
+			Mem:waitWord(addr: lfStatePtr + 256, expected: epoch, timeoutMs: 10);
+		}
+		Mem:atomicAddI64(addr: lfStatePtr + 192, delta: -1);
+	}
+
+	local Function is lfPushRaw(Int is rawVal, Boolean is arcItem){
+		if { arcItem } then { isArcMode: true; }
+		local Boolean is pushed: false;
+		while { !pushed } {
+			if { Mem:atomicLoadI64(addr: lfStatePtr + 128) != 0 } then {
+				if { arcItem && rawVal != 0 } then { Mem:releaseAddr(objAddr: rawVal); }
+				return;
+			}
+			local Int is pos: Mem:atomicLoadI64(addr: lfStatePtr);
+			local Int is off: (pos & lfMask) * 16;
+			local Int is seq: Mem:atomicLoadI64(addr: lfSlotsPtr + off);
+			local Int is diff: seq - pos;
+			if { diff == 0 } then {
+				if { Mem:atomicCasI64(addr: lfStatePtr, expected: pos, desired: pos + 1) } then {
+					Mem:storeI64(ptr: lfSlotsPtr, byteOffset: off + 8, val: rawVal);
+					Mem:atomicStoreI64(addr: lfSlotsPtr + off, val: pos + 1);
+					if { Mem:atomicLoadI64(addr: lfStatePtr + 192) > 0 } then {
+						Mem:atomicAddI64(addr: lfStatePtr + 256, delta: 1);
+						Mem:wakeWord(addr: lfStatePtr + 256);
+					}
+					pushed: true;
+				}
+			} else if { diff < 0 } then {
+				lfParkProducer();
+			}
+		}
+	}
+
+	local Function of Boolean is lfDequeueRaw(Boolean is blocking, Boolean is arcItem, Int is outSlot){
+		while { true } {
+			local Int is pos: Mem:atomicLoadI64(addr: lfStatePtr + 64);
+			local Int is off: (pos & lfMask) * 16;
+			local Int is seq: Mem:atomicLoadI64(addr: lfSlotsPtr + off);
+			local Int is diff: seq - (pos + 1);
+			if { diff == 0 } then {
+				if { Mem:atomicCasI64(addr: lfStatePtr + 64, expected: pos, desired: pos + 1) } then {
+					local Int is val: Mem:loadI64(ptr: lfSlotsPtr, byteOffset: off + 8);
+					if { arcItem } then { Mem:storeI64(ptr: lfSlotsPtr, byteOffset: off + 8, val: 0); }
+					Mem:atomicStoreI64(addr: lfSlotsPtr + off, val: pos + lfCap);
+					if { Mem:atomicLoadI64(addr: lfStatePtr + 320) > 0 } then {
+						Mem:atomicAddI64(addr: lfStatePtr + 384, delta: 1);
+						Mem:wakeWord(addr: lfStatePtr + 384);
+					}
+					Mem:storeI64(ptr: outSlot, byteOffset: 0, val: val);
+					return true;
+				}
+			} else if { diff < 0 } then {
+				if { !blocking || Mem:atomicLoadI64(addr: lfStatePtr + 128) != 0 } then { return false; }
+				lfParkConsumer();
+			}
+		}
+		return false;
+	}
+
 	## Enqueues an ARC object [item] if open (blocking while full when bounded) and wakes one waiting consumer.
 	Function is push(Any is item){
+		if { lfMode } then {
+			local Int is addr: Mem:objToAddr(obj: item);
+			if { addr != 0 } then { Mem:retainAddr(objAddr: addr); }
+			lfPushRaw(rawVal: addr, arcItem: true);
+			return;
+		}
 		Thread:mutexLock(handle: mtx);
 		if { maxCap > 0 } then {
 			while { count >= maxCap && !closed } {
@@ -78,6 +191,10 @@ Class is SyncQueue{
 
 	## Enqueues raw 64-bit scalar [bits] if open (blocking while full when bounded) and wakes one waiting consumer.
 	Function is pushBits(Int is bits){
+		if { lfMode } then {
+			lfPushRaw(rawVal: bits, arcItem: false);
+			return;
+		}
 		Thread:mutexLock(handle: mtx);
 		if { maxCap > 0 } then {
 			while { count >= maxCap && !closed } {
@@ -101,6 +218,17 @@ Class is SyncQueue{
 
 	## Non-blocking dequeue of an ARC object; returns [default] when empty.
 	Function of Any is pop(Any is default){
+		if { lfMode } then {
+			local Int is box: Mem:alloc(bytes: 8);
+			local Boolean is ok: lfDequeueRaw(blocking: false, arcItem: true, outSlot: box);
+			local Int is addr: if({ ok }, { Mem:loadI64(ptr: box, byteOffset: 0) }, { 0 });
+			Mem:free(ptr: box);
+			if { ok } then {
+				if { addr != 0 } then { Mem:claimPoolAddr(objAddr: addr); }
+				return Mem:scalarToAny(val: addr);
+			}
+			return default;
+		}
 		Thread:mutexLock(handle: mtx);
 		if { count > 0 } then {
 			local Any is item: dequeueObjLocked();
@@ -113,6 +241,30 @@ Class is SyncQueue{
 
 	## Non-blocking dequeue of a 64-bit scalar; returns [default] when empty.
 	Function of Int is popBits(Int is default){
+		if { lfMode } then {
+			local Int is pos: Mem:atomicLoadI64(addr: lfStatePtr + 64);
+			while { true } {
+				local Int is off: (pos & lfMask) * 16;
+				local Int is seq: Mem:atomicLoadI64(addr: lfSlotsPtr + off);
+				local Int is diff: seq - (pos + 1);
+				if { diff == 0 } then {
+					if { Mem:atomicCasI64(addr: lfStatePtr + 64, expected: pos, desired: pos + 1) } then {
+						local Int is val: Mem:loadI64(ptr: lfSlotsPtr, byteOffset: off + 8);
+						Mem:atomicStoreI64(addr: lfSlotsPtr + off, val: pos + lfCap);
+						if { Mem:atomicLoadI64(addr: lfStatePtr + 320) > 0 } then {
+							Mem:atomicAddI64(addr: lfStatePtr + 384, delta: 1);
+							Mem:wakeWord(addr: lfStatePtr + 384);
+						}
+						return val;
+					}
+					pos: Mem:atomicLoadI64(addr: lfStatePtr + 64);
+				} else if { diff < 0 } then {
+					return default;
+				} else {
+					pos: Mem:atomicLoadI64(addr: lfStatePtr + 64);
+				}
+			}
+		}
 		Thread:mutexLock(handle: mtx);
 		if { count > 0 } then {
 			local Int is item: dequeueBitsLocked();
@@ -125,6 +277,17 @@ Class is SyncQueue{
 
 	## Blocking dequeue of an ARC object; returns [default] when closed and empty.
 	Function of Any is take(Any is default){
+		if { lfMode } then {
+			local Int is box: Mem:alloc(bytes: 8);
+			local Boolean is ok: lfDequeueRaw(blocking: true, arcItem: true, outSlot: box);
+			local Int is addr: if({ ok }, { Mem:loadI64(ptr: box, byteOffset: 0) }, { 0 });
+			Mem:free(ptr: box);
+			if { ok } then {
+				if { addr != 0 } then { Mem:claimPoolAddr(objAddr: addr); }
+				return Mem:scalarToAny(val: addr);
+			}
+			return default;
+		}
 		Thread:mutexLock(handle: mtx);
 		while { count == 0 && !closed } {
 			waitConsumers++;
@@ -142,6 +305,28 @@ Class is SyncQueue{
 
 	## Blocking dequeue of a 64-bit scalar; returns [default] when closed and empty.
 	Function of Int is takeBits(Int is default){
+		if { lfMode } then {
+			while { true } {
+				local Int is pos: Mem:atomicLoadI64(addr: lfStatePtr + 64);
+				local Int is off: (pos & lfMask) * 16;
+				local Int is seq: Mem:atomicLoadI64(addr: lfSlotsPtr + off);
+				local Int is diff: seq - (pos + 1);
+				if { diff == 0 } then {
+					if { Mem:atomicCasI64(addr: lfStatePtr + 64, expected: pos, desired: pos + 1) } then {
+						local Int is val: Mem:loadI64(ptr: lfSlotsPtr, byteOffset: off + 8);
+						Mem:atomicStoreI64(addr: lfSlotsPtr + off, val: pos + lfCap);
+						if { Mem:atomicLoadI64(addr: lfStatePtr + 320) > 0 } then {
+							Mem:atomicAddI64(addr: lfStatePtr + 384, delta: 1);
+							Mem:wakeWord(addr: lfStatePtr + 384);
+						}
+						return val;
+					}
+				} else if { diff < 0 } then {
+					if { Mem:atomicLoadI64(addr: lfStatePtr + 128) != 0 } then { return default; }
+					lfParkConsumer();
+				}
+			}
+		}
 		Thread:mutexLock(handle: mtx);
 		while { count == 0 && !closed } {
 			waitConsumers++;
@@ -159,6 +344,20 @@ Class is SyncQueue{
 
 	## Atomically detaches all currently queued ARC objects for lock-free draining.
 	Function of Array of Any is drainBatch(){
+		if { lfMode } then {
+			local Array of Any is lfOut: Array();
+			local Int is box: Mem:alloc(bytes: 8);
+			local Int is limit: lfCap;
+			local Int is taken: 0;
+			while { taken < limit && lfDequeueRaw(blocking: false, arcItem: true, outSlot: box) } {
+				local Int is addr: Mem:loadI64(ptr: box, byteOffset: 0);
+				if { addr != 0 } then { Mem:claimPoolAddr(objAddr: addr); }
+				lfOut:add(item: Mem:scalarToAny(val: addr));
+				taken++;
+			}
+			Mem:free(ptr: box);
+			return lfOut;
+		}
 		Thread:mutexLock(handle: mtx);
 		local Array of Any is out: Array();
 		if { count > 0 } then {
@@ -184,6 +383,18 @@ Class is SyncQueue{
 
 	## Atomically detaches all currently queued scalar bits for lock-free draining.
 	Function of Array of Int is drainBitsBatch(){
+		if { lfMode } then {
+			local Array of Int is lfOut: Array();
+			local Int is box: Mem:alloc(bytes: 8);
+			local Int is limit: lfCap;
+			local Int is taken: 0;
+			while { taken < limit && lfDequeueRaw(blocking: false, arcItem: false, outSlot: box) } {
+				lfOut:add(item: Mem:loadI64(ptr: box, byteOffset: 0));
+				taken++;
+			}
+			Mem:free(ptr: box);
+			return lfOut;
+		}
 		Thread:mutexLock(handle: mtx);
 		local Array of Int is out: Array();
 		if { count > 0 } then {
@@ -206,6 +417,14 @@ Class is SyncQueue{
 
 	## Marks the queue closed and wakes all blocked consumers and producers.
 	Function is close(){
+		if { lfMode } then {
+			Mem:atomicStoreI64(addr: lfStatePtr + 128, val: 1);
+			Mem:atomicAddI64(addr: lfStatePtr + 256, delta: 1);
+			Mem:wakeWord(addr: lfStatePtr + 256);
+			Mem:atomicAddI64(addr: lfStatePtr + 384, delta: 1);
+			Mem:wakeWord(addr: lfStatePtr + 384);
+			return;
+		}
 		Thread:mutexLock(handle: mtx);
 		closed: true;
 		Thread:condBroadcast(cond: cv);
@@ -217,6 +436,7 @@ Class is SyncQueue{
 
 	## True after [close] has been called.
 	Function of Boolean is isClosed(){
+		if { lfMode } then { return Mem:atomicLoadI64(addr: lfStatePtr + 128) != 0; }
 		Thread:mutexLock(handle: mtx);
 		local Boolean is res: closed;
 		Thread:mutexUnlock(handle: mtx);
@@ -225,6 +445,14 @@ Class is SyncQueue{
 
 	## Returns the number of currently buffered items.
 	Function of Int is length(){
+		if { lfMode } then {
+			local Int is enq: Mem:atomicLoadI64(addr: lfStatePtr);
+			local Int is deq: Mem:atomicLoadI64(addr: lfStatePtr + 64);
+			local Int is diff: enq - deq;
+			if { diff < 0 } then { return 0; }
+			if { diff > lfCap } then { return lfCap; }
+			return diff;
+		}
 		Thread:mutexLock(handle: mtx);
 		local Int is res: count;
 		Thread:mutexUnlock(handle: mtx);
@@ -258,6 +486,17 @@ Class is SyncQueue{
 
 	## Non-blocking single-item ARC dequeue returning a 0- or 1-element batch for `tryPop`.
 	Function of Array of Any is popOneBatch(){
+		if { lfMode } then {
+			local Array of Any is lfOut: Array();
+			local Int is box: Mem:alloc(bytes: 8);
+			if { lfDequeueRaw(blocking: false, arcItem: true, outSlot: box) } then {
+				local Int is addr: Mem:loadI64(ptr: box, byteOffset: 0);
+				if { addr != 0 } then { Mem:claimPoolAddr(objAddr: addr); }
+				lfOut:add(item: Mem:scalarToAny(val: addr));
+			}
+			Mem:free(ptr: box);
+			return lfOut;
+		}
 		Thread:mutexLock(handle: mtx);
 		local Array of Any is out: Array();
 		if { count > 0 } then {
@@ -269,6 +508,15 @@ Class is SyncQueue{
 
 	## Non-blocking single-item scalar dequeue returning a 0- or 1-element batch for `tryPop`.
 	Function of Array of Int is popOneBitsBatch(){
+		if { lfMode } then {
+			local Array of Int is lfOut: Array();
+			local Int is box: Mem:alloc(bytes: 8);
+			if { lfDequeueRaw(blocking: false, arcItem: false, outSlot: box) } then {
+				lfOut:add(item: Mem:loadI64(ptr: box, byteOffset: 0));
+			}
+			Mem:free(ptr: box);
+			return lfOut;
+		}
 		Thread:mutexLock(handle: mtx);
 		local Array of Int is out: Array();
 		if { count > 0 } then {
@@ -280,6 +528,17 @@ Class is SyncQueue{
 
 	## Blocking single-item ARC dequeue returning a 0- or 1-element batch for `tryTake`.
 	Function of Array of Any is takeOneBatch(){
+		if { lfMode } then {
+			local Array of Any is lfOut: Array();
+			local Int is box: Mem:alloc(bytes: 8);
+			if { lfDequeueRaw(blocking: true, arcItem: true, outSlot: box) } then {
+				local Int is addr: Mem:loadI64(ptr: box, byteOffset: 0);
+				if { addr != 0 } then { Mem:claimPoolAddr(objAddr: addr); }
+				lfOut:add(item: Mem:scalarToAny(val: addr));
+			}
+			Mem:free(ptr: box);
+			return lfOut;
+		}
 		Thread:mutexLock(handle: mtx);
 		while { count == 0 && !closed } {
 			waitConsumers++;
@@ -296,6 +555,15 @@ Class is SyncQueue{
 
 	## Blocking single-item scalar dequeue returning a 0- or 1-element batch for `tryTake`.
 	Function of Array of Int is takeOneBitsBatch(){
+		if { lfMode } then {
+			local Array of Int is lfOut: Array();
+			local Int is box: Mem:alloc(bytes: 8);
+			if { lfDequeueRaw(blocking: true, arcItem: false, outSlot: box) } then {
+				lfOut:add(item: Mem:loadI64(ptr: box, byteOffset: 0));
+			}
+			Mem:free(ptr: box);
+			return lfOut;
+		}
 		Thread:mutexLock(handle: mtx);
 		while { count == 0 && !closed } {
 			waitConsumers++;
@@ -360,6 +628,25 @@ Class is SyncQueue{
 	}
 
 	replace Function is destroy(){
+		if { lfMode } then {
+			if { isArcMode && lfSlotsPtr != 0 } then {
+				local Int is box: Mem:alloc(bytes: 8);
+				while { lfDequeueRaw(blocking: false, arcItem: true, outSlot: box) } {
+					local Int is addr: Mem:loadI64(ptr: box, byteOffset: 0);
+					if { addr != 0 } then { Mem:releaseAddr(objAddr: addr); }
+				}
+				Mem:free(ptr: box);
+			}
+			if { lfSlotsPtr != 0 } then {
+				Mem:free(ptr: lfSlotsPtr);
+				lfSlotsPtr: 0;
+			}
+			if { lfStatePtr != 0 } then {
+				Mem:free(ptr: lfStatePtr);
+				lfStatePtr: 0;
+			}
+			lfMode: false;
+		}
 		if { ringPtr != 0 } then {
 			if { isArcMode && count > 0 } then {
 				local Int is idx: head;
