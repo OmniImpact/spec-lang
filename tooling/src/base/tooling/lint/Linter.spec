@@ -13,7 +13,7 @@ Class is Linter{
 		['base', 'tooling', 'analysis', WorkspaceIndex],
 		['base', 'tooling', 'lint', [LintIssue, LintFix, LintRule, LintFixFileResult, FixApplier, as FixApplier(), LintOverrideFilter]],
 		['base', 'tooling', 'lint', 'rules'],
-		['base', 'tooling', 'lint', 'rules', [TabIndentationRule, TrailingWhitespaceRule, BraceAlignmentRule, LoopConstructionRule, GetStringDefaultRule, MathRandomRule, EncourageAsConditionalRule, EncourageAsLoopsRule, EncourageInfixNotationRule, BracketIndentationRule, BlankLinesRule, UnnecessarySelfColonRule, InitShorthandRule, PreferShorthandInitializerRule, UnusedUsingRule, HeldErrorStateRule, TemplateStringRule, MergeUsingRule, CompactUsingRule, NarrowingCastRule, AutoInitRule, BareInterfaceMethodRule, StitchEmitterBindRule, PreferCompositionRule, LockWithoutDeferRule, MissingDeferFreeRule, LoopStringConcatRule, IgnoredErrorCallbackRule, BooleanReturnIfRule, LineLengthRule, MissingDestroyRule, UncheckedPtrDerefRule, UnjoinedThreadScopeRule, SharedMutableCaptureRule, SelfCaptureCycleRule, LoopAllocationRule, RepeatedMapLookupRule, DeepNestingRule, LongMethodRule, UnusedLocalRule, PreferResultTryRule, DiscardedResultRule, PreferResultOverCallbackRule, RaiseErrorForControlFlowRule, UnawaitedFallibleTaskRule, AbstractClassHeaderRule, InterfaceParentRule, UnimplementedAbstractRule]]
+		['base', 'tooling', 'lint', 'rules', [TabIndentationRule, TrailingWhitespaceRule, BraceAlignmentRule, LoopConstructionRule, GetStringDefaultRule, MathRandomRule, EncourageAsConditionalRule, EncourageAsLoopsRule, EncourageInfixNotationRule, BracketIndentationRule, BlankLinesRule, UnnecessarySelfColonRule, InitShorthandRule, PreferShorthandInitializerRule, UnusedUsingRule, HeldErrorStateRule, TemplateStringRule, MergeUsingRule, CompactUsingRule, NarrowingCastRule, AutoInitRule, BareInterfaceMethodRule, StitchEmitterBindRule, PreferCompositionRule, LockWithoutDeferRule, MissingDeferFreeRule, LoopStringConcatRule, IgnoredErrorCallbackRule, BooleanReturnIfRule, LineLengthRule, MissingDestroyRule, UncheckedPtrDerefRule, UnjoinedThreadScopeRule, SharedMutableCaptureRule, SelfCaptureCycleRule, LoopAllocationRule, RepeatedMapLookupRule, DeepNestingRule, LongMethodRule, UnusedLocalRule, PreferResultTryRule, DiscardedResultRule, PreferResultOverCallbackRule, RaiseErrorForControlFlowRule, UnawaitedFallibleTaskRule, AbstractClassHeaderRule, InterfaceParentRule, UnimplementedAbstractRule, PureLayerCapabilityRule, CimvBoundaryRule, UnwindGuardMismatchRule]]
 	];
 
 	## Registered lint rules discovered via reflection or fallback.
@@ -124,6 +124,9 @@ Class is Linter{
 		rules:push(item: AbstractClassHeaderRule());
 		rules:push(item: InterfaceParentRule());
 		rules:push(item: UnimplementedAbstractRule());
+		rules:push(item: PureLayerCapabilityRule());
+		rules:push(item: CimvBoundaryRule());
+		rules:push(item: UnwindGuardMismatchRule());
 	}
 
 	## Adds a custom rule to the linter.

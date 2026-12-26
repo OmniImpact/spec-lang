@@ -24,7 +24,7 @@ Class is WorkspaceIndex{
 	## True when [name] is a built-in compiler/stdlib root type.
 	Function of Boolean is isImplicitRoot(String is name){
 		return name == 'Any' || name == 'Object' || name == 'Class'
-			|| name == 'Partial' || name == 'Interface' || name == 'Enum'
+			|| name == 'Partial' || name == 'Interface' || name == 'Enum' || name == 'Form'
 			|| name == 'Stringable' || name == 'Loadable';
 	}
 
