@@ -807,6 +807,22 @@ Class is LlvmInstEmitter{
 		return lines:join(separator: "\n");
 	}
 
+	local Function of String is emitInitStackObjInst(String is dst, String is structName){
+		local LlvmStructLayout is hdr: LlvmStructLayout:objHeader();
+		local Int is tnIdx: hdr:fieldIndex(name: 'type_name');
+		local Int is vtIdx: hdr:fieldIndex(name: 'vtable');
+		local String is tnPtr: "{{dst}}_tnp";
+		local String is vtPtr: "{{dst}}_vtp";
+		local Array of String is lines: Array([
+			"store %struct.{{structName}} zeroinitializer, ptr {{dst}}",
+			"  {{tnPtr}} = getelementptr inbounds %struct.{{structName}}, ptr {{dst}}, i32 0, i32 {{tnIdx}}",
+			"  store ptr @.typename.{{structName}}, ptr {{tnPtr}}",
+			"  {{vtPtr}} = getelementptr inbounds %struct.{{structName}}, ptr {{dst}}, i32 0, i32 {{vtIdx}}",
+			"  store ptr @.vtable.{{structName}}, ptr {{vtPtr}}"
+		]);
+		return lines:join(separator: "\n");
+	}
+
 	local Function of String is emitCmpInst(String is dst, String is op, String is lhs, String is rhs, IrType is ty){
 		local String is t: llvmType(ty: ty);
 		if { isFloatIr(ty: ty) } then {
@@ -982,6 +998,12 @@ Class is LlvmInstEmitter{
 			},
 			IrInst:AllocObj: local Function of String(String is dst, String is structName, String is destroyFn){
 				return emitAllocObjInst(dst: dst, structName: structName, destroyFn: destroyFn);
+			},
+			IrInst:AllocaStruct: local Function of String(String is slot, String is structName){
+				return "{{slot}} = alloca %struct.{{structName}}, align 8";
+			},
+			IrInst:InitStackObj: local Function of String(String is dst, String is structName){
+				return emitInitStackObjInst(dst: dst, structName: structName);
 			},
 			IrInst:FieldPtr: local Function of String(String is dst, String is objPtr, String is structName, Int is fieldIndex){
 				return "{{dst}} = getelementptr inbounds %struct.{{structName}}, ptr {{objPtr}}, i32 0, i32 {{fieldIndex}}";

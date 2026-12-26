@@ -343,6 +343,12 @@ Class is IrLibCacheEmitter{
 								scannedFns: scannedFns, scanQueue: scanQueue
 							);
 						},
+						IrInst:AllocaStruct: local Function(String is _s, String is sn){
+							addSpecStructIfNeeded(slice: slice, seenExtraSt: seenExtraSt, sn: sn);
+						},
+						IrInst:InitStackObj: local Function(String is _d, String is sn){
+							addSpecStructIfNeeded(slice: slice, seenExtraSt: seenExtraSt, sn: sn);
+						},
 						IrInst:FieldPtr: local Function(String is _d, String is _op, String is sn, Int is _fi){
 							addSpecStructIfNeeded(slice: slice, seenExtraSt: seenExtraSt, sn: sn);
 						},

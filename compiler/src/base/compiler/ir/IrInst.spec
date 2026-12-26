@@ -27,6 +27,8 @@ Enum is IrInst {
 	IndirectCallAbi(String is dst, Boolean is hasDst, String is retAbi, String is retOutPtr, String is fnPtr, [String] is argAbis, [String] is args),
 	GlobalAddr(String is dst, String is globalName),
 	AllocObj(String is dst, String is structName, String is destroyFn),
+	AllocaStruct(String is slot, String is structName),
+	InitStackObj(String is dst, String is structName),
 	FieldPtr(String is dst, String is objPtr, String is structName, Int is fieldIndex),
 	PtrElem(String is dst, String is basePtr, Int is index),
 	IrCast(String is dst, String is val, IrType is fromType, IrType is toType),
