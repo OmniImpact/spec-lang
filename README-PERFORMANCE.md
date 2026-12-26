@@ -18,8 +18,8 @@ All benchmark sources and the measurement harness live in [`support/benchmarks/`
 | **`nbody`** | Mutable fields + FP math (10M steps) | **26.11M steps/s** (`0.384s`) | **2.8 MB** | **0.97× C** | Parity with C (`26.78M`), C++ (`27.00M`), Java (`26.25M`), Kotlin (`26.31M`); ahead of Node, Go |
 | **`closure_pipe`** | Capturing closures + HOFs (20M ints) | **119.1M items/s** (`0.306s`) | **401.1 MB** | **0.86× C** | Ahead of Kotlin (`116.0M`); **2.39× faster than Node (`49.8M`)**; ~1.5× less RAM than JVM |
 | **`poly_dispatch`** | Virtual/vtable dispatch (163.8M calls) | **712.4M calls/s** (`0.231s`) | **3.1 MB** | **0.86× C** | Ahead of Go (`707.3M`); **1.32× faster than Java (`540.8M`) and Kotlin (`534.3M`)**; ~15× less RAM than JVM |
-| **`binary_trees`** (1T) | Allocation & recursion (depth 18) | **77.12M nodes/s** (`0.898s`) | **68.2 MB** | **0.84× C** | **1.26× faster than Rust (`61.28M`)** and **1.85× faster than C++ (`41.63M`)**; ~11× less RAM than JVM |
-| **`binary_trees`** (8T) | Parallel allocation (depth 18) | **198.1M nodes/s** (`0.357s`) | **182.4 MB** | **0.81× C** | Parity with Rust (`199.6M`), ahead of C++ (`183.6M`) and Node (`159.4M`); ~4.7× less RAM than JVM |
+| **`binary_trees`** (1T) | Allocation & recursion (depth 18) | **90.15M nodes/s** (`0.769s`) | **51.9 MB** | **0.97× C** | **Ahead of Go (`88.23M`), 1.47× faster than Rust (`61.25M`), 2.16× faster than C++ (`41.69M`)**; ~14× less RAM than JVM |
+| **`binary_trees`** (8T) | Parallel allocation (depth 18) | **213.5M nodes/s** (`0.330s`) | **137.0 MB** | **0.92× C** | **1.10× faster than Rust (`194.0M`)**, **1.19× faster than C++ (`179.0M`)**, **1.35× faster than Node (`157.9M`)**; **less RAM than C (`163.9 MB`) and Rust (`148.7 MB`)** |
 
 ---
 
@@ -66,29 +66,29 @@ Allocates, traverses, and frees binary trees up to depth 18 (depth 14 for Python
 
 | Language | Rate (nodes/s) | vs. C | Wall (s) | CPU Util | Peak RSS |
 |---|---|---|---|---|---|
-| Kotlin (JVM) | 269,020,000 | 2.92× | 0.346 | 144% | 746.5 MB |
-| Java (C2 JIT) | 263,830,000 | 2.86× | 0.345 | 141% | 737.1 MB |
-| Node.js (v24) | 142,480,000 | 1.55× | 0.532 | 120% | 230.6 MB |
-| C (anchor) | 92,191,000 | 1.00× | 0.745 | 100% | 34.3 MB |
-| Go | 90,277,000 | 0.98× | 0.761 | 255% | 37.9 MB |
-| **Spec** | **77,124,000** | **0.84×** | **0.898** | **100%** | **68.2 MB** |
-| Rust | 61,278,000 | 0.66× | 1.122 | 100% | 34.7 MB |
-| C++ | 41,633,000 | 0.45× | 1.657 | 100% | 36.9 MB |
-| Python 3.14 | 11,418,000 | 0.12× | 0.292 | 100% | 14.1 MB |
-| Ruby 3.3 (no YJIT) | 9,030,000 | 0.10× | 0.391 | 99% | 23.5 MB |
+| Java (C2 JIT) | 260,810,000 | 2.81× | 0.351 | 143% | 745.7 MB |
+| Kotlin (JVM) | 257,860,000 | 2.78× | 0.360 | 137% | 807.9 MB |
+| Node.js (v24) | 144,940,000 | 1.56× | 0.526 | 120% | 229.9 MB |
+| C (anchor) | 92,769,000 | 1.00× | 0.741 | 100% | 34.3 MB |
+| **Spec** | **90,148,000** | **0.97×** | **0.769** | **100%** | **51.9 MB** |
+| Go | 88,229,000 | 0.95× | 0.779 | 248% | 36.4 MB |
+| Rust | 61,251,000 | 0.66× | 1.123 | 100% | 34.9 MB |
+| C++ | 41,690,000 | 0.45× | 1.655 | 100% | 36.9 MB |
+| Python 3.14 | 11,482,000 | 0.12× | 0.291 | 100% | 13.5 MB |
+| Ruby 3.3 (no YJIT) | 9,060,800 | 0.10× | 0.393 | 99% | 23.4 MB |
 
 ### Multi-Threaded (8 threads)
 
 | Language | Rate (nodes/s) | vs. C | Wall (s) | CPU Util | Peak RSS |
 |---|---|---|---|---|---|
-| Kotlin (JVM) | 759,250,000 | 3.10× | 0.184 | 458% | 857.1 MB |
-| Java (C2 JIT) | 676,560,000 | 2.76× | 0.196 | 455% | 851.4 MB |
-| Go | 280,290,000 | 1.14× | 0.258 | 935% | 151.6 MB |
-| C (anchor) | 244,810,000 | 1.00× | 0.281 | 667% | 164.4 MB |
-| Rust | 199,610,000 | 0.82× | 0.353 | 652% | 148.6 MB |
-| **Spec** | **198,060,000** | **0.81×** | **0.357** | **642%** | **182.4 MB** |
-| C++ | 183,580,000 | 0.75× | 0.387 | 657% | 166.2 MB |
-| Node.js (v24) | 159,420,000 | 0.65× | 0.517 | 640% | 619.2 MB |
+| Kotlin (JVM) | 750,900,000 | 3.22× | 0.187 | 443% | 859.9 MB |
+| Java (C2 JIT) | 690,220,000 | 2.96× | 0.193 | 467% | 864.6 MB |
+| Go | 273,280,000 | 1.17× | 0.263 | 895% | 136.3 MB |
+| C (anchor) | 233,020,000 | 1.00× | 0.295 | 647% | 163.9 MB |
+| **Spec** | **213,540,000** | **0.92×** | **0.330** | **659%** | **137.0 MB** |
+| Rust | 193,950,000 | 0.83× | 0.363 | 634% | 148.7 MB |
+| C++ | 178,970,000 | 0.77× | 0.398 | 637% | 166.9 MB |
+| Node.js (v24) | 157,910,000 | 0.68× | 0.526 | 636% | 665.8 MB |
 
 ---
 

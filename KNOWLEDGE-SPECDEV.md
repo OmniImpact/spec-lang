@@ -539,6 +539,7 @@ legible, and fast:
 | Non-escaping closure by-value capture (`IrStaticAnalysis`) | LANDED: `closure_pipe` +7.2% (`111.1M` -> `119.1M items/s`, ahead of Kotlin) |
 | Lock-free Vyukov bounded `SyncQueue` (`>>T<<`, power-of-2 capacity) | LANDED: `channel_pipe` +200% / 3.00× (`3.48M` -> `10.45M msgs/s`, `2.19× C`) |
 | `!invariant.load` on constant `@.vtable.*` slot loads (`LlvmInstEmitter`) | LANDED: globally immutable read-only vtable slot metadata (object header `FieldPtr` loads intentionally excluded for `StackAllocPass` loop safety) |
+| Zero-field tagged `Enum` `name()`/`ordinal()` overrides (`EnumDesugar`) | LANDED: removes `_tag` + `_variant_name` fields (−16 B/instance, zero string intern/ARC work on enum init/destroy); `binary_trees` 1T +16.9% (`77.1M` -> `90.15M`, `0.97× C`, −24% RSS) and 8T +7.8% (`198.1M` -> `213.5M`, `0.92× C`, −25% RSS) |
 
 ### The limits table
 
