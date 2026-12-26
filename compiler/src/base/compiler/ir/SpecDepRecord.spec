@@ -1,7 +1,7 @@
 #! Package base:compiler:ir
 #! Typed representation of a specialized-generic dependency record stored in `.meta` manifests.
 
-Class is SpecDepRecord{
+Form is SpecDepRecord{
 	replace [String] is namespace: ['base', 'compiler', 'ir'];
 
 	String is depName: '';

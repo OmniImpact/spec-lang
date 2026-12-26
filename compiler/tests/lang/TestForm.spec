@@ -168,6 +168,33 @@ Class is App{
 ''';
 		Assert:compilerRejects(source: src, expect: "Cannot mutate field 'x' on temporary Form value 'Pt'");
 	}
+
+	Function is testFormRejectsReadOnlyCycle(){
+		local String is src: '''
+Form is BadNode{
+	<<BadNode>> is next;
+}
+Class is App{
+	replace Function is init(){}
+}
+''';
+		Assert:compilerRejects(source: src, expect: "recursive value cycle");
+	}
+
+	Function is testFormRejectsIncrementInMethod(){
+		local String is src: '''
+Form is Counter{
+	Int is n: 0;
+	Function is bump(){
+		n++;
+	}
+}
+Class is App{
+	replace Function is init(){}
+}
+''';
+		Assert:compilerRejects(source: src, expect: "Form methods are read-only");
+	}
 }
 
 Form is FormPt{

@@ -1,7 +1,7 @@
 #! Package base:compiler:ir
 #! One parameter in an IR function signature.
 
-Class is IrParam{
+Form is IrParam{
 	replace [String] is namespace: ['base', 'compiler', 'ir'];
 
 	replace [[String]] is using: [

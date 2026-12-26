@@ -129,9 +129,9 @@ Class is SpecLanguageService{
 				local Error is err: lErrs:get(index: lei);
 				local SourceLocation is loc: err:getLocation();
 				diags:add(item: proto:makeDiagnosticJson(
-					line: loc:getLine(),
-					col: loc:getCol(),
-					length: loc:getLength(),
+					line: loc:line,
+					col: loc:col,
+					length: loc:length,
 					message: err:getMessage(),
 					severity: 1
 				));
@@ -144,9 +144,9 @@ Class is SpecLanguageService{
 				local Error is err: pErrs:get(index: pei);
 				local SourceLocation is loc: err:getLocation();
 				diags:add(item: proto:makeDiagnosticJson(
-					line: loc:getLine(),
-					col: loc:getCol(),
-					length: loc:getLength(),
+					line: loc:line,
+					col: loc:col,
+					length: loc:length,
 					message: err:getMessage(),
 					severity: 1
 				));

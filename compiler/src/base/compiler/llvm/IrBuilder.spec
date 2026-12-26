@@ -1665,7 +1665,7 @@ Class is IrBuilder{
 				if { m:kind == MemberKind:METHOD && m:name == methodName && !m:isAbstract } then {
 					if { m:params:length() == 1 } then {
 						local String is ovSuf: if({ ovIdx > 0 }, { "_{{(ovIdx + 1)}}" }, { '' });
-						return "{{cStructName(qname: c:name)}}_{{methodName}}{{ovSuf}}";
+						return "{{irStructNameForClass(cls: c)}}_{{methodName}}{{ovSuf}}";
 					}
 					ovIdx++;
 				}

@@ -21,8 +21,8 @@ Class of SpecUnitTest is TestStdlibReflection{
 	Function is testStackFrameIdentity(){
 		local SourceLocation is loc: (file: 'Player.spec', line: 42, col: 15);
 		local StackFrame is frame: (location: loc, className: 'Player', methodName: 'takeDamage');
-		Assert:areEqualString('Player', frame:getClassName());
-		Assert:areEqualString('takeDamage', frame:getMethodName());
+		Assert:areEqualString('Player', frame:className);
+		Assert:areEqualString('takeDamage', frame:methodName);
 	}
 
 	## 2. Type reflection: genericity flags on simple and parameterized

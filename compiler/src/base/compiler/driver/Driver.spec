@@ -199,9 +199,9 @@ Class is Driver{
 				severity: 'error',
 				source: 'ir',
 				code: ie:getCode():value(),
-				file: ie:getLocation():getFile(),
-				lineNum: ie:getLocation():getLine(),
-				col: ie:getLocation():getCol(),
+				file: ie:getLocation():file,
+				lineNum: ie:getLocation():line,
+				col: ie:getLocation():col,
 				message: ie:getMessage(),
 				formatted: ie:format(color: useColor)
 			);
@@ -1263,9 +1263,9 @@ Class is Driver{
 					severity: 'error',
 					source: 'loader',
 					code: err:getCode():value(),
-					file: err:getLocation():getFile(),
-					lineNum: err:getLocation():getLine(),
-					col: err:getLocation():getCol(),
+					file: err:getLocation():file,
+					lineNum: err:getLocation():line,
+					col: err:getLocation():col,
 					message: err:getMessage(),
 					formatted: err:format(color: useColor)
 				);

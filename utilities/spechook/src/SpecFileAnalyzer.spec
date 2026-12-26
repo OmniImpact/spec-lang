@@ -103,8 +103,8 @@ Class is SpecFileAnalyzer{
 			local SourceLocation is loc: e:getLocation();
 			out:push(item: HookDiagnostic(
 				file: file,
-				line: loc:getLine(),
-				col: loc:getCol(),
+				line: loc:line,
+				col: loc:col,
 				severity: 'ERROR',
 				rule: rule,
 				message: e:getMessage()

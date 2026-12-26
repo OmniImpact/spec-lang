@@ -6,7 +6,7 @@ Class of ICompilerPlugin is SpecObjPlugin{
 	replace [String] is namespace: ['base', 'plugin', 'specobj'];
 
 	merge [[String]] is using: [
-		['base', 'compiler', 'ast', [ClassInfo, Member, MemberKind]],
+		['base', 'compiler', 'ast', [ClassInfo, Member, MemberKind, Type]],
 		['base', 'compiler', 'lexer', Keyword],
 		['base', 'compiler', 'plugin', [ICompilerPlugin, PluginCheckContext]],
 		['base', 'plugin', 'specobj', EnumDesugar],
@@ -58,13 +58,18 @@ Class of ICompilerPlugin is SpecObjPlugin{
 		local Boolean is simple: true;
 		times ecls:members:length() { (Int is mi)
 			local Member is em: ecls:members:get(index: mi);
-			if { em:kind == MemberKind:CLASS || em:params:length() > 0 } then {
-				if { em:kind == MemberKind:CLASS } then {
-					simple: false;
-				}
+			if { em:kind == MemberKind:CLASS } then {
+				simple: false;
 			}
 		}
 		return simple;
+	}
+
+	local Function of String is unwrappedFieldTypeName(Type is ft){
+		if { ft:isReadOnly() && ft:params:length() > 0 } then {
+			return ft:params:get(index: 0):name;
+		}
+		return ft:name;
 	}
 
 	local Function of Boolean is hasFormCycle(String is curName, String is targetName, PluginCheckContext is ctx, Map of Boolean is visited){
@@ -76,7 +81,7 @@ Class of ICompilerPlugin is SpecObjPlugin{
 		local Boolean is found: false;
 		times c:members:length() { (Int is mi)
 			local Member is m: c:members:get(index: mi);
-			local String is fn: if({ m:kind == MemberKind:FIELD && !m:hasModifier(kw: Keyword:HELD) }, { m:memberType:name }, { '' });
+			local String is fn: if({ m:kind == MemberKind:FIELD && !m:hasModifier(kw: Keyword:HELD) }, { unwrappedFieldTypeName(ft: m:memberType) }, { '' });
 			if { !found && fn != '' && fn != 'namespace' && fn != 'using' && fn != 'castable' } then {
 				local ClassInfo is fc: ctx:findClass(name: fn);
 				if { fc:name != '' && fc:declKind == 'Form' && hasFormCycle(curName: fc:name, targetName: targetName, ctx: ctx, visited: visited) } then {
@@ -90,8 +95,8 @@ Class of ICompilerPlugin is SpecObjPlugin{
 	local Function is checkFormFieldMember(ClassInfo is cls, Member is m, PluginCheckContext is ctx){
 		local Boolean is isMeta: m:name == 'namespace' || m:name == 'using' || m:name == 'castable';
 		if { isMeta } then { return; }
-		if { m:memberType:isScalarPrimitive() || m:memberType:isReadOnly() } then { return; }
-		local String is ftn: m:memberType:name;
+		if { m:memberType:isScalarPrimitive() } then { return; }
+		local String is ftn: unwrappedFieldTypeName(ft: m:memberType);
 		if { ftn != '' } then {
 			local ClassInfo is fcls: ctx:findClass(name: ftn);
 			if { fcls:name != '' && fcls:declKind == 'Form' } then {
@@ -103,7 +108,10 @@ Class of ICompilerPlugin is SpecObjPlugin{
 				}
 				return;
 			}
+			if { m:memberType:isReadOnly() } then { return; }
 			if { isSimpleValueEnum(ecls: fcls) || ctx:isImmutableClass(name: ftn) } then { return; }
+		} else if { m:memberType:isReadOnly() } then {
+			return;
 		}
 		ctx:addError(
 			line: m:line,

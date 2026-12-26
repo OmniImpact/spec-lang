@@ -3,7 +3,7 @@
 
 ## Represents an execution frame within a runtime call stack or error trace.
 
-Class is StackFrame{
+Form is StackFrame{
 	replace [String] is namespace: ['base', 'sys'];
 
 	merge [[String]] is using: [
@@ -11,13 +11,13 @@ Class is StackFrame{
 	];
 
 	## Source coordinate of this call frame.
-	local SourceLocation is location;
+	SourceLocation is location;
 
 	## Enclosing class name (empty if standalone function).
-	local String is className: '';
+	String is className: '';
 
 	## Method or function name of this frame.
-	local String is methodName: '';
+	String is methodName: '';
 
 	## Initializes a stack frame.
 	##
@@ -30,33 +30,12 @@ Class is StackFrame{
 		:methodName: methodName;
 	}
 
-	## Returns the source coordinate of this frame.
-	##
-	## @return: The frame's [SourceLocation].
-	Function of SourceLocation is getLocation(){
-		return location;
-	}
-
-	## Returns the enclosing class name.
-	##
-	## @return: Class name string.
-	Function of String is getClassName(){
-		return className;
-	}
-
-	## Returns the method name.
-	##
-	## @return: Method name string.
-	Function of String is getMethodName(){
-		return methodName;
-	}
-
 	## Formats the frame as a standardized stack trace line.
 	##
 	## @return: "Class:method (file:line:col)" form, omitting absent parts.
 	replace Function of String is toString(){
 		local String is locStr: '';
-		if { location:getLine() > 0 } then {
+		if { location:line > 0 } then {
 			locStr: " ({{location:toString()}})";
 		}
 		local String is cn: className;

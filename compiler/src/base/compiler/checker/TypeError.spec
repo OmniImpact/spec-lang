@@ -60,13 +60,13 @@ Class is TypeError{
 		);
 		times trace:length() { (Int is i)
 			local StackFrame is f: trace:get(index: i);
-			local SourceLocation is fl: f:getLocation();
+			local SourceLocation is fl: f:location;
 			e:addTraceAtFile(
-				className: f:getClassName(),
-				methodName: f:getMethodName(),
-				file: fl:getFile(),
-				line: fl:getLine(),
-				col: fl:getCol()
+				className: f:className,
+				methodName: f:methodName,
+				file: fl:file,
+				line: fl:line,
+				col: fl:col
 			);
 		}
 		return e;
