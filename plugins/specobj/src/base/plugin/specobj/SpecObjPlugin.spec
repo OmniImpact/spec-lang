@@ -25,6 +25,10 @@ Class of ICompilerPlugin is SpecObjPlugin{
 		return ['Enum'];
 	}
 
+	replace Function of [String] is valueTypeHeaders(){
+		return ['Form'];
+	}
+
 	replace Function of ClassInfo is onDesugarEnum(ClassInfo is cls, String is backingType){
 		if { cls:declKind != 'Enum' } then {
 			return cls;

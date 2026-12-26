@@ -718,7 +718,7 @@ Class is ExprTypeInferrer{
 			if { tc:inLazyBlock && !tc:isLazyLocalTarget(expr: operand) } then {
 				tc:addError(line: tc:currentLine, msg: "Cannot modify external state inside a 'lazy' initializer; 'lazy' blocks have read-only access to outer variables and fields.");
 			}
-			if { tc:currentClassDef:declKind == 'Form' && tc:currentMethodName != 'init' } then {
+			if { tc:currentClassDef:isValueType && tc:currentMethodName != 'init' } then {
 				match operand when [
 					Expression:Ident: local Function(String is idName){
 						if { !tc:localVars:has(key: idName) && tc:fieldTypes:has(key: idName) } then {

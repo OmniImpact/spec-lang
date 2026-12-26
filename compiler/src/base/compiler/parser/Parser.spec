@@ -640,6 +640,7 @@ Class is Parser{
 
 		local ClassInfo is c: (name: name, baseClass: '', members: members);
 		c:declKind: hdrKind;
+		c:isValueType: plugins:isValueTypeHeader(tok: hdrKind);
 		c:setLine(line: nameTok:getLine());
 		c:setSourceFile(file: sourceFile);
 		c:setTypeParams(params: typeParams);

@@ -359,7 +359,7 @@ Class is StmtAndFlowChecker{
 				if { !targetWasUnassignedField } then {
 					match assignTarget when [
 						Expression:Ident: local Function(String is aName){
-							if { tc:currentClassDef:declKind == 'Form' && tc:currentMethodName != 'init'
+							if { tc:currentClassDef:isValueType && tc:currentMethodName != 'init'
 								&& tc:fieldTypes:has(key: aName) && !tc:localVars:has(key: aName) } then {
 								tc:addError(line: stmt:line, msg: "Cannot mutate field '{{aName}}' inside Form method '{{tc:currentMethodName}}'; Form methods are read-only.");
 							} else if { targetSem:isReadOnly() } then {
@@ -378,7 +378,7 @@ Class is StmtAndFlowChecker{
 								tc:findClass(name: faTgtSem:baseName())
 							}, { ClassInfo(name: '', baseClass: '', members: []) });
 							local Boolean is isFormTemp: false;
-							if { faTgtCls:name != '' && faTgtCls:declKind == 'Form' } then {
+							if { faTgtCls:name != '' && faTgtCls:isValueType } then {
 								local Expression is chainRoot: faTgt;
 								local Boolean is walking: true;
 								while { walking } {
@@ -414,7 +414,7 @@ Class is StmtAndFlowChecker{
 						Expression:Path: local Function([String] is pSegs){
 							if { pSegs:length() >= 2 } then {
 								local String is pRoot: pSegs:get(index: 0);
-								if { pRoot == tc:names:selfIdent() && tc:currentClassDef:declKind == 'Form' && tc:currentMethodName != 'init' } then {
+								if { pRoot == tc:names:selfIdent() && tc:currentClassDef:isValueType && tc:currentMethodName != 'init' } then {
 									tc:addError(line: stmt:line, msg: "Cannot mutate field '{{pSegs:get(index: 1)}}' inside Form method '{{tc:currentMethodName}}'; Form methods are read-only.");
 								}
 								local SemType is pRootSem: if({ tc:localVars:has(key: pRoot) }, {

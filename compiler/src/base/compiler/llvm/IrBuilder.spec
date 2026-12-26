@@ -1733,16 +1733,16 @@ Class is IrBuilder{
 		return outVal;
 	}
 
-	## True when [structName] corresponds to a `Form` value type declaration.
+	## True when [structName] corresponds to a plugin-declared value type.
 	Function of Boolean is isFormStruct(String is structName){
 		if { structName == '' } then { return false; }
 		if { clsMap:has(key: structName) } then {
-			return clsMap:get(key: structName, default: ClassInfo(name: '', baseClass: '', members: [])):declKind == 'Form';
+			return clsMap:get(key: structName, default: ClassInfo(name: '', baseClass: '', members: [])):isValueType;
 		}
 		if { structToQName:has(key: structName) } then {
 			local String is qn: structToQName:get(key: structName, default: '');
 			if { clsMap:has(key: qn) } then {
-				return clsMap:get(key: qn, default: ClassInfo(name: '', baseClass: '', members: [])):declKind == 'Form';
+				return clsMap:get(key: qn, default: ClassInfo(name: '', baseClass: '', members: [])):isValueType;
 			}
 		}
 		return false;

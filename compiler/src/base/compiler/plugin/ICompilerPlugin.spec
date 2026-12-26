@@ -20,6 +20,10 @@ Interface is ICompilerPlugin{
 	## (e.g. `['Enum']`).
 	Function of [String] is enumHeaders();
 
+	## Returns declaration header tokens that carry flat value-type semantics
+	## (copy-by-value, read-only methods, structural equality; e.g. `['Form']`).
+	Function of [String] is valueTypeHeaders();
+
 	## Desugars an enum-form declaration into its lowered class members.
 	## Return [cls] unchanged if this plugin does not handle [cls:declKind].
 	Function of ClassInfo is onDesugarEnum(ClassInfo is cls, String is backingType);

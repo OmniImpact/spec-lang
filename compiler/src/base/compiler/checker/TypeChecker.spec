@@ -421,7 +421,7 @@ Class is TypeChecker{
 		if { visited:has(key: name) } then { return false; }
 		local ClassInfo is cls: findClass(name: name);
 		if { cls:name == '' || cls:declKind == 'Interface' || cls:declKind == 'Partial' } then { return false; }
-		if { cls:declKind == 'Form' } then { return true; }
+		if { cls:isValueType } then { return true; }
 		visited:set(key: name, value: true);
 		if { !isClassBodyImmutable(cls: cls, visited: visited) } then { return false; }
 		local Boolean is subsOk: true;

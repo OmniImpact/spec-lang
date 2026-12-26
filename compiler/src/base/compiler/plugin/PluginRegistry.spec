@@ -13,8 +13,9 @@ Class is PluginRegistry{
 	local [ICompilerPlugin] is plugins: [];
 	local Map of Boolean is declHeaderMap: Map();
 	local Map of Boolean is enumHeaderMap: Map();
+	local Map of Boolean is valueTypeHeaderMap: Map();
 
-	## Registers [plugin] and indexes its declaration and enum header tokens.
+	## Registers [plugin] and indexes its declaration, enum, and value-type header tokens.
 	Function is register(ICompilerPlugin is plugin){
 		plugins:push(item: plugin);
 		local [String] is dhs: plugin:declarationHeaders();
@@ -24,6 +25,10 @@ Class is PluginRegistry{
 		local [String] is ehs: plugin:enumHeaders();
 		times ehs:length() { (Int is ei)
 			enumHeaderMap:set(key: ehs:get(index: ei), value: true);
+		}
+		local [String] is vhs: plugin:valueTypeHeaders();
+		times vhs:length() { (Int is vi)
+			valueTypeHeaderMap:set(key: vhs:get(index: vi), value: true);
 		}
 	}
 
@@ -53,6 +58,11 @@ Class is PluginRegistry{
 			return tok == 'Enum';
 		}
 		return enumHeaderMap:has(key: tok);
+	}
+
+	## True when [tok] is a registered value-type declaration header.
+	Function of Boolean is isValueTypeHeader(String is tok){
+		return valueTypeHeaderMap:has(key: tok);
 	}
 
 	## Runs registered plugins' enum desugaring hooks on [cls].

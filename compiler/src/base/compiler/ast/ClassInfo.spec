@@ -18,6 +18,10 @@ Class is ClassInfo{
 	## Declaration header token that introduced this type ('Class', 'Partial', 'Interface', 'Enum', etc.).
 	String is declKind: 'Class';
 
+	## True when the plugin that registered [declKind] marks it as a value type
+	## (copy-by-value, read-only methods, structural equality).
+	Boolean is isValueType: false;
+
 	## the qualified enclosing-class chain for a
 	## nested (inner) class — 'Outer' or 'Outer:Mid'; '' for top-level
 	## classes. The parent link rides baseClasses (the outer's bare name is

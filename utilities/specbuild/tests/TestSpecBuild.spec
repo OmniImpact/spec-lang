@@ -203,6 +203,7 @@ Class of ICompilerPlugin is RecordPlugin{
 	replace Function of String is pluginName(){ return 'record'; }
 	replace Function of [String] is declarationHeaders(){ return ['Record']; }
 	replace Function of [String] is enumHeaders(){ return []; }
+	replace Function of [String] is valueTypeHeaders(){ return []; }
 	replace Function of ClassInfo is onDesugarEnum(ClassInfo is cls, String is backingType){ return cls; }
 
 	replace Function is onCheckClass(ClassInfo is cls, PluginCheckContext is ctx){
