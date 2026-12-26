@@ -924,15 +924,15 @@ Class is IrReachabilityAnalyzer{
 			},
 			Expression:Cast: local Function(Expression is inner, String is target, [Expression] is args){
 				local SemType is inSem: inner:getSemType();
-				if { (target == 'String' || target == 'Str') && !inSem:isStringLike() } then {
+				if { (target == 'String' || target == 'Str') && !b:isSubtypeByName(sub: inSem:baseName(), base: target) } then {
 					markClassMethodHierarchy(sname: 'Str', mname: 'intToString');
 				} else if { target == 'Hex' || target == 'Bin' || target == 'Oct' } then {
-					if { inSem:isStringLike() || b:irTypeForSem(st: inSem) == IrType:Ptr } then {
+					if { b:irTypeForSem(st: inSem) == IrType:Ptr } then {
 						markClassMethodHierarchy(sname: 'Str', mname: 'parseInt');
 					} else {
 						markClassMethodHierarchy(sname: 'Str', mname: 'intToBase');
 					}
-				} else if { inSem:isStringLike() && b:isIntIrType(ty: b:irTypeFor(specType: target)) } then {
+				} else if { b:isIntIrType(ty: b:irTypeFor(specType: target)) && b:hasCastableEntry(st: inSem, targetName: 'Int') } then {
 					markClassMethodHierarchy(sname: 'Str', mname: 'parseInt');
 				}
 				collectRefsInExpr(expr: inner, curSname: curSname);

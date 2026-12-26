@@ -645,10 +645,11 @@ Class is ExprTypeInferrer{
 			if { args:length() > 1 } then {
 				tc:addError(line: tc:currentLine, msg: "Cast 'as {{target}}' accepts at most one width argument.");
 			}
-			if { !innerSem:isEmpty() && !innerSem:isAny() && !innerSem:isStringLike() && innerSem:primitive() != Primitive:INT } then {
-				tc:addError(line: tc:currentLine, msg: "Cast 'as {{target}}' requires an Int or String operand (got '{{src}}').");
+			local Boolean is isParseableToInt: tc:castableMethod(srcSem: innerSem, target: tc:names:intName()) != '';
+			if { !innerSem:isEmpty() && !innerSem:isAny() && !isParseableToInt && innerSem:primitive() != Primitive:INT } then {
+				tc:addError(line: tc:currentLine, msg: "Cast 'as {{target}}' requires an Int or Int-castable operand (got '{{src}}').");
 			}
-			return if({ innerSem:isStringLike() }, { SemTypes:INT }, { SemTypes:STRING });
+			return if({ isParseableToInt }, { SemTypes:INT }, { SemTypes:STRING });
 		}
 		local Type is astCastType: castExpr:castTargetType;
 		local SemType is targetSem: if({ !astCastType:isEmpty() }, { tc:semTypeFromAst(t: astCastType) }, { SemTypes:named(name: target) });
@@ -660,7 +661,7 @@ Class is ExprTypeInferrer{
 		if { tc:castableMethod(srcSem: innerSem, target: target) != '' } then {
 			return targetSem;
 		}
-		if { targetSem:isScalarPrimitive() || targetSem:isStringLike() } then {
+		if { targetSem:isScalarPrimitive() || tc:isSubclassOf(subName: target, baseName: tc:names:strName()) } then {
 			if { !tc:isCastable(src: src, target: target) } then {
 				tc:addError(line: tc:currentLine, msg: "Cannot cast '{{src}}' to '{{targetDisplay}}'.");
 			}

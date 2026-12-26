@@ -1545,6 +1545,74 @@ Class is IrBuilder{
 		return 'null';
 	}
 
+	## True when [sub] equals [base] or inherits from [base] in [clsMap].
+	Function of Boolean is isSubtypeByName(String is sub, String is base){
+		if { sub == '' || base == '' } then { return false; }
+		if { sub == base } then { return true; }
+		if { !clsMap:has(key: sub) } then { return false; }
+		local [String] is queue: [sub];
+		local Map of Boolean is seen: Map();
+		seen:set(key: sub, value: true);
+		local Int is qi: 0;
+		while { qi < queue:length() } {
+			local String is cur: queue:get(index: qi);
+			qi++;
+			local ClassInfo is c: clsMap:get(key: cur, default: ClassInfo(name: '', baseClass: '', members: []));
+			each c:baseClasses { (String is bc)
+				if { bc == base } then { return true; }
+				if { !seen:has(key: bc) && clsMap:has(key: bc) } then {
+					seen:set(key: bc, value: true);
+					queue:push(item: bc);
+				}
+			}
+		}
+		return false;
+	}
+
+	## True when [st] (or an ancestor) declares a `castable` map entry targeting [targetName].
+	Function of Boolean is hasCastableEntry(SemType is st, String is targetName){
+		local SemType is u: st:unwrapReadOnly();
+		if { u:isEmpty() || u:isAny() || u:isPrimitive() } then { return false; }
+		local String is bn: u:baseName();
+		local String is startKey: if({ clsMap:has(key: bn) }, { bn }, { u:rootName() });
+		if { !clsMap:has(key: startKey) } then { return false; }
+		local [String] is queue: [startKey];
+		local Map of Boolean is seen: Map();
+		seen:set(key: startKey, value: true);
+		local Int is qi: 0;
+		while { qi < queue:length() } {
+			local String is cur: queue:get(index: qi);
+			qi++;
+			local ClassInfo is c: clsMap:get(key: cur, default: ClassInfo(name: '', baseClass: '', members: []));
+			each c:members { (Member is m)
+				if { m:kind == MemberKind:FIELD && m:name == 'castable' && m:hasInit } then {
+					local Boolean is hit: match(on: m:initExpr, when: [
+						Expression:MapLit: local Function of Boolean([Expression] is ks, [Expression] is _vs){
+							local Boolean is f: false;
+							each ks { (Expression is ke)
+								match ke when [
+									Expression:Ident: local Function(String is id){
+										if { id == targetName } then { f: true; }
+									}
+								] default {}
+							}
+							return f;
+						},
+						else: { false }
+					]);
+					if { hit } then { return true; }
+				}
+			}
+			each c:baseClasses { (String is bc)
+				if { !seen:has(key: bc) && clsMap:has(key: bc) } then {
+					seen:set(key: bc, value: true);
+					queue:push(item: bc);
+				}
+			}
+		}
+		return false;
+	}
+
 	## True when [st] is a class implementing the structural core contract [ifaceName]
 	## (e.g. `Equatable`, `Comparable`, `Stringable`), matching generic specializations too.
 	Function of Boolean is implementsCoreInterface(SemType is st, String is ifaceName){

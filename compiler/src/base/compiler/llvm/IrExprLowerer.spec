@@ -888,7 +888,7 @@ Class is IrExprLowerer{
 			b:emit(inst: IrInst:IrCall(dst: dstByte64, hasDst: true, retType: IrType:I64, callee: '__spec_check_byte', argTypes: [IrType:I64], args: [bv]));
 			return b:castIfNeededUnsigned(val: dstByte64, fromTy: IrType:I64, toTy: IrType:I8);
 		}
-		if { inSem:isStringLike() && b:isIntIrType(ty: toTy) } then {
+		if { b:isIntIrType(ty: toTy) && b:hasCastableEntry(st: inSem, targetName: 'Int') } then {
 			local String is base10: b:nextTmp();
 			b:emit(inst: IrInst:ConstInt(dst: base10, value: 10));
 			local String is def0: b:nextTmp();
@@ -920,7 +920,9 @@ Class is IrExprLowerer{
 
 	local Function of String is lowerSameTypeCast(String is v, IrType is fromTy, SemType is inSem, String is target){
 		local String is inKey: inSem:toKey();
-		if { fromTy == IrType:Ptr && (target == 'String' || target == 'Str') && !inSem:isStringLike() && (b:clsMap:has(key: inKey) || inSem:isAny()) } then {
+		local Boolean is alreadyTarget: inKey == target || b:isSubtypeByName(sub: inSem:baseName(), base: target)
+			|| b:isSubtypeByName(sub: target, base: inSem:baseName());
+		if { fromTy == IrType:Ptr && (target == 'String' || target == 'Str') && !alreadyTarget && (b:clsMap:has(key: inKey) || inSem:isAny()) } then {
 			if { inSem:isAny() } then {
 				return emitObjectToString(objVal: v, specType: 'Any');
 			}
