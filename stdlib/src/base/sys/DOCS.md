@@ -555,17 +555,19 @@ local String is clsName: Reflection:class();
 ```
 
 <!-- @before base:sys:SourceLocation -->
-`SourceLocation` stores a source file path, line, column, and span length for stack traces and compiler/test diagnostics.
+`SourceLocation` is a `Form` value type storing a source file path (`file`), one-based `line` and `col`, and span `length` for stack traces and compiler/test diagnostics.
 <!-- @after base:sys:SourceLocation -->
 ```spec
-local SourceLocation is loc: SourceLocation(file: 'Main.spec', line: 10, col: 4);
+local SourceLocation is loc: (file: 'Main.spec', line: 10, col: 4);
+local Int is ln: loc:line;
 ```
 
 <!-- @before base:sys:StackFrame -->
-`StackFrame` pairs a [SourceLocation] with class and method names to represent one frame in a call stack or error trace.
+`StackFrame` is a `Form` value type pairing a [SourceLocation] (`location`) with `className` and `methodName` to represent one frame in a call stack or error trace.
 <!-- @after base:sys:StackFrame -->
 ```spec
-local StackFrame is frame: StackFrame(location: SourceLocation(file: 'Main.spec', line: 1, col: 1), className: 'Main', methodName: 'run');
+local StackFrame is frame: (location: SourceLocation(file: 'Main.spec', line: 1, col: 1), className: 'Main', methodName: 'run');
+local String is method: frame:methodName;
 ```
 
 <!-- @before base:sys:Lazy -->

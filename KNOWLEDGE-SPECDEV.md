@@ -53,7 +53,7 @@ check, and emit the NEXT generation's sources. Consequences:
 
 ### Seed hygiene
 
-- After ANY failed bootstrap, `git checkout -- bootstrap/spec.ll bootstrap/sysabi-*.ll bootstrap/runtime-*.ll`
+- After ANY failed bootstrap, restore clean uncompressed seeds from the tracked archives with `gzip -dkf bootstrap/spec.ll.gz bootstrap/sysabi-*.ll.gz bootstrap/runtime-*.ll.gz`
   before diagnosing: a failed run's drift-cp can save a partial or
   broken emission, and a stale `bin/spec` makes tests lie.
 - **But never destroy a drifted seed you are debugging** — the drifted
@@ -339,13 +339,14 @@ check, and emit the NEXT generation's sources. Consequences:
   while the reusable lint engine and rules live in `tooling/src/base/tooling/lint/`
   (`Linter.spec`, `LintIssue.spec`, `LintRule.spec`, `LintRunner.spec`,
   `SourceMasker.spec`, `FixApplier.spec`, and `rules/*.spec`).
-  Cross-file inheritance and member queries live in `tooling/src/base/tooling/analysis/`
-  (`ProjectSourceResolver.spec`, `WorkspaceIndex.spec`), shared by `LintRunner`
+  Cross-file inheritance, unwind-kind propagation, and member queries live in `tooling/src/base/tooling/analysis/`
+  (`ProjectSourceResolver.spec`, `WorkspaceIndex.spec`, `UnwindAnalyzer.spec`), shared by `LintRunner`
   (two-pass parallel indexing powering `checkProgramWithIndex`/`collectFixesWithIndex`
-  rules such as `abstract-class-header`, `interface-parent`, and `unimplemented-abstract`)
-  and `SpecLanguageService` (`speclsp`/IDE).
+  rules such as `abstract-class-header`, `interface-parent`, `unimplemented-abstract`,
+  `pure-layer-capability`, `cimv-boundary`, and `unwind-guard-mismatch`)
+  and `SpecLanguageService` (`speclsp`/IDE hover).
   `utilities/speclint/tests/` (`TestSpeclint.spec`, `TestSpecLintFix.spec`,
-  `TestWorkspaceIndexLintRules.spec`) is the rules' regression net.
+  `TestWorkspaceIndexLintRules.spec`, `TestCimvAndUnwindLintRules.spec`) is the rules' regression net.
 - **Namespace-scoped class loading**: `Loader` deduplicates classes by
   qualified name (`seenClasses` = `namespace:ClassName`), so same-named
   classes in distinct namespaces (for example, during a package migration)
@@ -416,7 +417,14 @@ counterpart:
 - Existing examples of the structural form: the sysinternal wall
   (namespace segments), the class-model-enum classification (Enum
   root + held members, not a name list), the held-member registries
-  (built from declarations, not hardcoded surfaces).
+  (built from declarations, not hardcoded surfaces), the purified
+  `Primitive` enum (strictly unboxed machine scalars — `String`/`Str`,
+  `Any`, and `Function` are normal heap/reference types; equality,
+  ordering, and casts dispatch structurally via `Equatable`, `Comparable`,
+  `Stringable`, `castable`, and `TypeChecker:isImmutableClass` with zero
+  `isStringLike()` checks), and plugin-declared value-type traits
+  (`ICompilerPlugin:valueTypeHeaders()` stamped onto `ClassInfo:isValueType`,
+  removing all stringly-typed `'Form'` checks from `compiler/src/`).
 - The control-flow constructs are the model for the whole standard
   library: a minimal floor primitive in base:sysinternal, a real
   same-name wrapper implementation in base:sys composed from it, and
