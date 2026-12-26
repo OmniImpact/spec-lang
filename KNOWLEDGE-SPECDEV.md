@@ -535,6 +535,10 @@ legible, and fast:
 | The Buf accumulators | NEUTRAL — kept: better shaped |
 | The parallel GENERATION | LANDED: gen 1493→811 ms |
 | The parallel LOAD | FALSIFIED: the discovery is inherently serial (the namespace acceptance needs each parse first); the batches lose to spawn overhead |
+| Per-object `SHARED`/`THREAD_LOCAL` ARC bit (without store write barriers) | FALSIFIED: unsound under multi-wave `Parallel:run` (Wave 1 worker-allocated objects stored into pre-existing main-thread containers are read concurrently in Wave 2); adding store write barriers would penalize single-threaded code everywhere. Replaced by inline `IMMORTAL` short-circuit + inline MT atomic fast paths in `LlvmRuntimePrelude.spec` (`binary_trees` 8T +8.7%) |
+| Non-escaping closure by-value capture (`IrStaticAnalysis`) | LANDED: `closure_pipe` +7.2% (`111.1M` -> `119.1M items/s`, ahead of Kotlin) |
+| Lock-free Vyukov bounded `SyncQueue` (`>>T<<`, power-of-2 capacity) | LANDED: `channel_pipe` +200% / 3.00× (`3.48M` -> `10.45M msgs/s`, `2.19× C`) |
+| `!invariant.load` on constant `@.vtable.*` slot loads (`LlvmInstEmitter`) | LANDED: globally immutable read-only vtable slot metadata (object header `FieldPtr` loads intentionally excluded for `StackAllocPass` loop safety) |
 
 ### The limits table
 
