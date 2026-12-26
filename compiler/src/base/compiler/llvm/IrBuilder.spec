@@ -1553,6 +1553,72 @@ Class is IrBuilder{
 		return 'null';
 	}
 
+	## True when [structName] corresponds to a `Form` value type declaration.
+	Function of Boolean is isFormStruct(String is structName){
+		if { structName == '' } then { return false; }
+		if { clsMap:has(key: structName) } then {
+			return clsMap:get(key: structName, default: ClassInfo(name: '', baseClass: '', members: [])):declKind == 'Form';
+		}
+		if { structToQName:has(key: structName) } then {
+			local String is qn: structToQName:get(key: structName, default: '');
+			if { clsMap:has(key: qn) } then {
+				return clsMap:get(key: qn, default: ClassInfo(name: '', baseClass: '', members: [])):declKind == 'Form';
+			}
+		}
+		return false;
+	}
+
+	## Emits a null-safe value-copy clone of Form instance [src] of struct [sname],
+	## copying all payload fields (`fi >= 2`) and retaining nested ARC Form fields so
+	## value assignments never alias the source and never double-free under ARC.
+	Function of String is emitCloneFormValue(String is src, String is sname){
+		if { src == '' || src == 'null' } then { return src; }
+		local IrStruct is st: mod:findStruct(name: sname);
+		if { st:name == '' } then { return src; }
+		local String is resSlot: nextTmp();
+		emit(inst: IrInst:Alloca(slot: resSlot, ty: IrType:Ptr));
+		emit(inst: IrInst:Store(slot: resSlot, val: 'null', ty: IrType:Ptr));
+		local String is isNonNull: nextTmp();
+		emit(inst: IrInst:Cmp(dst: isNonNull, op: '!=', lhs: src, rhs: 'null', ty: IrType:Ptr));
+		local String is copyLbl: nextLabel(prefix: 'form_clone');
+		local String is doneLbl: nextLabel(prefix: 'form_clone_done');
+		local IrBlock is copyBlk: curFn:addBlock(label: copyLbl);
+		local IrBlock is doneBlk: curFn:addBlock(label: doneLbl);
+		terminate(inst: IrInst:CondBr(cond: isNonNull, thenLabel: copyLbl, elseLabel: doneLbl));
+		switchBlock(blk: copyBlk);
+		local String is dst: nextTmp();
+		emit(inst: IrInst:AllocObj(dst: dst, structName: sname, destroyFn: destroyFnFor(structName: sname)));
+		range 2 st:fieldTypes:length() { (Int is fi)
+			local IrType is fty: st:fieldTypes:get(index: fi);
+			local String is srcPtr: nextTmp();
+			emit(inst: IrInst:FieldPtr(dst: srcPtr, objPtr: src, structName: sname, fieldIndex: fi));
+			local String is fval: nextTmp();
+			emit(inst: IrInst:Load(dst: fval, slot: srcPtr, ty: fty));
+			local String is fnm: st:fieldNames:get(index: fi);
+			local String is fKey: "{{sname}}:{{fnm}}";
+			if { fty == IrType:Ptr && fieldSemTypes:has(key: fKey) } then {
+				local SemType is fSem: fieldSemTypes:get(key: fKey, default: SemTypes:EMPTY);
+				local String is fStruct: cStructName(qname: fSem:baseName());
+				if { isFormStruct(structName: fStruct) } then {
+					fval: emitCloneFormValue(src: fval, sname: fStruct);
+				}
+			}
+			if { st:fieldIsArc:get(index: fi) && fval != '' && fval != 'null' } then {
+				emit(inst: IrInst:Retain(val: fval));
+			}
+			local String is dstPtr: nextTmp();
+			emit(inst: IrInst:FieldPtr(dst: dstPtr, objPtr: dst, structName: sname, fieldIndex: fi));
+			emit(inst: IrInst:Store(slot: dstPtr, val: fval, ty: fty));
+		}
+		emitClaimPool(val: dst);
+		emit(inst: IrInst:Store(slot: resSlot, val: dst, ty: IrType:Ptr));
+		terminate(inst: IrInst:Br(target: doneLbl));
+		switchBlock(blk: doneBlk);
+		local String is out: nextTmp();
+		emit(inst: IrInst:Load(dst: out, slot: resSlot, ty: IrType:Ptr));
+		return out;
+	}
+
 	Function of Type is methodReturnTypeNode(Type is mt){
 		if { mt:name == 'Function' } then {
 			if { mt:params:length() > 0 } then {

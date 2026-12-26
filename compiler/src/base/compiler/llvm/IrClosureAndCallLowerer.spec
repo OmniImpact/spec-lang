@@ -2068,6 +2068,10 @@ Class is IrClosureAndCallLowerer{
 						if { aty != fty } then {
 							val: b:castIfNeeded(val: val, fromTy: aty, toTy: fty);
 						}
+						local String is fFormSn: b:cStructName(qname: fBase);
+						if { fty == IrType:Ptr && b:isFormStruct(structName: fFormSn) && val != '' && val != 'null' } then {
+							val: b:emitCloneFormValue(src: val, sname: fFormSn);
+						}
 						local String is fPtr: b:nextTmp();
 						b:emit(inst: IrInst:FieldPtr(dst: fPtr, objPtr: obj, structName: structName, fieldIndex: fidx));
 						if { st:fieldIsArc:get(index: fidx) } then {

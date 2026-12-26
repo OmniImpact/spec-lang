@@ -635,6 +635,88 @@ Class is IrExprLowerer{
 		return dst;
 	}
 
+	local Function of String is emitFormStructuralCompare(String is op, String is l, String is r, String is dst, String is sname){
+		local IrStruct is st: b:mod:findStruct(name: sname);
+		if { st:name == '' || st:fieldTypes:length() <= 2 } then {
+			b:emit(inst: IrInst:ConstBool(dst: dst, value: op == '=='));
+			return dst;
+		}
+		local String is resSlot: b:nextTmp();
+		b:emit(inst: IrInst:Alloca(slot: resSlot, ty: IrType:I1));
+		local String is samePtr: b:nextTmp();
+		b:emit(inst: IrInst:Cmp(dst: samePtr, op: '==', lhs: l, rhs: r, ty: IrType:Ptr));
+		local String is sameLbl: b:nextLabel(prefix: 'form_eq_same');
+		local String is chkNullLbl: b:nextLabel(prefix: 'form_eq_null');
+		local String is cmpLbl: b:nextLabel(prefix: 'form_eq_fields');
+		local String is doneLbl: b:nextLabel(prefix: 'form_eq_done');
+		local IrBlock is sameBlk: b:curFn:addBlock(label: sameLbl);
+		local IrBlock is chkNullBlk: b:curFn:addBlock(label: chkNullLbl);
+		local IrBlock is cmpBlk: b:curFn:addBlock(label: cmpLbl);
+		local IrBlock is doneBlk: b:curFn:addBlock(label: doneLbl);
+		b:terminate(inst: IrInst:CondBr(cond: samePtr, thenLabel: sameLbl, elseLabel: chkNullLbl));
+
+		b:switchBlock(blk: sameBlk);
+		local String is tSame: b:nextTmp();
+		b:emit(inst: IrInst:ConstBool(dst: tSame, value: true));
+		b:emit(inst: IrInst:Store(slot: resSlot, val: tSame, ty: IrType:I1));
+		b:terminate(inst: IrInst:Br(target: doneLbl));
+
+		b:switchBlock(blk: chkNullBlk);
+		local String is lNonNull: b:nextTmp();
+		b:emit(inst: IrInst:Cmp(dst: lNonNull, op: '!=', lhs: l, rhs: 'null', ty: IrType:Ptr));
+		local String is rNonNull: b:nextTmp();
+		b:emit(inst: IrInst:Cmp(dst: rNonNull, op: '!=', lhs: r, rhs: 'null', ty: IrType:Ptr));
+		local String is bothNonNull: b:nextTmp();
+		b:emit(inst: IrInst:BinOp(dst: bothNonNull, op: '&', lhs: lNonNull, rhs: rNonNull, ty: IrType:I1));
+		local String is fNull: b:nextTmp();
+		b:emit(inst: IrInst:ConstBool(dst: fNull, value: false));
+		b:emit(inst: IrInst:Store(slot: resSlot, val: fNull, ty: IrType:I1));
+		b:terminate(inst: IrInst:CondBr(cond: bothNonNull, thenLabel: cmpLbl, elseLabel: doneLbl));
+
+		b:switchBlock(blk: cmpBlk);
+		local String is acc: b:nextTmp();
+		b:emit(inst: IrInst:ConstBool(dst: acc, value: true));
+		range 2 st:fieldTypes:length() { (Int is fi)
+			local IrType is fty: st:fieldTypes:get(index: fi);
+			local String is lp: b:nextTmp();
+			b:emit(inst: IrInst:FieldPtr(dst: lp, objPtr: l, structName: sname, fieldIndex: fi));
+			local String is lv: b:nextTmp();
+			b:emit(inst: IrInst:Load(dst: lv, slot: lp, ty: fty));
+			local String is rp: b:nextTmp();
+			b:emit(inst: IrInst:FieldPtr(dst: rp, objPtr: r, structName: sname, fieldIndex: fi));
+			local String is rv: b:nextTmp();
+			b:emit(inst: IrInst:Load(dst: rv, slot: rp, ty: fty));
+			local String is fnm: st:fieldNames:get(index: fi);
+			local String is fKey: "{{sname}}:{{fnm}}";
+			local String is fEq: b:nextTmp();
+			local Boolean is nestedForm: false;
+			if { fty == IrType:Ptr && b:fieldSemTypes:has(key: fKey) } then {
+				local String is fStruct: b:cStructName(qname: b:fieldSemTypes:get(key: fKey, default: SemTypes:EMPTY):baseName());
+				if { b:isFormStruct(structName: fStruct) } then {
+					nestedForm: true;
+					fEq: emitFormStructuralCompare(op: '==', l: lv, r: rv, dst: fEq, sname: fStruct);
+				}
+			}
+			if { !nestedForm } then {
+				b:emit(inst: IrInst:Cmp(dst: fEq, op: '==', lhs: lv, rhs: rv, ty: fty));
+			}
+			local String is nextAcc: b:nextTmp();
+			b:emit(inst: IrInst:BinOp(dst: nextAcc, op: '&', lhs: acc, rhs: fEq, ty: IrType:I1));
+			acc: nextAcc;
+		}
+		b:emit(inst: IrInst:Store(slot: resSlot, val: acc, ty: IrType:I1));
+		b:terminate(inst: IrInst:Br(target: doneLbl));
+
+		b:switchBlock(blk: doneBlk);
+		local String is eqOut: b:nextTmp();
+		b:emit(inst: IrInst:Load(dst: eqOut, slot: resSlot, ty: IrType:I1));
+		if { op == '!=' } then {
+			b:emit(inst: IrInst:UnaryOp(dst: dst, op: '!', operand: eqOut, ty: IrType:I1));
+			return dst;
+		}
+		return eqOut;
+	}
+
 	local Function of String is lowerCompareExpr(String is op, String is l, String is r, String is dst, SemType is lSem, SemType is rSem){
 		local IrType is cmpTy: b:irTypeForSem(st: lSem);
 		if { cmpTy == IrType:Void } then { cmpTy: IrType:I64; }
@@ -662,6 +744,13 @@ Class is IrExprLowerer{
 			b:emit(inst: IrInst:ConstInt(dst: zeroV, value: 0));
 			b:emit(inst: IrInst:Cmp(dst: dst, op: op, lhs: cmpRes, rhs: zeroV, ty: IrType:I64));
 			return dst;
+		}
+		if { cmpTy == IrType:Ptr && (op == '==' || op == '!=') } then {
+			local String is lSn: b:cStructName(qname: lSem:baseName());
+			local String is rSn: b:cStructName(qname: rSem:baseName());
+			if { lSn != '' && lSn == rSn && b:isFormStruct(structName: lSn) } then {
+				return emitFormStructuralCompare(op: op, l: l, r: r, dst: dst, sname: lSn);
+			}
 		}
 		if { cmpTy == IrType:Ptr } then {
 			if { l == '0' || r == '0' } then {

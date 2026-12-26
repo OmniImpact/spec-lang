@@ -229,15 +229,20 @@ Class is IrStmtLowerer{
 			b:localTypes:set(key: p:name, value: pty);
 			b:localIsArc:set(key: p:name, value: pArc);
 			b:localSemTypes:set(key: p:name, value: SemTypes:fromAstType(t: p:paramType));
+			local String is pInitVal: '%p_' . p:name;
+			local String is pFormSn: b:cStructName(qname: p:paramType:name);
+			if { pty == IrType:Ptr && b:isFormStruct(structName: pFormSn) } then {
+				pInitVal: b:emitCloneFormValue(src: pInitVal, sname: pFormSn);
+			}
 			if { b:shouldBoxLocal(name: p:name, isArc: pArc) } then {
 				b:boxedLocals:set(key: p:name, value: true);
 				b:emit(inst: IrInst:Alloca(slot: slot, ty: IrType:Ptr));
 				b:curFn:addDebugVar(name: p:name, slot: slot, irType: pty, specType: p:paramType:name, argIndex: pi + argOffset, line: m:line, isBoxed: true);
-				local String is boxPtr: b:emitNewBox(initVal: '%p_' . p:name, ty: pty, isArc: pArc);
+				local String is boxPtr: b:emitNewBox(initVal: pInitVal, ty: pty, isArc: pArc);
 				b:emit(inst: IrInst:Store(slot: slot, val: boxPtr, ty: IrType:Ptr));
 			} else {
 				b:emit(inst: IrInst:Alloca(slot: slot, ty: pty));
-				b:emit(inst: IrInst:Store(slot: slot, val: '%p_' . p:name, ty: pty));
+				b:emit(inst: IrInst:Store(slot: slot, val: pInitVal, ty: pty));
 				b:curFn:addDebugVar(name: p:name, slot: slot, irType: pty, specType: p:paramType:name, argIndex: pi + argOffset, line: m:line);
 			}
 			pi++;
@@ -404,6 +409,10 @@ Class is IrStmtLowerer{
 			b:emitClaimPool(val: strCopy);
 			val: strCopy;
 		}
+		local String is varFormSn: b:cStructName(qname: varType:name);
+		if { vty == IrType:Ptr && b:isFormStruct(structName: varFormSn) && val != '' && val != 'null' && !isFreshFormExpr(expr: initExpr) } then {
+			val: b:emitCloneFormValue(src: val, sname: varFormSn);
+		}
 		if { isBoxed } then {
 			b:emitStoreLocal(name: varName, val: val, ty: vty, isArc: vIsArc);
 		} else {
@@ -485,6 +494,13 @@ Class is IrStmtLowerer{
 		));
 	}
 
+	local Function of Boolean is isFreshFormExpr(Expression is expr){
+		return match(on: expr, when: [
+			Expression:Call: local Function of Boolean(CallData is call){ return call:name == 'init'; },
+			else: { false }
+		]);
+	}
+
 	local Function is emitAssignObjectField(
 		String is obj,
 		String is sname,
@@ -517,6 +533,12 @@ Class is IrStmtLowerer{
 			}
 		}
 		cval: b:castIfNeeded(val: cval, fromTy: cvalTy, toTy: fty);
+		if { fty == IrType:Ptr && b:fieldSemTypes:has(key: fKey) && cval != '' && cval != 'null' && !isFreshFormExpr(expr: assignValue) } then {
+			local String is fldFormSn: b:cStructName(qname: b:fieldSemTypes:get(key: fKey, default: SemTypes:EMPTY):baseName());
+			if { b:isFormStruct(structName: fldFormSn) } then {
+				cval: b:emitCloneFormValue(src: cval, sname: fldFormSn);
+			}
+		}
 		local String is ptr: b:nextTmp();
 		b:emit(inst: IrInst:FieldPtr(dst: ptr, objPtr: obj, structName: sname, fieldIndex: fidx));
 		local String is oldFVal: '';
@@ -556,6 +578,12 @@ Class is IrStmtLowerer{
 				}
 			}
 			cval: b:castIfNeeded(val: cval, fromTy: cvalTy, toTy: ty);
+			if { ty == IrType:Ptr && b:localSemTypes:has(key: name) && cval != '' && cval != 'null' && !isFreshFormExpr(expr: assignValue) } then {
+				local String is locFormSn: b:cStructName(qname: b:localSemTypes:get(key: name, default: SemTypes:EMPTY):baseName());
+				if { b:isFormStruct(structName: locFormSn) } then {
+					cval: b:emitCloneFormValue(src: cval, sname: locFormSn);
+				}
+			}
 			local Boolean is isStrLitAsgn: false;
 			match assignValue when [
 				Expression:StringLit: local Function(String is _sv){ isStrLitAsgn: true; }
