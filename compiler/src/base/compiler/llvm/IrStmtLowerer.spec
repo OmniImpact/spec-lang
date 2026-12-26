@@ -588,7 +588,7 @@ Class is IrStmtLowerer{
 			match assignValue when [
 				Expression:StringLit: local Function(String is _sv){ isStrLitAsgn: true; }
 			] default {}
-			local Boolean is isStrLoc: b:localSemTypes:get(key: name, default: SemTypes:EMPTY):unwrapReadOnly():isStringLike();
+			local Boolean is isStrLoc: b:isSubtypeByName(sub: b:localSemTypes:get(key: name, default: SemTypes:EMPTY):unwrapReadOnly():baseName(), base: 'Str');
 			if { isStrLitAsgn && !b:boxedLocals:has(key: name) && isStrLoc && cval != '' && cval != 'null' } then {
 				if { b:lazyLocalStateSlots:has(key: name) } then {
 					local String is stSlot: b:lazyLocalStateSlots:get(key: name, default: '');
@@ -918,7 +918,7 @@ Class is IrStmtLowerer{
 			return emitScalarToString(val: r, fromTy: rTy, fromSpec: rSem:baseName(), claimPool: true);
 		}
 		local String is rKey: rSem:toKey();
-		if { rTy == IrType:Ptr && !rSem:isStringLike() && (b:clsMap:has(key: rKey) || rSem:isAny()) } then {
+		if { rTy == IrType:Ptr && !b:isSubtypeByName(sub: rSem:baseName(), base: 'Str') && (b:clsMap:has(key: rKey) || rSem:isAny()) } then {
 			return b:emitObjectToString(objVal: r, specType: rKey);
 		}
 		return r;
@@ -964,7 +964,7 @@ Class is IrStmtLowerer{
 		if { targetName == '' || !b:localSlots:has(key: targetName) || b:boxedLocals:has(key: targetName) || b:lazyLocalStateSlots:has(key: targetName) } then {
 			return false;
 		}
-		if { !b:localSemTypes:get(key: targetName, default: SemTypes:EMPTY):unwrapReadOnly():isStringLike() } then {
+		if { !b:isSubtypeByName(sub: b:localSemTypes:get(key: targetName, default: SemTypes:EMPTY):unwrapReadOnly():baseName(), base: 'Str') } then {
 			return false;
 		}
 		local [Expression] is rhsList: [];

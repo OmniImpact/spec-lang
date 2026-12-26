@@ -228,11 +228,6 @@ Class is Type{
 		return Primitive:of(name) == Primitive:RAWPTR;
 	}
 
-	## True when this type is String or Str.
-	Function of Boolean is isStringLike(){
-		return name == 'String' || name == 'Str';
-	}
-
 	## True when this type is Array (bare or parameterized).
 	Function of Boolean is isArray(){
 		return name == 'Array';

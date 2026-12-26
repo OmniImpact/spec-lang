@@ -462,12 +462,12 @@ Class is TypeAssignability{
 		if { st:isEmpty() || st:isAny() || st:isReadOnly() || st:isQueue() || st:isAtomic() || st:isLocked() } then {
 			return true;
 		}
-		if { st:isNumeric() || st:primitive() == Primitive:BOOLEAN || st:isStringLike() || st:isRawPtr() } then {
+		if { st:isNumeric() || st:primitive() == Primitive:BOOLEAN || st:isRawPtr() } then {
 			return true;
 		}
 		if { st:isNamed() } then {
 			local String is bn: st:baseName();
-			if { tc:isSimpleEnumName(name: bn) } then { return true; }
+			if { tc:isSimpleEnumName(name: bn) || tc:isImmutableClass(name: bn) } then { return true; }
 		}
 		return false;
 	}

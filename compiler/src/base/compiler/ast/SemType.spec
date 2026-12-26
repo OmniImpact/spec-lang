@@ -114,19 +114,6 @@ Enum is SemType {
 		return :primitive() == Primitive:RAWPTR;
 	}
 
-	## True when this type is String or Str.
-	Function of Boolean is isStringLike(){
-		return match(on: :, when: [
-			SemType:Named: local Function of Boolean([String] is path, [SemType] is _p){
-				if { path:length() == 0 } then { return false; }
-				local String is last: path:get(index: path:length() - 1);
-				return last == 'String' || last == 'Str';
-			},
-			SemType:StrView: { true },
-			else: { false }
-		]);
-	}
-
 	## True when this type is Array (bare or parameterized).
 	Function of Boolean is isArray(){
 		return match(on: :, when: [

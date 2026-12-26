@@ -412,6 +412,100 @@ Class is TypeChecker{
 		return isPrimitive(t: t);
 	}
 
+	## True when [cls] (and every loaded subclass) has zero non-init instance field mutations
+	## and every instance field is structurally value-safe.
+	Function of Boolean is isImmutableClass(String is name, Map of Boolean is visited: Map()){
+		if { name == '' } then { return false; }
+		if { isSimpleEnumName(name: name) } then { return true; }
+		if { visited:has(key: name) } then { return false; }
+		local ClassInfo is cls: findClass(name: name);
+		if { cls:name == '' || cls:declKind == 'Interface' || cls:declKind == 'Partial' } then { return false; }
+		if { cls:declKind == 'Form' } then { return true; }
+		visited:set(key: name, value: true);
+		if { !isClassBodyImmutable(cls: cls, visited: visited) } then { return false; }
+		local Boolean is subsOk: true;
+		each programClasses { (ClassInfo is sub)
+			if { subsOk && sub:name != '' && sub:name != cls:name && isSubclassOf(subName: sub:name, baseName: cls:name) } then {
+				if { !isClassBodyImmutable(cls: sub, visited: visited) } then {
+					subsOk: false;
+				}
+			}
+		}
+		return subsOk;
+	}
+
+	local Function of Boolean is isClassBodyImmutable(ClassInfo is cls, Map of Boolean is visited){
+		local Map of Boolean is instFields: Map();
+		local Boolean is ok: true;
+		each cls:members { (Member is m)
+			if { ok && m:kind == MemberKind:FIELD && !m:hasModifier(kw: Keyword:HELD) } then {
+				local Boolean is isMeta: m:name == 'namespace' || m:name == 'using' || m:name == 'castable';
+				if { !isMeta } then {
+					instFields:set(key: m:name, value: true);
+					local Type is ft: m:memberType;
+					local Boolean is fieldSafe: ft:isScalarPrimitive() || ft:isReadOnly()
+						|| isImmutableClass(name: ft:name, visited: visited);
+					if { !fieldSafe } then { ok: false; }
+				}
+			}
+		}
+		if { !ok } then { return false; }
+		each cls:members { (Member is m)
+			if { ok && m:kind == MemberKind:METHOD && m:name != 'init' && !m:hasModifier(kw: Keyword:HELD) && m:body:length() > 0 } then {
+				if { stmtsMutateInstanceField(stmts: m:body, instFields: instFields) } then {
+					ok: false;
+				}
+			}
+		}
+		return ok;
+	}
+
+	local Function of Boolean is stmtsMutateInstanceField([Statement] is stmts, Map of Boolean is instFields){
+		local Boolean is mutated: false;
+		each stmts { (Statement is st)
+			if { !mutated } then {
+				match st when [
+					Statement:Assign: local Function(Expression is tgt, Expression is _v){
+						match tgt when [
+							Expression:Ident: local Function(String is nm){
+								if { instFields:has(key: nm) } then { mutated: true; }
+							},
+							Expression:Path: local Function([String] is segs){
+								if { segs:length() >= 2 && segs:get(index: 0) == names:selfIdent() } then { mutated: true; }
+							},
+							Expression:FieldAccess: local Function(Expression is faTgt, String is _f){
+								match faTgt when [
+									Expression:Ident: local Function(String is nm){
+										if { nm == names:selfIdent() } then { mutated: true; }
+									}
+								] default {}
+							}
+						] default {}
+					},
+					Statement:Expr: local Function(Expression is e){
+						if { exprMutatesInstanceField(expr: e, instFields: instFields) } then { mutated: true; }
+					}
+				] default {}
+			}
+		}
+		return mutated;
+	}
+
+	local Function of Boolean is exprMutatesInstanceField(Expression is expr, Map of Boolean is instFields){
+		local Boolean is mutated: false;
+		match expr when [
+			Expression:Call: local Function(CallData is call){
+				each call:args { (NamedArg is na)
+					if { !mutated && exprMutatesInstanceField(expr: na:value, instFields: instFields) } then { mutated: true; }
+				}
+			},
+			Expression:AnonFn: local Function(Type is _rt, [Parameter] is _ps, [Statement] is body){
+				if { stmtsMutateInstanceField(stmts: body, instFields: instFields) } then { mutated: true; }
+			}
+		] default {}
+		return mutated;
+	}
+
 	## True when [st] is a class/interface implementing the structural core contract [ifaceName]
 	## (e.g. `Equatable`, `Comparable`, `Stringable`).
 	Function of Boolean is implementsCoreInterface(SemType is st, String is ifaceName){

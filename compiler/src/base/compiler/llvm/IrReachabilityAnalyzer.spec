@@ -962,7 +962,7 @@ Class is IrReachabilityAnalyzer{
 				local SemType is rSem: right:getSemType();
 				if { op == '.' } then {
 					markClassMethodHierarchy(sname: 'String', mname: 'concat');
-					if { !lSem:isStringLike() || !rSem:isStringLike() } then {
+					if { !b:isSubtypeByName(sub: lSem:baseName(), base: 'Str') || !b:isSubtypeByName(sub: rSem:baseName(), base: 'Str') } then {
 						markClassMethodHierarchy(sname: 'Str', mname: 'intToString');
 					}
 				} else if { op == '==' || op == '!=' } then {

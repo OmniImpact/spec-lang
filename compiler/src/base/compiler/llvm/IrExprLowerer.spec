@@ -1182,14 +1182,14 @@ Class is IrExprLowerer{
 		local SemType is eSem: expr:getSemType();
 		if { tSem:isMap() || b:isMapRecvType(specType: tType) } then {
 			local String is kp: b:castIfNeeded(val: iv, fromTy: b:irTypeForSem(st: index:getSemType()), toTy: IrType:Ptr);
-			if { !eSem:isEmpty() && !eSem:isStringLike() && b:isArcTypeSem(st: eSem) } then {
+			if { !eSem:isEmpty() && !b:isSubtypeByName(sub: eSem:baseName(), base: 'Str') && b:isArcTypeSem(st: eSem) } then {
 				b:emit(inst: IrInst:IrCall(
 					dst: raw, hasDst: true, retType: IrType:Ptr,
 					callee: 'Map_getChecked', argTypes: [IrType:Ptr, IrType:Ptr], args: [tv, kp]
 				));
 			} else {
 				local String is mDef: 'null';
-				if { eSem:isEmpty() || eSem:isStringLike() } then {
+				if { eSem:isEmpty() || b:isSubtypeByName(sub: eSem:baseName(), base: 'Str') } then {
 					mDef: b:nextTmp();
 					local Int is esid: b:mod:internStringLiteral(value: '');
 					b:emit(inst: IrInst:ConstString(dst: mDef, strId: esid));
