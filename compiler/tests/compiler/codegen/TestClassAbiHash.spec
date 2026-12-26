@@ -3,7 +3,7 @@
 
 Class of SpecUnitTest is TestClassAbiHash{
 	merge [[String]] is using: [
-		['specunit', [SpecUnitTest, as Assert()]],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'compiler', 'lexer', [Lexer, Token]],
 		['base', 'compiler', 'parser', Parser],
 		['base', 'compiler', 'ast', [ClassInfo, ProgramNode]],
@@ -11,7 +11,7 @@ Class of SpecUnitTest is TestClassAbiHash{
 		['base', 'sys', [as File(), as Uri()]]
 	];
 
-	replace String is testScope: 'STRUCTURE';
+	replace TestScope is testScope: TestScope:STRUCTURE;
 
 	local Function of String is hashSource(String is src, String is targetName){
 		local Lexer is lx: (source: src);

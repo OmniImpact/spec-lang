@@ -3,12 +3,12 @@
 
 Class of SpecUnitTest is TestVtableAndDispatchSoundness{
 	merge [[String]] is using: [
-		['specunit', [SpecUnitTest, as Assert()]],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'compiler', 'ir', [IrModule, IrStruct, IrFunction, IrBlock, IrInst, IrType]],
 		['base', 'compiler', 'opt', DevirtPass]
 	];
 
-	replace String is testScope: 'STRUCTURE';
+	replace TestScope is testScope: TestScope:STRUCTURE;
 
 	Function is testDevirtDoesNotMisDevirtUnresolvedItableTag(){
 		local IrModule is mod: ();
