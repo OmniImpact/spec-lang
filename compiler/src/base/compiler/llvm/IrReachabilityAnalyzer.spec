@@ -966,12 +966,16 @@ Class is IrReachabilityAnalyzer{
 						markClassMethodHierarchy(sname: 'Str', mname: 'intToString');
 					}
 				} else if { op == '==' || op == '!=' } then {
-					if { lSem:isStringLike() || rSem:isStringLike() } then {
-						markClassMethodHierarchy(sname: 'Str', mname: 'stringEquals');
+					if { b:implementsCoreInterface(st: lSem, ifaceName: 'Equatable') } then {
+						markClassMethodHierarchy(sname: lSem:baseName(), mname: 'isEqual');
+					} else if { b:implementsCoreInterface(st: rSem, ifaceName: 'Equatable') } then {
+						markClassMethodHierarchy(sname: rSem:baseName(), mname: 'isEqual');
 					}
 				} else if { op == '<' || op == '<=' || op == '>' || op == '>=' } then {
-					if { lSem:isStringLike() || rSem:isStringLike() } then {
-						markClassMethodHierarchy(sname: 'Str', mname: 'stringCompare');
+					if { b:implementsCoreInterface(st: lSem, ifaceName: 'Comparable') } then {
+						markClassMethodHierarchy(sname: lSem:baseName(), mname: 'compareTo');
+					} else if { b:implementsCoreInterface(st: rSem, ifaceName: 'Comparable') } then {
+						markClassMethodHierarchy(sname: rSem:baseName(), mname: 'compareTo');
 					}
 				}
 				collectRefsInExpr(expr: left, curSname: curSname);

@@ -1545,6 +1545,126 @@ Class is IrBuilder{
 		return 'null';
 	}
 
+	## True when [st] is a class implementing the structural core contract [ifaceName]
+	## (e.g. `Equatable`, `Comparable`, `Stringable`), matching generic specializations too.
+	Function of Boolean is implementsCoreInterface(SemType is st, String is ifaceName){
+		local SemType is u: st:unwrapReadOnly();
+		if { u:isEmpty() || u:isAny() || u:isPrimitive() } then { return false; }
+		local String is bn: u:baseName();
+		if { bn == '' } then { return false; }
+		if { bn == ifaceName } then { return true; }
+		local String is startKey: if({ clsMap:has(key: bn) }, { bn }, { u:rootName() });
+		if { !clsMap:has(key: startKey) } then { return false; }
+		local [String] is queue: [startKey];
+		local Map of Boolean is seen: Map();
+		seen:set(key: startKey, value: true);
+		local Int is qi: 0;
+		while { qi < queue:length() } {
+			local String is cur: queue:get(index: qi);
+			qi++;
+			local ClassInfo is c: clsMap:get(key: cur, default: ClassInfo(name: '', baseClass: '', members: []));
+			each c:baseClasses { (String is bc)
+				local String is bcRoot: if({ bc:contains(needle: '__') }, {
+					bc:substring(start: 0, end: bc:indexOf(search: '__', default: bc:length()))
+				}, { bc });
+				if { bc == ifaceName || bcRoot == ifaceName } then { return true; }
+				if { !seen:has(key: bc) && clsMap:has(key: bc) } then {
+					seen:set(key: bc, value: true);
+					queue:push(item: bc);
+				}
+			}
+		}
+		return false;
+	}
+
+	## Resolves the concrete defining IR function symbol for [methodName] on [st] when [st]
+	## implements [ifaceName], or returns `''` if [st] does not implement [ifaceName].
+	Function of String is resolveCoreContractCallee(SemType is st, String is ifaceName, String is methodName){
+		if { !implementsCoreInterface(st: st, ifaceName: ifaceName) } then { return ''; }
+		local SemType is u: st:unwrapReadOnly();
+		local String is bn: u:baseName();
+		local String is curKey: if({ clsMap:has(key: bn) }, { bn }, { u:rootName() });
+		local [String] is queue: [curKey];
+		local Map of Boolean is seen: Map();
+		seen:set(key: curKey, value: true);
+		local Int is qi: 0;
+		while { qi < queue:length() } {
+			local String is cur: queue:get(index: qi);
+			qi++;
+			local ClassInfo is c: clsMap:get(key: cur, default: ClassInfo(name: '', baseClass: '', members: []));
+			local Int is ovIdx: 0;
+			each c:members { (Member is m)
+				if { m:kind == MemberKind:METHOD && m:name == methodName && !m:isAbstract } then {
+					if { m:params:length() == 1 } then {
+						local String is ovSuf: if({ ovIdx > 0 }, { "_{{(ovIdx + 1)}}" }, { '' });
+						return "{{cStructName(qname: c:name)}}_{{methodName}}{{ovSuf}}";
+					}
+					ovIdx++;
+				}
+			}
+			each c:baseClasses { (String is bc)
+				if { !seen:has(key: bc) && clsMap:has(key: bc) } then {
+					seen:set(key: bc, value: true);
+					queue:push(item: bc);
+				}
+			}
+		}
+		return '';
+	}
+
+	## Emits a null-safe structural equality check dispatching [callee] (`equals(self, other)`).
+	Function of String is emitEquatableCompare(String is callee, String is l, String is r, String is dst, Boolean is invert){
+		local String is resSlot: nextTmp();
+		emit(inst: IrInst:Alloca(slot: resSlot, ty: IrType:I1));
+		local String is samePtr: nextTmp();
+		emit(inst: IrInst:Cmp(dst: samePtr, op: '==', lhs: l, rhs: r, ty: IrType:Ptr));
+		local String is sameLbl: nextLabel(prefix: 'eq_same');
+		local String is chkNullLbl: nextLabel(prefix: 'eq_null');
+		local String is callLbl: nextLabel(prefix: 'eq_call');
+		local String is doneLbl: nextLabel(prefix: 'eq_done');
+		local IrBlock is sameBlk: curFn:addBlock(label: sameLbl);
+		local IrBlock is chkNullBlk: curFn:addBlock(label: chkNullLbl);
+		local IrBlock is callBlk: curFn:addBlock(label: callLbl);
+		local IrBlock is doneBlk: curFn:addBlock(label: doneLbl);
+		terminate(inst: IrInst:CondBr(cond: samePtr, thenLabel: sameLbl, elseLabel: chkNullLbl));
+
+		switchBlock(blk: sameBlk);
+		local String is tSame: nextTmp();
+		emit(inst: IrInst:ConstBool(dst: tSame, value: true));
+		emit(inst: IrInst:Store(slot: resSlot, val: tSame, ty: IrType:I1));
+		terminate(inst: IrInst:Br(target: doneLbl));
+
+		switchBlock(blk: chkNullBlk);
+		local String is lNn: nextTmp();
+		emit(inst: IrInst:Cmp(dst: lNn, op: '!=', lhs: l, rhs: 'null', ty: IrType:Ptr));
+		local String is rNn: nextTmp();
+		emit(inst: IrInst:Cmp(dst: rNn, op: '!=', lhs: r, rhs: 'null', ty: IrType:Ptr));
+		local String is bothNn: nextTmp();
+		emit(inst: IrInst:BinOp(dst: bothNn, op: '&', lhs: lNn, rhs: rNn, ty: IrType:I1));
+		local String is fNull: nextTmp();
+		emit(inst: IrInst:ConstBool(dst: fNull, value: false));
+		emit(inst: IrInst:Store(slot: resSlot, val: fNull, ty: IrType:I1));
+		terminate(inst: IrInst:CondBr(cond: bothNn, thenLabel: callLbl, elseLabel: doneLbl));
+
+		switchBlock(blk: callBlk);
+		local String is eqRes: nextTmp();
+		emit(inst: IrInst:IrCall(
+			dst: eqRes, hasDst: true, retType: IrType:I1,
+			callee: callee, argTypes: [IrType:Ptr, IrType:Ptr], args: [l, r]
+		));
+		emit(inst: IrInst:Store(slot: resSlot, val: eqRes, ty: IrType:I1));
+		terminate(inst: IrInst:Br(target: doneLbl));
+
+		switchBlock(blk: doneBlk);
+		local String is outVal: nextTmp();
+		emit(inst: IrInst:Load(dst: outVal, slot: resSlot, ty: IrType:I1));
+		if { invert } then {
+			emit(inst: IrInst:UnaryOp(dst: dst, op: '!', operand: outVal, ty: IrType:I1));
+			return dst;
+		}
+		return outVal;
+	}
+
 	## True when [structName] corresponds to a `Form` value type declaration.
 	Function of Boolean is isFormStruct(String is structName){
 		if { structName == '' } then { return false; }

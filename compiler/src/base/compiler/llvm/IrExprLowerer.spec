@@ -720,30 +720,31 @@ Class is IrExprLowerer{
 	local Function of String is lowerCompareExpr(String is op, String is l, String is r, String is dst, SemType is lSem, SemType is rSem){
 		local IrType is cmpTy: b:irTypeForSem(st: lSem);
 		if { cmpTy == IrType:Void } then { cmpTy: IrType:I64; }
-		local Boolean is isStrCmp: cmpTy == IrType:Ptr && (lSem:isStringLike() || rSem:isStringLike());
-		if { isStrCmp && (op == '==' || op == '!=') } then {
-			local [IrType] is sT: [IrType:Ptr, IrType:Ptr, IrType:Ptr];
-			local [String] is sV: ['null', l, r];
-			if { op == '==' } then {
-				b:emit(inst: IrInst:IrCall(dst: dst, hasDst: true, retType: IrType:I1, callee: 'Str_stringEquals', argTypes: sT, args: sV));
-				return dst;
-			} else {
-				local String is eqTmp: b:nextTmp();
-				b:emit(inst: IrInst:IrCall(dst: eqTmp, hasDst: true, retType: IrType:I1, callee: 'Str_stringEquals', argTypes: sT, args: sV));
-				b:emit(inst: IrInst:UnaryOp(dst: dst, op: '!', operand: eqTmp, ty: IrType:I1));
-				return dst;
+		if { cmpTy == IrType:Ptr && (op == '==' || op == '!=') } then {
+			local String is eqCallee: b:resolveCoreContractCallee(st: lSem, ifaceName: 'Equatable', methodName: 'isEqual');
+			if { eqCallee == '' } then {
+				eqCallee: b:resolveCoreContractCallee(st: rSem, ifaceName: 'Equatable', methodName: 'isEqual');
+			}
+			if { eqCallee != '' } then {
+				return b:emitEquatableCompare(callee: eqCallee, l: l, r: r, dst: dst, invert: op == '!=');
 			}
 		}
-		if { isStrCmp && (op == '<' || op == '<=' || op == '>' || op == '>=') } then {
-			local String is cmpRes: b:nextTmp();
-			b:emit(inst: IrInst:IrCall(
-				dst: cmpRes, hasDst: true, retType: IrType:I64,
-				callee: 'Str_stringCompare', argTypes: [IrType:Ptr, IrType:Ptr, IrType:Ptr], args: ['null', l, r]
-			));
-			local String is zeroV: b:nextTmp();
-			b:emit(inst: IrInst:ConstInt(dst: zeroV, value: 0));
-			b:emit(inst: IrInst:Cmp(dst: dst, op: op, lhs: cmpRes, rhs: zeroV, ty: IrType:I64));
-			return dst;
+		if { cmpTy == IrType:Ptr && (op == '<' || op == '<=' || op == '>' || op == '>=') } then {
+			local String is cmpCallee: b:resolveCoreContractCallee(st: lSem, ifaceName: 'Comparable', methodName: 'compareTo');
+			if { cmpCallee == '' } then {
+				cmpCallee: b:resolveCoreContractCallee(st: rSem, ifaceName: 'Comparable', methodName: 'compareTo');
+			}
+			if { cmpCallee != '' } then {
+				local String is cmpRes: b:nextTmp();
+				b:emit(inst: IrInst:IrCall(
+					dst: cmpRes, hasDst: true, retType: IrType:I64,
+					callee: cmpCallee, argTypes: [IrType:Ptr, IrType:Ptr], args: [l, r]
+				));
+				local String is zeroV: b:nextTmp();
+				b:emit(inst: IrInst:ConstInt(dst: zeroV, value: 0));
+				b:emit(inst: IrInst:Cmp(dst: dst, op: op, lhs: cmpRes, rhs: zeroV, ty: IrType:I64));
+				return dst;
+			}
 		}
 		if { cmpTy == IrType:Ptr && (op == '==' || op == '!=') } then {
 			local String is lSn: b:cStructName(qname: lSem:baseName());

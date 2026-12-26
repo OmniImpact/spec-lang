@@ -412,6 +412,40 @@ Class is TypeChecker{
 		return isPrimitive(t: t);
 	}
 
+	## True when [st] is a class/interface implementing the structural core contract [ifaceName]
+	## (e.g. `Equatable`, `Comparable`, `Stringable`).
+	Function of Boolean is implementsCoreInterface(SemType is st, String is ifaceName){
+		local SemType is u: st:unwrapReadOnly();
+		if { u:isEmpty() || u:isAny() || u:isPrimitive() } then { return false; }
+		local String is bn: u:baseName();
+		if { bn == '' } then { return false; }
+		if { bn == ifaceName || isSubclassOf(subName: bn, baseName: ifaceName) } then { return true; }
+		local ClassInfo is cls: findClass(name: bn);
+		if { cls:name == '' } then { return false; }
+		local Boolean is found: false;
+		local [String] is queue: [cls:name];
+		local Map of Boolean is seen: Map();
+		seen:set(key: cls:name, value: true);
+		local Int is qi: 0;
+		while { qi < queue:length() && !found } {
+			local String is cur: queue:get(index: qi);
+			qi++;
+			local ClassInfo is curCls: findClass(name: cur);
+			each curCls:baseClasses { (String is bc)
+				local String is bcRoot: if({ bc:contains(needle: '__') }, {
+					bc:substring(start: 0, end: bc:indexOf(search: '__', default: bc:length()))
+				}, { bc });
+				if { bc == ifaceName || bcRoot == ifaceName } then {
+					found: true;
+				} else if { !seen:has(key: bc) } then {
+					seen:set(key: bc, value: true);
+					queue:push(item: bc);
+				}
+			}
+		}
+		return found;
+	}
+
 	## True when [t] is a builtin primitive, Any, Function, or core string class name.
 	Function of Boolean is isBuiltinTypeName(String is t){
 		return isPrimitive(t: t) || t == names:anyName() || t == names:fnName()

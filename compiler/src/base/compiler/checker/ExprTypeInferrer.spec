@@ -578,10 +578,10 @@ Class is ExprTypeInferrer{
 			['==', '!=', 'is', '<', '<=', '>', '>=']: {
 				res: SemTypes:BOOLEAN;
 				local Boolean is isRel: op == '<' || op == '<=' || op == '>' || op == '>=';
-				local Boolean is leftStr: leftSem:isStringLike();
-				local Boolean is rightStr: rightSem:isStringLike();
-				if { isRel && (leftStr || rightStr) && !(leftStr && rightStr) } then {
-					tc:addError(line: tc:currentLine, msg: "Relational operator '{{op}}' requires two String operands (got '{{leftSem:toDisplayString()}}' and '{{rightSem:toDisplayString()}}').");
+				local Boolean is leftCmp: tc:implementsCoreInterface(st: leftSem, ifaceName: 'Comparable');
+				local Boolean is rightCmp: tc:implementsCoreInterface(st: rightSem, ifaceName: 'Comparable');
+				if { isRel && (leftCmp || rightCmp) && !(leftCmp && rightCmp) } then {
+					tc:addError(line: tc:currentLine, msg: "Relational operator '{{op}}' requires two Comparable operands (got '{{leftSem:toDisplayString()}}' and '{{rightSem:toDisplayString()}}').");
 				}
 				if { op == 'is' && (leftSem:isEmpty() || rightSem:isEmpty()) } then {
 					tc:addError(line: tc:currentLine, msg: "Operator 'is' requires two value operands (got '{{leftSem:toDisplayString()}}' and '{{rightSem:toDisplayString()}}').");

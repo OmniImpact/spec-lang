@@ -202,15 +202,12 @@ Class of CallLowerer is MatchCallLowerer{
 			kVal: b:lowerExpr(expr: k);
 		}
 		local String is condVal: b:nextTmp();
-		if { subjTy == IrType:Ptr && (onExpr:getSemType():isStringLike() || k:getSemType():isStringLike()) } then {
-			b:emit(inst: IrInst:IrCall(
-				dst: condVal,
-				hasDst: true,
-				retType: IrType:I1,
-				callee: 'Str_stringEquals',
-				argTypes: [IrType:Ptr, IrType:Ptr, IrType:Ptr],
-				args: ['null', subjVal, kVal]
-			));
+		local String is eqCallee: if({ subjTy == IrType:Ptr }, {
+			local String is ec: b:resolveCoreContractCallee(st: onExpr:getSemType(), ifaceName: 'Equatable', methodName: 'isEqual');
+			if({ ec != '' }, { ec }, { b:resolveCoreContractCallee(st: k:getSemType(), ifaceName: 'Equatable', methodName: 'isEqual') })
+		}, { '' });
+		if { eqCallee != '' } then {
+			return b:emitEquatableCompare(callee: eqCallee, l: subjVal, r: kVal, dst: condVal, invert: false);
 		} else {
 			if { subjTy == IrType:Ptr && kVal == '0' } then {
 				b:addError(msg: 'Invalid zero/void match key compared against pointer subject.');
