@@ -37,11 +37,9 @@ Class is SyncQueue{
 		lfStatePtr: Mem:alloc(bytes: 512);
 		Mem:set(dst: lfStatePtr, byteVal: 0, bytes: 512);
 		lfSlotsPtr: Mem:alloc(bytes: cap * 16);
-		local Int is i: 0;
-		while { i < cap } {
+		times cap { (Int is i)
 			Mem:storeI64(ptr: lfSlotsPtr, byteOffset: i * 16, val: i);
 			Mem:storeI64(ptr: lfSlotsPtr, byteOffset: i * 16 + 8, val: 0);
-			i++;
 		}
 		lfCap: cap;
 		lfMask: cap - 1;
@@ -57,7 +55,8 @@ Class is SyncQueue{
 			Thread:mutexUnlock(handle: mtx);
 			return;
 		}
-		if { limit >= 2 && (limit & (limit - 1)) == 0 && count == 0 && ringPtr == 0 && !closed } then {
+		local Boolean is canUseLf: limit >= 2 && (limit & (limit - 1)) == 0 && count == 0 && ringPtr == 0 && !closed;
+		if { canUseLf && waitConsumers == 0 && waitProducers == 0 } then {
 			lfInit(cap: limit);
 			Thread:mutexUnlock(handle: mtx);
 			return;
@@ -104,7 +103,7 @@ Class is SyncQueue{
 	}
 
 	local Function is lfPushRaw(Int is rawVal, Boolean is arcItem){
-		if { arcItem } then { isArcMode: true; }
+		if { arcItem } then { Mem:atomicStoreI64(addr: lfStatePtr + 448, val: 1); }
 		local Boolean is pushed: false;
 		while { !pushed } {
 			if { Mem:atomicLoadI64(addr: lfStatePtr + 128) != 0 } then {
@@ -118,7 +117,7 @@ Class is SyncQueue{
 			if { diff == 0 } then {
 				if { Mem:atomicCasI64(addr: lfStatePtr, expected: pos, desired: pos + 1) } then {
 					Mem:storeI64(ptr: lfSlotsPtr, byteOffset: off + 8, val: rawVal);
-					Mem:atomicStoreI64(addr: lfSlotsPtr + off, val: pos + 1);
+					Mem:atomicAddI64(addr: lfSlotsPtr + off, delta: 1);
 					if { Mem:atomicLoadI64(addr: lfStatePtr + 192) > 0 } then {
 						Mem:atomicAddI64(addr: lfStatePtr + 256, delta: 1);
 						Mem:wakeWord(addr: lfStatePtr + 256);
@@ -141,7 +140,7 @@ Class is SyncQueue{
 				if { Mem:atomicCasI64(addr: lfStatePtr + 64, expected: pos, desired: pos + 1) } then {
 					local Int is val: Mem:loadI64(ptr: lfSlotsPtr, byteOffset: off + 8);
 					if { arcItem } then { Mem:storeI64(ptr: lfSlotsPtr, byteOffset: off + 8, val: 0); }
-					Mem:atomicStoreI64(addr: lfSlotsPtr + off, val: pos + lfCap);
+					Mem:atomicAddI64(addr: lfSlotsPtr + off, delta: lfMask);
 					if { Mem:atomicLoadI64(addr: lfStatePtr + 320) > 0 } then {
 						Mem:atomicAddI64(addr: lfStatePtr + 384, delta: 1);
 						Mem:wakeWord(addr: lfStatePtr + 384);
@@ -150,7 +149,10 @@ Class is SyncQueue{
 					return true;
 				}
 			} else if { diff < 0 } then {
-				if { !blocking || Mem:atomicLoadI64(addr: lfStatePtr + 128) != 0 } then { return false; }
+				if { !blocking } then { return false; }
+				if { Mem:atomicLoadI64(addr: lfStatePtr + 128) != 0 && Mem:atomicLoadI64(addr: lfStatePtr) <= pos } then {
+					return false;
+				}
 				lfParkConsumer();
 			}
 		}
@@ -250,7 +252,7 @@ Class is SyncQueue{
 				if { diff == 0 } then {
 					if { Mem:atomicCasI64(addr: lfStatePtr + 64, expected: pos, desired: pos + 1) } then {
 						local Int is val: Mem:loadI64(ptr: lfSlotsPtr, byteOffset: off + 8);
-						Mem:atomicStoreI64(addr: lfSlotsPtr + off, val: pos + lfCap);
+						Mem:atomicAddI64(addr: lfSlotsPtr + off, delta: lfMask);
 						if { Mem:atomicLoadI64(addr: lfStatePtr + 320) > 0 } then {
 							Mem:atomicAddI64(addr: lfStatePtr + 384, delta: 1);
 							Mem:wakeWord(addr: lfStatePtr + 384);
@@ -314,7 +316,7 @@ Class is SyncQueue{
 				if { diff == 0 } then {
 					if { Mem:atomicCasI64(addr: lfStatePtr + 64, expected: pos, desired: pos + 1) } then {
 						local Int is val: Mem:loadI64(ptr: lfSlotsPtr, byteOffset: off + 8);
-						Mem:atomicStoreI64(addr: lfSlotsPtr + off, val: pos + lfCap);
+						Mem:atomicAddI64(addr: lfSlotsPtr + off, delta: lfMask);
 						if { Mem:atomicLoadI64(addr: lfStatePtr + 320) > 0 } then {
 							Mem:atomicAddI64(addr: lfStatePtr + 384, delta: 1);
 							Mem:wakeWord(addr: lfStatePtr + 384);
@@ -322,7 +324,9 @@ Class is SyncQueue{
 						return val;
 					}
 				} else if { diff < 0 } then {
-					if { Mem:atomicLoadI64(addr: lfStatePtr + 128) != 0 } then { return default; }
+					if { Mem:atomicLoadI64(addr: lfStatePtr + 128) != 0 && Mem:atomicLoadI64(addr: lfStatePtr) <= pos } then {
+						return default;
+					}
 					lfParkConsumer();
 				}
 			}
@@ -629,7 +633,8 @@ Class is SyncQueue{
 
 	replace Function is destroy(){
 		if { lfMode } then {
-			if { isArcMode && lfSlotsPtr != 0 } then {
+			local Boolean is lfArc: lfStatePtr != 0 && Mem:atomicLoadI64(addr: lfStatePtr + 448) != 0;
+			if { lfArc && lfSlotsPtr != 0 } then {
 				local Int is box: Mem:alloc(bytes: 8);
 				while { lfDequeueRaw(blocking: false, arcItem: true, outSlot: box) } {
 					local Int is addr: Mem:loadI64(ptr: box, byteOffset: 0);

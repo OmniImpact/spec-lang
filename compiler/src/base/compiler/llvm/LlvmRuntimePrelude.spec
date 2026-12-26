@@ -96,7 +96,7 @@ chk_imm:
   %is_imm = icmp ne i32 %imm, 0
   br i1 %is_imm, label %done, label %chk_mt
 chk_mt:
-  %mt = load atomic i32, ptr @g_spec_active_threads monotonic, align 4
+  %mt = load atomic i32, ptr @g_spec_active_threads acquire, align 4
   %is_mt = icmp sgt i32 %mt, 0
   br i1 %is_mt, label %mt_chk_acyc, label %fast_inc
 fast_inc:
@@ -282,7 +282,7 @@ chk_imm:
   %is_imm = icmp ne i32 %imm, 0
   br i1 %is_imm, label %done, label %chk_mt
 chk_mt:
-  %mt = load atomic i32, ptr @g_spec_active_threads monotonic, align 4
+  %mt = load atomic i32, ptr @g_spec_active_threads acquire, align 4
   %is_mt = icmp sgt i32 %mt, 0
   br i1 %is_mt, label %mt_chk, label %fast_chk
 fast_chk:

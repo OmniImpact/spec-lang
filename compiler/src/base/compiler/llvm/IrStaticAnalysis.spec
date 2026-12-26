@@ -1778,15 +1778,35 @@ Class is IrStaticAnalysis{
 		return out:length() > 0;
 	}
 
+	local Function of Boolean is assignTargetMatchesIdent(Expression is target, String is targetName){
+		local Expression is cur: target;
+		while { true } {
+			local Boolean is done: false;
+			local Boolean is hit: false;
+			match cur when [
+				Expression:Ident: local Function(String is nm){
+					hit: nm == targetName;
+					done: true;
+				},
+				Expression:FieldAccess: local Function(Expression is obj, String is _fn){
+					cur: obj;
+				},
+				Expression:Index: local Function(Expression is obj, Expression is _idx){
+					cur: obj;
+				},
+				else: { done: true; }
+			]
+			if { done } then { return hit; }
+		}
+		return false;
+	}
+
 	local Function of Boolean is varAssignedInStmts([Statement] is stmts, String is targetName){
 		local Int is i: 0;
 		while { i < stmts:length() } {
 			local Boolean is hit: match(on: stmts:get(index: i), when: [
 				Statement:Assign: local Function of Boolean(Expression is at, Expression is av){
-					local Boolean is lhsHit: match(on: at, when: [
-						Expression:Ident: local Function of Boolean(String is nm){ return nm == targetName; },
-						else: { return false; }
-					]);
+					local Boolean is lhsHit: assignTargetMatchesIdent(target: at, targetName: targetName);
 					return lhsHit || varAssignedInExpr(expr: at, targetName: targetName) || varAssignedInExpr(expr: av, targetName: targetName);
 				},
 				Statement:VarDecl: local Function of Boolean([String] is _m, Type is _t, String is vn, Expression is ie, Boolean is hi){

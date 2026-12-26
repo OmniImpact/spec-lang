@@ -497,14 +497,13 @@ Class is LlvmInstEmitter{
 		return out:join(separator: '');
 	}
 
-	## Identifies pointer slots targeting immutable object header fields
-	## (type_name at index 0, vtable at index 1) and constant vtable function
-	## slots so LLVM can attach !invariant.load and CSE/hoist dispatch loads.
+	## Identifies pointer slots targeting constant @.vtable.* function entries
+	## (PtrElem off a loaded object vtable pointer) so LLVM can attach
+	## !invariant.load to those globally immutable read-only loads.
 	local Function is collectInvariantLoadSlots(IrFunction is fn){
 		invariantLoadSlots: Map();
 		if { headerStructs:length() == 0 } then { return; }
 		local Map of Boolean is storedSlots: Map();
-		local Map of Boolean is hdrFieldPtrs: Map();
 		local Map of Boolean is vtFieldPtrs: Map();
 		local Map of Boolean is vtRegs: Map();
 		local Map of Boolean is vtSlotPtrs: Map();
@@ -516,9 +515,8 @@ Class is LlvmInstEmitter{
 						storedSlots:set(key: slot, value: true);
 					},
 					IrInst:FieldPtr: local Function(String is dst, String is objPtr, String is structName, Int is fieldIndex){
-						if { (fieldIndex == 0 || fieldIndex == 1) && headerStructs:get(key: structName, default: false) } then {
-							hdrFieldPtrs:set(key: dst, value: true);
-							if { fieldIndex == 1 } then { vtFieldPtrs:set(key: dst, value: true); }
+						if { fieldIndex == 1 && headerStructs:get(key: structName, default: false) } then {
+							vtFieldPtrs:set(key: dst, value: true);
 						}
 					},
 					IrInst:Load: local Function(String is dst, String is slot, IrType is ty){
@@ -533,11 +531,6 @@ Class is LlvmInstEmitter{
 					},
 					else: { }
 				]
-			}
-		}
-		each hdrFieldPtrs:keys() { (String is slot)
-			if { !storedSlots:has(key: slot) } then {
-				invariantLoadSlots:set(key: slot, value: true);
 			}
 		}
 		each vtSlotPtrs:keys() { (String is slot)
