@@ -1,0 +1,18 @@
+{
+  "name": "specinstall-helper",
+  "version": "0.1.0",
+  "description": "Headless elevated install/uninstall worker streaming JSONL progress over IpcChannel.",
+  "usage": "specinstall-helper --action <act> --scope <user|system> --meta <meta.json> --app <exe> --ipc <endpoint>",
+  "options": [
+    { "long": "action", "type": "string", "arg": "action", "description": "install|upgrade|downgrade|reinstall|uninstall" },
+    { "long": "scope", "type": "string", "arg": "scope", "description": "user|system" },
+    { "long": "meta", "type": "string", "arg": "path", "description": "Path to installer/meta.json" },
+    { "long": "app", "type": "string", "arg": "path", "description": "Path to payload executable" },
+    { "long": "libs-dir", "type": "string", "arg": "dir", "description": "Optional sidecar libs directory" },
+    { "long": "bundle", "type": "string", "arg": "path", "description": "Optional spec.bundle resource path" },
+    { "long": "icon", "type": "string", "arg": "path", "description": "Optional icon file path" },
+    { "long": "install-dir", "type": "string", "arg": "dir", "description": "Optional custom install directory" },
+    { "long": "ipc", "type": "string", "arg": "endpoint", "description": "Local IpcChannel endpoint for JSONL events" },
+    { "short": "h", "long": "help", "type": "bool", "description": "Show this help message" }
+  ]
+}

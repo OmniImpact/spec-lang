@@ -31,6 +31,9 @@ Class of Node is TableBody{
 	Array of Array of Int is cellTextTintKinds: Array();
 	Array of Boolean is rowMuted: Array();
 	Array of Boolean is rowCanActivate: Array();
+	Array of String is rowBadgeTexts: Array();
+	Array of Boolean is rowBadgeClickables: Array();
+	Function is onBadgeClick: local Function(Int is _idx){};
 	Int is linkCol: -1;
 	String is emptyText: '';
 	Boolean is reorderable: false;
@@ -522,7 +525,13 @@ Class of Node is TableBody{
 		local Int is cTint: if({ c < rowCellTints:length() }, { rowCellTints:get(index: c, default: 0) }, { rowTextTintKind });
 		local Int is cellFgCol: tintedCellColor(cTint: cTint, fg: fg, isDarkBg: isDarkBg);
 		local Int is tCol: if({ isSel }, { accTextCol }, { if({ isMutedRow }, { muted }, { cellFgCol }) });
-		local Array of String is lines: wrapAndEllipsizeLines(text: row:get(index: c), maxPx: cw - padX * 2, fpx: fpx, maxLines: maxCellLines);
+		local String is bText: if({ c == linkCol && r < rowBadgeTexts:length() }, { rowBadgeTexts:get(index: r, default: '') }, { '' });
+		local Boolean is bClick: if({ c == linkCol && r < rowBadgeClickables:length() }, { rowBadgeClickables:get(index: r, default: false) }, { false });
+		local Int is bfpx: if({ fpx - 1 < 9 }, { 9 }, { fpx - 1 });
+		local Int is bw: if({ bText:length() > 0 }, { badgeWidthPx(text: bText, fontPx: bfpx, clickable: bClick) }, { 0 });
+		local Int is availTextW: cw - padX * 2 - if({ bw > 0 }, { bw + 6 }, { 0 });
+		if { availTextW < 8 } then { availTextW: cw - padX * 2; }
+		local Array of String is lines: wrapAndEllipsizeLines(text: row:get(index: c), maxPx: availTextW, fpx: fpx, maxLines: maxCellLines);
 		local Int is startY: ry + (rh - lines:length() * lineH) / 2;
 		ctx:setClip(x: cx + padX, y: ry, w: cw - padX * 2, h: rh);
 		local Int is li: 0;
@@ -531,9 +540,17 @@ Class of Node is TableBody{
 			local Int is ly: startY + li * lineH;
 			ctx:drawText(x: cx + padX, y: ly, text: lineText, color: tCol, pixelHeight: fpx);
 			local Boolean is rowAct: if({ r < rowCanActivate:length() }, { rowCanActivate:get(index: r, default: true) }, { true });
-			if { li == 0 && c == linkCol && rowAct && lineText:length() > 0 } then {
+			if { li == 0 && c == linkCol && lineText:length() > 0 } then {
 				local Int is lw: DrawContext:measureWidth(text: lineText, pixelHeight: fpx);
-				ctx:fillRect(x: cx + padX, y: ly + fpx, w: lw, h: 1, color: tCol);
+				if { rowAct } then {
+					ctx:fillRect(x: cx + padX, y: ly + fpx, w: lw, h: 1, color: tCol);
+				}
+				if { bw > 0 } then {
+					paintBadgePill(
+						ctx: ctx, text: bText, x: cx + padX + lw + 6, ry: ry, rowH: rh,
+						fontPx: bfpx, w: bw, clickable: bClick, onSelectedRow: isSel
+					);
+				}
 			}
 			li: li + 1;
 		}
@@ -575,6 +592,74 @@ Class of Node is TableBody{
 		return false;
 	}
 
+	local Function of Int is badgeWidthPx(String is text, Int is fontPx, Boolean is clickable){
+		local Int is w: DrawContext:measureWidth(text: text, pixelHeight: fontPx, bold: clickable) + 12;
+		local Int is minPillW: fontPx + 6;
+		return if({ w < minPillW }, { minPillW }, { w });
+	}
+
+	local Function of Int is contrastTextArgb(Int is bgArgb){
+		local Int is r: (bgArgb >> 16) & 255;
+		local Int is g: (bgArgb >> 8) & 255;
+		local Int is b: bgArgb & 255;
+		local Int is lum: r * 299 + g * 587 + b * 114;
+		return if({ lum > 150000 }, { -15658735 }, { -1 });
+	}
+
+	local Function is paintBadgePill(
+		DrawContext is ctx, String is text, Int is x, Int is ry, Int is rowH, Int is fontPx, Int is w, Boolean is clickable, Boolean is onSelectedRow: false
+	){
+		local Int is bh: DrawContext:measureHeight(pixelHeight: fontPx);
+		local Int is pillH: bh + 4;
+		if { pillH > rowH - 2 } then { pillH: rowH - 2; }
+		local Int is py: ry + (rowH - pillH) / 2;
+		local Int is accArgb: activeTheme:accent:resolvedBackground():fill:baseColorA():toArgb();
+		local Int is bgCol: if({ clickable }, {
+			if({ onSelectedRow }, { contrastTextArgb(bgArgb: accArgb) }, { accArgb })
+		}, {
+			activeTheme:foreground:background:fill:baseColorA():withAlphaByte(a: 28):toArgb()
+		});
+		local Int is fgCol: if({ clickable }, {
+			if({ onSelectedRow }, { accArgb }, { contrastTextArgb(bgArgb: accArgb) })
+		}, {
+			activeTheme:foreground:background:fill:baseColorA():toArgb()
+		});
+		ctx:fillRoundRect(x: x, y: py, w: w, h: pillH, radius: pillH / 2, color: bgCol);
+		local Int is tw: DrawContext:measureWidth(text: text, pixelHeight: fontPx, bold: clickable);
+		ctx:drawText(x: x + (w - tw) / 2, y: py + (pillH - bh) / 2, text: text, color: fgCol, pixelHeight: fontPx, bold: clickable);
+	}
+
+	local Function of Boolean is isBadgeHit(Int is idx, Int is mx){
+		if { linkCol < 0 || linkCol >= colWidthsPx:length() || idx < 0 || idx >= rows:length() } then { return false; }
+		local String is bText: if({ idx < rowBadgeTexts:length() }, { rowBadgeTexts:get(index: idx, default: '') }, { '' });
+		local Boolean is bClick: if({ idx < rowBadgeClickables:length() }, { rowBadgeClickables:get(index: idx, default: false) }, { false });
+		if { bText:length() == 0 || !bClick } then { return false; }
+		local Array of String is r: rows:get(index: idx);
+		if { linkCol >= r:length() } then { return false; }
+		local Int is cx: bounds:x;
+		times linkCol { (Int is ci)
+			cx: cx + colWidthsPx:get(index: ci, default: 0);
+		}
+		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
+		local Int is padX: px(pt: activeTheme:sizes:controlPaddingPt * uiSf) + 2;
+		local Int is fpx: px(pt: activeTheme:sizes:baseTextPt * uiSf);
+		local Int is colW: colWidthsPx:get(index: linkCol, default: 0);
+		local Int is maxW: colW - padX * 2;
+		if { maxW <= 0 } then { return false; }
+		local Int is bfpx: if({ fpx - 1 < 9 }, { 9 }, { fpx - 1 });
+		local Int is bw: badgeWidthPx(text: bText, fontPx: bfpx, clickable: true);
+		local Int is availTextW: maxW - bw - 6;
+		if { availTextW < 8 } then { availTextW: maxW; }
+		local Array of String is lines: wrapAndEllipsizeLines(text: r:get(index: linkCol), maxPx: availTextW, fpx: fpx, maxLines: 1);
+		if { lines:length() == 0 } then { return false; }
+		local Int is lw: DrawContext:measureWidth(text: lines:get(index: 0), pixelHeight: fpx);
+		local Int is bStart: cx + padX + lw + 6;
+		local Int is bEnd: bStart + bw;
+		local Int is colRight: cx + colW - padX;
+		if { bEnd > colRight } then { bEnd: colRight; }
+		return bEnd > bStart && mx >= bStart && mx <= bEnd;
+	}
+
 	local Function of Boolean is isLinkHit(Int is idx, Int is mx){
 		if { linkCol < 0 || linkCol >= colWidthsPx:length() || idx < 0 || idx >= rows:length() } then { return false; }
 		local Boolean is rowAct: if({ idx < rowCanActivate:length() }, { rowCanActivate:get(index: idx, default: true) }, { true });
@@ -586,11 +671,17 @@ Class of Node is TableBody{
 			cx: cx + colWidthsPx:get(index: ci, default: 0);
 		}
 		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
-		local Int is padX: px(pt: activeTheme:sizes:compactControlPaddingPt * uiSf);
+		local Int is padX: px(pt: activeTheme:sizes:controlPaddingPt * uiSf) + 2;
 		local Int is fpx: px(pt: activeTheme:sizes:baseTextPt * uiSf);
 		local Int is maxW: colWidthsPx:get(index: linkCol, default: 0) - padX * 2;
 		if { maxW <= 0 } then { return false; }
-		local Array of String is lines: wrapAndEllipsizeLines(text: r:get(index: linkCol), maxPx: maxW, fpx: fpx, maxLines: 1);
+		local String is bText: if({ idx < rowBadgeTexts:length() }, { rowBadgeTexts:get(index: idx, default: '') }, { '' });
+		local Boolean is bClick: if({ idx < rowBadgeClickables:length() }, { rowBadgeClickables:get(index: idx, default: false) }, { false });
+		local Int is bfpx: if({ fpx - 1 < 9 }, { 9 }, { fpx - 1 });
+		local Int is bw: if({ bText:length() > 0 }, { badgeWidthPx(text: bText, fontPx: bfpx, clickable: bClick) }, { 0 });
+		local Int is availTextW: maxW - if({ bw > 0 }, { bw + 6 }, { 0 });
+		if { availTextW < 8 } then { availTextW: maxW; }
+		local Array of String is lines: wrapAndEllipsizeLines(text: r:get(index: linkCol), maxPx: availTextW, fpx: fpx, maxLines: 1);
 		if { lines:length() == 0 } then { return false; }
 		local Int is lw: DrawContext:measureWidth(text: lines:get(index: 0), pixelHeight: fpx);
 		return mx >= cx + padX && mx <= cx + padX + lw;
@@ -693,6 +784,14 @@ Class of Node is TableBody{
 			if { !pe:pressed } then {
 				local Int is idx: rowAtLocalY(relY: pe:y - bounds:y);
 				if { idx >= 0 } then {
+					if { isBadgeHit(idx: idx, mx: pe:x) } then {
+						lastClickRow: -1;
+						lastClickMs: 0;
+						selectedIndex: idx;
+						local Function is bcb: onBadgeClick;
+						bcb(idx);
+						return true;
+					}
 					local Boolean is linkHit: isLinkHit(idx: idx, mx: pe:x);
 					local Int is nowMs: Time:monotonicMs();
 					local Boolean is isDouble: linkHit || ((idx == lastClickRow) && (nowMs - lastClickMs <= 350));

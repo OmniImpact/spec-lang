@@ -6,6 +6,7 @@ Class of ProcessAbi is MacOsProcessAbi{
 	replace [String] is namespace: ['base', 'sysabi', 'macos'];
 
 	merge [[String]] is using: [
+		['base', 'struct', Map],
 		['base', 'sys', [CStructBuf, as DynLib(), as Mem(), as Time()]],
 		['base', 'sysabi', 'interfaces', ProcessAbi],
 		['base', 'sysabi', 'macos', [MacOsLibcProcess, MacOsProcessLayout]]
@@ -237,6 +238,52 @@ Class of ProcessAbi is MacOsProcessAbi{
 		return p;
 	}
 
+	local Function of Int is writeStrAscii(Int is dst, Int is pos, Int is cap, String is text){
+		local Int is p: pos;
+		local Int is n: text:byteLength();
+		times n { (Int is i)
+			local Int is b: text:byteAt(index: i, default: 0);
+			if { b == 9 || b == 10 || b == 13 } then { b: 32; }
+			if { dst != 0 && p < cap - 1 } then {
+				Mem:storeByte(ptr: dst, byteOffset: p, val: b);
+			}
+			p++;
+		}
+		return p;
+	}
+
+	local Function of String is resolveNameById(Int is fnLookupR, Int is structBytes, Int is id, Map of String is cache){
+		local String is key: "{{id}}";
+		if { cache:has(key: key) } then {
+			return cache:get(key: key, default: key);
+		}
+		local String is resolved: key;
+		if { fnLookupR != 0 } then {
+			local CStructBuf is stBox: (bytes: structBytes);
+			local CStructBuf is resBox: (bytes: 8);
+			local Int is strBuf: Mem:alloc(bytes: 4096);
+			if { stBox:addr() != 0 && resBox:addr() != 0 && strBuf != 0 } then {
+				resBox:setI64(offset: 0, val: 0);
+				local Int is rc: DynLib:callI32(fnLookupR, id, stBox:addr() as RawPtr, strBuf as RawPtr, 4096, resBox:addr() as RawPtr);
+				local Int is resPtr: resBox:getI64(offset: 0);
+				if { rc == 0 && resPtr != 0 } then {
+					local Int is namePtr: Mem:loadI64(ptr: resPtr, byteOffset: 0);
+					if { namePtr != 0 } then {
+						local Int is len: Mem:cstrLen(cstrAddr: namePtr);
+						if { len > 0 } then {
+							resolved: Mem:strFromBytes(srcAddr: namePtr, len: len);
+						}
+					}
+				}
+			}
+			if { strBuf != 0 } then { Mem:free(ptr: strBuf); }
+			resBox:free();
+			stBox:free();
+		}
+		cache:set(key: key, value: resolved);
+		return resolved;
+	}
+
 	local Function of Int is appendMacProcLine(
 		Int is outBuf,
 		Int is outCap,
@@ -245,8 +292,8 @@ Class of ProcessAbi is MacOsProcessAbi{
 		Int is ppid,
 		Int is namePtr,
 		Int is maxNameLen,
-		Int is uid,
-		Int is gid
+		String is userName,
+		String is groupName
 	){
 		local Int is p: writeIntAscii(dst: outBuf, pos: pos, cap: outCap, val: pid);
 		if { outBuf != 0 && p < outCap - 1 } then { Mem:storeByte(ptr: outBuf, byteOffset: p, val: 9); }
@@ -265,22 +312,26 @@ Class of ProcessAbi is MacOsProcessAbi{
 		}
 		if { outBuf != 0 && p < outCap - 1 } then { Mem:storeByte(ptr: outBuf, byteOffset: p, val: 9); }
 		p++;
-		p: writeIntAscii(dst: outBuf, pos: p, cap: outCap, val: uid);
+		p: writeStrAscii(dst: outBuf, pos: p, cap: outCap, text: userName);
 		if { outBuf != 0 && p < outCap - 1 } then { Mem:storeByte(ptr: outBuf, byteOffset: p, val: 9); }
 		p++;
-		p: writeIntAscii(dst: outBuf, pos: p, cap: outCap, val: gid);
+		p: writeStrAscii(dst: outBuf, pos: p, cap: outCap, text: groupName);
 		if { outBuf != 0 && p < outCap - 1 } then { Mem:storeByte(ptr: outBuf, byteOffset: p, val: 10); }
 		p++;
 		return p;
 	}
 
-	## Best-effort macOS process snapshot via `proc_listallpids` + `proc_pidinfo(PROC_PIDTBSDINFO)`.
-	## Note: struct offsets for `struct proc_bsdinfo` should be verified natively on macOS.
+	## Enumerates macOS processes via `proc_listallpids` + `proc_pidinfo(PROC_PIDTBSDINFO)`.
+	## Resolves UID/GID to account/group names via `getpwuid_r` / `getgrgid_r` with per-snapshot caching.
 	replace Function of Int is listProcesses(Int is outBuf, Int is outCap){
 		local MacOsLibcProcess is lc: ();
 		if { !lc:load() || lc:fnProcPidinfo == 0 || lc:hLibc == 0 } then { return 0; }
 		local Int is fnListAll: DynLib:sym(handle: lc:hLibc, name: 'proc_listallpids');
 		if { fnListAll == 0 } then { return 0; }
+		local Int is fnGetpwuidR: DynLib:sym(handle: lc:hLibc, name: 'getpwuid_r');
+		local Int is fnGetgrgidR: DynLib:sym(handle: lc:hLibc, name: 'getgrgid_r');
+		local Map of String is userCache: ();
+		local Map of String is groupCache: ();
 
 		# Query process count first, then allocate with headroom for newly spawned PIDs.
 		local Int is estBytes: DynLib:callI32(fnListAll, 0 as RawPtr, 0);
@@ -291,14 +342,13 @@ Class of ProcessAbi is MacOsProcessAbi{
 		local Int is filledBytes: DynLib:callI32(fnListAll, pidsBuf as RawPtr, pidCapBytes);
 		local Int is count: if({ filledBytes > 0 }, { filledBytes / 4 }, { 0 });
 
-		# Darwin PROC_PIDTBSDINFO = 3, sizeof(struct proc_bsdinfo) = 136:
+		# Darwin PROC_PIDTBSDINFO = 3, sizeof(struct proc_bsdinfo) = 136 (verified on arm64 macOS 27.2):
 		# pbi_ppid @ 16, pbi_uid @ 20, pbi_gid @ 24, pbi_comm @ 48 (char[16]), pbi_name @ 64 (char[32]).
 		local Int is bsdInfoSize: 136;
 		local CStructBuf is bsdBox: (bytes: bsdInfoSize);
 		local Int is pos: 0;
 		if { bsdBox:addr() != 0 } then {
-			local Int is i: 0;
-			while { i < count } {
+			times count { (Int is i)
 				local Int is pid: Mem:loadU32(ptr: pidsBuf, byteOffset: i * 4);
 				if { pid > 0 } then {
 					local Int is got: DynLib:callI32(lc:fnProcPidinfo, pid, 3, 0, bsdBox:addr() as RawPtr, bsdInfoSize);
@@ -312,6 +362,9 @@ Class of ProcessAbi is MacOsProcessAbi{
 							nameOff: 48;
 							maxLen: 16;
 						}
+						# Darwin struct passwd = 72 bytes (pw_name @ 0), struct group = 32 bytes (gr_name @ 0).
+						local String is uName: resolveNameById(fnLookupR: fnGetpwuidR, structBytes: 72, id: uid, cache: userCache);
+						local String is gName: resolveNameById(fnLookupR: fnGetgrgidR, structBytes: 32, id: gid, cache: groupCache);
 						pos: appendMacProcLine(
 							outBuf: outBuf,
 							outCap: outCap,
@@ -320,12 +373,11 @@ Class of ProcessAbi is MacOsProcessAbi{
 							ppid: ppid,
 							namePtr: bsdBox:addr() + nameOff,
 							maxNameLen: maxLen,
-							uid: uid,
-							gid: gid
+							userName: uName,
+							groupName: gName
 						);
 					}
 				}
-				i++;
 			}
 		}
 		bsdBox:free();

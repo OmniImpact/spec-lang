@@ -20,6 +20,7 @@ Class of Node is Clickable{
 	Boolean is expand: false;
 	Boolean is showChrome: true;
 	Boolean is circular: false;
+	Boolean is alignStart: false;
 	Float is diameterPt: -1.0;
 	Float is padXPt: -1.0;
 	Float is padYPt: -1.0;
@@ -34,6 +35,7 @@ Class of Node is Clickable{
 		Boolean is expand: false,
 		Boolean is showChrome: true,
 		Boolean is circular: false,
+		Boolean is alignStart: false,
 		Float is diameterPt: -1.0,
 		Float is padXPt: -1.0,
 		Float is padYPt: -1.0,
@@ -45,6 +47,7 @@ Class of Node is Clickable{
 		:expand: expand;
 		:showChrome: showChrome;
 		:circular: circular;
+		:alignStart: alignStart;
 		:diameterPt: diameterPt;
 		:padXPt: padXPt;
 		:padYPt: padYPt;
@@ -146,7 +149,7 @@ Class of Node is Clickable{
 		if { availH < 0 } then { availH: 0; }
 		local Int is cw: if({ csz:width > availW }, { availW }, { csz:width });
 		local Int is ch: if({ csz:height > availH }, { availH }, { csz:height });
-		local Int is cx: bounds:x + pxX + ((availW - cw) / 2);
+		local Int is cx: if({ alignStart }, { bounds:x + pxX }, { bounds:x + pxX + ((availW - cw) / 2) });
 		local Int is cy: bounds:y + pxY + ((availH - ch) / 2);
 		child:arrange(bounds: Rect(x: cx, y: cy, width: cw, height: ch));
 	}

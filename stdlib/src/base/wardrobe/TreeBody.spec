@@ -33,6 +33,7 @@ Class of Node is TreeBody{
 	String is eyeOffIconSvg: '';
 	Boolean is reorderable: false;
 	Boolean is underlineLeaves: false;
+	Boolean is underlineActivatable: false;
 	Int is animStartIdx: -1;
 	Int is animEndIdx: -1;
 	Boolean is animCollapsing: false;
@@ -48,6 +49,7 @@ Class of Node is TreeBody{
 	Function is onNodeSelect: local Function(TreeNode is _node){};
 	Function is onNodeActivate: local Function(TreeNode is _node){};
 	Function is onLeafClick: local Function(TreeNode is _node){};
+	Function is onBadgeClick: local Function(TreeNode is _node){};
 	Function is onNodeToggle: local Function(TreeNode is _node, Int is _rowIdx){};
 	Function is onNodeAction: local Function(TreeNode is _node){};
 	Function is onNodeReorder: local Function(TreeNode is _src, TreeNode is _dst, Int is _zone){};
@@ -57,6 +59,7 @@ Class of Node is TreeBody{
 		Function is onNodeSelect: local Function(TreeNode is _node){},
 		Function is onNodeActivate: local Function(TreeNode is _node){},
 		Function is onLeafClick: local Function(TreeNode is _node){},
+		Function is onBadgeClick: local Function(TreeNode is _node){},
 		Function is onNodeToggle: local Function(TreeNode is _node, Int is _rowIdx){},
 		Function is onNodeAction: local Function(TreeNode is _node){},
 		Function is onNodeReorder: local Function(TreeNode is _src, TreeNode is _dst, Int is _zone){}
@@ -64,6 +67,7 @@ Class of Node is TreeBody{
 		:onNodeSelect: onNodeSelect;
 		:onNodeActivate: onNodeActivate;
 		:onLeafClick: onLeafClick;
+		:onBadgeClick: onBadgeClick;
 		:onNodeToggle: onNodeToggle;
 		:onNodeAction: onNodeAction;
 		:onNodeReorder: onNodeReorder;
@@ -374,20 +378,11 @@ Class of Node is TreeBody{
 			local Int is lblW: DrawContext:measureWidth(text: n:label, pixelHeight: fpx, bold: n:expandable);
 			local Int is firstColLeft: firstColRightEdgePx(padX: padX, hasToggle: n:hasToggle, fpx: fpx);
 			local Int is textY: ry + (rowH - th) / 2;
-			if { colWidthsPx:length() > 0 && !subClipped && firstColLeft > curLabelX } then {
-				ctx:setClip(x: curLabelX, y: ry, w: firstColLeft - curLabelX, h: rowH);
-				ctx:drawText(x: curLabelX, y: textY, text: n:label, color: curFg, pixelHeight: fpx, bold: n:expandable);
-				if { underlineLeaves && !n:expandable && n:canActivate } then {
-					ctx:fillRect(x: curLabelX, y: textY + th - 1, w: lblW, h: 1, color: curFg);
-				}
-				ctx:clearClip();
-			} else if { colWidthsPx:length() == 0 || firstColLeft > curLabelX } then {
-				ctx:drawText(x: curLabelX, y: textY, text: n:label, color: curFg, pixelHeight: fpx, bold: n:expandable);
-				if { underlineLeaves && !n:expandable && n:canActivate } then {
-					ctx:fillRect(x: curLabelX, y: textY + th - 1, w: lblW, h: 1, color: curFg);
-				}
-			}
-			paintTrailingColumns(ctx: ctx, n: n, ry: ry, rowH: rowH, fpx: fpx, th: th, padX: padX, linePx: linePx, labelEndX: curLabelX + lblW);
+			local Int is labelEndX: paintRowLabelAndBadge(
+				ctx: ctx, n: n, curLabelX: curLabelX, lblW: lblW, firstColLeft: firstColLeft,
+				ry: ry, rowH: rowH, textY: textY, fpx: fpx, th: th, curFg: curFg, subClipped: subClipped
+			);
+			paintTrailingColumns(ctx: ctx, n: n, ry: ry, rowH: rowH, fpx: fpx, th: th, padX: padX, linePx: linePx, labelEndX: labelEndX);
 			paintRowToggle(ctx: ctx, n: n, ry: ry, rowH: rowH, fpx: fpx, padX: padX, curFg: curFg);
 			i: i + 1;
 		}
@@ -477,6 +472,100 @@ Class of Node is TreeBody{
 				);
 			}
 		}
+	}
+
+	local Function of Int is badgeWidthPx(String is text, Int is fontPx, Boolean is clickable){
+		local Int is padX: 6;
+		local Int is w: DrawContext:measureWidth(text: text, pixelHeight: fontPx, bold: clickable) + padX * 2;
+		local Int is minPillW: fontPx + 6;
+		return if({ w < minPillW }, { minPillW }, { w });
+	}
+
+	local Function of Int is badgeFontPxFor(Int is fpx){
+		local Int is bf: fpx - 1;
+		return if({ bf < 9 }, { 9 }, { bf });
+	}
+
+	local Function of Int is contrastTextArgb(Int is bgArgb){
+		local Int is r: (bgArgb >> 16) & 255;
+		local Int is g: (bgArgb >> 8) & 255;
+		local Int is b: bgArgb & 255;
+		local Int is lum: r * 299 + g * 587 + b * 114;
+		return if({ lum > 150000 }, { -15658735 }, { -1 });
+	}
+
+	local Function of Int is paintRowLabelAndBadge(
+		DrawContext is ctx,
+		TreeNode is n,
+		Int is curLabelX,
+		Int is lblW,
+		Int is firstColLeft,
+		Int is ry,
+		Int is rowH,
+		Int is textY,
+		Int is fpx,
+		Int is th,
+		Int is curFg,
+		Boolean is subClipped
+	){
+		local Boolean is drawUnderline: n:canActivate && (underlineActivatable || (underlineLeaves && !n:expandable));
+		local Int is labelEndX: curLabelX + lblW;
+		local Int is badgeFontPx: badgeFontPxFor(fpx: fpx);
+		local Int is badgeGap: 6;
+		local Int is badgeW: 0;
+		if { n:badgeText:length() > 0 } then {
+			badgeW: badgeWidthPx(text: n:badgeText, fontPx: badgeFontPx, clickable: n:badgeClickable);
+			labelEndX: labelEndX + badgeGap + badgeW;
+		}
+		local Boolean is clipRow: colWidthsPx:length() > 0 && !subClipped && firstColLeft > curLabelX;
+		if { !clipRow && colWidthsPx:length() > 0 && firstColLeft <= curLabelX } then {
+			return labelEndX;
+		}
+		if { clipRow } then {
+			ctx:setClip(x: curLabelX, y: ry, w: firstColLeft - curLabelX, h: rowH);
+		}
+		ctx:drawText(x: curLabelX, y: textY, text: n:label, color: curFg, pixelHeight: fpx, bold: n:expandable);
+		if { drawUnderline } then {
+			ctx:fillRect(x: curLabelX, y: textY + th - 1, w: lblW, h: 1, color: curFg);
+		}
+		if { badgeW > 0 } then {
+			paintBadgePill(
+				ctx: ctx, text: n:badgeText, x: curLabelX + lblW + badgeGap,
+				ry: ry, rowH: rowH, fontPx: badgeFontPx, w: badgeW, clickable: n:badgeClickable
+			);
+		}
+		if { clipRow } then {
+			ctx:clearClip();
+		}
+		return labelEndX;
+	}
+
+	local Function is paintBadgePill(
+		DrawContext is ctx,
+		String is text,
+		Int is x,
+		Int is ry,
+		Int is rowH,
+		Int is fontPx,
+		Int is w,
+		Boolean is clickable
+	){
+		local Int is bh: DrawContext:measureHeight(pixelHeight: fontPx);
+		local Int is pillH: bh + 4;
+		if { pillH > rowH - 2 } then { pillH: rowH - 2; }
+		local Int is py: ry + (rowH - pillH) / 2;
+		local Int is radius: pillH / 2;
+		local Int is accArgb: activeTheme:accent:resolvedBackground():fill:baseColorA():toArgb();
+		local Int is bgCol: if({ clickable }, { accArgb }, {
+			activeTheme:foreground:background:fill:baseColorA():withAlphaByte(a: 28):toArgb()
+		});
+		local Int is fgCol: if({ clickable }, { contrastTextArgb(bgArgb: accArgb) }, {
+			activeTheme:foreground:background:fill:baseColorA():toArgb()
+		});
+		ctx:fillRoundRect(x: x, y: py, w: w, h: pillH, radius: radius, color: bgCol);
+		local Int is tw: DrawContext:measureWidth(text: text, pixelHeight: fontPx, bold: clickable);
+		local Int is tx: x + (w - tw) / 2;
+		ctx:drawText(x: tx, y: py + (pillH - bh) / 2, text: text, color: fgCol, pixelHeight: fontPx, bold: clickable);
 	}
 
 	local Function is paintRowToggle(DrawContext is ctx, TreeNode is n, Int is ry, Int is rowH, Int is fpx, Int is padX, Int is curFg){
@@ -591,21 +680,34 @@ Class of Node is TreeBody{
 		selectedId: n:id;
 		local Function is scb: onNodeSelect;
 		scb(n);
-		if { underlineLeaves && !n:expandable && n:canActivate } then {
-			local Int is padX2: :px(pt: activeTheme:sizes:compactControlPaddingPt * uiSf);
-			if { padX2 < 2 } then { padX2: 2; }
-			local Int is ind2: :indentPx();
-			local Int is fpx2: :px(pt: activeTheme:sizes:baseTextPt * uiSf);
-			local Int is iconSp: if({ n:iconSvg:length() > 0 }, { fpx2 + 4 }, { 0 });
-			local Int is lblStart: bounds:x + padX2 + (d + 1) * ind2 + 2 + iconSp;
-			local Int is lblEnd: lblStart + DrawContext:measureWidth(text: n:label, pixelHeight: fpx2, bold: false);
-			if { x >= lblStart && x <= lblEnd } then {
+		local Int is padX2: :px(pt: activeTheme:sizes:compactControlPaddingPt * uiSf);
+		if { padX2 < 2 } then { padX2: 2; }
+		local Int is ind2: :indentPx();
+		local Int is fpx2: :px(pt: activeTheme:sizes:baseTextPt * uiSf);
+		local Int is iconSp: if({ n:iconSvg:length() > 0 }, { fpx2 + 4 }, { 0 });
+		local Int is lblStart: bounds:x + padX2 + (d + 1) * ind2 + 2 + iconSp;
+		local Int is lblEnd: lblStart + DrawContext:measureWidth(text: n:label, pixelHeight: fpx2, bold: n:expandable);
+		if { n:badgeText:length() > 0 && n:badgeClickable } then {
+			local Int is bfpx: badgeFontPxFor(fpx: fpx2);
+			local Int is bStart: lblEnd + 6;
+			local Int is bEnd: bStart + badgeWidthPx(text: n:badgeText, fontPx: bfpx, clickable: true);
+			local Int is maxColX: firstColRightEdgePx(padX: padX2, hasToggle: n:hasToggle, fpx: fpx2);
+			if { colWidthsPx:length() > 0 && bEnd > maxColX } then { bEnd: maxColX; }
+			if { bEnd > bStart && x >= bStart && x <= bEnd } then {
 				lastClickId: '';
 				lastClickMs: 0;
-				local Function is lcb: onLeafClick;
-				lcb(n);
+				local Function is bcb: onBadgeClick;
+				bcb(n);
 				return true;
 			}
+		}
+		local Boolean is labelClickEnabled: n:canActivate && (underlineActivatable || (underlineLeaves && !n:expandable));
+		if { labelClickEnabled && x >= lblStart && x <= lblEnd } then {
+			lastClickId: '';
+			lastClickMs: 0;
+			local Function is lcb: onLeafClick;
+			lcb(n);
+			return true;
 		}
 		local Int is nowMs: Time:monotonicMs();
 		local Boolean is isDouble: (lastClickId == n:id) && (nowMs - lastClickMs <= 450);

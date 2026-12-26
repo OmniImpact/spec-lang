@@ -315,7 +315,7 @@ compile_seed() {
 
 check_core_utilities() {
 	local missing=()
-	for tool in specbuild speclint specunit spechook; do
+	for tool in specbuild speclint specunit spechook specinstall-helper specinstaller; do
 		if [ ! -x "bin/${tool}" ] && [ ! -x "bin/${tool}.exe" ]; then
 			missing+=("$tool")
 		fi
@@ -330,7 +330,7 @@ check_core_utilities() {
 		if [ ! -x "bin/specbuild" ] && [ ! -x "bin/specbuild.exe" ]; then
 			echo "  bin/spec --quiet -i utilities/specbuild/src/SpecBuild.spec -s utilities/specbuild/src -s stdlib/src -s compiler/src -s tooling/src -o bin/specbuild"
 		fi
-		for tool in speclint specunit spechook; do
+		for tool in speclint specunit spechook specinstall-helper specinstaller; do
 			if [ ! -x "bin/${tool}" ] && [ ! -x "bin/${tool}.exe" ]; then
 				echo "  bin/specbuild utilities/${tool}/${tool}.json"
 			fi

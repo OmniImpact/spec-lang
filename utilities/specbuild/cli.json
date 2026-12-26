@@ -65,6 +65,11 @@
       "description": "Create a .zip archive when bundling"
     },
     {
+      "long": "installer",
+      "type": "bool",
+      "description": "Produce a self-contained GUI installer alongside the output binary"
+    },
+    {
       "short": "v",
       "long": "verbose",
       "type": "bool",

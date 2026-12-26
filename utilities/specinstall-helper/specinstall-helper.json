@@ -1,0 +1,17 @@
+{
+  "name": "specinstall-helper",
+  "version": "0.1.0",
+  "description": "Headless elevated install worker for SpecInstaller",
+  "source": "src/Main.spec",
+  "sourceDirs": [
+    "src",
+    "../../stdlib/src",
+    "../../compiler/src",
+    "../../tooling/src"
+  ],
+  "output": "../../bin/specinstall-helper",
+  "physicalPixelDimensions": false,
+  "flags": [
+    "--quiet"
+  ]
+}

@@ -40,6 +40,7 @@ Class of Node is TableView{
 	Function is onSelectMod: local Function(Int is _idx, Int is _mods){};
 	Function is onDoubleClick: local Function(Int is _idx){};
 	Function is onActivateKey: local Function(String is _key){};
+	Function is onBadgeClickKey: local Function(String is _key){};
 	Function is onRightClickRow: local Function(Int is _idx, Int is _x, Int is _y){};
 	Function is onSort: local Function(Int is _col, Boolean is _asc){};
 	Function is onReorder: local Function(Int is _from, Int is _to){};
@@ -93,6 +94,7 @@ Class of Node is TableView{
 		Function is onSelectMod: local Function(Int is _idx, Int is _mods){},
 		Function is onDoubleClick: local Function(Int is _idx){},
 		Function is onActivateKey: local Function(String is _key){},
+		Function is onBadgeClickKey: local Function(String is _key){},
 		Function is onRightClickRow: local Function(Int is _idx, Int is _x, Int is _y){},
 		Function is onSort: local Function(Int is _col, Boolean is _asc){},
 		Function is onReorder: local Function(Int is _from, Int is _to){},
@@ -122,6 +124,7 @@ Class of Node is TableView{
 		:onSelectMod: onSelectMod;
 		:onDoubleClick: onDoubleClick;
 		:onActivateKey: onActivateKey;
+		:onBadgeClickKey: onBadgeClickKey;
 		:onRightClickRow: onRightClickRow;
 		:onSort: onSort;
 		:onReorder: onReorder;
@@ -160,6 +163,18 @@ Class of Node is TableView{
 			}
 		);
 		bodyNode:reorderable: reorderable;
+		bodyNode:onBadgeClick: local Function(Int is rIdx){
+			:selectedIndex: rIdx;
+			if { rIdx >= 0 && rIdx < rowKeys:length() } then {
+				selectedKey: rowKeys:get(index: rIdx, default: '');
+				local Function is kcb: :onSelectKey;
+				kcb(selectedKey);
+				local Function is bcb: :onBadgeClickKey;
+				bcb(selectedKey);
+			}
+			local Function is scb: :onSelect;
+			scb(rIdx);
+		};
 		bodyNode:onReorder: local Function(Int is fromIdx, Int is toIdx){
 			local Function is cb: onReorder;
 			cb(fromIdx, toIdx);
@@ -171,6 +186,8 @@ Class of Node is TableView{
 		bodyNode:cellTextTintKinds: Array();
 		bodyNode:rowMuted: Array();
 		bodyNode:rowCanActivate: Array();
+		bodyNode:rowBadgeTexts: Array();
+		bodyNode:rowBadgeClickables: Array();
 		bodyNode:linkCol: linkCol;
 		if { rows:length() == 0 } then {
 			local [TableRow] is initTRows: tableRowsEmitter:current();
@@ -238,6 +255,8 @@ Class of Node is TableView{
 		bodyNode:rowTextTintKinds: Array();
 		bodyNode:cellTextTintKinds: Array();
 		bodyNode:rowMuted: Array();
+		bodyNode:rowBadgeTexts: Array();
+		bodyNode:rowBadgeClickables: Array();
 		if { autoSort && sortColumn >= 0 && sortColumn < columns:length() } then {
 			:sortByColumn(col: sortColumn, ascending: sortAscending);
 		}
@@ -257,6 +276,8 @@ Class of Node is TableView{
 		local Array of Int is nextTints: Array();
 		local Array of String is nextKeys: Array();
 		local Array of Boolean is nextCanAct: Array();
+		local Array of String is nextBadgeTexts: Array();
+		local Array of Boolean is nextBadgeClicks: Array();
 		local Int is restoredIdx: -1;
 		times next:length() { (Int is i)
 			local TableRow is tr: next:get(index: i, default: TableRow());
@@ -266,6 +287,8 @@ Class of Node is TableView{
 			nextTints:add(item: tr:rowTintKind);
 			nextKeys:add(item: tr:rowKey);
 			nextCanAct:add(item: tr:canActivate);
+			nextBadgeTexts:add(item: tr:badgeText);
+			nextBadgeClicks:add(item: tr:badgeClickable);
 			if { selectedKey != '' && tr:rowKey == selectedKey } then {
 				restoredIdx: i;
 			}
@@ -279,6 +302,8 @@ Class of Node is TableView{
 		rowKeys: nextKeys;
 		bodyNode:rowTintKinds: nextTints;
 		bodyNode:rowCanActivate: nextCanAct;
+		bodyNode:rowBadgeTexts: nextBadgeTexts;
+		bodyNode:rowBadgeClickables: nextBadgeClicks;
 		bodyNode:linkCol: linkCol;
 		bodyNode:rowTextTintKinds: Array();
 		bodyNode:cellTextTintKinds: Array();
@@ -385,6 +410,8 @@ Class of Node is TableView{
 		bodyNode:rowTextTintKinds: Array();
 		bodyNode:cellTextTintKinds: Array();
 		bodyNode:rowMuted: Array();
+		bodyNode:rowBadgeTexts: Array();
+		bodyNode:rowBadgeClickables: Array();
 		if { autoSort && sortColumn >= 0 && sortColumn < columns:length() } then {
 			:sortByColumn(col: sortColumn, ascending: sortAscending);
 		}
@@ -523,6 +550,16 @@ Class of Node is TableView{
 			local Boolean is ai: bodyNode:rowCanActivate:get(index: i);
 			bodyNode:rowCanActivate:set(index: i, item: bodyNode:rowCanActivate:get(index: j));
 			bodyNode:rowCanActivate:set(index: j, item: ai);
+		}
+		if { i < bodyNode:rowBadgeTexts:length() && j < bodyNode:rowBadgeTexts:length() } then {
+			local String is bt: bodyNode:rowBadgeTexts:get(index: i);
+			bodyNode:rowBadgeTexts:set(index: i, item: bodyNode:rowBadgeTexts:get(index: j));
+			bodyNode:rowBadgeTexts:set(index: j, item: bt);
+		}
+		if { i < bodyNode:rowBadgeClickables:length() && j < bodyNode:rowBadgeClickables:length() } then {
+			local Boolean is bc: bodyNode:rowBadgeClickables:get(index: i);
+			bodyNode:rowBadgeClickables:set(index: i, item: bodyNode:rowBadgeClickables:get(index: j));
+			bodyNode:rowBadgeClickables:set(index: j, item: bc);
 		}
 		if { selectedIndex == i } then { selectedIndex: j; } else {
 			if { selectedIndex == j } then { selectedIndex: i; }

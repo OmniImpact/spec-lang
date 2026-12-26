@@ -30,6 +30,7 @@ Class of Node is TreeView{
 	String is eyeOffIconSvg: '';
 	Boolean is reorderable: false;
 	Boolean is underlineLeaves: false;
+	Boolean is underlineActivatable: false;
 	Float is minWidthPt: 180.0;
 	Float is heightPt: 220.0;
 	Boolean is showBorder: true;
@@ -37,6 +38,7 @@ Class of Node is TreeView{
 	Function is onSelect: local Function(TreeNode is _node){};
 	Function is onActivate: local Function(TreeNode is _node){};
 	Function is onLeafClick: local Function(TreeNode is _node){};
+	Function is onBadgeClick: local Function(TreeNode is _node){};
 	Function is onToggle: local Function(TreeNode is _node){};
 	Function is onAction: local Function(TreeNode is _node){};
 	Function is onReorder: local Function(TreeNode is _src, TreeNode is _dst, Int is _zone){};
@@ -64,6 +66,7 @@ Class of Node is TreeView{
 		String is eyeOffIconSvg: '',
 		Boolean is reorderable: false,
 		Boolean is underlineLeaves: false,
+		Boolean is underlineActivatable: false,
 		Float is minWidthPt: 180.0,
 		Float is heightPt: 220.0,
 		Boolean is showBorder: true,
@@ -71,6 +74,7 @@ Class of Node is TreeView{
 		Function is onSelect: local Function(TreeNode is _node){},
 		Function is onActivate: local Function(TreeNode is _node){},
 		Function is onLeafClick: local Function(TreeNode is _node){},
+		Function is onBadgeClick: local Function(TreeNode is _node){},
 		Function is onToggle: local Function(TreeNode is _node){},
 		Function is onAction: local Function(TreeNode is _node){},
 		Function is onReorder: local Function(TreeNode is _src, TreeNode is _dst, Int is _zone){},
@@ -88,6 +92,7 @@ Class of Node is TreeView{
 		:eyeOffIconSvg: eyeOffIconSvg;
 		:reorderable: reorderable;
 		:underlineLeaves: underlineLeaves;
+		:underlineActivatable: underlineActivatable;
 		:minWidthPt: minWidthPt;
 		:heightPt: heightPt;
 		:showBorder: showBorder;
@@ -95,6 +100,7 @@ Class of Node is TreeView{
 		:onSelect: onSelect;
 		:onActivate: onActivate;
 		:onLeafClick: onLeafClick;
+		:onBadgeClick: onBadgeClick;
 		:onToggle: onToggle;
 		:onAction: onAction;
 		:onReorder: onReorder;
@@ -113,6 +119,10 @@ Class of Node is TreeView{
 			onLeafClick: local Function(TreeNode is n){
 				local Function is lcb: :onLeafClick;
 				lcb(n);
+			},
+			onBadgeClick: local Function(TreeNode is n){
+				local Function is bcb: :onBadgeClick;
+				bcb(n);
 			},
 			onNodeToggle: local Function(TreeNode is n, Int is rowIdx){
 				handleToggleNode(node: n, idx: rowIdx);
@@ -135,6 +145,7 @@ Class of Node is TreeView{
 		bodyNode:firstColWidthPt: firstColWidthPt;
 		bodyNode:reorderable: reorderable;
 		bodyNode:underlineLeaves: underlineLeaves;
+		bodyNode:underlineActivatable: underlineActivatable;
 		bodyScroll: ScrollView(child: bodyNode, horizontal: true, compact: true, showEndCaps: true, showJumpButtons: true);
 		addChild(child: bodyScroll);
 		if { roots:length() == 0 } then {

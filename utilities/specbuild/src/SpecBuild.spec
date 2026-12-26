@@ -16,7 +16,7 @@ Class is SpecBuild{
 		['base', 'sys', ProcessPipe],
 		['base', 'sys', as Stderr()],
 		['base', 'tooling', 'build', PluginDriverBuilder],
-		['specbuild', 'coordinator', [AppInstaller, AssetBundler, BindingsBuilder, ThirdPartyLibsBuilder]],
+		['specbuild', 'coordinator', [AppInstaller, AssetBundler, BindingsBuilder, InstallerPackager, ThirdPartyLibsBuilder]],
 		['specbuild', 'model', BuildManifest],
 		['specbuild', 'util', [BuildPaths, CleoBuildReporter, IBuildReporter, JsonBuildReporter]]
 	];
@@ -24,6 +24,7 @@ Class is SpecBuild{
 	BuildPaths is paths: ();
 	AssetBundler is bundler: ();
 	AppInstaller is installer: ();
+	InstallerPackager is instPackager: ();
 	local Boolean is buildCancelled: false;
 
 	## Prints SpecBuild CLI usage and subcommand reference.
@@ -46,6 +47,7 @@ Class is SpecBuild{
 		Output:line('  -c, --config <file.json>   Path to build manifest (default: <project>.json or specbuild.json)');
 		Output:line('  --bundle [dmg|zip]         Package macOS .app into a distributable .dmg (default) or .zip');
 		Output:line('  --dmg / --zip              Shorthand for --bundle dmg / --bundle zip');
+		Output:line('  --installer                Produce a self-contained GUI installer alongside the output binary');
 		Output:line('  --release, --prod          Build with -Os and ThinLTO for production (default: dev -Og)');
 		Output:line('  -O, --opt <level>          Clang optimization level: 0, 1, 2, 3, s, z, g');
 		Output:line('  --lto / --no-lto           Enable or disable ThinLTO (-flto=thin)');
@@ -416,6 +418,18 @@ Class is SpecBuild{
 				:failBuild(
 					reporter: reporter, command: command, output: targetOut, bundlePath: builtAppBundle,
 					message: installer:errorMessage, diagMsg: installer:errorMessage, t0: t0
+				);
+			}
+		}
+		if { cli:getBool(name: 'installer') } then {
+			local String is instOut: instPackager:packageInstaller(
+				manifest: manifest, targetOut: targetOut, cleanExe: cleanMacExe,
+				bundleBlob: bundleBlob, resolvedIcon: resolvedIcon, reporter: reporter
+			);
+			if { instOut == '' } then {
+				:failBuild(
+					reporter: reporter, command: command, output: targetOut, bundlePath: builtAppBundle,
+					message: instPackager:errorMessage, diagMsg: instPackager:errorMessage, t0: t0
 				);
 			}
 		}

@@ -1,0 +1,24 @@
+{
+  "name": "specinstaller",
+  "displayName": "Spec Installer",
+  "version": "0.1.0",
+  "description": "Self-contained GUI installer and standalone extractor for Spec applications",
+  "source": "src/Main.spec",
+  "sourceDirs": [
+    "src",
+    "../../stdlib/src",
+    "../../compiler/src",
+    "../../tooling/src"
+  ],
+  "output": "../../bin/specinstaller",
+  "physicalPixelDimensions": false,
+  "flags": [
+    "--quiet"
+  ],
+  "tests": {
+    "dirs": [
+      "tests"
+    ],
+    "runner": "specunit"
+  }
+}

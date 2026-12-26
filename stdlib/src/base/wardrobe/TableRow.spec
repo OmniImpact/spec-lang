@@ -15,4 +15,6 @@ Class is TableRow{
 	Int is rowTintKind: 0;
 	String is rowKey: '';
 	Boolean is canActivate: true;
+	String is badgeText: '';
+	Boolean is badgeClickable: false;
 }

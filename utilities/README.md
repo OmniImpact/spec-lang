@@ -28,7 +28,7 @@ bin/specbuild utilities/specifide/specifide.json
 
 ## Tools Overview
 
-- **`specbuild/`** — Manifest-driven build orchestrator (`<project>.json` or `specbuild.json`). Handles multi-source compilation (`--release`/`--prod`/`--debug`), asset bundling (`SPECBNDL`), `run`, `clean`, platform app bundling (`bundle`, `--bundle`, `--dmg`, `--zip`), and OS desktop installation (`install`).
+- **`specbuild/`** — Manifest-driven build orchestrator (`<project>.json` or `specbuild.json`). Handles multi-source compilation (`--release`/`--prod`/`--debug`), asset bundling (`SPECBNDL`), `run`, `clean`, platform app bundling (`bundle`, `--bundle`, `--dmg`, `--zip`), distributable GUI installers (`--installer`), and OS desktop installation (`install`).
   ```bash
   bin/specbuild examples/specedit/specedit.json          # build bin/specedit
   bin/specbuild examples/specedit/specedit.json run      # build + run
@@ -52,6 +52,10 @@ bin/specbuild utilities/specunit/specunit.json clean   # clean build artifacts
   bin/speclint -f -y -t examples/specedit/src
   bin/speclint -a -i compiler/src/base/compiler/driver/Driver.spec
   ```
+
+- **`specinstall-helper/`** — Minimal headless CLI worker over `base:tooling:install` executed elevated for System-scope installs/uninstalls, streaming live JSONL progress over `base:sys:IpcChannel`.
+
+- **`specinstaller/`** — Self-contained CIMV Suit GUI installer and standalone extractor bundled by `specbuild --installer` (`<output>-installer`, `<output>-installer.exe`, or `<output>-installer.app` on macOS). Shows icon, description, version/build-date comparison, User/System scope, optional custom install dir (Linux/Windows), running-app close prompt, live progress, and `Extract Standalone` via `base:wardrobe:file:FileBrowserView`.
 
 - **`specinit/`**: Project scaffolder and toolchain installer (`install`) creating CLI (`--app`), CIMV Suit GUI (`--gui` with app icon and `Panel`), or library (`--lib`) projects with `<name>.json`, `cli.json` boilerplate, `src/`, starter `tests/` `SpecUnitTest` suites, and optional `--agentic` reference docs/skills/hooks.
   ```bash

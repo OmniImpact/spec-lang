@@ -18,6 +18,8 @@ Class is TreeNode{
 	Boolean is toggled: true;
 	Boolean is canDropInto: false;
 	Boolean is canActivate: true;
+	String is badgeText: '';
+	Boolean is badgeClickable: false;
 	Array of TreeNode is children: Array();
 	Array of String is columns: Array();
 
@@ -33,6 +35,8 @@ Class is TreeNode{
 		Boolean is toggled: true,
 		Boolean is canDropInto: false,
 		Boolean is canActivate: true,
+		String is badgeText: '',
+		Boolean is badgeClickable: false,
 		Array of TreeNode is children: Array(),
 		Array of String is columns: Array()
 	){
@@ -46,6 +50,8 @@ Class is TreeNode{
 		:toggled: toggled;
 		:canDropInto: canDropInto;
 		:canActivate: canActivate;
+		:badgeText: badgeText;
+		:badgeClickable: badgeClickable;
 		:children: children;
 		:columns: columns;
 	}
