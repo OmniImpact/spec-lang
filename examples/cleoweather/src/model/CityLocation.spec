@@ -2,7 +2,7 @@
 #! City entry with NWS WFO office code and grid coordinates.
 
 ## Represents a US city and its National Weather Service WFO gridpoint.
-Class is CityLocation{
+Form is CityLocation{
 	replace [String] is namespace: ['cleoweather', 'model'];
 
 	String is name: '';

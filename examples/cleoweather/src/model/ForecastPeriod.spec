@@ -2,7 +2,7 @@
 #! Single NWS forecast period (e.g., Today, Tonight, Wednesday).
 
 ## Represents one time period from an NWS `/gridpoints/.../forecast` response.
-Class is ForecastPeriod{
+Form is ForecastPeriod{
 	replace [String] is namespace: ['cleoweather', 'model'];
 
 	String is name: '';

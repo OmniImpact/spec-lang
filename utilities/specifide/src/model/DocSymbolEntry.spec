@@ -2,7 +2,7 @@
 #! A parsed class, interface, enum, or function declaration inside a `.spec` file.
 
 ## Symbol metadata extracted by [DocIndexer] from a `.spec` source file.
-Class is DocSymbolEntry{
+Form is DocSymbolEntry{
 	replace [String] is namespace: ['specifide', 'model'];
 
 	merge [[String]] is using: [
