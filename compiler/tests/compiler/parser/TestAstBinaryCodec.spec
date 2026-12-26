@@ -57,7 +57,7 @@ Class of SpecUnitTest is TestAstBinaryCodec{
 		callExpr:setLine(line: 15, col: 5, length: 12);
 		callExpr:implicitCtorType: 'Box';
 		callExpr:implicitCtorOverload: 1;
-		callExpr:implicitCtorInnerSem: SemType:ArrayOf(elem: SemType:Prim(kind: Primitive:STRING));
+		callExpr:implicitCtorInnerSem: SemType:ArrayOf(elem: SemType:Named(path: ['String'], params: []));
 
 		local String is blob: codec:encodeExpression(expr: callExpr);
 		local Expression is dec: codec:decodeExpression(data: blob);

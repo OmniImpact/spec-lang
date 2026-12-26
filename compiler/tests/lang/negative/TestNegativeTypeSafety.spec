@@ -119,7 +119,7 @@ Class is NumericOperatorErrors{
 				"Cannot cast 'String' to 'Byte'",
 				"Bitwise operator '&' requires Int operands",
 				"Bitwise complement '~' requires an Int operand",
-				'requires two String operands',
+				'requires two Comparable operands',
 				"Operator '<' cannot mix 'Int' and 'UInt8'",
 				"Operator '+' cannot mix 'UInt8' and 'UInt32'",
 				"Operator '+' cannot mix 'UInt8' and 'Int'",

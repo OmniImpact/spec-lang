@@ -927,8 +927,9 @@ Class is IrExprLowerer{
 
 	local Function of String is lowerSameTypeCast(String is v, IrType is fromTy, SemType is inSem, String is target){
 		local String is inKey: inSem:toKey();
-		local Boolean is alreadyTarget: inKey == target || b:isSubtypeByName(sub: inSem:baseName(), base: target)
-			|| b:isSubtypeByName(sub: target, base: inSem:baseName());
+		local Boolean is alreadyTarget: !inSem:isAny() && (inKey == target
+			|| b:isSubtypeByName(sub: inSem:baseName(), base: target)
+			|| b:isSubtypeByName(sub: target, base: inSem:baseName()));
 		if { fromTy == IrType:Ptr && (target == 'String' || target == 'Str') && !alreadyTarget && (b:clsMap:has(key: inKey) || inSem:isAny()) } then {
 			if { inSem:isAny() } then {
 				return emitObjectToString(objVal: v, specType: 'Any');

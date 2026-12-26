@@ -442,11 +442,15 @@ Class is TypeChecker{
 			if { ok && m:kind == MemberKind:FIELD && !m:hasModifier(kw: Keyword:HELD) } then {
 				local Boolean is isMeta: m:name == 'namespace' || m:name == 'using' || m:name == 'castable';
 				if { !isMeta } then {
-					instFields:set(key: m:name, value: true);
-					local Type is ft: m:memberType;
-					local Boolean is fieldSafe: ft:isScalarPrimitive() || ft:isReadOnly()
-						|| isImmutableClass(name: ft:name, visited: visited);
-					if { !fieldSafe } then { ok: false; }
+					if { !m:hasModifier(kw: Keyword:LOCAL) } then {
+						ok: false;
+					} else {
+						instFields:set(key: m:name, value: true);
+						local Type is ft: m:memberType;
+						local Boolean is fieldSafe: ft:isScalarPrimitive() || ft:isReadOnly()
+							|| isImmutableClass(name: ft:name, visited: visited);
+						if { !fieldSafe } then { ok: false; }
+					}
 				}
 			}
 		}
@@ -495,6 +499,25 @@ Class is TypeChecker{
 	local Function of Boolean is exprMutatesInstanceField(Expression is expr, Map of Boolean is instFields){
 		local Boolean is mutated: false;
 		match expr when [
+			Expression:Unary: local Function(String is op, Expression is operand){
+				if { op == '++' || op == '--' || op == 'post++' || op == 'post--' } then {
+					match operand when [
+						Expression:Ident: local Function(String is nm){
+							if { instFields:has(key: nm) } then { mutated: true; }
+						},
+						Expression:Path: local Function([String] is segs){
+							if { segs:length() >= 2 && segs:get(index: 0) == names:selfIdent() } then { mutated: true; }
+						},
+						Expression:FieldAccess: local Function(Expression is faTgt, String is _f){
+							match faTgt when [
+								Expression:Ident: local Function(String is nm){
+									if { nm == names:selfIdent() } then { mutated: true; }
+								}
+							] default {}
+						}
+					] default {}
+				}
+			},
 			Expression:Call: local Function(CallData is call){
 				each call:args { (NamedArg is na)
 					if { !mutated && exprMutatesInstanceField(expr: na:value, instFields: instFields) } then { mutated: true; }

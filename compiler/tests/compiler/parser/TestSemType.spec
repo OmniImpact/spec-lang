@@ -27,12 +27,14 @@ Class of SpecUnitTest is TestSemType{
 		Assert:areEqualString('Int', tInt:toDisplayString());
 
 		local SemType is tStr: SemTypes:STR;
-		Assert:isTrue(tStr:isStringLike());
 		Assert:isFalse(tStr:isPrimitive());
+		Assert:isFalse(tStr:isScalarPrimitive());
 		Assert:areEqualString('Str', tStr:baseName());
 		Assert:areEqualString('Str', tStr:toKey());
 		Assert:isFalse(tStr:equals(other: SemTypes:STRING));
-		Assert:isTrue(SemTypes:STRING:isStringLike());
+		Assert:isFalse(SemTypes:STRING:isPrimitive());
+		Assert:isFalse(SemTypes:STRING:isScalarPrimitive());
+		Assert:areEqualString('String', SemTypes:STRING:baseName());
 
 		local SemType is tEmpty: SemTypes:EMPTY;
 		Assert:isTrue(tEmpty:isEmpty());

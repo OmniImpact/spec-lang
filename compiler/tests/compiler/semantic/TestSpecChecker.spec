@@ -49,6 +49,8 @@ Class of SpecUnitTest is TestSpecChecker{
 			'compiler/src/base/sysinternal/Thread.spec',
 			'compiler/src/base/sysinternal/Cleanup.spec',
 			'stdlib/src/base/core/Mergeable.spec',
+			'stdlib/src/base/core/Equatable.spec',
+			'stdlib/src/base/core/Comparable.spec',
 			'stdlib/src/base/sys/Conditional.spec',
 			'stdlib/src/base/iterator/Loop.spec',
 			'stdlib/src/base/iterator/LoopControl.spec',
