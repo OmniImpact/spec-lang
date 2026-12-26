@@ -140,6 +140,7 @@ Class is MatchChecker{
 		local Boolean is anyVoid: false;
 		local SemType is resSem: SemTypes:EMPTY;
 		local Boolean is bad: false;
+		local Boolean is unionExhaustive: false;
 		local [Expression] is armKeys: [];
 		local [Expression] is armVals: [];
 		match arms when [
@@ -224,8 +225,13 @@ Class is MatchChecker{
 				local String is missing: missingParts:join(separator: ', ');
 				tc:addError(line: tc:currentLine, msg: "Non-exhaustive match on union '{{subjSem:toDisplayString()}}': missing {{missing}}.");
 				bad: true;
+			} else {
+				unionExhaustive: true;
 			}
 		}
+		# Written unconditionally so a nested match inside an arm body can never
+		# leave a stale verdict behind (mirrors checkRootedMatchExhaustive).
+		tc:lastMatchExhaustive: unionExhaustive;
 		if { bad } then { return SemTypes:ANY; }
 		if { anyValue && !anyVoid && !resSem:isEmpty() } then { return resSem; }
 		return SemTypes:VOID;
@@ -428,6 +434,7 @@ Class is MatchChecker{
 			mi++;
 		}
 		local String is missing: missingParts:join(separator: ', ');
+		tc:lastMatchExhaustive: missing == '';
 		if { missing != '' && !hasElse && !hasExplicitDefault } then {
 			tc:addError(line: tc:currentLine, msg: "Non-exhaustive match: missing arm(s) {{missing}} of '{{subjT}}'; add arms or an else.");
 		}

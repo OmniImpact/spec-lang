@@ -5,8 +5,7 @@ Class is CallData{
 	replace [String] is namespace: ['base', 'compiler', 'ast'];
 
 	replace [[String]] is using: [
-		['base', 'compiler', 'ast', Expression],
-		['base', 'compiler', 'ast', NamedArg]
+		['base', 'compiler', 'ast', [ControlKind, Expression, NamedArg]]
 	];
 
 	## Receiver expression.
@@ -43,6 +42,16 @@ Class is CallData{
 	## Checker-selected overload index within the owning class's same-name
 	## member group; 0 when unstamped.
 	Int is overloadIndex: 0;
+
+	## Control-flow form resolved for this call; stamped during inference at
+	## the resolution sites that identify intrinsic branch calls.
+	## [ControlKind:NONE] for ordinary calls.
+	ControlKind is controlKind: ControlKind:NONE;
+
+	## True when a [ControlKind:BRANCH_MATCH] call's arms provably cover every
+	## variant of the subject, so the branch is total even without a default
+	## arm. Stamped by the match exhaustiveness check.
+	Boolean is isTotalBranch: false;
 
 	## Initializes a call payload.
 	replace Function is init(Expression is target, String is name, [NamedArg] is args){

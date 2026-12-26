@@ -127,6 +127,11 @@ Class is TypeChecker{
 	# method's return type, not the closure's.
 	Boolean is inBranchClosure: false;
 
+	## Exhaustiveness verdict of the most recent rooted match-arms check;
+	## reset by [CallTypeInferrer:inferMatchCall] before each match check so
+	## it never carries a stale verdict across calls.
+	Boolean is lastMatchExhaustive: false;
+
 	## Class currently being analyzed.
 	String is currentClassName: '';
 	String is currentImportMapFor: '';

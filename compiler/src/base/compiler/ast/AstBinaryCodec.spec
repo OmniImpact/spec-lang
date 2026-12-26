@@ -6,14 +6,14 @@ Class is AstBinaryCodec{
 	replace [String] is namespace: ['base', 'compiler', 'ast'];
 
 	merge [[String]] is using: [
-		['base', 'compiler', 'ast', [ClassInfo, Member, MemberKind, Parameter, Primitive, TypeKind, Type, SemType, Statement, Expression, CallData, NamedArg]],
+		['base', 'compiler', 'ast', [ClassInfo, Member, MemberKind, Parameter, Primitive, TypeKind, Type, SemType, Statement, Expression, CallData, ControlKind, NamedArg]],
 		['base', 'data', [BinaryWriter, BinaryReader]],
 		['base', 'struct', Map],
 		['base', 'iterator']
 	];
 
 	String is magic: 'SPAC';
-	Int is version: 4;
+	Int is version: 5;
 	local Boolean is streamTruncated: false;
 
 	local Function of Int is readCount(BinaryReader is r){
@@ -392,6 +392,20 @@ Class is AstBinaryCodec{
 		if { (fl & 256) != 0 } then { expr:pathRootType: readAtom(r: r, atoms: atoms); }
 	}
 
+	local Function of Int is controlKindToByte(ControlKind is k){
+		return match k when [
+			ControlKind:NONE: { 0 }, ControlKind:BRANCH_IF: { 1 }, ControlKind:BRANCH_TRY: { 2 }, ControlKind:BRANCH_MATCH: { 3 }, ControlKind:NORETURN: { 4 }
+		];
+	}
+
+	local Function of ControlKind is byteToControlKind(Int is b){
+		local [ControlKind] is tbl: [ControlKind:NONE, ControlKind:BRANCH_IF, ControlKind:BRANCH_TRY, ControlKind:BRANCH_MATCH, ControlKind:NORETURN];
+		if { b >= 0 && b < tbl:length() } then {
+			return tbl:get(index: b, default: ControlKind:NONE);
+		}
+		return ControlKind:NONE;
+	}
+
 	local Function is writeCallData(BinaryWriter is w, CallData is call, [String] is atoms, Map of Int is atomIds){
 		writeExpr(w: w, expr: call:target, atoms: atoms, atomIds: atomIds);
 		writeAtom(w: w, s: call:name, atoms: atoms, atomIds: atomIds);
@@ -404,6 +418,7 @@ Class is AstBinaryCodec{
 			+ if({ call:scopedRemainder }, { 16 }, { 0 });
 		w:writeByte(v: cf);
 		w:writeUVarint(v: if({ call:overloadIndex >= 0 }, { call:overloadIndex }, { 0 }));
+		w:writeByte(v: controlKindToByte(k: call:controlKind) + if({ call:isTotalBranch }, { 128 }, { 0 }));
 	}
 
 	local Function of CallData is readCallData(BinaryReader is r, [String] is atoms){
@@ -419,6 +434,9 @@ Class is AstBinaryCodec{
 		call:endedWithBlock: (cf & 8) != 0;
 		call:scopedRemainder: (cf & 16) != 0;
 		call:overloadIndex: r:readUVarintOr(default: 0);
+		local Int is ck: r:readByteOr(default: 0);
+		call:controlKind: byteToControlKind(b: ck & 127);
+		call:isTotalBranch: (ck & 128) != 0;
 		return call;
 	}
 

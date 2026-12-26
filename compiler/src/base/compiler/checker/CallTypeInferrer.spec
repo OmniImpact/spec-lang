@@ -5,7 +5,7 @@ Class is CallTypeInferrer{
 	replace [String] is namespace: ['base', 'compiler', 'checker'];
 
 	merge [[String]] is using: [
-		['base', 'compiler', 'ast', [Type, SemType, Expression, CallData, Statement, Parameter, Member, MemberKind, ClassInfo, NamedArg, Primitive]],
+		['base', 'compiler', 'ast', [Type, SemType, Expression, CallData, ControlKind, Statement, Parameter, Member, MemberKind, ClassInfo, NamedArg, Primitive]],
 		['base', 'compiler', 'checker', [TypeChecker, CheckerScopeState, ExprTypeInferrer, ThreadingChecker]],
 		['base', 'compiler', 'checker', as SemTypes()],
 		['base', 'struct', [Array, Map]],
@@ -50,6 +50,8 @@ Class is CallTypeInferrer{
 		if { targetIsSelf } then {
 			call:bareProvider: 'Conditional';
 		}
+		call:controlKind: ControlKind:BRANCH_MATCH;
+		tc:lastMatchExhaustive: false;
 		local Expression is matchSubj: Expression:Unknown;
 		local Expression is matchArms: Expression:Unknown;
 		local Expression is matchDefault: Expression:Unknown;
@@ -105,6 +107,7 @@ Class is CallTypeInferrer{
 					hasDefault: defaultActive,
 					hasExplicitDefault: hasMatchDefault
 				);
+				call:isTotalBranch: tc:lastMatchExhaustive;
 				expr:setSemType(st: matchSem);
 				return matchSem;
 			}
@@ -377,6 +380,7 @@ Class is CallTypeInferrer{
 		local ClassInfo is provCls: tc:findClass(name: provider);
 		local Boolean is isBuiltinSysProv: provCls:name == '' || provCls:isSysinternal() || provCls:namespaceJoined() == 'base:sys';
 		local Boolean is bareIsBranch: provider == 'Conditional' && isBuiltinSysProv && expr:argCount() >= 2 && expr:argCount() <= 4;
+		if { bareIsBranch && call:name == 'if' } then { call:controlKind: ControlKind:BRANCH_IF; }
 		local Boolean is bareIsLazy: provider == 'Lazy' && isBuiltinSysProv && call:name == 'lazy';
 		local Boolean is bareArg1Anon: false;
 		local Boolean is bareArg2Anon: false;
@@ -468,6 +472,7 @@ Class is CallTypeInferrer{
 	## frame-terminal). The construct's type is the expected type when one
 	## flows in, else the body region's declared yield type.
 	Function of SemType is inferTryCall(Expression is expr, CallData is call, SemType is expected){
+		call:controlKind: ControlKind:BRANCH_TRY;
 		local NamedArg is bodyNa: call:args:get(index: 0);
 		local NamedArg is guardNa: call:args:get(index: 1);
 		times call:args:length() { (Int is nai)
@@ -1739,6 +1744,7 @@ Class is CallTypeInferrer{
 			|| (targetIsSelf && tc:currentClassName == 'Conditional')
 			|| call:bareProvider == 'Conditional' || (targetIsIdent && targetStr == 'if' && condImported);
 		local Boolean is isBranchCall: call:name == 'if' && expr:argCount() >= 2 && expr:argCount() <= 4 && isCondTarget;
+		if { isBranchCall } then { call:controlKind: ControlKind:BRANCH_IF; }
 		local Boolean is isValueBranch: isValueBranchCall(expr: expr, isBranchCall: isBranchCall, expected: expected);
 		tc:inBranchClosure: false;
 		local Boolean is isLazyCall: ((targetType == 'Lazy' || targetName == 'Lazy') && (method == 'lazy' || method == 'eval'))

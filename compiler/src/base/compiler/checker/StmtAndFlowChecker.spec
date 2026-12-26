@@ -5,7 +5,7 @@ Class is StmtAndFlowChecker{
 	replace [String] is namespace: ['base', 'compiler', 'checker'];
 
 	merge [[String]] is using: [
-		['base', 'compiler', 'ast', [Type, SemType, Expression, CallData, Statement, Parameter, Member, MemberKind, ClassInfo, NamedArg, ContractMethod, MetadataField, Primitive]],
+		['base', 'compiler', 'ast', [Type, SemType, Expression, CallData, ControlKind, Statement, Parameter, Member, MemberKind, ClassInfo, NamedArg, ContractMethod, MetadataField, Primitive]],
 		['base', 'compiler', 'lexer', Keyword],
 		['base', 'compiler', 'checker', [TypeChecker, CheckerScopeState, ThreadingChecker]],
 		['base', 'compiler', 'checker', as SemTypes()],
@@ -898,112 +898,171 @@ Class is StmtAndFlowChecker{
 		return res;
 	}
 
+	## True when [call] is one of the never-returning intrinsic calls. These
+	## two names are the only remaining control-flow literals in the checker,
+	## kept here until a declared noreturn attribute exists (see
+	## [ControlKind:NORETURN]).
+	Function of Boolean is isNoreturnCall(CallData is call){
+		return call:name == 'raiseError' || call:name == 'exit';
+	}
+
+	## True when a [ControlKind:BRANCH_IF] call's `then` and `else` branch
+	## closures all terminate. Positional args: `[check, then, else]`; the
+	## 4-arg `finally` overload is intentionally not consulted (conservative,
+	## unchanged from the pre-stamp name-based behavior).
+	Function of Boolean is ifBranchAlwaysTerminates(CallData is cd){
+		if { cd:args:length() < 3 } then { return false; }
+		local Expression is thenArg: cd:args:get(index: 1):value;
+		local Expression is elseArg: cd:args:get(index: 2):value;
+		return anonAlwaysTerminates(expr: thenArg) && anonAlwaysTerminates(expr: elseArg);
+	}
+
+	## True when a [ControlKind:BRANCH_TRY] call's body and guard closures
+	## both terminate. Mirrors [CallTypeInferrer:inferTryCall]: positional
+	## args `[body, guard]`, overridden by named `body`/`guard` arguments.
+	Function of Boolean is tryBranchAlwaysTerminates(CallData is cd){
+		if { cd:args:length() < 2 } then { return false; }
+		local Expression is bodyArg: cd:args:get(index: 0):value;
+		local Expression is guardArg: cd:args:get(index: 1):value;
+		times cd:args:length() { (Int is tai)
+			local NamedArg is a: cd:args:get(index: tai);
+			if { a:name == 'body' } then {
+				bodyArg: a:value;
+			} else {
+				if { a:name == 'guard' } then {
+					guardArg: a:value;
+				}
+			}
+		}
+		return anonAlwaysTerminates(expr: bodyArg) && anonAlwaysTerminates(expr: guardArg);
+	}
+
+	## True when a [ControlKind:BRANCH_MATCH] call's arms all terminate and the
+	## branch is total: a default arm is present, or the arms provably cover
+	## every variant (`isTotalBranch`, stamped by the exhaustiveness check).
+	## Mirrors [CallTypeInferrer:inferMatchCall]: named `on`/`when`/`default`
+	## arguments when present, otherwise the infix spelling
+	## `match subj when [...]` — unnamed positional args
+	## `[subject, arms, optional default]`.
+	Function of Boolean is matchBranchAlwaysTerminates(CallData is cd){
+		local Boolean is hasDefault: false;
+		local Boolean is allArmsTerm: true;
+		local Int is armCount: 0;
+		local Expression is armsVal: Expression:Unknown;
+		local Boolean is hasArms: false;
+		local Boolean is hasOnArg: false;
+		times cd:args:length() { (Int is mai)
+			local NamedArg is a: cd:args:get(index: mai);
+			if { a:name == 'default' || a:name == 'else' } then {
+				hasDefault: true;
+				if { !anonAlwaysTerminates(expr: a:value) } then {
+					allArmsTerm: false;
+				}
+			}
+			if { a:name == 'when' } then {
+				armsVal: a:value;
+				hasArms: true;
+			}
+			if { a:name == 'on' } then {
+				hasOnArg: true;
+			}
+		}
+		if { !hasArms && !hasOnArg && cd:args:length() >= 1 } then {
+			if { cd:args:length() == 1 } then {
+				armsVal: cd:args:get(index: 0):value;
+				hasArms: true;
+			} else {
+				armsVal: cd:args:get(index: 1):value;
+				hasArms: true;
+				if { cd:args:length() >= 3 } then {
+					hasDefault: true;
+					if { !anonAlwaysTerminates(expr: cd:args:get(index: 2):value) } then {
+						allArmsTerm: false;
+					}
+				}
+			}
+		}
+		if { hasArms } then {
+			match armsVal when [
+				Expression:MapLit: local Function([Expression] is keys, [Expression] is values){
+					local Int is ki: 0;
+					while { ki < keys:length() && ki < values:length() } {
+						armCount: armCount + 1;
+						match keys:get(index: ki) when [
+							Expression:Ident: local Function(String is kn){
+								if { kn == 'else' || kn == 'default' } then {
+									hasDefault: true;
+								}
+							},
+							else: {}
+						]
+						if { !anonAlwaysTerminates(expr: values:get(index: ki)) } then {
+							allArmsTerm: false;
+						}
+						ki: ki + 1;
+					}
+				},
+				Expression:ArrayLit: local Function([Expression] is items){
+					times items:length() { (Int is ii)
+						match items:get(index: ii) when [
+							Expression:MapLit: local Function([Expression] is mKeys, [Expression] is mVals){
+								local Int is mki: 0;
+								while { mki < mKeys:length() && mki < mVals:length() } {
+									armCount: armCount + 1;
+									match mKeys:get(index: mki) when [
+										Expression:Ident: local Function(String is kn){
+											if { kn == 'else' || kn == 'default' } then {
+												hasDefault: true;
+											}
+										},
+										else: {}
+									]
+									if { !anonAlwaysTerminates(expr: mVals:get(index: mki)) } then {
+										allArmsTerm: false;
+									}
+									mki: mki + 1;
+								}
+							},
+							else: {
+								allArmsTerm: false;
+							}
+						]
+					}
+				},
+				else: {
+					allArmsTerm: false;
+				}
+			]
+		}
+		return (hasDefault || cd:isTotalBranch) && armCount > 0 && allArmsTerm;
+	}
+
 	Function of Boolean is exprAlwaysTerminates(Expression is expr){
 		local Boolean is res: false;
 		match expr when [
 			Expression:Call: local Function(CallData is cd){
-				match cd:name when [
-					['raiseError', 'exit']: {
-						res: true;
-					},
-					'if': {
-						if { cd:args:length() >= 3 } then {
-							local Expression is thenArg: cd:args:get(index: 1):value;
-							local Expression is elseArg: cd:args:get(index: 2):value;
-							if { anonAlwaysTerminates(expr: thenArg) && anonAlwaysTerminates(expr: elseArg) } then {
-								res: true;
-							}
-						}
-					},
-					'try': {
-						local Boolean is hasBody: false;
-						local Boolean is bodyTerm: false;
-						local Boolean is hasGuard: false;
-						local Boolean is guardTerm: false;
-						times cd:args:length() { (Int is tai)
-							local NamedArg is a: cd:args:get(index: tai);
-							if { a:name == 'body' } then {
-								hasBody: true;
-								bodyTerm: anonAlwaysTerminates(expr: a:value);
-							}
-							if { a:name == 'guard' || a:name == 'catch' } then {
-								hasGuard: true;
-								guardTerm: anonAlwaysTerminates(expr: a:value);
-							}
-						}
-						if { hasBody && bodyTerm && hasGuard && guardTerm } then {
+				if { isNoreturnCall(call: cd) } then {
+					res: true;
+				} else {
+					# Dispatch on the inference-stamped control-flow form, exhaustive
+					# by design: a new [ControlKind] must be handled here, and
+					# MatchChecker makes the missing arm a compile error.
+					match cd:controlKind when [
+						ControlKind:NONE: {},
+						ControlKind:BRANCH_IF: {
+							res: ifBranchAlwaysTerminates(cd: cd);
+						},
+						ControlKind:BRANCH_TRY: {
+							res: tryBranchAlwaysTerminates(cd: cd);
+						},
+						ControlKind:BRANCH_MATCH: {
+							res: matchBranchAlwaysTerminates(cd: cd);
+						},
+						ControlKind:NORETURN: {
 							res: true;
 						}
-					},
-					'match': {
-						local Boolean is hasDefault: false;
-						local Boolean is allArmsTerm: true;
-						local Int is armCount: 0;
-						times cd:args:length() { (Int is mai)
-							local NamedArg is a: cd:args:get(index: mai);
-							if { a:name == 'default' || a:name == 'else' } then {
-								hasDefault: true;
-								if { !anonAlwaysTerminates(expr: a:value) } then {
-									allArmsTerm: false;
-								}
-							}
-							if { a:name == 'when' } then {
-								match a:value when [
-									Expression:MapLit: local Function([Expression] is keys, [Expression] is values){
-										local Int is ki: 0;
-										while { ki < keys:length() && ki < values:length() } {
-											armCount: armCount + 1;
-											match keys:get(index: ki) when [
-												Expression:Ident: local Function(String is kn){
-													if { kn == 'else' || kn == 'default' } then {
-														hasDefault: true;
-													}
-												},
-												else: {}
-											]
-											if { !anonAlwaysTerminates(expr: values:get(index: ki)) } then {
-												allArmsTerm: false;
-											}
-											ki: ki + 1;
-										}
-									},
-									Expression:ArrayLit: local Function([Expression] is items){
-										times items:length() { (Int is ii)
-											match items:get(index: ii) when [
-												Expression:MapLit: local Function([Expression] is mKeys, [Expression] is mVals){
-													local Int is mki: 0;
-													while { mki < mKeys:length() && mki < mVals:length() } {
-														armCount: armCount + 1;
-														match mKeys:get(index: mki) when [
-															Expression:Ident: local Function(String is kn){
-																if { kn == 'else' || kn == 'default' } then {
-																	hasDefault: true;
-																}
-															},
-															else: {}
-														]
-														if { !anonAlwaysTerminates(expr: mVals:get(index: mki)) } then {
-															allArmsTerm: false;
-														}
-														mki++;
-													}
-												},
-												else: {
-													allArmsTerm: false;
-												}
-											]
-										}
-									},
-									else: {}
-								]
-							}
-						}
-						if { hasDefault && armCount > 0 && allArmsTerm } then {
-							res: true;
-						}
-					},
-					else: {}
-				]
+					]
+				}
 			},
 			else: {}
 		]
