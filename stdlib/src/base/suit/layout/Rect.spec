@@ -1,7 +1,7 @@
 #! Package base:suit:layout
 #! 2D integer rectangle assigned during [Node:arrange].
 
-Class is Rect{
+Form is Rect{
 	replace [String] is namespace: ['base', 'suit', 'layout'];
 
 	Int is x: 0;

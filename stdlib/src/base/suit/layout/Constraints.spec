@@ -1,7 +1,7 @@
 #! Package base:suit:layout
 #! Min/max layout constraints passed down during the measure pass.
 
-Class is Constraints{
+Form is Constraints{
 	replace [String] is namespace: ['base', 'suit', 'layout'];
 
 	held Int is UNBOUNDED: 1000000000;
