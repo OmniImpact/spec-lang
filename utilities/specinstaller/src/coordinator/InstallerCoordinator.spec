@@ -23,6 +23,10 @@ Class of IInstallerCoordinator is InstallerCoordinator{
 
 	held String is SUN_SVG: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16"><circle cx="8" cy="8" r="3" fill="none" stroke="#ffffff" stroke-width="1.4"/><path d="M8 1.5v1.7M8 12.8v1.7M1.5 8h1.7M12.8 8h1.7M3.4 3.4l1.2 1.2M11.4 11.4l1.2 1.2M12.6 3.4l-1.2 1.2M4.6 11.4l-1.2 1.2" fill="none" stroke="#ffffff" stroke-width="1.4" stroke-linecap="round"/></svg>';
 	held String is MOON_SVG: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16"><path d="M13.2 9.8A5.5 5.5 0 0 1 6.2 2.8a5.6 5.6 0 1 0 7 7z" fill="none" stroke="#ffffff" stroke-width="1.4" stroke-linejoin="round"/></svg>';
+	held String is BOX_EMPTY_SVG: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16"><rect x="2" y="2" width="12" height="12" rx="3" fill="none" stroke="#ffffff" stroke-width="1.4" opacity="0.45"/></svg>';
+	held String is BOX_ACTIVE_SVG: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16"><rect x="2" y="2" width="12" height="12" rx="3" fill="none" stroke="#ffffff" stroke-width="1.6"/><circle cx="8" cy="8" r="2.6" fill="#ffffff"/></svg>';
+	held String is BOX_DONE_SVG: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16"><rect x="2" y="2" width="12" height="12" rx="3" fill="none" stroke="#ffffff" stroke-width="1.6"/><path d="M4.8 8.3L7 10.5L11.4 5.8" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+	held String is BOX_FAIL_SVG: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16"><rect x="2" y="2" width="12" height="12" rx="3" fill="none" stroke="#ffffff" stroke-width="1.6"/><path d="M5.4 5.4L10.6 10.6M10.6 5.4L5.4 10.6" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round"/></svg>';
 
 	replace TextEmitter is activeRoute: (initial: 'overview');
 	replace TextEmitter is footerAppLabel: (initial: 'App v0.1.0');
@@ -417,47 +421,57 @@ Class of IInstallerCoordinator is InstallerCoordinator{
 		pendingRunningPids: Array();
 	}
 
-	local Function of String is markerForStatus(StepStatus is status){
+	local Function of String is iconSvgForStatus(StepStatus is status){
 		return match(on: status, when: [
-			StepStatus:PENDING: { '·' },
-			StepStatus:RUNNING: { '▶' },
-			StepStatus:DONE:    { '✓' },
-			StepStatus:FAILED:  { '✕' },
-			StepStatus:SKIPPED: { '–' }
+			StepStatus:PENDING: { InstallerCoordinator:BOX_EMPTY_SVG },
+			StepStatus:RUNNING: { InstallerCoordinator:BOX_ACTIVE_SVG },
+			StepStatus:DONE:    { InstallerCoordinator:BOX_DONE_SVG },
+			StepStatus:FAILED:  { InstallerCoordinator:BOX_FAIL_SVG },
+			StepStatus:SKIPPED: { InstallerCoordinator:BOX_EMPTY_SVG }
 		]);
 	}
 
 	local Function of StepRow is stepRowFrom(InstallStep is s){
 		local StepStatus is st: s:status;
-		return StepRow(
-			id: s:id,
-			marker: markerForStatus(status: st),
-			label: s:label,
-			detail: s:detail,
-			pending: st == StepStatus:PENDING || st == StepStatus:SKIPPED,
-			active: st == StepStatus:RUNNING,
-			done: st == StepStatus:DONE,
-			failed: st == StepStatus:FAILED,
-			finished: st == StepStatus:DONE || st == StepStatus:SKIPPED || st == StepStatus:FAILED,
-			hasDetail: s:detail != ''
+		local StepRow is row: (id: s:id);
+		row:update(
+			nextIconSvg: iconSvgForStatus(status: st),
+			nextLabel: s:label,
+			nextDetail: s:detail,
+			nextPending: st == StepStatus:PENDING || st == StepStatus:SKIPPED,
+			nextActive: st == StepStatus:RUNNING,
+			nextFinished: st == StepStatus:DONE || st == StepStatus:SKIPPED || st == StepStatus:FAILED
 		);
+		return row;
 	}
 
-	local Function is upsertStepRow(StepRow is row){
+	local Function is upsertStep(InstallStep is s){
 		local Int is found: -1;
 		times activeSteps:length() { (Int is i)
-			if { activeSteps:get(index: i):id == row:id } then { found: i; }
+			if { activeSteps:get(index: i):id == s:id } then { found: i; }
 		}
-		if { found >= 0 } then { activeSteps:set(index: found, item: row); }
-		else { activeSteps:add(item: row); }
-		local [StepRow] is out: [];
+		local StepStatus is st: s:status;
+		if { found >= 0 } then {
+			activeSteps:get(index: found):update(
+				nextIconSvg: iconSvgForStatus(status: st),
+				nextLabel: s:label,
+				nextDetail: s:detail,
+				nextPending: st == StepStatus:PENDING || st == StepStatus:SKIPPED,
+				nextActive: st == StepStatus:RUNNING,
+				nextFinished: st == StepStatus:DONE || st == StepStatus:SKIPPED || st == StepStatus:FAILED
+			);
+		} else {
+			activeSteps:add(item: stepRowFrom(s: s));
+			local [StepRow] is out: [];
+			times activeSteps:length() { (Int is i)
+				out:push(item: activeSteps:get(index: i));
+			}
+			stepRows:emit(value: out);
+		}
 		local Int is doneCount: 0;
 		times activeSteps:length() { (Int is i)
-			local StepRow is r: activeSteps:get(index: i);
-			out:push(item: r);
-			if { r:finished } then { doneCount: doneCount + 1; }
+			if { activeSteps:get(index: i):finished } then { doneCount: doneCount + 1; }
 		}
-		stepRows:emit(value: out);
 		local Int is total: if({ activeSteps:length() > 0 }, { activeSteps:length() }, { 1 });
 		local Float is pct: (doneCount as Float) / (total as Float);
 		if { pct > 0.95 && workerActive } then { pct: 0.95; }
@@ -779,12 +793,12 @@ Class of IInstallerCoordinator is InstallerCoordinator{
 			if { InstallMetaUtil:deserializeSkippingNulls(rawJson: raw, target: ev):isOk() } then {
 				if { ev:kind == 'step' } then {
 					local StepStatus is st: InstallMetaUtil:parseStepStatusToken(token: ev:status);
-					upsertStepRow(row: stepRowFrom(s: InstallStep(
+					upsertStep(s: InstallStep(
 						id: ev:id,
 						label: ev:label,
 						status: st,
 						detail: ev:detail
-					)));
+					));
 				} else if { ev:kind == 'done' } then {
 					local InstallAction is act: InstallMetaUtil:parseActionToken(token: ev:action);
 					finishAction(action: act, res: InstallResult(ok: ev:ok, action: act, scope: currentScope(), installPath: ev:installPath, error: ev:error));

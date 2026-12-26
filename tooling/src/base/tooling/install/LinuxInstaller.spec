@@ -148,12 +148,20 @@ Class is LinuxInstaller{
 
 		LinuxInstaller:emitStep(steps: steps, onStep: onStep, id: 'bin', label: 'Install executable', status: StepStatus:RUNNING);
 		Process:execute(command: 'mkdir', args: Array(['-p', binDir, appDir, mimePkgDir]));
-		if { Process:execute(command: 'cp', args: Array(['-f', exePath, destBin])) != 0 } then {
+		local String is tmpBin: "{{destBin}}.new";
+		if { Process:execute(command: 'cp', args: Array(['-f', exePath, tmpBin])) != 0 } then {
+			if { File:fileExists(path: tmpBin) } then { File:fileRemove(path: tmpBin); }
 			local String is err: "Failed to copy executable to {{destBin}}";
 			LinuxInstaller:emitStep(steps: steps, onStep: onStep, id: 'bin', label: 'Install executable', status: StepStatus:FAILED, detail: err);
 			return InstallResult(ok: false, action: InstallAction:INSTALL, scope: scope, installPath: destBin, steps: steps, error: err);
 		}
-		Process:execute(command: 'chmod', args: Array(['755', destBin]));
+		Process:execute(command: 'chmod', args: Array(['755', tmpBin]));
+		if { Process:execute(command: 'mv', args: Array(['-f', tmpBin, destBin])) != 0 } then {
+			if { File:fileExists(path: tmpBin) } then { File:fileRemove(path: tmpBin); }
+			local String is err: "Failed to install executable at {{destBin}}";
+			LinuxInstaller:emitStep(steps: steps, onStep: onStep, id: 'bin', label: 'Install executable', status: StepStatus:FAILED, detail: err);
+			return InstallResult(ok: false, action: InstallAction:INSTALL, scope: scope, installPath: destBin, steps: steps, error: err);
+		}
 		local Boolean is copiedLibs: false;
 		if { libsDir != '' && Dir:isDir(path: libsDir) } then {
 			Process:execute(command: 'rm', args: Array(['-rf', "{{binDir}}/libs"]));

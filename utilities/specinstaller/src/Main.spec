@@ -20,10 +20,10 @@ Class is Main{
 		local InstallerCoordinator is coord: (backend: backend);
 		local SuitApp is app: (
 			title: "{{coord:appTitle:current()}} Installer",
-			width: 640,
-			height: 440,
-			minWidth: 560,
-			minHeight: 380,
+			width: 832,
+			height: 572,
+			minWidth: 728,
+			minHeight: 494,
 			centerOnOpen: true,
 			iconSvg: coord:appIconSvg:current()
 		);

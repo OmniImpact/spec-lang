@@ -1,18 +1,38 @@
 #! Package specinstaller:model
-#! View-ready row model representing a single installation step on the Progress and Results screens.
+#! Reactive view-ready row model representing a single installation step on the Progress screen.
 
-## Declarative row payload rendered by [ProgressView] and [ResultsView].
+## Holds per-row emitters so step transitions update in place without rebuilding the [ListColumn].
 Class is StepRow{
 	replace [String] is namespace: ['specinstaller', 'model'];
 
+	merge [[String]] is using: [
+		['base', 'signal', [BoolEmitter, TextEmitter]]
+	];
+
 	String is id: '';
-	String is marker: '·';
-	String is label: '';
-	String is detail: '';
-	Boolean is pending: true;
-	Boolean is active: false;
-	Boolean is done: false;
-	Boolean is failed: false;
 	Boolean is finished: false;
-	Boolean is hasDetail: false;
+	TextEmitter is iconSvg: (initial: '');
+	TextEmitter is label: (initial: '');
+	TextEmitter is detail: (initial: '');
+	BoolEmitter is pending: (initial: true);
+	BoolEmitter is active: (initial: false);
+	BoolEmitter is hasDetail: (initial: false);
+
+	## Updates this row's reactive state in place without tearing down its view widgets.
+	Function is update(
+		String is nextIconSvg,
+		String is nextLabel,
+		String is nextDetail,
+		Boolean is nextPending,
+		Boolean is nextActive,
+		Boolean is nextFinished
+	){
+		finished: nextFinished;
+		iconSvg:emit(value: nextIconSvg);
+		label:emit(value: nextLabel);
+		detail:emit(value: nextDetail);
+		pending:emit(value: nextPending);
+		active:emit(value: nextActive);
+		hasDetail:emit(value: nextDetail != '');
+	}
 }

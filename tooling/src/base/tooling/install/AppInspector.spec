@@ -158,6 +158,7 @@ Class is AppInspector{
 		local String is lowName: name:toLower();
 		local String is exeBase: if({ installPath != '' }, { Path:basename(path: installPath):toLower() }, { lowName });
 		local String is winExe: if({ Process:isWindows && !exeBase:endsWith(suffix: '.exe') }, { "{{exeBase}}.exe" }, { exeBase });
+		local String is lowPath: installPath:toLower();
 		local Array of ProcessInfo is all: proc:listProcesses();
 		times all:length() { (Int is i)
 			local ProcessInfo is p: all:get(index: i);
@@ -165,6 +166,12 @@ Class is AppInspector{
 				local String is pn: p:name:toLower();
 				if { pn == lowName || pn == exeBase || pn == winExe } then {
 					pids:add(item: p:pid);
+				} else if { Process:isLinux && pn:length() == 15 && (lowName:startsWith(prefix: pn) || exeBase:startsWith(prefix: pn)) } then {
+					local Array of String is det: proc:pidDetails(pid: p:pid);
+					local String is exe: det:get(index: 0, default: ''):toLower();
+					if { exe != '' && ((lowPath != '' && exe == lowPath) || Path:basename(path: exe) == exeBase || Path:basename(path: exe) == lowName) } then {
+						pids:add(item: p:pid);
+					}
 				}
 			}
 		}

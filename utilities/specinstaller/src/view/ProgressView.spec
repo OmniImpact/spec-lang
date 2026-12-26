@@ -8,15 +8,10 @@ Class is ProgressView{
 	merge [[String]] is using: [
 		['base', 'stitch', [Badge, Button, ImageSvg, Label, Line, ListColumn, Panel, ProgressBar]],
 		['base', 'struct', Array],
-		['base', 'suit', 'layout', [Align, Center, Column, Node, Padding, Row, ZStack]],
+		['base', 'suit', 'layout', [Align, Center, Column, Node, Padding, Row]],
 		['specinstaller', 'coordinator', 'interfaces', IInstallerCoordinator],
 		['specinstaller', 'model', StepRow]
 	];
-
-	held String is BOX_EMPTY_SVG: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16"><rect x="2" y="2" width="12" height="12" rx="3" fill="none" stroke="#ffffff" stroke-width="1.4" opacity="0.45"/></svg>';
-	held String is BOX_ACTIVE_SVG: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16"><rect x="2" y="2" width="12" height="12" rx="3" fill="none" stroke="#ffffff" stroke-width="1.6"/><circle cx="8" cy="8" r="2.6" fill="#ffffff"/></svg>';
-	held String is BOX_DONE_SVG: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16"><rect x="2" y="2" width="12" height="12" rx="3" fill="none" stroke="#ffffff" stroke-width="1.6"/><path d="M4.8 8.3L7 10.5L11.4 5.8" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-	held String is BOX_FAIL_SVG: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16"><rect x="2" y="2" width="12" height="12" rx="3" fill="none" stroke="#ffffff" stroke-width="1.6"/><path d="M5.4 5.4L10.6 10.6M10.6 5.4L5.4 10.6" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round"/></svg>';
 
 	local held Function of Node is buildHeroColumn(IInstallerCoordinator is coord){
 		return Padding(
@@ -42,14 +37,7 @@ Class is ProgressView{
 	}
 
 	local held Function of Node is buildStepRow(StepRow is row){
-		local Node is checkIcon: ZStack(
-			children: Array([
-				ImageSvg(svg: ProgressView:BOX_EMPTY_SVG, widthPt: 14.0, heightPt: 14.0, useTint: true, visible: row:pending) as Node,
-				ImageSvg(svg: ProgressView:BOX_ACTIVE_SVG, widthPt: 14.0, heightPt: 14.0, useTint: true, visible: row:active) as Node,
-				ImageSvg(svg: ProgressView:BOX_DONE_SVG, widthPt: 14.0, heightPt: 14.0, useTint: true, visible: row:done) as Node,
-				ImageSvg(svg: ProgressView:BOX_FAIL_SVG, widthPt: 14.0, heightPt: 14.0, useTint: true, visible: row:failed) as Node
-			])
-		);
+		local Node is checkIcon: ImageSvg(svg: row:iconSvg, widthPt: 14.0, heightPt: 14.0, useTint: true);
 		return Row(
 			gapPt: 10.0,
 			crossAlign: Align:START,
