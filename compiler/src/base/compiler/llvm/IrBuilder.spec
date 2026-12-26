@@ -1247,8 +1247,8 @@ Class is IrBuilder{
 		}
 		local Boolean is ehDispatch: ehKinded || ehCount > 1;
 		local Boolean is isCachedLibPkg: useLibCache && libCacheCompilerId != '' && libTierForClass(cls: cls) >= 0 && !cls:isSpecializedGeneric;
-		local Boolean is isLibCacheSpec: useLibCache && libCacheCompilerId != '' && (cls:isSpecializedGeneric || cls:hasGenericMethods);
-		local Boolean is classIsLive: entryClass == '' || isSysCls || isCachedLibPkg || isLibCacheSpec
+		local Boolean is isCacheableSpecPkg: useLibCache && libCacheCompilerId != '' && libTierForClass(cls: cls) >= 0 && cls:isSpecializedGeneric;
+		local Boolean is classIsLive: entryClass == '' || isSysCls || isCachedLibPkg || isCacheableSpecPkg
 			|| reachableClassMethods:has(key: "{{sname}}:__live__") || reachableClassMethods:has(key: "{{sname}}:init");
 		local Map of Int is mCounts2: Map();
 		times cls:members:length() { (Int is mi)
@@ -1274,10 +1274,10 @@ Class is IrBuilder{
 				if { m:name == ContractMethod:ERROR_HANDLER:value() && ehDispatch } then { fnName: "{{sname}}_{{m:name}}_{{ovIdx + 1}}"; }
 				local Int is dunderIdx: m:name:indexOf(search: '__', default: -1);
 				local Boolean is isSpecGenMethod: m:isSpecializedGeneric && (
-					(useLibCache && libCacheCompilerId != '')
+					isCachedLibPkg || isCacheableSpecPkg
 					|| (dunderIdx > 0 && reachableClassMethods:has(key: "{{sname}}:{{m:name:substring(start: 0, end: dunderIdx)}}"))
 				);
-				local Boolean is isKeepMethod: entryClass == '' || isSysCls || isCachedLibPkg || isLibCacheSpec
+				local Boolean is isKeepMethod: entryClass == '' || isSysCls || isCachedLibPkg || isCacheableSpecPkg
 					|| isSpecGenMethod || reachableClassMethods:has(key: "{{sname}}:{{m:name}}");
 				local Boolean is skipSysAbiDecl: cls:isSysAbi() && m:hasModifier(kw: Keyword:HELD)
 					&& (m:isAbstract || (cls:sysAbiTargetOs() != '' && cls:sysAbiTargetOs() != effectiveTargetOs()));

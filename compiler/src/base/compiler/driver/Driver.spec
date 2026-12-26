@@ -248,7 +248,7 @@ Class is Driver{
 		if { !useSharedLoader } then {
 			configureLoader(
 				loader: loader, libDirs: libDirs, sourceDirs: sourceDirs,
-				useLibCache: useLibCache, compFp: compFp, libCacheFlags: libCacheFlags
+				useLibCache: useLibCache, compFp: compFp, astFlags: astFlagsForOs(targetOs: targetOs)
 			);
 		}
 		local ProgramNode is program: loader:loadProgramScoped(rootPath: inputPath, scope: scope, threads: threadCount);
@@ -335,20 +335,25 @@ Class is Driver{
 		return br;
 	}
 
+	local Function of String is astFlagsForOs(String is targetOs){
+		local String is effOs: if({ targetOs != '' }, { targetOs }, { Process:osName() });
+		return "ast|os={{effOs}}";
+	}
+
 	local Function is configureLoader(
 		Loader is loader,
 		[String] is libDirs,
 		Array of String is sourceDirs,
 		Boolean is useLibCache,
 		String is compFp,
-		String is libCacheFlags
+		String is astFlags
 	){
 		loader:setPlugins(plugins: plugins);
 		loader:setLibDirs(dirs: libDirs);
 		if { useLibCache && compFp != '' } then {
 			loader:astCacheDir: PackageCacheKey:astCacheDir();
 			loader:astCacheCompilerId: compFp;
-			loader:astCacheFlags: libCacheFlags;
+			loader:astCacheFlags: astFlags;
 		}
 		sourceDirs:each(action: local Function(String is d){
 			loader:addSourceDir(dir: d);
@@ -786,12 +791,13 @@ Class is Driver{
 		if { llStat == 0 && debugMode && Process:osName() == 'macos' } then {
 			Process:execute(command: 'dsymutil', args: Array([outputPath]));
 		}
-		if { llStat == 0 && br:pendingLibSlices:length() > 0 } then {
+		if { llStat == 0 && (br:pendingLibSlices:length() > 0 || br:pendingSpeciPaths:keys():length() > 0) } then {
 			Dir:makeDirAll(path: PackageCacheKey:irCacheDir());
 			local String is tmpTag: "{{Process:getPid()}}_{{Process:clockMs()}}";
 			each br:pendingLibSlices { (LibCacheSlice is sl)
 				saveLibCacheSlice(sl: sl, tmpTag: tmpTag, br: br);
 			}
+			flushPendingSpeciBlobs(tmpTag: tmpTag, br: br);
 		}
 		shardObjPaths:each(action: local Function(String is op){
 			fileRemove(path: op);
@@ -854,6 +860,24 @@ Class is Driver{
 				}
 			} else {
 				fileRemove(path: tmpMeta);
+			}
+		}
+	}
+
+	local Function is flushPendingSpeciBlobs(String is tmpTag, BuildResult is br){
+		local Array of String is paths: br:pendingSpeciPaths:keys();
+		if { paths:length() == 0 } then { return; }
+		Dir:makeDirAll(path: PackageCacheKey:astCacheDir());
+		each paths { (String is sp)
+			local String is spDst: br:pendingSpeciPaths:get(key: sp, default: '');
+			local String is spBlob: br:pendingSpeciBlobs:get(key: sp, default: '');
+			if { spDst != '' && spBlob != '' && !fileExists(path: spDst) } then {
+				local String is tmpSp: "{{spDst}}.tmp.{{tmpTag}}";
+				if { fileWrite(path: tmpSp, content: spBlob) } then {
+					replaceFileAtomically(src: tmpSp, dst: spDst);
+				} else {
+					fileRemove(path: tmpSp);
+				}
 			}
 		}
 	}
@@ -1516,7 +1540,7 @@ Class is Driver{
 		if { useDiskCache && compFp != '' } then {
 			loader:astCacheDir: PackageCacheKey:astCacheDir();
 			loader:astCacheCompilerId: compFp;
-			loader:astCacheFlags: libFlagsKey;
+			loader:astCacheFlags: astFlagsForOs(targetOs: cli:getString(name: 'target-os'));
 		}
 		sourceDirs:each(action: local Function(String is d){
 			loader:addSourceDir(dir: d);
@@ -1562,7 +1586,7 @@ Class is Driver{
 		if { useDiskCache && compFp != '' } then {
 			loader:astCacheDir: PackageCacheKey:astCacheDir();
 			loader:astCacheCompilerId: compFp;
-			loader:astCacheFlags: libFlagsKey;
+			loader:astCacheFlags: astFlagsForOs(targetOs: cli:getString(name: 'target-os'));
 		}
 		sourceDirs:each(action: local Function(String is d){
 			loader:addSourceDir(dir: d);
@@ -1633,17 +1657,13 @@ Class is Driver{
 		local Boolean is useLibCache: !debugMode && !cli:getBool(name: 'no-cache') && !isReleaseOpt;
 		local String is targetOs: args:getString(key: 'target-os');
 		local String is compFp: if({ useLibCache }, { PackageCacheKey:compilerFingerprint(exePath: Dir:exePath()) }, { '' });
-		local String is libFlagsKey: LibCachePolicy:formatLibFlagsKey(
-			optFlag: optFlag, useThinLto: useThinLto, debugMode: debugMode,
-			noOpt: cli:getBool(name: 'no-opt'), nativeCpu: nativeCpu, targetOs: targetOs
-		);
 		local Loader is loader: ();
 		loader:setPlugins(plugins: plugins);
 		loader:setLibDirs(dirs: libDirs);
 		if { useLibCache && compFp != '' } then {
 			loader:astCacheDir: PackageCacheKey:astCacheDir();
 			loader:astCacheCompilerId: compFp;
-			loader:astCacheFlags: libFlagsKey;
+			loader:astCacheFlags: astFlagsForOs(targetOs: targetOs);
 		}
 		sourceDirs:each(action: local Function(String is d){
 			loader:addSourceDir(dir: d);
