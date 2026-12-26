@@ -238,9 +238,7 @@ Class is StmtAndFlowChecker{
 
 				tc:localVars:set(key: varName, value: varSem);
 				tc:localVarLoopDepth:set(key: varName, value: tc:loopDepth);
-				if { tc:movedVars:has(key: varName) } then {
-					tc:movedVars:remove(key: varName);
-				}
+				tc:clearMovedVar(name: varName);
 				if { tc:aliasedVars:has(key: varName) } then {
 					tc:aliasedVars:remove(key: varName);
 				}
@@ -348,9 +346,7 @@ Class is StmtAndFlowChecker{
 				}
 				local SemType is valSem: tc:inferExpressionType(expr: assignValue, expected: targetSem);
 				if { assignLocalName != '' } then {
-					if { tc:movedVars:has(key: assignLocalName) } then {
-						tc:movedVars:remove(key: assignLocalName);
-					}
+					tc:clearMovedVar(name: assignLocalName);
 					if { tc:aliasedVars:has(key: assignLocalName) } then {
 						tc:aliasedVars:remove(key: assignLocalName);
 					}
@@ -797,7 +793,7 @@ Class is StmtAndFlowChecker{
 		}
 		tc:localVars: Map();
 		tc:narrowedVars: Map();
-		tc:movedVars: Map();
+		tc:resetMovedVars();
 		tc:aliasedVars: Map();
 		tc:closureMutatedLocals: Map();
 		tc:localVarLoopDepth: Map();

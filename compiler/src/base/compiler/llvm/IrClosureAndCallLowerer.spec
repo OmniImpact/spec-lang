@@ -1519,7 +1519,7 @@ Class is IrClosureAndCallLowerer{
 		local String is nm: call:name;
 		local Boolean is elemIsArc: b:isArcTypeSem(st: elemSem);
 		local IrType is elemIrTy: b:irTypeForSem(st: elemSem);
-		if { nm == 'push' } then {
+		if { nm == 'push' || nm == 'transfer' } then {
 			local Expression is a0: call:args:get(index: 0):value;
 			local String is v: b:lowerExpr(expr: a0);
 			if { elemIsArc } then {

@@ -72,6 +72,7 @@ Class is TypeChecker{
 	Map of SemType is localVars: Map();
 	Map of SemType is narrowedVars: Map();
 	Map of Int is movedVars: Map();
+	Map of String is movedTargets: Map();
 	Map of Boolean is aliasedVars: Map();
 	Map of Boolean is closureMutatedLocals: Map();
 	Map of Int is localVarLoopDepth: Map();
@@ -222,6 +223,7 @@ Class is TypeChecker{
 		currentMethodTypeParams: Map();
 		localVars: Map();
 		movedVars: Map();
+		movedTargets: Map();
 		aliasedVars: Map();
 		closureMutatedLocals: Map();
 		localVarLoopDepth: Map();
@@ -1385,6 +1387,7 @@ Class is TypeChecker{
 		programClasses: [];
 		localVars: Map();
 		movedVars: Map();
+		movedTargets: Map();
 		aliasedVars: Map();
 		closureMutatedLocals: Map();
 		localVarLoopDepth: Map();
@@ -1781,6 +1784,7 @@ Class is TypeChecker{
 		hThread:scanSpawnStmts(stmts: stmts, shadowed: shadowed, reported: reported);
 	}
 
+	## Clones a moved-variable line map for isolated branch checking.
 	Function of Map of Int is cloneMovedVarsMap(Map of Int is src){
 		local Map of Int is out: Map();
 		src:keys():each(action: local Function(String is k){
@@ -1789,16 +1793,45 @@ Class is TypeChecker{
 		return out;
 	}
 
+	## Clones the current moved-variable line map.
 	Function of Map of Int is cloneMovedVars(){
 		return cloneMovedVarsMap(src: movedVars);
 	}
 
+	## Merges moved-variable entries from [src] into [dst] conservatively across branches.
 	Function is unionMovedVars(Map of Int is dst, Map of Int is src){
 		src:keys():each(action: local Function(String is k){
 			if { !dst:has(key: k) } then {
 				dst:set(key: k, value: src:get(key: k, default: 0));
 			}
 		});
+	}
+
+	## Resets all moved-variable and transfer-target tracking for a new method body.
+	Function is resetMovedVars(){
+		movedVars: Map();
+		movedTargets: Map();
+	}
+
+	## Records a single-transfer ownership move of local [name] to [target] at [line].
+	Function is recordMovedVar(String is name, String is target, Int is line){
+		movedVars:set(key: name, value: line);
+		movedTargets:set(key: name, value: target);
+	}
+
+	## Clears moved-variable tracking for [name] (e.g., on reassignment or shadowing).
+	## Preserves [movedTargets] until method reset so sibling branch snapshots retain accurate target names.
+	Function is clearMovedVar(String is name){
+		if { movedVars:has(key: name) } then {
+			movedVars:remove(key: name);
+		}
+	}
+
+	## Emits a move-after-transfer diagnostic for local variable [name].
+	Function is reportMovedVarUse(String is name){
+		local String is target: movedTargets:get(key: name, default: 'ThreadScope:spawn');
+		local Int is line: movedVars:get(key: name, default: 0);
+		addError(line: currentLine, msg: "Use of moved variable '{{name}}' (ownership was transferred to '{{target}}' at line {{line}}).");
 	}
 
 	Function is checkSpawnTaskCaptures(CallData is call, String is argName, Boolean is allowMove: false){

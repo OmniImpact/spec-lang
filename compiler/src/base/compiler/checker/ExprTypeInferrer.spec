@@ -148,13 +148,13 @@ Class is ExprTypeInferrer{
 		}
 		if { tc:narrowedVars:has(key: name) } then {
 			if { tc:movedVars:has(key: name) } then {
-				tc:addError(line: tc:currentLine, msg: "Use of moved variable '{{name}}' (ownership was transferred to 'ThreadScope:spawn' at line {{tc:movedVars:get(key: name, default: 0)}}).");
+				tc:reportMovedVarUse(name: name);
 			}
 			return tc:narrowedVars:get(key: name, default: SemTypes:ANY);
 		}
 		if { tc:localVars:has(key: name) } then {
 			if { tc:movedVars:has(key: name) } then {
-				tc:addError(line: tc:currentLine, msg: "Use of moved variable '{{name}}' (ownership was transferred to 'ThreadScope:spawn' at line {{tc:movedVars:get(key: name, default: 0)}}).");
+				tc:reportMovedVarUse(name: name);
 			}
 			return tc:localVars:get(key: name, default: SemTypes:ANY);
 		}
@@ -242,14 +242,14 @@ Class is ExprTypeInferrer{
 			},
 			{ tc:narrowedVars:has(key: root) }: {
 				if { tc:movedVars:has(key: root) } then {
-					tc:addError(line: tc:currentLine, msg: "Use of moved variable '{{root}}' (ownership was transferred to 'ThreadScope:spawn' at line {{tc:movedVars:get(key: root, default: 0)}}).");
+					tc:reportMovedVarUse(name: root);
 				}
 				rootSem: tc:narrowedVars:get(key: root, default: SemTypes:EMPTY);
 				expr:pathRootType: rootSem:toKey();
 			},
 			{ tc:localVars:has(key: root) }: {
 				if { tc:movedVars:has(key: root) } then {
-					tc:addError(line: tc:currentLine, msg: "Use of moved variable '{{root}}' (ownership was transferred to 'ThreadScope:spawn' at line {{tc:movedVars:get(key: root, default: 0)}}).");
+					tc:reportMovedVarUse(name: root);
 				}
 				rootSem: tc:localVars:get(key: root, default: SemTypes:EMPTY);
 			},

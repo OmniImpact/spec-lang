@@ -1513,6 +1513,51 @@ Class is CallTypeInferrer{
 				}
 				SemTypes:VOID
 			},
+			'transfer': {
+				if { call:args:length() != 1 } then {
+					tc:addError(line: tc:currentLine, msg: "Queue '>>{{eDisp}}<<:transfer(item:)' requires 1 argument.");
+				} else {
+					local Expression is itemExpr: call:args:get(index: 0):value;
+					local SemType is itSem: tc:inferExpressionType(expr: itemExpr, expected: elemSem);
+					if { !tc:isAssignableSem(targetSem: elemSem, sourceSem: itSem) } then {
+						tc:addError(line: tc:currentLine, msg: "Queue '>>{{eDisp}}<<:transfer' expects '{{eDisp}}', found '{{itSem:toDisplayString()}}'.");
+					}
+					if { tc:lockWithDepth > 0 } then {
+						tc:hThread:checkLockEscapeInCall(call: call);
+					}
+					local Expression is unwrapped: itemExpr;
+					local Boolean is unwrapping: true;
+					while { unwrapping } {
+						unwrapping: false;
+						match unwrapped when [
+							Expression:Cast: local Function(Expression is inner, String is _t, [Expression] is _a){
+								unwrapped: inner;
+								unwrapping: true;
+							}
+						] default {}
+					}
+					match unwrapped when [
+						Expression:Ident: local Function(String is varName){
+							if { tc:localVars:has(key: varName) } then {
+								tc:hThread:transferLocalVar(varName: varName, targetName: 'SyncQueue:transfer');
+							} else if { tc:fieldTypes:has(key: varName) && !tc:hThread:isThreadSafeCaptureSem(st: itSem) } then {
+								tc:addError(line: tc:currentLine, msg: "Cannot transfer mutable field '{{varName}}' into 'SyncQueue:transfer'; transfer a unique local variable or wrap shared state in '<<T>>', '>>T<<', or '|Scalar|'.");
+							}
+						},
+						Expression:FieldAccess: {
+							if { !tc:hThread:isThreadSafeCaptureSem(st: itSem) } then {
+								tc:addError(line: tc:currentLine, msg: "Cannot transfer mutable field expression into 'SyncQueue:transfer'; transfer a unique local variable or wrap shared state in '<<T>>', '>>T<<', or '|Scalar|'.");
+							}
+						},
+						Expression:Path: {
+							if { !tc:hThread:isThreadSafeCaptureSem(st: itSem) } then {
+								tc:addError(line: tc:currentLine, msg: "Cannot transfer mutable path expression into 'SyncQueue:transfer'; transfer a unique local variable or wrap shared state in '<<T>>', '>>T<<', or '|Scalar|'.");
+							}
+						}
+					] default {}
+				}
+				SemTypes:VOID
+			},
 			['pop', 'take']: {
 				if { call:args:length() != 1 } then {
 					tc:addError(line: tc:currentLine, msg: "Queue '>>{{eDisp}}<<:{{method}}(default:)' requires 1 argument.");
