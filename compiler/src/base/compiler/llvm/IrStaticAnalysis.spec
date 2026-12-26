@@ -981,8 +981,12 @@ Class is IrStaticAnalysis{
 										collectFreeInStmts(stmts: subBody, bound: subBound, outerSlots: decls, seen: seen, out: caps);
 										times caps:length() { (Int is capIdx)
 											local String is cname: caps:get(index: capIdx, default: '');
-											if { cname != ':' && varAssignedInStmts(stmts: subBody, targetName: cname) } then {
-												b:nonEscapingMutatedNames:set(key: cname, value: true);
+											if { cname != '' && cname != ':' } then {
+												if { varAssignedInStmts(stmts: subBody, targetName: cname) } then {
+													b:nonEscapingMutatedNames:set(key: cname, value: true);
+												} else {
+													b:byValCapturedNames:set(key: cname, value: true);
+												}
 											}
 										}
 										collectAllAnonCapturesInStmts(stmts: subBody, decls: decls, out: out);
@@ -2004,6 +2008,14 @@ Class is IrStaticAnalysis{
 	## Moves any captured local in [b:capturedNames] that is never reassigned in [stmts]
 	## into [b:byValCapturedNames] so closures capture it directly by value without a SpecBox.
 	Function is splitByValCaptures([Statement] is stmts){
+		local Array of String is bvKeys: b:byValCapturedNames:keys();
+		times bvKeys:length() { (Int is bi)
+			local String is bname: bvKeys:get(index: bi, default: '');
+			if { bname == '' || bname == ':' || b:nonEscapingMutatedNames:has(key: bname)
+				|| varAssignedInStmts(stmts: stmts, targetName: bname) } then {
+				b:byValCapturedNames:remove(key: bname);
+			}
+		}
 		local Array of String is keys: b:capturedNames:keys();
 		times keys:length() { (Int is ki)
 			local String is cname: keys:get(index: ki, default: '');
