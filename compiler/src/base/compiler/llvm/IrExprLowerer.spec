@@ -691,10 +691,17 @@ Class is IrExprLowerer{
 			local String is fEq: b:nextTmp();
 			local Boolean is nestedForm: false;
 			if { fty == IrType:Ptr && b:fieldSemTypes:has(key: fKey) } then {
-				local String is fStruct: b:cStructName(qname: b:fieldSemTypes:get(key: fKey, default: SemTypes:EMPTY):baseName());
+				local SemType is fSem: b:fieldSemTypes:get(key: fKey, default: SemTypes:EMPTY);
+				local String is fStruct: b:cStructName(qname: fSem:baseName());
 				if { b:isFormStruct(structName: fStruct) } then {
 					nestedForm: true;
 					fEq: emitFormStructuralCompare(op: '==', l: lv, r: rv, dst: fEq, sname: fStruct);
+				} else {
+					local String is eqCallee: b:resolveCoreContractCallee(st: fSem, ifaceName: 'Equatable', methodName: 'isEqual');
+					if { eqCallee != '' } then {
+						nestedForm: true;
+						fEq: b:emitEquatableCompare(callee: eqCallee, l: lv, r: rv, dst: fEq, invert: false);
+					}
 				}
 			}
 			if { !nestedForm } then {

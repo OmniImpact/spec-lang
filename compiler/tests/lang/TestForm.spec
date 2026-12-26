@@ -77,16 +77,34 @@ Class is App{
 		Assert:compilerRejects(source: src, expect: "cannot extend 'Base'");
 	}
 
-	Function is testFormRejectsReferenceField(){
+	Function is testFormWithStringAndImmutableFields(){
+		local String is s1: 'hel' . 'lo';
+		local String is s2: 'he' . 'llo';
+		local FormSpan is a: (file: s1, line: 42);
+		local FormSpan is b: (file: s2, line: 42);
+		local FormSpan is c: a;
+		Assert:isTrue(a == b);
+		Assert:isFalse(a != b);
+		c:line: 99;
+		Assert:areEqualInt(42, a:line);
+		Assert:areEqualInt(99, c:line);
+		Assert:isTrue(a != c);
+	}
+
+	Function is testFormRejectsMutableClassField(){
 		local String is src: '''
+Class is MutBox{
+	Int is v: 0;
+	Function is inc(){ v: v + 1; }
+}
 Form is BadForm{
-	String is label: '';
+	MutBox is box: ();
 }
 Class is App{
 	replace Function is init(){}
 }
 ''';
-		Assert:compilerRejects(source: src, expect: "unsupported type 'String'");
+		Assert:compilerRejects(source: src, expect: "mutable or unsupported type 'MutBox'");
 	}
 
 	Function is testFormRejectsCycle(){
@@ -174,4 +192,11 @@ Class is FormHolder{
 	replace [String] is namespace: ['testform'];
 
 	FormPt is pos: ();
+}
+
+Form is FormSpan{
+	replace [String] is namespace: ['testform'];
+
+	String is file: '';
+	Int is line: 0;
 }

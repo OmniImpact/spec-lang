@@ -53,13 +53,6 @@ Class of ICompilerPlugin is SpecObjPlugin{
 		}
 	}
 
-	local Function of Boolean is isFormScalarTypeName(String is tn){
-		return tn == 'Int' || tn == 'Int8' || tn == 'Int16' || tn == 'Int32' || tn == 'Int64' || tn == 'Int128'
-			|| tn == 'ISize' || tn == 'Byte' || tn == 'UInt8' || tn == 'UInt16' || tn == 'UInt32'
-			|| tn == 'UInt64' || tn == 'UInt128' || tn == 'USize' || tn == 'Float' || tn == 'Float32'
-			|| tn == 'Boolean' || tn == 'Rune';
-	}
-
 	local Function of Boolean is isSimpleValueEnum(ClassInfo is ecls){
 		if { ecls:name == '' || ecls:declKind != 'Enum' } then { return false; }
 		local Boolean is simple: true;
@@ -97,8 +90,8 @@ Class of ICompilerPlugin is SpecObjPlugin{
 	local Function is checkFormFieldMember(ClassInfo is cls, Member is m, PluginCheckContext is ctx){
 		local Boolean is isMeta: m:name == 'namespace' || m:name == 'using' || m:name == 'castable';
 		if { isMeta } then { return; }
+		if { m:memberType:isScalarPrimitive() || m:memberType:isReadOnly() } then { return; }
 		local String is ftn: m:memberType:name;
-		if { isFormScalarTypeName(tn: ftn) } then { return; }
 		if { ftn != '' } then {
 			local ClassInfo is fcls: ctx:findClass(name: ftn);
 			if { fcls:name != '' && fcls:declKind == 'Form' } then {
@@ -110,11 +103,11 @@ Class of ICompilerPlugin is SpecObjPlugin{
 				}
 				return;
 			}
-			if { isSimpleValueEnum(ecls: fcls) } then { return; }
+			if { isSimpleValueEnum(ecls: fcls) || ctx:isImmutableClass(name: ftn) } then { return; }
 		}
 		ctx:addError(
 			line: m:line,
-			msg: "Form '{{cls:name}}' field '{{m:name}}' has unsupported type '{{ftn}}'; Form fields must be primitives, simple value Enums, or other Forms."
+			msg: "Form '{{cls:name}}' field '{{m:name}}' has mutable or unsupported type '{{ftn}}'; Form fields must be scalar primitives, simple value Enums, Forms, read-only '<<T>>', or structurally immutable classes."
 		);
 	}
 

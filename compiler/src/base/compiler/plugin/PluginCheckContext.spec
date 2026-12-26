@@ -11,15 +11,18 @@ Class is PluginCheckContext{
 	local Function is addErrorFn;
 	local Function of ClassInfo is findClassFn;
 	local Function of Boolean is isImplicitRootFn;
+	local Function of Boolean is isImmutableClassFn;
 
 	replace Function is init(
 		Function is addErrorFn,
 		Function of ClassInfo is findClassFn,
-		Function of Boolean is isImplicitRootFn
+		Function of Boolean is isImplicitRootFn,
+		Function of Boolean is isImmutableClassFn: local Function of Boolean(String is _n){ false }
 	){
 		:addErrorFn: addErrorFn;
 		:findClassFn: findClassFn;
 		:isImplicitRootFn: isImplicitRootFn;
+		:isImmutableClassFn: isImmutableClassFn;
 	}
 
 	## Records a compile-time error at [line].
@@ -35,6 +38,11 @@ Class is PluginCheckContext{
 	## True when [name] is an implicit compiler/stdlib root class.
 	Function of Boolean is isImplicitRoot(String is name){
 		return isImplicitRootFn(name);
+	}
+
+	## True when [name] is a structurally immutable class (zero non-init mutations, value-safe fields, no mutable subclasses).
+	Function of Boolean is isImmutableClass(String is name){
+		return isImmutableClassFn(name);
 	}
 
 	## True when [m] is a bodyless (abstract / interface) method signature.

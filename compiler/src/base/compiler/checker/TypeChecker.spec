@@ -44,7 +44,8 @@ Class is TypeChecker{
 		return PluginCheckContext(
 			addErrorFn: local Function(Int is ln, String is msg){ :addError(line: ln, msg: msg); },
 			findClassFn: local Function of ClassInfo(String is name){ return :findClass(name: name); },
-			isImplicitRootFn: local Function of Boolean(String is name){ return :isImplicitRootClass(name: name); }
+			isImplicitRootFn: local Function of Boolean(String is name){ return :isImplicitRootClass(name: name); },
+			isImmutableClassFn: local Function of Boolean(String is name){ return :isImmutableClass(name: name); }
 		);
 	}
 
