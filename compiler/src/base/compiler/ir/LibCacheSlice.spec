@@ -28,6 +28,7 @@ Class is LibCacheSlice{
 	String is saveMetaPath: '';
 	String is saveMetaData: '';
 	[String] is unwindCallees: [];
+	[String] is unwindSummaries: [];
 	[String] is nonEscParams: [];
 	[String] is sourcePaths: [];
 	[IrStruct] is extraStructs: [];

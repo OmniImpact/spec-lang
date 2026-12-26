@@ -1246,7 +1246,14 @@ Class is IrStaticAnalysis{
 				if { cnm == 'callCatching' } then {
 					return;
 				}
-				if { cnm == 'raiseError' || cnm == 'raisePendingError' || cnm == 'raisePendingErrorAddr' || cnm == 'invokeVoid' || cnm == 'invoke_void' } then {
+				if { cnm == 'raiseError' } then {
+					local String is ek: extractRaiseErrorKind(call: call);
+					if { ek != '' } then {
+						outCalls:push(item: UnwindCallEdge:SeedKind(errorKind: ek));
+					} else {
+						outCalls:push(item: UnwindCallEdge:Seed);
+					}
+				} else if { cnm == 'raisePendingError' || cnm == 'raisePendingErrorAddr' || cnm == 'invokeVoid' || cnm == 'invoke_void' } then {
 					outCalls:push(item: UnwindCallEdge:Seed);
 				}
 				if { call:isBareCall && fnVars:has(key: cnm) } then {
@@ -1320,6 +1327,108 @@ Class is IrStaticAnalysis{
 		] default {}
 	}
 
+	local Function of String is extractRaiseErrorKind(CallData is call){
+		if { call:args:length() == 0 } then { return ''; }
+		local SemType is argSem: call:args:get(index: 0):value:getSemType();
+		return match(on: argSem, when: [
+			SemType:Named: local Function of String([String] is path, [SemType] is params){
+				if { path:length() > 0 && path:get(index: path:length() - 1) == 'SpecError' && params:length() > 0 } then {
+					return match(on: params:get(index: 0), when: [
+						SemType:Named: local Function of String([String] is ep, [SemType] is _ep2){
+							if { ep:length() > 0 } then {
+								local String is nm: ep:get(index: ep:length() - 1);
+								if { nm != 'Any' && b:clsMap:has(key: nm) } then {
+									return nm;
+								}
+							}
+							return '';
+						},
+						else: { '' }
+					]);
+				}
+				return '';
+			},
+			else: { '' }
+		]);
+	}
+
+	local Function of Boolean is mergeUnwindKind(Map of String is m, String is key, String is kind){
+		if { kind == '' } then { return false; }
+		local String is cur: m:get(key: key, default: '');
+		if { cur == '' } then {
+			m:set(key: key, value: kind);
+			return true;
+		}
+		if { cur == kind } then { return false; }
+		local Array of String is parts: cur:split(delimiter: ',');
+		local Boolean is found: false;
+		times parts:length() { (Int is pi)
+			if { parts:get(index: pi, default: '') == kind } then { found: true; }
+		}
+		if { found } then { return false; }
+		parts:add(item: kind);
+		# Keep deterministic alphabetical order with '*' (unknown) last.
+		local Int is n: parts:length();
+		local Int is i: n - 1;
+		while { i > 0 } {
+			local String is a: parts:get(index: i - 1, default: '');
+			local String is bStr: parts:get(index: i, default: '');
+			local Boolean is swap: (a == '*' && bStr != '*') || (a != '*' && bStr != '*' && a > bStr);
+			if { swap } then {
+				parts:set(index: i - 1, item: bStr);
+				parts:set(index: i, item: a);
+				i--;
+			} else {
+				i: 0;
+			}
+		}
+		m:set(key: key, value: parts:join(separator: ','));
+		return true;
+	}
+
+	local Function of Boolean is mergeUnwindKindList(Map of String is m, String is key, String is kindsCsv){
+		if { kindsCsv == '' } then { return false; }
+		local Boolean is changed: false;
+		local Array of String is items: kindsCsv:split(delimiter: ',');
+		times items:length() { (Int is ii)
+			if { mergeUnwindKind(m: m, key: key, kind: items:get(index: ii, default: '')) } then {
+				changed: true;
+			}
+		}
+		return changed;
+	}
+
+	local Function of Boolean is markMethodUnwindKinds(ClassInfo is cls, String is sname, String is bareName, String is fnSym, String is kindsCsv){
+		if { kindsCsv == '' } then { return false; }
+		local Boolean is changed: mergeUnwindKindList(m: b:unwindKindsByFn, key: fnSym, kindsCsv: kindsCsv);
+		local String is basePrefix: "{{sname}}_{{bareName}}";
+		local String is ovSuf: if({ fnSym:length() > basePrefix:length() && fnSym:startsWith(prefix: basePrefix) }, {
+			fnSym:substring(start: basePrefix:length(), end: fnSym:length())
+		}, { '' });
+		if { bareName != 'init' } then {
+			if { mergeUnwindKindList(m: b:unwindKindsByMethod, key: bareName, kindsCsv: kindsCsv) } then {
+				changed: true;
+			}
+			local Array of String is ancs: Array();
+			b:collectAncestors(cls: cls, seen: Map(), out: ancs);
+			if { b:specBaseMap:has(key: cls:qualifiedName()) } then {
+				local String is gb: b:specBaseMap:get(key: cls:qualifiedName(), default: '');
+				if { gb != '' } then {
+					ancs:add(item: gb);
+				}
+			}
+			times ancs:length() { (Int is ai)
+				local String is anc: ancs:get(index: ai, default: '');
+				if { anc != '' } then {
+					if { mergeUnwindKindList(m: b:unwindKindsByFn, key: "{{b:cStructName(qname: anc)}}_{{bareName}}{{ovSuf}}", kindsCsv: kindsCsv) } then {
+						changed: true;
+					}
+				}
+			}
+		}
+		return changed;
+	}
+
 	local Function is markMethodCanUnwind(ClassInfo is cls, String is sname, String is bareName, String is fnSym){
 		b:canUnwindCallees:set(key: fnSym, value: true);
 		local String is basePrefix: "{{sname}}_{{bareName}}";
@@ -1366,23 +1475,29 @@ Class is IrStaticAnalysis{
 				local Int is fEnd: flatCalls:length();
 				if { fEnd > fStart } then {
 					local Boolean is fHasSeed: false;
+					local String is initSym: "{{sname}}_init";
 					range fStart fEnd { (Int is fki)
 						match flatCalls:get(index: fki) when [
-							UnwindCallEdge:Seed: { fHasSeed: true; },
+							UnwindCallEdge:Seed: {
+								markMethodUnwindKinds(cls: cls, sname: sname, bareName: 'init', fnSym: initSym, kindsCsv: '*');
+								fHasSeed: true;
+							},
+							UnwindCallEdge:SeedKind: local Function(String is ek){
+								markMethodUnwindKinds(cls: cls, sname: sname, bareName: 'init', fnSym: initSym, kindsCsv: ek);
+								fHasSeed: true;
+							},
 							else: {}
 						]
 					}
-					local String is initSym: "{{sname}}_init";
 					if { fHasSeed } then {
 						markMethodCanUnwind(cls: cls, sname: sname, bareName: 'init', fnSym: initSym);
-					} else {
-						methodSyms:add(item: initSym);
-						methodBareNames:add(item: 'init');
-						methodSnames:add(item: sname);
-						methodClasses:push(item: cls);
-						methodCallStarts:push(item: fStart);
-						methodCallEnds:push(item: fEnd);
 					}
+					methodSyms:add(item: initSym);
+					methodBareNames:add(item: 'init');
+					methodSnames:add(item: sname);
+					methodClasses:push(item: cls);
+					methodCallStarts:push(item: fStart);
+					methodCallEnds:push(item: fEnd);
 				}
 			} else {
 				if { m:kind == MemberKind:METHOD && m:body:length() > 0 && m:name != 'destroy' } then {
@@ -1400,20 +1515,26 @@ Class is IrStaticAnalysis{
 					local Boolean is hasSeed: false;
 					range startIdx endIdx { (Int is ki)
 						match flatCalls:get(index: ki) when [
-							UnwindCallEdge:Seed: { hasSeed: true; },
+							UnwindCallEdge:Seed: {
+								markMethodUnwindKinds(cls: cls, sname: sname, bareName: m:name, fnSym: fnSym, kindsCsv: '*');
+								hasSeed: true;
+							},
+							UnwindCallEdge:SeedKind: local Function(String is ek){
+								markMethodUnwindKinds(cls: cls, sname: sname, bareName: m:name, fnSym: fnSym, kindsCsv: ek);
+								hasSeed: true;
+							},
 							else: {}
 						]
 					}
 					if { hasSeed } then {
 						markMethodCanUnwind(cls: cls, sname: sname, bareName: m:name, fnSym: fnSym);
-					} else {
-						methodSyms:add(item: fnSym);
-						methodBareNames:add(item: m:name);
-						methodSnames:add(item: sname);
-						methodClasses:push(item: cls);
-						methodCallStarts:push(item: startIdx);
-						methodCallEnds:push(item: endIdx);
 					}
+					methodSyms:add(item: fnSym);
+					methodBareNames:add(item: m:name);
+					methodSnames:add(item: sname);
+					methodClasses:push(item: cls);
+					methodCallStarts:push(item: startIdx);
+					methodCallEnds:push(item: endIdx);
 				}
 			}
 		}
@@ -1941,6 +2062,18 @@ Class is IrStaticAnalysis{
 				b:canUnwindMethodNames:set(key: mname, value: true);
 			}
 		}
+		each sum:unwindSummaries { (String is entry)
+			local Int is eq: entry:indexOf(search: '=', default: -1);
+			if { eq > 0 && eq + 1 < entry:length() } then {
+				local String is uwSym: entry:substring(start: 0, end: eq);
+				local String is ks: entry:substring(start: eq + 1, end: entry:length());
+				mergeUnwindKindList(m: b:unwindKindsByFn, key: uwSym, kindsCsv: ks);
+				local String is mname: extractUnwindMethodName(uwSym: uwSym, structPrefixes: structPrefixes);
+				if { mname != '' && mname != 'init' } then {
+					mergeUnwindKindList(m: b:unwindKindsByMethod, key: mname, kindsCsv: ks);
+				}
+			}
+		}
 	}
 
 	local Function is seedOmittedMetaUnwind([ClassInfo] is allClasses){
@@ -1966,6 +2099,9 @@ Class is IrStaticAnalysis{
 		b:canUnwindCallees: Map();
 		b:canUnwindMethodNames: Map();
 		b:canUnwindClosureSigs: Map();
+		b:unwindKindsByFn: Map();
+		b:unwindKindsByMethod: Map();
+		b:unwindKindsByClosure: Map();
 		b:maxClosureReqArity: Map();
 		seedOmittedMetaUnwind(allClasses: allClasses);
 		closureSigs: Array();
@@ -1998,30 +2134,65 @@ Class is IrStaticAnalysis{
 			changed: false;
 			times closureSigs:length() { (Int is cidx)
 				local String is csig: closureSigs:get(index: cidx, default: '');
+				local Int is csIdx: closureCallStarts:get(index: cidx);
+				local Int is ceIdx: closureCallEnds:get(index: cidx);
 				if { !b:canUnwindClosureSigs:has(key: csig) } then {
-					local Int is csIdx: closureCallStarts:get(index: cidx);
-					local Int is ceIdx: closureCallEnds:get(index: cidx);
 					if { rangeCallsUnwind(sIdx: csIdx, eIdx: ceIdx, flatCalls: closureFlatCalls) } then {
 						b:canUnwindClosureSigs:set(key: csig, value: true);
 						changed: true;
 					}
 				}
+				local String is cks: collectRangeUnwindKinds(sIdx: csIdx, eIdx: ceIdx, flatCalls: closureFlatCalls);
+				if { mergeUnwindKindList(m: b:unwindKindsByClosure, key: csig, kindsCsv: cks) } then {
+					changed: true;
+				}
 			}
 			times methodSyms:length() { (Int is idx)
 				local String is sym: methodSyms:get(index: idx, default: '');
+				local Int is sIdx: methodCallStarts:get(index: idx);
+				local Int is eIdx: methodCallEnds:get(index: idx);
+				local String is bname: methodBareNames:get(index: idx, default: '');
+				local String is msname: methodSnames:get(index: idx, default: '');
+				local ClassInfo is mcls: methodClasses:get(index: idx);
 				if { !b:canUnwindCallees:has(key: sym) } then {
-					local Int is sIdx: methodCallStarts:get(index: idx);
-					local Int is eIdx: methodCallEnds:get(index: idx);
 					if { rangeCallsUnwind(sIdx: sIdx, eIdx: eIdx, flatCalls: flatCalls) } then {
-						local String is bname: methodBareNames:get(index: idx, default: '');
-						local String is msname: methodSnames:get(index: idx, default: '');
-						local ClassInfo is mcls: methodClasses:get(index: idx);
 						markMethodCanUnwind(cls: mcls, sname: msname, bareName: bname, fnSym: sym);
 						changed: true;
 					}
 				}
+				local String is mks: collectRangeUnwindKinds(sIdx: sIdx, eIdx: eIdx, flatCalls: flatCalls);
+				if { markMethodUnwindKinds(cls: mcls, sname: msname, bareName: bname, fnSym: sym, kindsCsv: mks) } then {
+					changed: true;
+				}
 			}
 		}
+	}
+
+	local Function of String is collectRangeUnwindKinds(Int is sIdx, Int is eIdx, [UnwindCallEdge] is flatCalls){
+		local Map of String is acc: Map();
+		range sIdx eIdx { (Int is ki)
+			local String is edgeKinds: match(on: flatCalls:get(index: ki), when: [
+				UnwindCallEdge:Direct: local Function of String(String is sym){
+					return b:unwindKindsByFn:get(key: sym, default: '');
+				},
+				UnwindCallEdge:Dynamic: local Function of String(String is methodName){
+					if { !b:canUnwindMethodNames:has(key: methodName) } then { return ''; }
+					local String is mk: b:unwindKindsByMethod:get(key: methodName, default: '');
+					return if({ mk != '' }, { "{{mk}},*" }, { '*' });
+				},
+				UnwindCallEdge:Closure: local Function of String(String is sigKey){
+					if { !b:canUnwindClosureSigs:has(key: sigKey) } then { return ''; }
+					local String is ck: b:unwindKindsByClosure:get(key: sigKey, default: '');
+					return if({ ck != '' }, { "{{ck}},*" }, { '*' });
+				},
+				UnwindCallEdge:SeedKind: local Function of String(String is ek){ ek },
+				UnwindCallEdge:Seed: { '*' }
+			]);
+			if { edgeKinds != '' } then {
+				mergeUnwindKindList(m: acc, key: 'k', kindsCsv: edgeKinds);
+			}
+		}
+		return acc:get(key: 'k', default: '');
 	}
 
 	local Function of Boolean is rangeCallsUnwind(Int is sIdx, Int is eIdx, [UnwindCallEdge] is flatCalls){
@@ -2037,6 +2208,7 @@ Class is IrStaticAnalysis{
 				UnwindCallEdge:Closure: local Function of Boolean(String is sigKey){
 					return b:canUnwindClosureSigs:has(key: sigKey);
 				},
+				UnwindCallEdge:SeedKind: { true },
 				UnwindCallEdge:Seed: { true }
 			]);
 			if { hit } then { return true; }

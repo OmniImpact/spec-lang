@@ -12,7 +12,7 @@ Class is IrBinaryCodec{
 	];
 
 	String is metaMagic: 'SPIM';
-	Int is metaVersion: 14;
+	Int is metaVersion: 15;
 	local Boolean is streamTruncated: false;
 
 	local Function of Int is typeToByte(IrType is ty){
@@ -184,6 +184,7 @@ Class is IrBinaryCodec{
 		[IrFunction] is fns,
 		Int is shardCount: 1,
 		[String] is unwindCallees: [],
+		[String] is unwindSummaries: [],
 		[String] is nonEscParams: [],
 		[IrStruct] is extraStructs: [],
 		[String] is specDeps: [],
@@ -198,6 +199,7 @@ Class is IrBinaryCodec{
 		writeStringList(w: w, items: specDeps);
 		writeStringList(w: w, items: extCallees);
 		writeStringList(w: w, items: unwindCallees);
+		writeStringList(w: w, items: unwindSummaries);
 		local Map of Boolean is fnNameSet: Map();
 		each fns { (IrFunction is f0) fnNameSet:set(key: f0:name, value: true); }
 		local [String] is stdConcatFns: [];
@@ -254,13 +256,14 @@ Class is IrBinaryCodec{
 		return w:toString();
 	}
 
-	## Peeks the shard count, [specDepsOut], [extCalleesOut], and [unwindOut] from a library slice
-	## metadata manifest without mutating any [IrModule]. Returns 0 if the header is invalid.
+	## Peeks the shard count, [specDepsOut], [extCalleesOut], [unwindOut], and [unwindSummariesOut]
+	## from a library slice metadata manifest without mutating any [IrModule]. Returns 0 if invalid.
 	Function of Int is peekStdlibMetaHeader(
 		String is data,
 		[String] is specDepsOut,
 		[String] is extCalleesOut: [],
-		[String] is unwindOut: []
+		[String] is unwindOut: [],
+		[String] is unwindSummariesOut: []
 	){
 		streamTruncated: false;
 		local BinaryReader is r: BinaryReader:fromString(data: data);
@@ -272,10 +275,12 @@ Class is IrBinaryCodec{
 		local [String] is deps: readStringList(r: r);
 		local [String] is exts: readStringList(r: r);
 		local [String] is uws: readStringList(r: r);
+		local [String] is uwSums: readStringList(r: r);
 		if { streamTruncated || r:hasError() } then { return 0; }
 		each deps { (String is d) specDepsOut:push(item: d); }
 		each exts { (String is ex) extCalleesOut:push(item: ex); }
 		each uws { (String is uw) unwindOut:push(item: uw); }
+		each uwSums { (String is uwsItem) unwindSummariesOut:push(item: uwsItem); }
 		return sc;
 	}
 
@@ -351,6 +356,7 @@ Class is IrBinaryCodec{
 		local [String] is sdeps: readStringList(r: r);
 		readStringList(r: r);
 		local [String] is ucs: readStringList(r: r);
+		readStringList(r: r);
 		local [String] is uvs: readStringList(r: r);
 		local [String] is cFns: readStringList(r: r);
 		local [String] is iFns: readStringList(r: r);

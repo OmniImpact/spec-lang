@@ -140,6 +140,9 @@ Class is IrBuilder{
 	Map of Boolean is canUnwindCallees: Map();
 	Map of Boolean is canUnwindMethodNames: Map();
 	Map of Boolean is canUnwindClosureSigs: Map();
+	Map of String is unwindKindsByFn: Map();
+	Map of String is unwindKindsByMethod: Map();
+	Map of String is unwindKindsByClosure: Map();
 	Map of Boolean is overriddenMethods: Map();
 	Map of Int is maxClosureReqArity: Map();
 	Map of Boolean is nonEscapingFnParams: Map();

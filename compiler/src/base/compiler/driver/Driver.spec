@@ -1891,6 +1891,7 @@ Class is Driver{
 				fns: sl:fnsList,
 				shardCount: sCount,
 				unwindCallees: sl:unwindCallees,
+				unwindSummaries: sl:unwindSummaries,
 				nonEscParams: sl:nonEscParams,
 				extraStructs: sl:extraStructs,
 				specDeps: sl:specDeps,

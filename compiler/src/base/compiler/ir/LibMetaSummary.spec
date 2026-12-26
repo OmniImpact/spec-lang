@@ -9,4 +9,5 @@ Class is LibMetaSummary{
 	[String] is specDeps: [];
 	[String] is extCallees: [];
 	[String] is unwindCallees: [];
+	[String] is unwindSummaries: [];
 }

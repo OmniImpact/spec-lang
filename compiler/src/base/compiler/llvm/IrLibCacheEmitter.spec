@@ -287,6 +287,8 @@ Class is IrLibCacheEmitter{
 				b:pendingLibFnNames:set(key: fn:name, value: true);
 				if { b:canUnwindCallees:has(key: fn:name) } then {
 					slice:unwindCallees:push(item: fn:name);
+					local String is uks: b:unwindKindsByFn:get(key: fn:name, default: '*');
+					slice:unwindSummaries:push(item: "{{fn:name}}={{uks}}");
 				}
 			}
 		}

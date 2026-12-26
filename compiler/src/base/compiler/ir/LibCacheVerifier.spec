@@ -96,8 +96,9 @@ Class is LibCacheVerifier{
 		local [String] is sDeps: [];
 		local [String] is exts: [];
 		local [String] is uws: [];
+		local [String] is uwSums: [];
 		local Int is nSh: if({ raw != '' }, {
-			bc:peekStdlibMetaHeader(data: raw, specDepsOut: sDeps, extCalleesOut: exts, unwindOut: uws)
+			bc:peekStdlibMetaHeader(data: raw, specDepsOut: sDeps, extCalleesOut: exts, unwindOut: uws, unwindSummariesOut: uwSums)
 		}, { 0 });
 		if { nSh < 1 } then {
 			return LibCacheProbeResult(name: job:name, key: jKey, hit: false);
@@ -120,6 +121,7 @@ Class is LibCacheVerifier{
 		sum:specDeps: sDeps;
 		sum:extCallees: exts;
 		sum:unwindCallees: uws;
+		sum:unwindSummaries: uwSums;
 		return LibCacheProbeResult(name: job:name, key: jKey, hit: true, summary: sum);
 	}
 }

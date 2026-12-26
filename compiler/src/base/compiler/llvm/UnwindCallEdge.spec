@@ -7,5 +7,6 @@ Enum is UnwindCallEdge {
 	Direct(String is sym),
 	Dynamic(String is methodName),
 	Closure(String is sigKey),
+	SeedKind(String is errorKind),
 	Seed
 }
