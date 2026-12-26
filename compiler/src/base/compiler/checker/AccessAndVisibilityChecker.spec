@@ -501,7 +501,7 @@ Class is AccessAndVisibilityChecker{
 				local Int is gpi: 0;
 				while { gpi < g:params:length() && !nonConcrete } {
 					local String is pt: g:params:get(index: gpi):paramType:name;
-					if { pt == '' || pt == Primitive:ANY:value() || (sharesArity && tc:strListHas(xs: c:typeParams, target: pt)) } then {
+					if { pt == '' || pt == tc:names:anyName() || (sharesArity && tc:strListHas(xs: c:typeParams, target: pt)) } then {
 						nonConcrete: true;
 					}
 					gpi++;

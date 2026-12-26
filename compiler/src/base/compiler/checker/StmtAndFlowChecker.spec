@@ -50,7 +50,7 @@ Class is StmtAndFlowChecker{
 	## @param target: Cast target name.
 	## @return: true when the conversion is declared.
 	Function of Boolean is isCastable(String is src, String is target){
-		if { src == target || src == Primitive:ANY:value() } then {
+		if { src == target || src == tc:names:anyName() } then {
 			return true;
 		}
 		if { target == Primitive:RAWPTR:value() } then {

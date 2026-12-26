@@ -62,13 +62,13 @@ Class is ExprTypeInferrer{
 					Expression:AnonFn: local Function(Type is returnType, [Parameter] is params, [Statement] is body){
 						if { params:length() >= 1 } then {
 							local Parameter is p0: params:get(index: 0);
-							if { p0:paramType:name == Primitive:ANY:value() || p0:paramType:name == '' } then {
+							if { p0:paramType:name == tc:names:anyName() || p0:paramType:name == '' } then {
 								p0:paramType: initSem:toAstType();
 							}
 						}
 						if { params:length() >= 2 } then {
 							local Parameter is p1: params:get(index: 1);
-							if { p1:paramType:name == Primitive:ANY:value() || p1:paramType:name == '' } then {
+							if { p1:paramType:name == tc:names:anyName() || p1:paramType:name == '' } then {
 								p1:paramType: cbElemSem:toAstType();
 							}
 						}
@@ -82,7 +82,7 @@ Class is ExprTypeInferrer{
 						Expression:AnonFn: local Function(Type is returnType, [Parameter] is params, [Statement] is body){
 							times params:length() { (Int is pi)
 								local Parameter is p: params:get(index: pi);
-								if { p:paramType:name == Primitive:ANY:value() || p:paramType:name == '' } then {
+								if { p:paramType:name == tc:names:anyName() || p:paramType:name == '' } then {
 									p:paramType: cbElemSem:toAstType();
 								}
 							}
@@ -103,11 +103,11 @@ Class is ExprTypeInferrer{
 						Expression:AnonFn: local Function(Type is returnType, [Parameter] is params, [Statement] is body){
 							if { params:length() >= 2 } then {
 								local Parameter is p0: params:get(index: 0);
-								if { p0:paramType:name == Primitive:ANY:value() || p0:paramType:name == '' } then {
+								if { p0:paramType:name == tc:names:anyName() || p0:paramType:name == '' } then {
 									p0:paramType: keyNode:clone();
 								}
 								local Parameter is p1: params:get(index: 1);
-								if { p1:paramType:name == Primitive:ANY:value() || p1:paramType:name == '' } then {
+								if { p1:paramType:name == tc:names:anyName() || p1:paramType:name == '' } then {
 									p1:paramType: valNode:clone();
 								}
 							}
@@ -174,7 +174,7 @@ Class is ExprTypeInferrer{
 			return tc:fieldTypes:get(key: name, default: SemTypes:ANY);
 		}
 		if { tc:allEnumVariants:has(key: name) } then {
-			return SemTypes:named(name: tc:allEnumVariants:getString(key: name, default: Primitive:ANY:value()));
+			return SemTypes:named(name: tc:allEnumVariants:getString(key: name, default: tc:names:anyName()));
 		}
 		if { tc:isRegisteredClassName(name: name) } then {
 			return SemTypes:named(name: name);
@@ -430,7 +430,7 @@ Class is ExprTypeInferrer{
 				}
 				if { currSem:isEmpty() && !(heldAdmitted && pIdx == 2) } then {
 					local String is pBase: prevSem:baseName();
-					if { pIdx == segs:length() && pBase != '' && pBase != Primitive:ANY:value() && tc:isRegisteredClassName(name: pBase)
+					if { pIdx == segs:length() && pBase != '' && pBase != tc:names:anyName() && tc:isRegisteredClassName(name: pBase)
 						&& tc:findHeldMember(className: pBase, memberName: seg):name == '' } then {
 						local SemType is mrSem: resolveMethodRef(
 							expr: expr,
@@ -444,7 +444,7 @@ Class is ExprTypeInferrer{
 							return mrSem;
 						}
 					}
-					if { pBase != '' && pBase != Primitive:ANY:value() && tc:isRegisteredClassName(name: pBase)
+					if { pBase != '' && pBase != tc:names:anyName() && tc:isRegisteredClassName(name: pBase)
 						&& !isBindingDeclaration(cls: tc:findClass(name: pBase))
 						&& tc:findHeldMember(className: pBase, memberName: seg):name == ''
 						&& tc:findHeldMethod(className: pBase, methodName: seg):name == '' } then {
@@ -636,7 +636,7 @@ Class is ExprTypeInferrer{
 
 	Function of SemType is inferCastExpr(Expression is inner, String is target, [Expression] is args, Expression is castExpr: Expression:Unknown){
 		local SemType is innerSem: inferExpressionType(expr: inner);
-		local String is src: if({ !innerSem:isEmpty() }, { innerSem:toKey() }, { Primitive:ANY:value() });
+		local String is src: if({ !innerSem:isEmpty() }, { innerSem:toKey() }, { tc:names:anyName() });
 		local Boolean is isFormat: target == 'Hex' || target == 'Bin' || target == 'Oct';
 		if { args:length() > 0 && !isFormat } then {
 			tc:addError(line: tc:currentLine, msg: "Cast 'as {{target}}' takes no arguments.");

@@ -407,15 +407,15 @@ Class is TypeChecker{
 		return Primitive:of(t) != Primitive:NONE;
 	}
 
-	## True when [t] is an unboxed machine scalar primitive (excludes Any and Function).
+	## True when [t] is an unboxed machine scalar primitive.
 	Function of Boolean is isScalarPrimitive(String is t){
-		local Primitive is p: Primitive:of(t);
-		return p != Primitive:NONE && p != Primitive:ANY && p != Primitive:FUNCTION;
+		return isPrimitive(t: t);
 	}
 
-	## True when [t] is a builtin primitive or core string class name (for standalone checks without Loader).
+	## True when [t] is a builtin primitive, Any, Function, or core string class name.
 	Function of Boolean is isBuiltinTypeName(String is t){
-		return isPrimitive(t: t) || t == names:stringName() || t == names:strName();
+		return isPrimitive(t: t) || t == names:anyName() || t == names:fnName()
+			|| t == names:stringName() || t == names:strName();
 	}
 
 	Function of Boolean is isSignedInt(String is t){
@@ -452,7 +452,7 @@ Class is TypeChecker{
 		if { t:isReadOnly() || t:isQueue() || t:isAtomic() || t:isLocked() } then {
 			return :semTypeFromAst(t: t):toKey();
 		}
-		if { Primitive:of(t:name) == Primitive:FUNCTION } then {
+		if { t:name == names:fnName() } then {
 			if { t:hasFnParams } then {
 				return :semTypeFromAst(t: t):toKey();
 			}
@@ -490,10 +490,10 @@ Class is TypeChecker{
 		if { baseName == '|' } then {
 			return :semTypeFromAst(t: t):toKey();
 		}
-		if { Primitive:of(baseName) == Primitive:FUNCTION } then {
+		if { baseName == names:fnName() } then {
 			if { t:params:length() > 0 } then {
 				local Type is ret: if({ t:params:length() >= 2 }, { t:params:get(index: 1) }, { t:params:get(index: 0) });
-				if { Primitive:of(ret:name) == Primitive:FUNCTION } then {
+				if { ret:name == names:fnName() } then {
 					return :formatVarTypeString(t: ret);
 				}
 				return :formatTypeString(t: ret);
@@ -598,7 +598,7 @@ Class is TypeChecker{
 	## Converts an AST [Type] into a cached [SemType], unwrapping `Function of R`
 	## to its return type `R` (or `Void`) to match member/expression return semantics.
 	Function of SemType is semReturnTypeFromAst(Type is t){
-		if { Primitive:of(t:name) == Primitive:FUNCTION } then {
+		if { t:name == names:fnName() } then {
 			if { t:params:length() > 0 } then {
 				local Type is ret: if({ t:params:length() >= 2 }, { t:params:get(index: 1) }, { t:params:get(index: 0) });
 				return :semTypeFromAst(t: ret);

@@ -15,7 +15,7 @@ Class is SemTypes{
 
 	held SemType is EMPTY: SemType:Empty;
 	held SemType is VOID: SemType:Prim(kind: Primitive:VOID);
-	held SemType is ANY: SemType:Prim(kind: Primitive:ANY);
+	held SemType is ANY: SemType:Named(path: ['Any'], params: []);
 	held SemType is INT: SemType:Prim(kind: Primitive:INT);
 	held SemType is INT8: SemType:Prim(kind: Primitive:INT8);
 	held SemType is INT16: SemType:Prim(kind: Primitive:INT16);
@@ -63,9 +63,7 @@ Class is SemTypes{
 			Primitive:USIZE: { SemTypes:USIZE },
 			Primitive:RUNE: { SemTypes:RUNE },
 			Primitive:RAWPTR: { SemTypes:RAWPTR },
-			Primitive:VOID: { SemTypes:VOID },
-			Primitive:ANY: { SemTypes:ANY },
-			Primitive:FUNCTION: { SemTypes:BARE_FN }
+			Primitive:VOID: { SemTypes:VOID }
 		]);
 	}
 
@@ -191,6 +189,7 @@ Class is SemTypes{
 		if { name == 'Array' } then { return SemTypes:BARE_ARRAY; }
 		if { name == 'List' } then { return SemTypes:BARE_LIST; }
 		if { name == 'Map' } then { return SemTypes:BARE_MAP; }
+		if { name == 'Function' } then { return SemTypes:BARE_FN; }
 		return SemType:Named(path: splitPath(name: name), params: []);
 	}
 

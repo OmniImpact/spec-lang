@@ -43,7 +43,7 @@ Class is OverloadResolver{
 			return;
 		}
 		local String is baseClassName: targetSem:rootName();
-		if { baseClassName == '' || baseClassName == Primitive:ANY:value() || baseClassName == 'Loops' } then {
+		if { baseClassName == '' || baseClassName == tc:names:anyName() || baseClassName == 'Loops' } then {
 			return;
 		}
 		local Member is m: lookupOverloadedMember(className: tc:memberLookupRoot(className: targetType), methodName: cd:name, idx: cd:overloadIndex);

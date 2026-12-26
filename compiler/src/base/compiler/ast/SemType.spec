@@ -51,20 +51,18 @@ Enum is SemType {
 	Function of Primitive is primitive(){
 		return match(on: :, when: [
 			SemType:Prim: local Function of Primitive(Primitive is kind){ return kind; },
-			SemType:FnOf: local Function of Primitive(SemType is ret, [SemType] is _fp, Boolean is _hp){ return Primitive:FUNCTION; },
 			else: { Primitive:NONE }
 		]);
 	}
 
-	## True when this type is a builtin primitive (including Function).
+	## True when this type is an unboxed machine scalar primitive.
 	Function of Boolean is isPrimitive(){
 		return :primitive() != Primitive:NONE;
 	}
 
-	## True when this type is an unboxed machine scalar primitive (excludes Any and Function).
+	## True when this type is an unboxed machine scalar primitive (alias of [isPrimitive]).
 	Function of Boolean is isScalarPrimitive(){
-		local Primitive is p: :primitive();
-		return p != Primitive:NONE && p != Primitive:ANY && p != Primitive:FUNCTION;
+		return :primitive() != Primitive:NONE;
 	}
 
 	## True when this type is Void.
@@ -74,7 +72,12 @@ Enum is SemType {
 
 	## True when this type is Any.
 	Function of Boolean is isAny(){
-		return :primitive() == Primitive:ANY;
+		return match(on: :, when: [
+			SemType:Named: local Function of Boolean([String] is path, [SemType] is params){
+				return params:length() == 0 && path:length() > 0 && path:get(index: path:length() - 1) == 'Any';
+			},
+			else: { false }
+		]);
 	}
 
 	## True when this type is a signed integer primitive (Int8/16/32/Int/Int128/ISize).

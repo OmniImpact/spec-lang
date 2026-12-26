@@ -637,7 +637,7 @@ Class is TypeAssignability{
 	## @param methodName: Member name to locate.
 	## @return: The member, or an empty-named one when absent.
 	Function of Member is lookupAnyMember(String is className, String is methodName){
-		if { className == '' || className == Primitive:ANY:value() } then {
+		if { className == '' || className == tc:names:anyName() } then {
 			return Member(kind: MemberKind:FIELD);
 		}
 		local String is baseClassName: memberLookupRoot(className: className);

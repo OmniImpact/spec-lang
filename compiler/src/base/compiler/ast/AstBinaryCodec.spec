@@ -13,7 +13,7 @@ Class is AstBinaryCodec{
 	];
 
 	String is magic: 'SPAC';
-	Int is version: 6;
+	Int is version: 7;
 	local Boolean is streamTruncated: false;
 
 	local Function of Int is readCount(BinaryReader is r){
@@ -32,7 +32,7 @@ Class is AstBinaryCodec{
 			Primitive:FLOAT32: { 8 }, Primitive:BOOLEAN: { 9 }, Primitive:BYTE: { 10 },
 			Primitive:UINT8: { 11 }, Primitive:UINT16: { 12 }, Primitive:UINT32: { 13 }, Primitive:UINT64: { 14 },
 			Primitive:UINT128: { 15 }, Primitive:USIZE: { 16 }, Primitive:RUNE: { 17 }, Primitive:RAWPTR: { 18 },
-			Primitive:VOID: { 19 }, Primitive:ANY: { 20 }, Primitive:FUNCTION: { 21 }
+			Primitive:VOID: { 19 }
 		]);
 	}
 
@@ -43,7 +43,7 @@ Class is AstBinaryCodec{
 			Primitive:FLOAT32, Primitive:BOOLEAN, Primitive:BYTE,
 			Primitive:UINT8, Primitive:UINT16, Primitive:UINT32, Primitive:UINT64,
 			Primitive:UINT128, Primitive:USIZE, Primitive:RUNE, Primitive:RAWPTR,
-			Primitive:VOID, Primitive:ANY, Primitive:FUNCTION
+			Primitive:VOID
 		];
 		if { b >= 0 && b < tbl:length() } then { return tbl:get(index: b); }
 		return Primitive:NONE;

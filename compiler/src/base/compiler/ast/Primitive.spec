@@ -28,7 +28,5 @@ Enum of String is Primitive {
 	USIZE: 'USize',
 	RUNE: 'Rune',
 	RAWPTR: 'RawPtr',
-	VOID: 'Void',
-	ANY: 'Any',
-	FUNCTION: 'Function'
+	VOID: 'Void'
 }

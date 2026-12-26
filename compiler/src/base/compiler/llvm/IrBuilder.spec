@@ -330,11 +330,11 @@ Class is IrBuilder{
 			SemType:QueueOf: local Function of Boolean(SemType is _elem){ return true; },
 			SemType:AtomicOf: local Function of Boolean(SemType is _scalar){ return true; },
 			SemType:LockedOf: local Function of Boolean(SemType is _inner){ return true; },
-			SemType:Prim: local Function of Boolean(Primitive is kind){
-				return kind == Primitive:FUNCTION;
+			SemType:Prim: local Function of Boolean(Primitive is _kind){
+				return false;
 			},
 			SemType:Named: local Function of Boolean([String] is path, [SemType] is params){
-				if { path:length() == 1 && params:length() == 0 && curClassTypeParams:has(key: path:get(index: 0)) } then {
+				if { path:length() == 1 && params:length() == 0 && (path:get(index: 0) == 'Any' || curClassTypeParams:has(key: path:get(index: 0))) } then {
 					return false;
 				}
 				return true;
@@ -353,18 +353,10 @@ Class is IrBuilder{
 			return true;
 		}
 		local String is specType: t:name;
-		if { specType == '' || curClassTypeParams:has(key: specType) } then {
+		if { specType == '' || specType == 'Any' || curClassTypeParams:has(key: specType) } then {
 			return false;
 		}
-		return match(on: Primitive:of(specType), when: [
-			[
-				Primitive:VOID, Primitive:ANY, Primitive:INT, Primitive:INT8, Primitive:INT16,
-				Primitive:INT32, Primitive:INT128, Primitive:ISIZE, Primitive:FLOAT, Primitive:FLOAT32,
-				Primitive:BOOLEAN, Primitive:BYTE, Primitive:UINT8, Primitive:UINT16, Primitive:UINT32,
-				Primitive:UINT64, Primitive:UINT128, Primitive:USIZE, Primitive:RUNE, Primitive:RAWPTR
-			]: { false },
-			else: { true }
-		]);
+		return Primitive:of(specType) == Primitive:NONE;
 	}
 
 	## Bit-preserving conversion from a scalar IR value to `i64` (for atomic cells and scalar queues).
@@ -769,7 +761,7 @@ Class is IrBuilder{
 	## 0 String/Any (value-hashed), 1 integer/Boolean (raw bits), 2 Float/Float32,
 	## 3 object identity.
 	Function of Int is mapKeyKindFor(String is specType){
-		if { specType == 'String' || specType == 'Str' } then { return 0; }
+		if { specType == 'String' || specType == 'Str' || specType == 'Any' } then { return 0; }
 		return match(on: Primitive:of(specType), when: [
 			[
 				Primitive:INT, Primitive:INT8, Primitive:INT16, Primitive:INT32, Primitive:ISIZE,
@@ -777,7 +769,6 @@ Class is IrBuilder{
 				Primitive:USIZE, Primitive:RUNE, Primitive:BOOLEAN
 			]: { 1 },
 			[Primitive:FLOAT, Primitive:FLOAT32]: { 2 },
-			Primitive:ANY: { 0 },
 			else: { 3 }
 		]);
 	}

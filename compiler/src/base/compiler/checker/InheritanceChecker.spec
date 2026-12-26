@@ -164,7 +164,7 @@ Class is InheritanceChecker{
 	## @param memberName: Member name to locate.
 	## @return: The declaring class\'s name, or '' when absent.
 	Function of String is findHeldOwnerClass(String is className, String is memberName){
-		if { className == '' || className == Primitive:ANY:value() } then {
+		if { className == '' || className == tc:names:anyName() } then {
 			return '';
 		}
 		local ClassInfo is cls: tc:findClass(name: className);
@@ -237,7 +237,7 @@ Class is InheritanceChecker{
 	## @param methodName: Held function name to locate.
 	## @return: The member, or an empty-named one when absent.
 	Function of Member is findHeldMethod(String is className, String is methodName){
-		if { className == '' || className == Primitive:ANY:value() } then {
+		if { className == '' || className == tc:names:anyName() } then {
 			return Member(kind: MemberKind:METHOD);
 		}
 		local ClassInfo is cls: tc:findClass(name: className);
@@ -274,7 +274,7 @@ Class is InheritanceChecker{
 	## @param methodName: Held function name to locate.
 	## @return: The declaring class\'s name, or '' when absent.
 	Function of String is findHeldMethodOwner(String is className, String is methodName){
-		if { className == '' || className == Primitive:ANY:value() } then {
+		if { className == '' || className == tc:names:anyName() } then {
 			return '';
 		}
 		local ClassInfo is cls: tc:findClass(name: className);
@@ -364,7 +364,7 @@ Class is InheritanceChecker{
 		local Boolean is isExemptName: name == ContractMethod:INIT:value() || name == 'destroy'
 			|| name == ContractMethod:USING:value() || name == MetadataField:NAMESPACE:value()
 			|| name == MetadataField:CASTABLE:value() || name == ContractMethod:TO_STRING:value()
-			|| findMemberOwnerClass(className: clsKey, memberName: name) == Primitive:ANY:value();
+			|| findMemberOwnerClass(className: clsKey, memberName: name) == tc:names:anyName();
 		if { isExemptName } then { return; }
 		local Member is anc: findAncestorMember(className: clsKey, memberName: name);
 		if { anc:name == '' } then {
@@ -575,7 +575,7 @@ Class is InheritanceChecker{
 	}
 
 	local Function is checkOverrideMethodSignature(ClassInfo is classDef, Member is subM, Member is parentM, String is baseName){
-		if { baseName == Primitive:ANY:value() } then {
+		if { baseName == tc:names:anyName() } then {
 			if { !subM:hasModifier(kw: Keyword:REPLACE) && !subM:hasModifier(kw: Keyword:MERGE) } then {
 				local String is msg: "Member '{{subM:name}}' in class '{{classDef:name}}' overrides root-contract member from 'Any', but is missing 'replace' modifier.";
 				tc:addError(line: subM:line, msg: msg);
@@ -701,7 +701,7 @@ Class is InheritanceChecker{
 			local Boolean is isOuterLink: classDef:outerName != ''
 				&& (classDef:outerName == baseName || classDef:outerName:contains(needle: ':' . baseName));
 			if { parent:name == baseName && !isOuterLink } then {
-				if { hasInit && baseName != Primitive:ANY:value() } then {
+				if { hasInit && baseName != tc:names:anyName() } then {
 					checkParentAbstractMembers(classDef: classDef, parent: parent, baseName: baseName);
 				}
 				checkParentOverrides(classDef: classDef, parent: parent, baseName: baseName);
@@ -739,7 +739,7 @@ Class is InheritanceChecker{
 				}
 				if { m:name == MetadataField:CASTABLE:value() } then {
 					local Boolean is okCast: mt:name == 'Map' && mt:params:length() == 2
-						&& mt:params:get(index: 0):name == Primitive:ANY:value()
+						&& mt:params:get(index: 0):name == tc:names:anyName()
 						&& mt:params:get(index: 1):name == 'Function';
 					if { !okCast } then {
 						tc:addError(line: m:line, msg: "Metadata field 'castable' in class '{{classDef:name}}' must have type 'Map[Any, Function]'.");

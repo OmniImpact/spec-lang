@@ -1095,7 +1095,7 @@ Class is CallTypeInferrer{
 			return if({ fnVarSem:hasFunctionReturn() }, { fnVarSem:functionReturn() }, { SemTypes:ANY });
 		}
 		if { tc:allEnumVariants:has(key: method) && (tc:isSimpleEnumName(name: targetType) || targetType == tc:currentClassName) } then {
-			return SemTypes:named(name: tc:allEnumVariants:getString(key: method, default: Primitive:ANY:value()));
+			return SemTypes:named(name: tc:allEnumVariants:getString(key: method, default: tc:names:anyName()));
 		}
 		if { method == 'typeName' && tc:isRegisteredClassName(name: targetType) } then {
 			return SemTypes:STRING;
