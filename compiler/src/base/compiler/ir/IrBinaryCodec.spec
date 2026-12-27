@@ -5,7 +5,7 @@ Class is IrBinaryCodec{
 	replace [String] is namespace: ['base', 'compiler', 'ir'];
 
 	merge [[String]] is using: [
-		['base', 'compiler', 'ir', [IrModule, IrStruct, IrFunction, IrParam, IrType]],
+		['base', 'compiler', 'ir', [DecodedLibMeta, IrModule, IrStruct, IrFunction, IrParam, IrType]],
 		['base', 'data', [BinaryWriter, BinaryReader]],
 		['base', 'struct', Map],
 		['base', 'iterator']
@@ -343,6 +343,117 @@ Class is IrBinaryCodec{
 
 	## Decodes a library slice metadata manifest atomically into [targetMod], [seenFns], and
 	## output collections. Returns the saved anonCounter (>= 0), or -1 on error without mutating outputs.
+	## Pure, thread-safe parser for a `.meta` manifest blob.
+	## Returns a [DecodedLibMeta] with `valid: true` on success.
+	Function of DecodedLibMeta is parseStdlibMeta(String is data){
+		local DecodedLibMeta is out: ();
+		streamTruncated: false;
+		local BinaryReader is r: BinaryReader:fromString(data: data);
+		if { r:readHeaderOr(expectedMagic: metaMagic, default: 0) != metaVersion } then {
+			return out;
+		}
+		out:savedAnon: r:readUVarintOr(default: 0);
+		r:readUVarintOr(default: 1);
+		out:specDeps: readStringList(r: r);
+		readStringList(r: r);
+		out:unwindCallees: readStringList(r: r);
+		readStringList(r: r);
+		out:unitVariants: readStringList(r: r);
+		out:concatFns: readStringList(r: r);
+		out:intToStrFns: readStringList(r: r);
+
+		local Int is nStructs: readCount(r: r);
+		times nStructs { (Int is _sti)
+			if { !streamTruncated } then { out:structs:push(item: readMetaStruct(r: r)); }
+		}
+		local Int is nStrings: readCount(r: r);
+		times nStrings { (Int is _si)
+			if { !streamTruncated } then {
+				out:strings:push(item: r:readStringOr(default: ''));
+				if { r:hasError() } then { streamTruncated: true; }
+			}
+		}
+		local Int is nGlobals: readCount(r: r);
+		times nGlobals { (Int is _gi)
+			if { !streamTruncated } then {
+				out:globalNames:push(item: r:readStringOr(default: ''));
+				out:globalTypes:push(item: byteToType(b: r:readByteOr(default: 9)));
+				out:globalInits:push(item: r:readStringOr(default: '0'));
+				out:globalTls:push(item: r:readBoolOr(default: false));
+				out:globalArrLens:push(item: r:readUVarintOr(default: 0));
+				if { r:hasError() } then { streamTruncated: true; }
+			}
+		}
+		local Int is nVisits: readCount(r: r);
+		times nVisits { (Int is _vi)
+			if { !streamTruncated } then {
+				out:visitDests:push(item: r:readStringOr(default: ''));
+				out:visitFns:push(item: r:readStringOr(default: ''));
+				if { r:hasError() } then { streamTruncated: true; }
+			}
+		}
+		local Int is nFns: readCount(r: r);
+		times nFns { (Int is _fi)
+			if { !streamTruncated } then { out:fns:push(item: readMetaFn(r: r)); }
+		}
+		out:nonEscs: readStringList(r: r);
+		out:linkLibs: readStringList(r: r);
+		out:linkFrameworks: readStringList(r: r);
+		if { streamTruncated || r:hasError() } then { return out; }
+		out:valid: true;
+		return out;
+	}
+
+	## Merges a pre-parsed [DecodedLibMeta] into [targetMod] and output maps/lists.
+	Function of Int is applyDecodedMeta(
+		DecodedLibMeta is dm,
+		IrModule is targetMod,
+		Map of Boolean is seenFns,
+		[String] is unitVariantsOut,
+		Map of Boolean is unwindOut: Map(),
+		Map of Boolean is nonEscOut: Map(),
+		[String] is specDepsOut: [],
+		Map of Boolean is overriddenMethods: Map(),
+		[String] is fnNamesOut: []
+	){
+		if { !dm:valid } then { return -1; }
+		each dm:specDeps { (String is sd) specDepsOut:push(item: sd); }
+		each dm:unwindCallees { (String is uc) unwindOut:set(key: uc, value: true); }
+		each dm:unitVariants { (String is uv) unitVariantsOut:push(item: uv); }
+		each dm:concatFns { (String is cf) targetMod:knownConcatFns:push(item: cf); }
+		each dm:intToStrFns { (String is inf) targetMod:knownIntToStrFns:push(item: inf); }
+		each dm:structs { (IrStruct is st) targetMod:addStruct(s: st); }
+		each dm:strings { (String is sv) targetMod:internStringLiteral(value: sv); }
+		range 0 dm:globalNames:length() { (Int is gi2)
+			if { dm:globalTls:get(index: gi2) } then {
+				targetMod:addThreadLocalGlobal(
+					name: dm:globalNames:get(index: gi2), ty: dm:globalTypes:get(index: gi2),
+					arrayLen: dm:globalArrLens:get(index: gi2), initVal: dm:globalInits:get(index: gi2)
+				);
+			} else {
+				targetMod:addGlobal(name: dm:globalNames:get(index: gi2), ty: dm:globalTypes:get(index: gi2), initVal: dm:globalInits:get(index: gi2));
+			}
+		}
+		range 0 dm:visitDests:length() { (Int is vi2)
+			targetMod:addVisitEntry(destroyFn: dm:visitDests:get(index: vi2), visitFn: dm:visitFns:get(index: vi2));
+		}
+		each dm:fns { (IrFunction is fn)
+			fnNamesOut:push(item: fn:name);
+			if { !seenFns:has(key: fn:name) } then {
+				seenFns:set(key: fn:name, value: true);
+				targetMod:addFunction(fn: fn);
+			}
+		}
+		each dm:nonEscs { (String is ne)
+			if { !isNonEscOverridden(neKey: ne, overriddenMethods: overriddenMethods) } then {
+				nonEscOut:set(key: ne, value: true);
+			}
+		}
+		each dm:linkLibs { (String is ll) targetMod:addLinkLib(lib: ll); }
+		each dm:linkFrameworks { (String is lf) targetMod:addLinkFramework(fw: lf); }
+		return dm:savedAnon;
+	}
+
 	Function of Int is decodeStdlibMeta(
 		String is data,
 		IrModule is targetMod,
@@ -354,104 +465,11 @@ Class is IrBinaryCodec{
 		Map of Boolean is overriddenMethods: Map(),
 		[String] is fnNamesOut: []
 	){
-		streamTruncated: false;
-		local BinaryReader is r: BinaryReader:fromString(data: data);
-		if { r:readHeaderOr(expectedMagic: metaMagic, default: 0) != metaVersion } then {
-			return -1;
-		}
-		local Int is savedAnon: r:readUVarintOr(default: 0);
-		r:readUVarintOr(default: 1);
-		local [String] is sdeps: readStringList(r: r);
-		readStringList(r: r);
-		local [String] is ucs: readStringList(r: r);
-		readStringList(r: r);
-		local [String] is uvs: readStringList(r: r);
-		local [String] is cFns: readStringList(r: r);
-		local [String] is iFns: readStringList(r: r);
-
-		local Int is nStructs: readCount(r: r);
-		local [IrStruct] is decStructs: [];
-		times nStructs { (Int is _sti)
-			if { !streamTruncated } then { decStructs:push(item: readMetaStruct(r: r)); }
-		}
-		local Int is nStrings: readCount(r: r);
-		local [String] is decStrings: [];
-		times nStrings { (Int is _si)
-			if { !streamTruncated } then {
-				decStrings:push(item: r:readStringOr(default: ''));
-				if { r:hasError() } then { streamTruncated: true; }
-			}
-		}
-		local Int is nGlobals: readCount(r: r);
-		local [String] is decGNames: [];
-		local [IrType] is decGTypes: [];
-		local [String] is decGInits: [];
-		local [Boolean] is decGTls: [];
-		local [Int] is decGArr: [];
-		times nGlobals { (Int is _gi)
-			if { !streamTruncated } then {
-				decGNames:push(item: r:readStringOr(default: ''));
-				decGTypes:push(item: byteToType(b: r:readByteOr(default: 9)));
-				decGInits:push(item: r:readStringOr(default: '0'));
-				decGTls:push(item: r:readBoolOr(default: false));
-				decGArr:push(item: r:readUVarintOr(default: 0));
-				if { r:hasError() } then { streamTruncated: true; }
-			}
-		}
-		local Int is nVisits: readCount(r: r);
-		local [String] is decVDest: [];
-		local [String] is decVFn: [];
-		times nVisits { (Int is _vi)
-			if { !streamTruncated } then {
-				decVDest:push(item: r:readStringOr(default: ''));
-				decVFn:push(item: r:readStringOr(default: ''));
-				if { r:hasError() } then { streamTruncated: true; }
-			}
-		}
-		local Int is nFns: readCount(r: r);
-		local [IrFunction] is decFns: [];
-		times nFns { (Int is _fi)
-			if { !streamTruncated } then { decFns:push(item: readMetaFn(r: r)); }
-		}
-		local [String] is nes: readStringList(r: r);
-		local [String] is llibs: readStringList(r: r);
-		local [String] is lfws: readStringList(r: r);
-		if { streamTruncated || r:hasError() } then { return -1; }
-
-		each sdeps { (String is sd) specDepsOut:push(item: sd); }
-		each ucs { (String is uc) unwindOut:set(key: uc, value: true); }
-		each uvs { (String is uv) unitVariantsOut:push(item: uv); }
-		each cFns { (String is cf) targetMod:knownConcatFns:push(item: cf); }
-		each iFns { (String is inf) targetMod:knownIntToStrFns:push(item: inf); }
-		each decStructs { (IrStruct is st) targetMod:addStruct(s: st); }
-		each decStrings { (String is sv) targetMod:internStringLiteral(value: sv); }
-		range 0 decGNames:length() { (Int is gi2)
-			if { decGTls:get(index: gi2) } then {
-				targetMod:addThreadLocalGlobal(
-					name: decGNames:get(index: gi2), ty: decGTypes:get(index: gi2),
-					arrayLen: decGArr:get(index: gi2), initVal: decGInits:get(index: gi2)
-				);
-			} else {
-				targetMod:addGlobal(name: decGNames:get(index: gi2), ty: decGTypes:get(index: gi2), initVal: decGInits:get(index: gi2));
-			}
-		}
-		range 0 decVDest:length() { (Int is vi2)
-			targetMod:addVisitEntry(destroyFn: decVDest:get(index: vi2), visitFn: decVFn:get(index: vi2));
-		}
-		each decFns { (IrFunction is fn)
-			fnNamesOut:push(item: fn:name);
-			if { !seenFns:has(key: fn:name) } then {
-				seenFns:set(key: fn:name, value: true);
-				targetMod:addFunction(fn: fn);
-			}
-		}
-		each nes { (String is ne)
-			if { !isNonEscOverridden(neKey: ne, overriddenMethods: overriddenMethods) } then {
-				nonEscOut:set(key: ne, value: true);
-			}
-		}
-		each llibs { (String is ll) targetMod:addLinkLib(lib: ll); }
-		each lfws { (String is lf) targetMod:addLinkFramework(fw: lf); }
-		return savedAnon;
+		local DecodedLibMeta is dm: parseStdlibMeta(data: data);
+		return applyDecodedMeta(
+			dm: dm, targetMod: targetMod, seenFns: seenFns, unitVariantsOut: unitVariantsOut,
+			unwindOut: unwindOut, nonEscOut: nonEscOut, specDepsOut: specDepsOut,
+			overriddenMethods: overriddenMethods, fnNamesOut: fnNamesOut
+		);
 	}
 }

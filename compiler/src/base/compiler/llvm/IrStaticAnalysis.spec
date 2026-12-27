@@ -2117,8 +2117,8 @@ Class is IrStaticAnalysis{
 			if { sn != '' } then { structPrefixes:push(item: sn); }
 		}
 		each allClasses { (ClassInfo is oc)
-			if { oc:bodiesOmitted && !oc:isSpecializedGeneric && !oc:isAnonymous && oc:typeParams:length() == 0 } then {
-				local String is sName: LibCachePolicy:sliceNameForClass(cls: oc);
+			if { oc:bodiesOmitted && !oc:isAnonymous && oc:typeParams:length() == 0 } then {
+				local String is sName: if({ oc:isSpecializedGeneric }, { LibCachePolicy:specSliceNameForClass(cls: oc) }, { LibCachePolicy:sliceNameForClass(cls: oc) });
 				if { !seenSlices:has(key: sName) } then {
 					seenSlices:set(key: sName, value: true);
 					seedSliceUnwind(sName: sName, structPrefixes: structPrefixes);

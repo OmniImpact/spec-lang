@@ -330,7 +330,7 @@ Class is Driver{
 			program: program, inputPath: inputPath, loader: loader, useSharedLoader: useSharedLoader,
 			useLibCache: useLibCache, libDirs: libDirs, libCacheFlags: libCacheFlags, compFp: compFp,
 			targetOs: targetOs, emitOsShardsDir: emitOsShardsDir, debugMode: debugMode,
-			br: br, report: report
+			threadCount: threadCount, br: br, report: report
 		);
 		return br;
 	}
@@ -394,6 +394,7 @@ Class is Driver{
 		String is targetOs,
 		String is emitOsShardsDir,
 		Boolean is debugMode,
+		Int is threadCount,
 		BuildResult is br,
 		CompilationReport is report
 	){
@@ -408,6 +409,7 @@ Class is Driver{
 		local IrBuilder is irb: ();
 		irb:targetOs: targetOs;
 		irb:debugMode: debugMode;
+		irb:threads: threadCount;
 		irb:entryInitOwner: entryInitOwner;
 		irb:entryInitOverloadIndex: entryInitOverloadIndex;
 		irb:entryInitTakesMap: entryInitTakesMap;

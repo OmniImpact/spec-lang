@@ -7,9 +7,12 @@ Class is GenericSpecializer{
 
 	merge [[String]] is using: [
 		['base', 'compiler', 'llvm', GenericAstTransformer],
-		['base', 'compiler', 'ast', [ProgramNode, ClassInfo, Member, MemberKind, Parameter, Type, SemType, ClassBindings]],
+		['base', 'compiler', 'ast', [ProgramNode, ClassInfo, Member, MemberKind, Parameter, Type, TypeKind, SemType, ClassBindings]],
 		['base', 'compiler', 'checker', as SemTypes()],
-		['base', 'struct', [Array, Map]]
+		['base', 'compiler', 'ir', [IrBinaryCodec, LibCachePolicy, LibCacheVerifier, LibMetaSummary, NamespaceMerkleHasher, PackageCacheKey]],
+		['base', 'struct', [Array, Map]],
+		['base', 'sys', as File()],
+		['base', 'iterator']
 	];
 
 	ClassBindings is bindings: ();
@@ -40,7 +43,21 @@ Class is GenericSpecializer{
 	[[Type]] is pendingMethodArgTypes: [];
 	Array of String is pendingMethodMangled: Array();
 	String is curOwnerClassName: '';
+	Boolean is useLibCache: false;
+	String is libCacheCompilerId: '';
+	String is libCacheFlags: '';
+	[String] is libTierPrefixes: [];
+	NamespaceMerkleHasher is merkleHasher: ();
+	Map of String is precomputedLibKeys: Map();
+	Map of LibMetaSummary is preloadedMetaBySlice: Map();
 	local Map of SemType is semTypeCache: Map();
+	local Map of ClassInfo is clsByBare: Map();
+	local Map of Boolean is collidingBareNames: Map();
+	local Map of Boolean is verifiedDeps: Map();
+	local Map of String is shaCache: Map();
+	local String is irCacheDir: '';
+	local PackageCacheKey is pk: ();
+	local IrBinaryCodec is bc: ();
 
 	Function of SemType is cachedNamedSemType(String is name){
 		if { name == '' } then { return SemTypes:EMPTY; }
@@ -409,12 +426,102 @@ Class is GenericSpecializer{
 		}
 	}
 
+	local Function of String is probeSpecMerkleLayout(String is sName, ClassInfo is tpl, [Type] is tArgs){
+		local String is mHash: merkleHasher:hashForNamespace(ns: tpl:namespaceJoined());
+		if { mHash == '' } then { return ''; }
+		local Array of String is parts: Array();
+		parts:add(item: "nsm-spec:{{sName}}");
+		parts:add(item: "{{tpl:namespaceJoined()}}={{mHash}}");
+		local [Type] is queue: [];
+		each tArgs { (Type is ta) queue:push(item: ta); }
+		local Int is qi: 0;
+		while { qi < queue:length() } {
+			local Type is ty: queue:get(index: qi);
+			qi++;
+			local String is tName: ty:name;
+			if { tName:contains(needle: 'AnonClass') || tName:contains(needle: '__anon') } then { return ''; }
+			if { tName != '' && clsByBare:has(key: tName) && !collidingBareNames:has(key: tName) } then {
+				local ClassInfo is argCls: clsByBare:get(key: tName, default: ClassInfo:EMPTY);
+				if { argCls:isAnonymous } then { return ''; }
+				if { !LibCachePolicy:isLibraryPath(rawPath: argCls:sourceFile, libDirPrefixes: libTierPrefixes) } then { return ''; }
+				local String is aNs: argCls:namespaceJoined();
+				local String is aHash: merkleHasher:hashForNamespace(ns: aNs);
+				if { aHash == '' } then { return ''; }
+				parts:add(item: "{{tName}}@{{aNs}}={{aHash}}");
+			} else if { tName != '' && !ty:isPrimitive() && tName != 'Str' && tName != 'StrView' && tName != 'Function' && tName != 'Any' && tName != 'Void' && tName != '|' } then {
+				return '';
+			} else {
+				if { ty:kind == TypeKind:NORMAL && tName != '' && !ty:isPrimitive() && tName != 'Str' && tName != 'StrView' && tName != 'Function' } then {
+					return '';
+				}
+				parts:add(item: "prim:{{tName}}:{{ty:params:length()}}:{{ty:fnParams:length()}}");
+			}
+			each ty:params { (Type is pt) queue:push(item: pt); }
+			each ty:fnParams { (Type is fp) queue:push(item: fp); }
+		}
+		return parts:join(separator: '|');
+	}
+
+	local Function of Boolean is tryProbeCachedSpec(ClassInfo is tpl, String is mangledName, [Type] is tArgs){
+		if { !useLibCache || libCacheCompilerId == '' } then { return false; }
+		if { tpl:sourceFile == '' || tpl:isAnonymous || LibCachePolicy:hasGenericMethod(cls: tpl) } then { return false; }
+		if { mangledName:contains(needle: 'AnonClass') || mangledName:contains(needle: '__anon') } then { return false; }
+		if { LibCachePolicy:pathTierIndex(rawPath: tpl:sourceFile, libDirPrefixes: libTierPrefixes) < 0 } then { return false; }
+		local String is sName: "cls_spec_{{mangledName}}";
+		local String is sLayout: probeSpecMerkleLayout(sName: sName, tpl: tpl, tArgs: tArgs);
+		if { sLayout == '' } then { return false; }
+		local String is sKey: pk:computePackageKey(
+			compilerId: libCacheCompilerId, flagsKey: libCacheFlags,
+			pkgName: sName, sourcePaths: [], layoutHash: sLayout
+		);
+		if { preloadedMetaBySlice:has(key: sName) && precomputedLibKeys:get(key: sName, default: '') == sKey } then {
+			return true;
+		}
+		local String is mPath: LibCachePolicy:metaPath(irDir: irCacheDir, sliceName: sName, cacheKey: sKey);
+		if { !File:fileExists(path: mPath) } then { return false; }
+		local String is raw: File:fileRead(path: mPath, default: '');
+		if { raw == '' } then { return false; }
+		local [String] is sDeps: [];
+		local [String] is exts: [];
+		local [String] is uws: [];
+		local [String] is uwSums: [];
+		local Int is nSh: bc:peekStdlibMetaHeader(
+			data: raw, specDepsOut: sDeps, extCalleesOut: exts, unwindOut: uws, unwindSummariesOut: uwSums
+		);
+		if { nSh < 1 } then { return false; }
+		local Boolean is ok: true;
+		range 0 nSh { (Int is si)
+			if { !File:fileExists(path: LibCachePolicy:objPath(irDir: irCacheDir, sliceName: sName, cacheKey: sKey, shardIndex: si)) } then {
+				ok: false;
+			}
+		}
+		if { ok && sDeps:length() > 0 } then {
+			ok: LibCacheVerifier:verifySpecDeps(
+				specDeps: sDeps, irDir: irCacheDir, pk: pk, bc: bc, shaCache: shaCache,
+				visited: Map(), verifiedDeps: verifiedDeps
+			);
+		}
+		if { !ok } then { return false; }
+		verifiedDeps:set(key: "{{sName}}_{{sKey}}", value: true);
+		local LibMetaSummary is sum: ();
+		sum:shardCount: nSh;
+		sum:metaRaw: raw;
+		sum:specDeps: sDeps;
+		sum:extCallees: exts;
+		sum:unwindCallees: uws;
+		sum:unwindSummaries: uwSums;
+		precomputedLibKeys:set(key: sName, value: sKey);
+		preloadedMetaBySlice:set(key: sName, value: sum);
+		return true;
+	}
+
 	local Function is instantiatePendingClass(Int is wi, ProgramNode is program, [ClassInfo] is allClasses, Map of Boolean is emptyTpl){
 		local String is baseName: pendingBaseNames:get(index: wi, default: '');
 		local [Type] is tArgs: pendingTypeArgs:get(index: wi);
 		local String is mangledName: pendingMangledNames:get(index: wi, default: '');
 		local ClassInfo is tpl: findTemplate(key: baseName);
 		if { tpl:name == '' } then { return; }
+		local Boolean is cachedHit: tryProbeCachedSpec(tpl: tpl, mangledName: mangledName, tArgs: tArgs);
 		curOwnerClassName: mangledName;
 		curOwnerClass: tpl;
 		local Map of Type is subst: Map();
@@ -428,7 +535,8 @@ Class is GenericSpecializer{
 			subst: subst,
 			tplParams: emptyTpl,
 			selfTemplateName: tpl:name,
-			selfSpecName: mangledName
+			selfSpecName: mangledName,
+			omitMethodBodies: cachedHit
 		);
 		local [Member] is specMembers: [];
 		times tpl:members:length() { (Int is mi)
@@ -451,6 +559,7 @@ Class is GenericSpecializer{
 		specCls:setSourceFile(file: tpl:sourceFile);
 		specCls:setTypeParams(params: []);
 		specCls:isSpecializedGeneric: true;
+		if { cachedHit } then { specCls:bodiesOmitted: true; }
 		specBaseMap:set(key: mangledName, value: baseName);
 		specClassMap:set(key: mangledName, value: specCls);
 		specClassArgsMap:set(key: mangledName, value: tArgs);
@@ -532,6 +641,11 @@ Class is GenericSpecializer{
 		pendingMethodNames: Array();
 		pendingMethodArgTypes: [];
 		pendingMethodMangled: Array();
+		clsByBare: Map();
+		collidingBareNames: Map();
+		verifiedDeps: Map();
+		shaCache: Map();
+		irCacheDir: if({ useLibCache }, { pk:irCacheDir() }, { '' });
 
 		seedBuiltinClassNames();
 
@@ -540,6 +654,11 @@ Class is GenericSpecializer{
 			local ClassInfo is pcls: program:classes:get(index: ci);
 			seenClassNames:set(key: pcls:name, value: true);
 			seenClassNames:set(key: pcls:qualifiedName(), value: true);
+			if { clsByBare:has(key: pcls:name) } then {
+				collidingBareNames:set(key: pcls:name, value: true);
+			} else {
+				clsByBare:set(key: pcls:name, value: pcls);
+			}
 			ci++;
 		}
 		ci: 0;

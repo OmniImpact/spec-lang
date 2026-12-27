@@ -9,12 +9,14 @@ Class is IrLibCacheEmitter{
 		['base', 'compiler', 'llvm', IrBuilder],
 		['base', 'compiler', 'ast', [ClassInfo, Type, TypeKind]],
 		['base', 'compiler', 'ir', [
-			ClassAbiHash, IrType, IrInst, IrBlock, IrFunction, IrStruct,
+			ClassAbiHash, DecodedLibMeta, IrType, IrInst, IrBlock, IrFunction, IrStruct,
 			LibCachePolicy, LibCacheSlice, LibMetaSummary, SpecDepRecord,
 			as IrBinaryCodec(), as PackageCacheKey()
 		]],
+		['base', 'core', SpecError],
 		['base', 'struct', [Array, Map, as Sort()]],
 		['base', 'sys', as File()],
+		['base', 'sys', 'thread', [ThreadScope, Task]],
 		['base', 'iterator']
 	];
 
@@ -24,6 +26,7 @@ Class is IrLibCacheEmitter{
 	local Map of String is cachedFileSha: Map();
 	local Map of Boolean is loadedSpecSliceIds: Map();
 	local Map of Boolean is inProgressSpecSliceIds: Map();
+	local Map of DecodedLibMeta is preDecodedMeta: Map();
 
 	replace Function is init(IrBuilder is b){
 		:b: b;
@@ -189,11 +192,21 @@ Class is IrLibCacheEmitter{
 			return false;
 		}
 		local [String] is decodedFns: [];
-		local Int is savedAnon: IrBinaryCodec:decodeStdlibMeta(
-			data: metaRaw, targetMod: b:mod, seenFns: seenFns, unitVariantsOut: b:pendingUnitVariants,
-			unwindOut: b:canUnwindCallees, nonEscOut: b:nonEscapingFnParams,
-			overriddenMethods: b:overriddenMethods, fnNamesOut: decodedFns
-		);
+		local Int is savedAnon: -1;
+		if { preDecodedMeta:has(key: rec:depName) && b:precomputedLibKeys:get(key: rec:depName, default: '') == rec:depKey } then {
+			savedAnon: IrBinaryCodec:applyDecodedMeta(
+				dm: preDecodedMeta:get(key: rec:depName, default: DecodedLibMeta()),
+				targetMod: b:mod, seenFns: seenFns, unitVariantsOut: b:pendingUnitVariants,
+				unwindOut: b:canUnwindCallees, nonEscOut: b:nonEscapingFnParams,
+				overriddenMethods: b:overriddenMethods, fnNamesOut: decodedFns
+			);
+		} else {
+			savedAnon: IrBinaryCodec:decodeStdlibMeta(
+				data: metaRaw, targetMod: b:mod, seenFns: seenFns, unitVariantsOut: b:pendingUnitVariants,
+				unwindOut: b:canUnwindCallees, nonEscOut: b:nonEscapingFnParams,
+				overriddenMethods: b:overriddenMethods, fnNamesOut: decodedFns
+			);
+		}
 		inProgressSpecSliceIds:remove(key: depId);
 		if { savedAnon < 0 } then { return false; }
 		loadedSpecSliceIds:set(key: depId, value: true);
@@ -238,11 +251,21 @@ Class is IrLibCacheEmitter{
 			if { depsOk && !tryLoadSpecDep(dir: dir, depRec: sd, seenFns: seenFns) } then { depsOk: false; }
 		}
 		if { !depsOk } then { return false; }
-		local Int is savedAnon: IrBinaryCodec:decodeStdlibMeta(
-			data: metaRaw, targetMod: b:mod, seenFns: seenFns, unitVariantsOut: b:pendingUnitVariants,
-			unwindOut: b:canUnwindCallees, nonEscOut: b:nonEscapingFnParams,
-			overriddenMethods: b:overriddenMethods, fnNamesOut: fnNamesOut
-		);
+		local Int is savedAnon: -1;
+		if { preDecodedMeta:has(key: tierName) && b:precomputedLibKeys:get(key: tierName, default: '') == tierKey } then {
+			savedAnon: IrBinaryCodec:applyDecodedMeta(
+				dm: preDecodedMeta:get(key: tierName, default: DecodedLibMeta()),
+				targetMod: b:mod, seenFns: seenFns, unitVariantsOut: b:pendingUnitVariants,
+				unwindOut: b:canUnwindCallees, nonEscOut: b:nonEscapingFnParams,
+				overriddenMethods: b:overriddenMethods, fnNamesOut: fnNamesOut
+			);
+		} else {
+			savedAnon: IrBinaryCodec:decodeStdlibMeta(
+				data: metaRaw, targetMod: b:mod, seenFns: seenFns, unitVariantsOut: b:pendingUnitVariants,
+				unwindOut: b:canUnwindCallees, nonEscOut: b:nonEscapingFnParams,
+				overriddenMethods: b:overriddenMethods, fnNamesOut: fnNamesOut
+			);
+		}
 		if { savedAnon < 0 } then { return false; }
 		if { savedAnon > b:anonCounter } then { b:anonCounter: savedAnon; }
 		each objPaths { (String is op2) b:cachedLibObjPaths:push(item: op2); }
@@ -812,6 +835,56 @@ Class is IrLibCacheEmitter{
 		}
 	}
 
+	local Function is preDecodePreloadedMeta(){
+		preDecodedMeta: Map();
+		if { b:threads <= 1 } then { return; }
+		local Array of String is keys: b:preloadedMetaBySlice:keys();
+		local >>DecodedLibMeta<< is jobQ: ();
+		local Int is nJobs: 0;
+		each keys { (String is k)
+			local LibMetaSummary is sum: b:preloadedMetaBySlice:get(key: k, default: LibMetaSummary());
+			if { sum:metaRaw != '' } then {
+				jobQ:push(item: DecodedLibMeta(sliceName: k, rawMeta: sum:metaRaw));
+				nJobs: nJobs + 1;
+			}
+		}
+		if { nJobs < 8 } then { return; }
+		local Int is nWorkers: if({ b:threads < nJobs }, { b:threads }, { nJobs });
+		local >>DecodedLibMeta<< is resQ: ();
+		ThreadScope:open(
+			body: local Function(ThreadScope is scope){
+				local Array of Task is tasks: Array();
+				times nWorkers { (Int is _wi)
+					local Task is tk: scope:spawn(task: local Function(){
+						local IrBinaryCodec is localBc: ();
+						local Boolean is running: true;
+						while { running } {
+							local DecodedLibMeta is job: ();
+							local Boolean is got: jobQ:tryPop(local Function(DecodedLibMeta is v){ job: v; });
+							if { !got || job:sliceName == '' } then {
+								running: false;
+							} else {
+								local DecodedLibMeta is dm: localBc:parseStdlibMeta(data: job:rawMeta);
+								dm:sliceName: job:sliceName;
+								resQ:push(item: dm);
+							}
+						}
+					});
+					tasks:add(item: tk);
+				}
+				scope:awaitAll(group: tasks);
+			},
+			onError: local Function of Boolean(SpecError is _e){ return false; }
+		);
+		times nJobs { (Int is _ri)
+			local DecodedLibMeta is dm2: ();
+			local Boolean is got2: resQ:tryPop(local Function(DecodedLibMeta is v){ dm2: v; });
+			if { got2 && dm2:valid && dm2:sliceName != '' } then {
+				preDecodedMeta:set(key: dm2:sliceName, value: dm2);
+			}
+		}
+	}
+
 	Function is emitClassesWithLibCache(
 		[ClassInfo] is allClasses,
 		[ClassInfo] is rawClasses,
@@ -876,6 +949,7 @@ Class is IrLibCacheEmitter{
 		cachedFileSha: Map();
 		loadedSpecSliceIds: Map();
 		inProgressSpecSliceIds: Map();
+		preDecodePreloadedMeta();
 		local [ClassInfo] is uncachedDeferred: [];
 		emitSpecSlices(
 			dir: dir, deferredSpecClasses: deferredSpecClasses, rawClasses: rawClasses,

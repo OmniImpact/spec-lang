@@ -96,6 +96,7 @@ Class is IrBuilder{
 	String is expectedMapKeyType: '';
 	Boolean is useLibCache: false;
 	Boolean is debugMode: false;
+	Int is threads: 1;
 	[String] is libDirs: [];
 	[String] is libTierNames: [];
 	[String] is libTierPrefixes: [];
@@ -1334,6 +1335,23 @@ Class is IrBuilder{
 		return LibCachePolicy:classKeyName(cls: cls);
 	}
 
+	local Function is runGenericSpecializer(ProgramNode is program, [ClassInfo] is allClasses){
+		local GenericSpecializer is specializer: ();
+		if { useLibCache && libCacheCompilerId != '' } then {
+			specializer:useLibCache: true;
+			specializer:libCacheCompilerId: libCacheCompilerId;
+			specializer:libCacheFlags: libCacheFlags;
+			specializer:libTierPrefixes: libTierPrefixes;
+			specializer:merkleHasher: merkleHasher;
+			specializer:precomputedLibKeys: precomputedLibKeys;
+			specializer:preloadedMetaBySlice: preloadedMetaBySlice;
+		}
+		specializer:specialize(program: program, allClasses: allClasses);
+		specBaseMap: specializer:specBaseMap;
+		specClassArgsMap: specializer:specClassArgsMap;
+		bareTemplateUsed: specializer:bareTemplateUsed;
+	}
+
 	Function of IrModule is buildProgram(ProgramNode is program, String is entryClass){
 		if { callLowerers:length() == 0 } then {
 			callLowerers: CallLowererRegistry():loadAll();
@@ -1353,13 +1371,9 @@ Class is IrBuilder{
 				collectAllClasses(cls: pc0, out: allClasses);
 			}
 		}
-		local GenericSpecializer is specializer: ();
-		specializer:specialize(program: program, allClasses: allClasses);
-		specBaseMap: specializer:specBaseMap;
-		specClassArgsMap: specializer:specClassArgsMap;
-		bareTemplateUsed: specializer:bareTemplateUsed;
-
 		hLibCache:initLibTiers();
+		runGenericSpecializer(program: program, allClasses: allClasses);
+
 		allClasses: filterEmittableClasses(allClasses: allClasses);
 		if { useLibCache } then {
 			allClasses: hLibCache:sortClassesByLibTier(allClasses: allClasses);
