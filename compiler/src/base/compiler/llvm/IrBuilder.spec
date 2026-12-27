@@ -10,7 +10,7 @@ Class is IrBuilder{
 		['base', 'compiler', 'lexer', Keyword],
 		['base', 'compiler', 'ir', [
 			IrType, IrInst, IrBlock, IrFunction, IrStruct, IrModule,
-			LibCachePolicy, LibCacheSlice, LibMetaSummary
+			LibCachePolicy, LibCacheSlice, LibMetaSummary, NamespaceMerkleHasher
 		]],
 		['base', 'compiler', 'llvm', [CallLowerer, CallLowererRegistry, GenericSpecializer, InlineScopeSnapshot, IrFnState, PathFieldTarget, IrReachabilityAnalyzer, IrClassHelperBuilder, IrHeldAndLazyBuilder, IrLibCacheEmitter, IrStaticAnalysis, IrStmtLowerer, IrExprLowerer, IrClosureAndCallLowerer]],
 		['base', 'compiler', [Error, ErrorCode]],
@@ -105,6 +105,7 @@ Class is IrBuilder{
 	[String] is cachedLibObjPaths: [];
 	Map of String is precomputedLibKeys: Map();
 	Map of LibMetaSummary is preloadedMetaBySlice: Map();
+	NamespaceMerkleHasher is merkleHasher: ();
 	[LibCacheSlice] is pendingLibSlices: [];
 	Map of Boolean is pendingLibFnNames: Map();
 	String is expectedMapValType: '';

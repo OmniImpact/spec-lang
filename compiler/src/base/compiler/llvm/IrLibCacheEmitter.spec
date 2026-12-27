@@ -616,14 +616,22 @@ Class is IrLibCacheEmitter{
 				local String is sliceName: "cls_{{cName}}";
 				local String is cKey: b:precomputedLibKeys:get(key: sliceName, default: '');
 				if { cKey == '' } then {
-					if { !abiPreparedRef:get(index: 0) } then {
-						abiHasher:prepare(classes: rawClasses);
-						abiPreparedRef:set(index: 0, item: true);
+					local String is ns: if({ cGroup:length() > 0 }, { cGroup:get(index: 0):namespaceJoined() }, { '' });
+					local String is mHash: b:merkleHasher:hashForNamespace(ns: ns);
+					local String is layout: '';
+					if { mHash != '' } then {
+						layout: "nsm:{{mHash}}";
+					} else {
+						if { !abiPreparedRef:get(index: 0) } then {
+							abiHasher:prepare(classes: rawClasses);
+							abiPreparedRef:set(index: 0, item: true);
+						}
+						layout: abiHasher:hashClassGroup(clsName: sliceName, clsGroup: cGroup);
 					}
 					cKey: PackageCacheKey:computePackageKey(
 						compilerId: b:libCacheCompilerId, flagsKey: b:libCacheFlags,
 						pkgName: sliceName, sourcePaths: cPaths,
-						layoutHash: abiHasher:hashClassGroup(clsName: sliceName, clsGroup: cGroup)
+						layoutHash: layout
 					);
 				}
 				local Boolean is hit: tryLoadLibTierCache(dir: dir, tierName: sliceName, tierKey: cKey, seenFns: seenFns);

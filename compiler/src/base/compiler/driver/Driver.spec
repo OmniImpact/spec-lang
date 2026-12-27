@@ -26,7 +26,7 @@ Class is Driver{
 		['base', 'compiler', 'driver', [BuildResult, CompilationReport, OsLinkFlags]],
 		['base', 'compiler', 'ir', [
 			ClassAbiHash, IrModule, LibCachePolicy, LibCacheProbeJob, LibCacheProbeResult,
-			LibCacheSlice, LibCacheVerifier, as IrBinaryCodec(), as PackageCacheKey()
+			LibCacheSlice, LibCacheVerifier, NamespaceMerkleHasher, as IrBinaryCodec(), as PackageCacheKey()
 		]],
 		['base', 'compiler', 'opt', OptimizerPipeline],
 		['base', 'compiler', 'llvm', [IrBuilder, LlvmEmitter, LlvmLinuxRuntime, LlvmMacOsRuntime, LlvmWindowsRuntime]],
@@ -418,6 +418,7 @@ Class is Driver{
 			irb:libCacheCompilerId: compFp;
 			irb:precomputedLibKeys: br:precomputedLibKeys;
 			irb:preloadedMetaBySlice: br:preloadedMeta;
+			irb:merkleHasher: br:merkleHasher;
 		}
 		local IrModule is irMod: irb:buildProgram(program: program, entryClass: entryName);
 		if { emitOsShardsDir != '' } then {
@@ -975,6 +976,28 @@ Class is Driver{
 		}
 	}
 
+	local Function of [String] is collectMerkleRoots([String] is libDirs){
+		local [String] is roots: [];
+		local Map of Boolean is seen: Map();
+		local Function is addRoot: local Function(String is r){
+			if { r != '' && Dir:isDir(path: r) } then {
+				local String is nr: LibCachePolicy:normPath(rawPath: r);
+				if { !seen:has(key: nr) } then {
+					seen:set(key: nr, value: true);
+					roots:push(item: r);
+				}
+			}
+		};
+		local String is stdlibDir: ToolchainConfig:resolveStdlibDir(projectDir: '.');
+		addRoot(r: stdlibDir);
+		local String is compDir: ToolchainConfig:resolveCompilerDir(projectDir: '.');
+		if { compDir != '' } then {
+			addRoot(r: "{{compDir}}/base/sysinternal");
+		}
+		each libDirs { (String is ld) addRoot(r: ld); }
+		return roots;
+	}
+
 	local Function of Int is prepareLibTypecheckCache(
 		ProgramNode is program,
 		Loader is loader,
@@ -997,8 +1020,11 @@ Class is Driver{
 		local Map of [String] is omittedByPkg: Map();
 		local Map of Map of Boolean is seenByPkg: Map();
 		local Array of String is pkgNames: Array();
+		local NamespaceMerkleHasher is merkleHasher: ();
+		merkleHasher:prepare(roots: collectMerkleRoots(libDirs: libDirs));
+		br:merkleHasher: merkleHasher;
 		local ClassAbiHash is abiHasher: ();
-		abiHasher:prepare(classes: program:classes);
+		local Boolean is abiPrepared: false;
 		each program:classes { (ClassInfo is cls)
 			if { cls:sourceFile != '' && !cls:isSpecializedGeneric && !cls:isAnonymous } then {
 				local Boolean is hasGenM: LibCachePolicy:hasGenericMethod(cls: cls);
@@ -1045,9 +1071,21 @@ Class is Driver{
 			local [ClassInfo] is abiClasses: abiClassesByPkg:get(key: cName, default: []);
 			local [String] is tPaths: pathsByPkg:get(key: cName, default: []);
 			if { tPaths:length() > 0 && abiClasses:length() > 0 } then {
+				local String is ns: abiClasses:get(index: 0):namespaceJoined();
+				local String is mHash: merkleHasher:hashForNamespace(ns: ns);
+				local String is layout: '';
+				if { mHash != '' } then {
+					layout: "nsm:{{mHash}}";
+				} else {
+					if { !abiPrepared } then {
+						abiHasher:prepare(classes: program:classes);
+						abiPrepared: true;
+					}
+					layout: abiHasher:hashClassGroup(clsName: cName, clsGroup: abiClasses);
+				}
 				jobs:push(item: LibCacheProbeJob(
 					name: cName,
-					layout: abiHasher:hashClassGroup(clsName: cName, clsGroup: abiClasses),
+					layout: layout,
 					paths: tPaths
 				));
 			}
