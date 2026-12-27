@@ -281,7 +281,7 @@ Class is IrHeldAndLazyBuilder{
 	}
 
 	Function of String is findParentMethodImpl(String is clsName, String is methodName, String is suffix){
-		local Map of Boolean is visited: [:];
+		local Map of Boolean is visited: Map();
 		return findParentMethodImplVisited(clsName: clsName, methodName: methodName, suffix: suffix, visited: visited);
 	}
 

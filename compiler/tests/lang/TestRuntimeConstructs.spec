@@ -65,7 +65,7 @@ Class of SpecUnitTest, SpecLintOverrides is TestRuntimeConstructs{
 	## first-match-wins.
 	Function is testRuntimeMatch(){
 		log: '';
-		local Map[Any, Any] is table: [:];
+		local Map[Any, Any] is table: Map();
 		table:set(key: 'a', value: local Function(){ log: log . 'A'; });
 		table:set(key: 'b', value: local Function(){ log: log . 'B'; });
 		table:set(key: 'else', value: local Function(){ log: log . '?'; });

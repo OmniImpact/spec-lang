@@ -31,25 +31,25 @@ Class is SpecLspServer{
 			if { rootPath != '' } then { service:workspaceRoot: rootPath; }
 		}
 
-		local Map of Any is syncOpts: [:];
+		local Map of Any is syncOpts: Map();
 		syncOpts['openClose']: proto:jBool(b: true);
 		syncOpts['change']: proto:jInt(n: 1);
 		syncOpts['save']: proto:jBool(b: true);
 
-		local Map of Any is compOpts: [:];
+		local Map of Any is compOpts: Map();
 		compOpts['triggerCharacters']: Array([':']);
 
-		local Map of Any is caps: [:];
+		local Map of Any is caps: Map();
 		caps['textDocumentSync']: syncOpts;
 		caps['hoverProvider']: proto:jBool(b: true);
 		caps['definitionProvider']: proto:jBool(b: true);
 		caps['completionProvider']: compOpts;
 
-		local Map of Any is info: [:];
+		local Map of Any is info: Map();
 		info['name']: 'speclsp';
 		info['version']: '0.1.0';
 
-		local Map of Any is result: [:];
+		local Map of Any is result: Map();
 		result['capabilities']: caps;
 		result['serverInfo']: info;
 		proto:sendResponse(reqId: reqId, result: result);
@@ -108,10 +108,10 @@ Class is SpecLspServer{
 				if { md == '' } then {
 					proto:sendResponse(reqId: reqId, result: JsonNull());
 				} else {
-					local Map of Any is contents: [:];
+					local Map of Any is contents: Map();
 					contents['kind']: 'markdown';
 					contents['value']: md;
-					local Map of Any is res: [:];
+					local Map of Any is res: Map();
 					res['contents']: contents;
 					proto:sendResponse(reqId: reqId, result: res);
 				}

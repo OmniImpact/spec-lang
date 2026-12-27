@@ -120,7 +120,7 @@ Class of SpecUnitTest is TestSpecChecker{
 	}
 
 	Function is testBidirectionalEmptyContainers(){
-		local Array of String is e2: :checkOf(src: "Class is B{ replace Function is init(Map of String is args){ local Array of String is xs: Array(); local Map of Int is m: [:]; } }");
+		local Array of String is e2: :checkOf(src: "Class is B{ replace Function is init(Map of String is args){ local Array of String is xs: Array(); local Map of Int is m: Map(); } }");
 		Assert:areEqualInt(0, e2:length());
 	}
 

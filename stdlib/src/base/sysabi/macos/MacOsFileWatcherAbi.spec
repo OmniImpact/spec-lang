@@ -16,7 +16,7 @@ Class of FileWatcherAbi is MacOsFileWatcherAbi{
 	SpinLock is initLock: ();
 	SpinLock is sessionLock: ();
 	Int is nextHandle: 1;
-	Map of MacOsWatchSession is sessions: [:];
+	Map of MacOsWatchSession is sessions: Map();
 	Int is fnKqueue: 0;
 	Int is fnKevent: 0;
 	Int is fnOpen: 0;

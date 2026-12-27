@@ -16,7 +16,7 @@ Class of FileWatcherAbi is LinuxFileWatcherAbi{
 	SpinLock is initLock: ();
 	SpinLock is sessionLock: ();
 	Int is nextHandle: 1;
-	Map of LinuxWatchSession is sessions: [:];
+	Map of LinuxWatchSession is sessions: Map();
 	Int is fnInotifyInit1: 0;
 	Int is fnInotifyAddWatch: 0;
 	Int is fnPoll: 0;

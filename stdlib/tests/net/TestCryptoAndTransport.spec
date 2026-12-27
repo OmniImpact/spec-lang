@@ -147,7 +147,7 @@ Class of SpecUnitTest is TestCryptoAndTransport{
 
 		local Result[Map of Any, CryptoError] is okRes: Jwt:verifyHs256(token: tok, secret: 'super-secret', nowEpochSec: 1500);
 		Assert:isTrue(cond: okRes:isOk(), msg: 'HS256 valid token');
-		local Map of Any is payload: okRes:unwrapOr(default: [:]);
+		local Map of Any is payload: okRes:unwrapOr(default: Map());
 		Assert:areEqualString(actual: Json:getString(obj: payload, key: 'sub'), expected: 'user-42');
 
 		local Result[Map of Any, CryptoError] is badSig: Jwt:verifyHs256(token: tok, secret: 'wrong-secret', nowEpochSec: 1500);
@@ -164,7 +164,7 @@ Class of SpecUnitTest is TestCryptoAndTransport{
 		local String is edTok: Jwt:signEdDsa(claims: claims, ed25519Seed: seed);
 		local Result[Map of Any, CryptoError] is edOk: Jwt:verifyEdDsa(token: edTok, ed25519PubKey: pubKey, nowEpochSec: 1500);
 		Assert:isTrue(cond: edOk:isOk(), msg: 'EdDSA valid token');
-		Assert:areEqualString(actual: Json:getString(obj: edOk:unwrapOr(default: [:]), key: 'role'), expected: 'admin');
+		Assert:areEqualString(actual: Json:getString(obj: edOk:unwrapOr(default: Map()), key: 'role'), expected: 'admin');
 	}
 
 	## Verifies URL WS/WSS parsing, percent-encoding/decoding, and query string parsing.

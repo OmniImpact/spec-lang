@@ -82,7 +82,7 @@ Class of SpecUnitTest is TestJson{
 	}
 
 	Function is testStringify(){
-		local Map of Any is m: [:];
+		local Map of Any is m: Map();
 		m:set(key: 'name', value: 'Spec');
 		m:set(key: 'cores', value: Json:number(n: 8));
 		m:set(key: 'active', value: Json:bool(b: true));
@@ -96,7 +96,7 @@ Class of SpecUnitTest is TestJson{
 	}
 
 	Function is testFormat(){
-		local Map of Any is m: [:];
+		local Map of Any is m: Map();
 		m:set(key: 'name', value: 'my_app');
 		m:set(key: 'ver', value: '1.0');
 

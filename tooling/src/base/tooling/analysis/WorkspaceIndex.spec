@@ -13,7 +13,7 @@ Class is WorkspaceIndex{
 		['base', 'tooling', 'analysis', ProjectSourceResolver]
 	];
 
-	local Map of ClassInfo is byName: [:];
+	local Map of ClassInfo is byName: Map();
 	local Boolean is populated: false;
 
 	## True when no classes have been indexed yet.
@@ -226,7 +226,7 @@ Class is WorkspaceIndex{
 	Function of [ClassInfo] is ancestorsOf(ClassInfo is cls){
 		local [ClassInfo] is result: [];
 		local [ClassInfo] is queue: [];
-		local Map of Boolean is queued: [:];
+		local Map of Boolean is queued: Map();
 		local String is selfKey: cls:fullQualifiedName();
 		if { selfKey != '' } then { queued[selfKey]: true; }
 		pushResolvedParents(cls: cls, queue: queue, queued: queued);
@@ -244,7 +244,7 @@ Class is WorkspaceIndex{
 	## with subclass members shadowing ancestor members of the same name.
 	Function of [Member] is allMembersOf(ClassInfo is cls){
 		local [Member] is out: [];
-		local Map of Boolean is seen: [:];
+		local Map of Boolean is seen: Map();
 		times cls:members:length() { (Int is mi)
 			local Member is m: cls:members:get(index: mi);
 			if { m:name != '' } then {
@@ -299,7 +299,7 @@ Class is WorkspaceIndex{
 	## ancestors of [cls] that [cls] does not yet concretely implement.
 	Function of [Member] is unimplementedAbstractsOf(ClassInfo is cls){
 		local [Member] is missing: [];
-		local Map of Boolean is reported: [:];
+		local Map of Boolean is reported: Map();
 		local [ClassInfo] is ancestors: ancestorsOf(cls: cls);
 		times ancestors:length() { (Int is ai)
 			local ClassInfo is anc: ancestors:get(index: ai);

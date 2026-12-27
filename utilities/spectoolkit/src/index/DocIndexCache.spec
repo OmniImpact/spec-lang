@@ -49,7 +49,7 @@ Class is DocIndexCache{
 
 	local Function of Map of String is readStringMap(BinaryReader is r){
 		local Int is count: r:readUVarintOr(default: 0);
-		local Map of String is out: [:];
+		local Map of String is out: Map();
 		local Int is i: 0;
 		while { i < count } {
 			local String is k: r:readStringOr(default: '');

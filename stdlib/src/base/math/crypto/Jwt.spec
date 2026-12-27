@@ -46,7 +46,7 @@ Class is Jwt{
 
 	local Function of Result[Map of Any, CryptoError] is parseJsonSegment(String is b64Part){
 		local String is jsonStr: Base64Url:decodeString(text: b64Part);
-		local Map of Any is parsed: [:];
+		local Map of Any is parsed: Map();
 		local String is errMsg: '';
 		match Json:parseMapResult(text: jsonStr) when [
 			Result:Ok: local Function(Map of Any is m){ parsed: m; },

@@ -220,7 +220,7 @@ Class of Fill is PatternFill{
 
 	## Computes/returns property specs (`Map of String to FillPropSpec`).
 	replace Function of Map of FillPropSpec is propertySpecs(){
-		local Map of FillPropSpec is specs: [:];
+		local Map of FillPropSpec is specs: Map();
 		specs:set(key: 'colorA', value: FillPropSpec(key: 'colorA', label: 'Color A', kind: FillPropKind:COLOR));
 		specs:set(key: 'colorB', value: FillPropSpec(key: 'colorB', label: 'Color B', kind: FillPropKind:COLOR));
 

@@ -7,5 +7,5 @@ Any of Stringable is Object{
 
 	replace [[String]] is using: [];
 
-	replace Map[Any, Function] is castable: [:];
+	replace Map[Any, Function] is castable: Map();
 }

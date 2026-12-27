@@ -83,8 +83,8 @@ Class is Widget{
 		Assert:areEqualInt(1, links:length());
 		Assert:areEqualString('guide.md', links:get(index: 0));
 
-		local Map of String is bef: [:];
-		local Map of String is aft: [:];
+		local Map of String is bef: Map();
+		local Map of String is aft: Map();
 		local String is docsSrc: '''<!-- @before demo:core:Widget:runSteps -->
 Before note.
 <!-- @after demo:core:Widget:runSteps -->
@@ -95,8 +95,8 @@ After example.
 		Assert:areEqualString('After example.', aft:getString(key: 'demo:core:Widget:runSteps'));
 
 		# @after without @end should stop before section dividers / headings outside fences
-		local Map of String is bef2: [:];
-		local Map of String is aft2: [:];
+		local Map of String is bef2: Map();
+		local Map of String is aft2: Map();
 		local String is docsSectionSrc: '''<!-- @after demo:core:Widget:runSteps -->
 ```spec
 # comment inside fence
@@ -129,8 +129,8 @@ Class is CodeSample{
 			rootDir: '',
 			filePath: 'demo/core/CodeSample.spec',
 			fe: codeFe,
-			packagesByName: [:],
-			filesByPath: [:],
+			packagesByName: Map(),
+			filesByPath: Map(),
 			specPathBySymbol: symPaths
 		);
 		Assert:isTrue(rendered:sContains(needle: '[items](#@arg:L'));

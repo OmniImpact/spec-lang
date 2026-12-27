@@ -116,7 +116,7 @@ Class of SpecUnitTest is TestFlexibleMap{
 	}
 
 	Function is testStringMapGrowthFromEightBuckets(){
-		local Map of Int is m: [:];
+		local Map of Int is m: Map();
 		local Int is i: 0;
 		while { i < 32 } {
 			m:set(key: 'key_' . i, value: i * 3);

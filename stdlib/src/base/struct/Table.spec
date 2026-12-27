@@ -249,6 +249,11 @@ Class of Mergeable is Table[K: String, V]{
 		return :getRaw(keyBits: Mem:objToAddr(obj: key), def: default);
 	}
 
+	## Looks up the value mapped to [key] as [Any], returning [default] if not found.
+	Function of Any is getAny(K is key, Any is default){
+		return :getRaw(keyBits: Mem:objToAddr(obj: key), def: default);
+	}
+
 	## Inserts or updates an entry in the table, with an explicit per-entry ARC flag.
 	Function is setEntry(K is key, V is value, Boolean is valIsArc){
 		if { frozen } then {

@@ -20,10 +20,10 @@ Class is LintAnalysisCoordinator{
 
 	LintReport is report: ();
 	Array of String is ruleNames: Array();
-	Map of Int is ruleIndexMap: [:];
+	Map of Int is ruleIndexMap: Map();
 	Array of String is fileFullPaths: Array();
 	Array of String is fileDisplayNames: Array();
-	Map of Int is fileIndexMap: [:];
+	Map of Int is fileIndexMap: Map();
 	Array of String is typeNames: Array([
 		BrowserStrings:LINT_TYPE_WARNING,
 		BrowserStrings:LINT_TYPE_NOTICE,

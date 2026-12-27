@@ -88,7 +88,7 @@ Class is ProjectScaffolder{
 		Array of String is sourceDirs,
 		Boolean is includeIcon: false
 	){
-		local Map of Any is manifest: [:];
+		local Map of Any is manifest: Map();
 		manifest['name']: projectName;
 		manifest['version']: '0.1.0';
 		manifest['source']: entrySource;
@@ -96,13 +96,13 @@ Class is ProjectScaffolder{
 		manifest['output']: outputBin;
 		if { includeIcon } then {
 			manifest['icon']: 'resources/icons/app-icon.svg';
-			local Map of Any is bundleEntry: [:];
+			local Map of Any is bundleEntry: Map();
 			bundleEntry['src']: 'resources';
 			bundleEntry['dest']: 'resources';
 			manifest['bundled']: Array([bundleEntry]);
 		}
 
-		local Map of Any is tests: [:];
+		local Map of Any is tests: Map();
 		tests['dirs']: Array(['tests']);
 		tests['runner']: 'specunit';
 		manifest['tests']: tests;

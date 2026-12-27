@@ -19,7 +19,7 @@ Class of SpecLintOverrides is Json{
 
 	## The empty JSON object every fallback returns.
 	local Function of Map of Any is isEmptyMap(){
-		local Map of Any is out: [:];
+		local Map of Any is out: Map();
 		return out;
 	}
 
@@ -577,7 +577,7 @@ Class of SpecLintOverrides is Json{
 
 	## Parses a JSON object at the current position.
 	Function of Map of Any is parseObject(String is text){
-		local Map of Any is obj: [:];
+		local Map of Any is obj: Map();
 		parsePos: parsePos + 1;
 		skipWhitespace(text: text);
 

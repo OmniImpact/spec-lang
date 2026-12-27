@@ -44,7 +44,7 @@ Class of SpecUnitTest is TestPhaseAFeatures {
 
 	## Verifies A3: parameterized types in `as` casts (`Map of String`, `[String]`, `Array of Int`).
 	Function is testParameterizedAsCasts(){
-		local Map of Any is bag: [:];
+		local Map of Any is bag: Map();
 		local Map of String is inner: ['k': 'val'];
 		local [String] is names: ['a', 'b', 'c'];
 		local Array of Int is nums: Array([10, 20, 30]);
@@ -52,7 +52,7 @@ Class of SpecUnitTest is TestPhaseAFeatures {
 		bag:set(key: 'l', value: names);
 		bag:set(key: 'a', value: nums);
 
-		local Map of String is mOut: bag:get(key: 'm', default: [:]) as Map of String;
+		local Map of String is mOut: bag:get(key: 'm', default: Map()) as Map of String;
 		Assert:areEqualString('val', mOut:get(key: 'k', default: ''));
 
 		local [String] is lOut: bag:get(key: 'l', default: []) as [String];

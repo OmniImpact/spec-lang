@@ -25,7 +25,7 @@ Class is WebSocket{
 	local Int is lastCloseCode: 1000;
 	local String is lastCloseReason: '';
 	local String is selectedSubprotocol: '';
-	local Map of String is responseHeaders: [:];
+	local Map of String is responseHeaders: Map();
 	local List of Byte is rxBuf;
 	local Int is rxPos: 0;
 	local SpinLock is sendLock: ();
@@ -39,7 +39,7 @@ Class is WebSocket{
 		lastCloseCode: 1000;
 		lastCloseReason: '';
 		selectedSubprotocol: '';
-		responseHeaders: [:];
+		responseHeaders: Map();
 		local [Byte] is emptyRx;
 		rxBuf: emptyRx;
 		rxPos: 0;
@@ -166,7 +166,7 @@ Class is WebSocket{
 			return false;
 		}
 
-		responseHeaders: [:];
+		responseHeaders: Map();
 		local Array of String is respLines: headerBlock:split(delimiter: "\r\n");
 		local Int is ri: 1;
 		while { ri < respLines:length() } {
@@ -196,7 +196,7 @@ Class is WebSocket{
 	## custom [headers], [subprotocol], and TLS certificate verification ([verifyTls]).
 	Function of Boolean is connectUrl(
 		String is url,
-		Map of String is headers: [:],
+		Map of String is headers: Map(),
 		String is subprotocol: '',
 		Int is timeoutMs: 10000,
 		Boolean is verifyTls: true
@@ -232,7 +232,7 @@ Class is WebSocket{
 	Function of Boolean is connect(String is host, Int is port: 80, String is path: '/', Int is timeoutMs: 10000){
 		local Socket is sock: Socket():connect(host: host, port: port, timeoutMs: timeoutMs);
 		if { !sock:isOpen() } then { return false; }
-		local Map of String is emptyHdrs: [:];
+		local Map of String is emptyHdrs: Map();
 		return performClientHandshake(
 			tr: sock,
 			hostHeader: "{{host}}:{{port}}",

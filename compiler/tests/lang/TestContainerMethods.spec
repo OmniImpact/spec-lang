@@ -71,7 +71,7 @@ Class of SpecUnitTest is TestContainerMethods{
 	## Case 5: Map methods: set, getString, getInt, has, remove, length,
 	## keys.
 	Function is testMapMethods(){
-		local Map of String is dict: [:];
+		local Map of String is dict: Map();
 		dict:set(key: 'name', value: 'Spec');
 		dict:set(key: 'type', value: 'Language');
 		dict:set(key: 'version', value: '1');
@@ -153,7 +153,7 @@ Class of SpecUnitTest is TestContainerMethods{
 
 	## Case 8: Comprehensive Map operations: overwrites, type conversions, and scaling.
 	Function is testMapComprehensive(){
-		local Map of String is m: [:];
+		local Map of String is m: Map();
 		Assert:areEqualInt(0, m:length());
 		Assert:isFalse(m:has(key: 'missing'));
 		Assert:areEqualInt(0, m:keys():length());
@@ -187,7 +187,7 @@ Class of SpecUnitTest is TestContainerMethods{
 		Assert:areEqualInt(888, m:getInt(key: 'int_missing', default: 888));
 
 		# Growth and scale (50 entries)
-		local Map of String is bigMap: [:];
+		local Map of String is bigMap: Map();
 		local Int is i: 0;
 		while { i < 50 } {
 			bigMap:set(key: "k_{{i}}", value: "v_{{i}}");

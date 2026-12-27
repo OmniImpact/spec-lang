@@ -15,7 +15,7 @@ Object of Loadable is Class{
 
 	replace [[String]] is using: [
 		['base', 'core', SpecError],
-		['base', 'struct', Map],
+		['base', 'struct', [List, Map, Table]],
 		['base', 'sys', as Introspection()],
 		['base', 'sys', as Conditional()],
 		['base', 'sys', as Loops()]

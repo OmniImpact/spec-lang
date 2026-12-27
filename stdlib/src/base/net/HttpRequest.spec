@@ -18,7 +18,7 @@ Class is HttpRequest{
 	String is url: '';
 	Map of String is headers: Map();
 	Map of String is params: Map();
-	Map of Any is locals: [:];
+	Map of Any is locals: Map();
 	String is body: '';
 	Int is timeoutMs: 15000;
 	Int is maxRedirects: 5;
@@ -29,7 +29,7 @@ Class is HttpRequest{
 		:url: url;
 		headers: Map();
 		params: Map();
-		locals: [:];
+		locals: Map();
 		:body: body;
 		:timeoutMs: timeoutMs;
 		:maxRedirects: maxRedirects;
@@ -98,7 +98,7 @@ Class is HttpRequest{
 
 	## Parses the `Cookie` header into a `Map of String`.
 	Function of Map of String is cookies(){
-		local Map of String is out: [:];
+		local Map of String is out: Map();
 		local String is raw: header(name: 'cookie');
 		if { raw == '' } then { return out; }
 		local Array of String is parts: raw:split(delimiter: ';');

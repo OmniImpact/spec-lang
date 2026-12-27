@@ -409,6 +409,7 @@ Class of LintRule is UnusedUsingRule{
 	}
 
 	replace Function is checkClass(ClassInfo is classDef, [LintIssue] is issues){
+		if { classDef:declKind == 'Object' } then { return; }
 		refs: Map();
 		collectClassRefs(cls: classDef);
 		local Int is mi: 0;

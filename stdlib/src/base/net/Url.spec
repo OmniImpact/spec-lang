@@ -199,7 +199,7 @@ Class is Url{
 	}
 
 	local Function of Map of String is parseQueryImpl(String is query){
-		local Map of String is out: [:];
+		local Map of String is out: Map();
 		local String is q: query:trim();
 		if { q:startsWith(prefix: '?') } then {
 			q: q:substring(start: 1, end: q:length());

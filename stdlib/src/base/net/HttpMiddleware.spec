@@ -49,7 +49,7 @@ Class is HttpMiddleware{
 			if { token == '' } then {
 				return HttpResponse:errorJson(status: 401, message: 'Missing Bearer token');
 			}
-			local Map of Any is claims: [:];
+			local Map of Any is claims: Map();
 			local String is errMsg: '';
 			match Jwt:verifyHs256(token: token, secret: secret, nowEpochSec: nowEpochSec) when [
 				Result:Ok: local Function(Map of Any is m){ claims: m; },

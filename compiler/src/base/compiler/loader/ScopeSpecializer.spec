@@ -119,9 +119,14 @@ Class is ScopeSpecializer{
 		}
 		local [Member] is templates: [];
 		local Map of Boolean is seenTpl: Map();
+		local Map of Boolean is visitedCls: Map();
+		visitedCls:set(key: cls:name, value: true);
 		each cls:baseClasses { (String is bn)
 			if { bn != '' && byName:has(key: bn) } then {
-				collectTemplateMethods(cls: byName:get(key: bn, default: ClassInfo:EMPTY), byName: byName, out: templates, seen: seenTpl);
+				collectTemplateMethods(
+					cls: byName:get(key: bn, default: ClassInfo:EMPTY),
+					byName: byName, out: templates, seen: seenTpl, visited: visitedCls
+				);
 			}
 		}
 		if { templates:length() == 0 } then { return; }
@@ -140,7 +145,9 @@ Class is ScopeSpecializer{
 		}
 	}
 
-	local Function is collectTemplateMethods(ClassInfo is cls, Map of ClassInfo is byName, [Member] is out, Map of Boolean is seen){
+	local Function is collectTemplateMethods(ClassInfo is cls, Map of ClassInfo is byName, [Member] is out, Map of Boolean is seen, Map of Boolean is visited){
+		if { cls:name == '' || visited:has(key: cls:name) } then { return; }
+		visited:set(key: cls:name, value: true);
 		each cls:members { (Member is m)
 			if { m:kind == MemberKind:METHOD && m:isScopeTemplate && !seen:has(key: m:name) } then {
 				seen:set(key: m:name, value: true);
@@ -149,7 +156,10 @@ Class is ScopeSpecializer{
 		}
 		each cls:baseClasses { (String is bn)
 			if { bn != '' && byName:has(key: bn) } then {
-				collectTemplateMethods(cls: byName:get(key: bn, default: ClassInfo:EMPTY), byName: byName, out: out, seen: seen);
+				collectTemplateMethods(
+					cls: byName:get(key: bn, default: ClassInfo:EMPTY),
+					byName: byName, out: out, seen: seen, visited: visited
+				);
 			}
 		}
 	}

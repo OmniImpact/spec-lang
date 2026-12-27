@@ -43,9 +43,9 @@ Class is SpecLanguageService{
 
 	LspProtocol is proto: ();
 	String is workspaceRoot: '';
-	Map of String is docTexts: [:];
-	Map of String is docPaths: [:];
-	Map of ProgramNode is docPrograms: [:];
+	Map of String is docTexts: Map();
+	Map of String is docPaths: Map();
+	Map of ProgramNode is docPrograms: Map();
 	ProjectSourceResolver is sourceResolver: ();
 
 	## Opens [uri] with [text] and runs full compiler/type-checker analysis, returning LSP diagnostic JSONs.

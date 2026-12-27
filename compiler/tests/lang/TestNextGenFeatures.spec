@@ -105,7 +105,7 @@ Class of SpecUnitTest is TestNextGenFeatures{
 		Assert:areEqualInt(100, scores['charlie']);
 		Assert:areEqualInt(98, scores['alice']);
 		# Empty map literal
-		local Map of String is emptyMap: [:];
+		local Map of String is emptyMap: Map();
 		Assert:areEqualInt(0, emptyMap:length());
 		emptyMap['framework']: 'Spec Standard Library';
 		Assert:areEqualInt(1, emptyMap:length());

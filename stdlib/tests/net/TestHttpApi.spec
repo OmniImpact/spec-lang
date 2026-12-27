@@ -37,7 +37,7 @@ Class of SpecUnitTest is TestHttpApi{
 				return HttpResponse:json(value: body):setCookie(name: 'seen', value: 'yes', maxAge: 3600);
 			});
 			r:post(pattern: '/echo', handler: local Function of HttpResponse(HttpRequest is req){
-				local Map of Any is data: req:jsonMap():unwrapOr(default: [:]);
+				local Map of Any is data: req:jsonMap():unwrapOr(default: Map());
 				return HttpResponse:json(value: ['got': Json:getString(obj: data, key: 'msg')], status: 201);
 			});
 		});
@@ -130,7 +130,7 @@ Class of SpecUnitTest is TestHttpApi{
 		srv:use(middleware: mw:bearerJwtHs256(secret: 'api-secret'));
 
 		srv:get(path: '/secret', handler: local Function of HttpResponse(HttpRequest is req){
-			local Map of Any is claims: req:locals:get(key: 'claims', default: [:]) as Map;
+			local Map of Any is claims: req:locals:get(key: 'claims', default: Map()) as Map;
 			local String is sub: Json:getString(obj: claims, key: 'sub');
 			return HttpResponse:ok(body: "welcome {{sub}} - this response body is long enough to trigger gzip compression cleanly!");
 		});
