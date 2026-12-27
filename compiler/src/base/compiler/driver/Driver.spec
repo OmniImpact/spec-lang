@@ -677,6 +677,37 @@ Class is Driver{
 		}
 	}
 
+	local Function of String is ensureConsolidatedLibArchive([String] is objPaths, String is tmpTok){
+		if { objPaths:length() < 8 || Process:osName() == 'windows' } then { return ''; }
+		local Array of String is sorted: Array();
+		local Map of Boolean is seen: Map();
+		each objPaths { (String is op)
+			if { op != '' && !seen:has(key: op) } then {
+				seen:set(key: op, value: true);
+				sorted:add(item: op);
+			}
+		}
+		if { sorted:length() < 8 } then { return ''; }
+		Sort:sortStrings(values: sorted);
+		local String is manifest: sorted:join(separator: "\n");
+		local String is aKey: PackageCacheKey:fileAstCacheKey(
+			compilerId: 'archive', flagsKey: 'v1', filePath: 'libbundle', source: manifest
+		);
+		local String is irDir: PackageCacheKey:irCacheDir();
+		local String is dstA: "{{irDir}}/libbundle_{{aKey}}.a";
+		if { fileExists(path: dstA) } then { return dstA; }
+		local String is tmpA: "{{dstA}}.tmp.{{tmpTok}}.a";
+		local Array of String is arArgs: Array(['rcs', tmpA]);
+		sorted:each(action: local Function(String is op){ arArgs:add(item: op); });
+		local Int is rc: Process:execute(command: 'ar', args: arArgs);
+		if { rc == 0 && fileExists(path: tmpA) } then {
+			if { replaceFileAtomically(src: tmpA, dst: dstA) } then { return dstA; }
+			if { fileExists(path: dstA) } then { return dstA; }
+		}
+		fileRemove(path: tmpA);
+		return '';
+	}
+
 	local Function of String is writeLinkResponseFile(Array of String is objPaths, String is tag){
 		local Array of String is lines: Array();
 		each objPaths { (String is rawP)
@@ -2144,10 +2175,18 @@ Class is Driver{
 		local Array of String is llOsFlags: buildLinkFlags(irMod: br:irMod);
 		local Int is llCcT0: Process:clockMs();
 		if { br:cachedLibObjPaths:length() > 0 } then {
-			each br:cachedLibObjPaths { (String is op)
-				extraLinkObjs:add(item: op);
+			local String is archivePath: ensureConsolidatedLibArchive(
+				objPaths: br:cachedLibObjPaths, tmpTok: "{{Process:getPid()}}_{{Process:clockMs()}}"
+			);
+			if { archivePath != '' } then {
+				extraLinkObjs:add(item: archivePath);
+				report:substep(label: "library archive hit ({{br:cachedLibObjPaths:length()}} shards -> .a)", detail: 'cached');
+			} else {
+				each br:cachedLibObjPaths { (String is op)
+					extraLinkObjs:add(item: op);
+				}
+				report:substep(label: "library cache hit ({{br:cachedLibObjPaths:length()}} shards)", detail: 'cached');
 			}
-			report:substep(label: "library cache hit ({{br:cachedLibObjPaths:length()}} shards)", detail: 'cached');
 		}
 		local Int is llStat: if({ useShards }, {
 			compileShardsWithClang(
