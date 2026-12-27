@@ -56,6 +56,7 @@ Class is GenericSpecializer{
 	local Map of Boolean is verifiedDeps: Map();
 	local Map of String is shaCache: Map();
 	local String is irCacheDir: '';
+	local String is colSuffix: '';
 	local PackageCacheKey is pk: ();
 	local IrBinaryCodec is bc: ();
 
@@ -469,6 +470,7 @@ Class is GenericSpecializer{
 		local String is sName: "cls_spec_{{LibCachePolicy:sanitizeKey(raw: fullSpec)}}";
 		local String is sLayout: probeSpecMerkleLayout(sName: sName, tpl: tpl, tArgs: tArgs);
 		if { sLayout == '' } then { return false; }
+		if { colSuffix != '' } then { sLayout: "{{sLayout}}{{colSuffix}}"; }
 		local String is sKey: pk:computePackageKey(
 			compilerId: libCacheCompilerId, flagsKey: libCacheFlags,
 			pkgName: sName, sourcePaths: [], layoutHash: sLayout
@@ -645,6 +647,7 @@ Class is GenericSpecializer{
 		verifiedDeps: Map();
 		shaCache: Map();
 		irCacheDir: if({ useLibCache }, { pk:irCacheDir() }, { '' });
+		colSuffix: if({ useLibCache }, { LibCachePolicy:collidingSuffix(classes: program:classes) }, { '' });
 
 		seedBuiltinClassNames();
 

@@ -795,72 +795,129 @@ Class is LlvmEmitter{
 		return added;
 	}
 
-	## Emits one secondary shard per entry in [sliceFnSets] in parallel, sharing
-	## the secondary header, function declarations, and specialized-generic map.
+	local Function of [Int] is buildSliceBucket(
+		IrModule is mod,
+		Map of Boolean is fnNames,
+		Map of Int is fnIdxByName,
+		Map of Boolean is specGenFns
+	){
+		local Map of Boolean is synthHelpers: Map();
+		local [Int] is queue: [];
+		each fnNames:keys() { (String is k)
+			if { fnIdxByName:has(key: k) } then {
+				queue:push(item: fnIdxByName:get(key: k, default: -1));
+			}
+		}
+		local Int is qi: 0;
+		while { qi < queue:length() } {
+			local Int is fi: queue:get(index: qi);
+			qi++;
+			if { fi >= 0 && fi < mod:functions:length() } then {
+				local Map of Boolean is found: Map();
+				if { scanFnSynthHelpers(fn: mod:functions:get(index: fi), specGenFns: specGenFns, out: found) } then {
+					each found:keys() { (String is sh)
+						if { !synthHelpers:has(key: sh) && !fnNames:has(key: sh) } then {
+							synthHelpers:set(key: sh, value: true);
+							if { fnIdxByName:has(key: sh) } then {
+								queue:push(item: fnIdxByName:get(key: sh, default: -1));
+							}
+						}
+					}
+				}
+			}
+		}
+		local [Int] is bucket: [];
+		local Map of Boolean is seenIdx: Map();
+		each queue { (Int is idx)
+			if { idx >= 0 } then {
+				local String is ik: "{{idx}}";
+				if { !seenIdx:has(key: ik) } then {
+					seenIdx:set(key: ik, value: true);
+					bucket:push(item: idx);
+				}
+			}
+		}
+		return bucket;
+	}
+
+	## Emits one secondary shard per entry in [sliceFnSets] in bounded parallel waves
+	## of at most [threads] tasks, using minimal external declarations (`myShard: 1`)
+	## and invoking [onSlice](index, llText) after each wave so callers can stream
+	## `.ll` files to disk without buffering all slices in RAM.
+	Function is emitSlicesStreamScoped(
+		IrModule is mod,
+		[Map of Boolean] is sliceFnSets,
+		ThreadScope is scope,
+		Function is onSlice,
+		Int is threads: 1,
+		Map of Boolean is ownedBySlices: Map()
+	){
+		local Int is nSlices: sliceFnSets:length();
+		if { nSlices == 0 } then { return; }
+		local Int is nFn: mod:functions:length();
+		local [String] is fnDecls: [];
+		local [String] is fnAvailExt: [];
+		local Map of Boolean is specGenFns: Map();
+		local Map of Int is fnIdxByName: Map();
+		times nFn { (Int is i)
+			local IrFunction is f0: mod:functions:get(index: i);
+			fnDecls:push(item: emitFunctionDecl(fn: f0));
+			fnAvailExt:push(item: '');
+			fnIdxByName:set(key: f0:name, value: i);
+			if { f0:isSpecializedGeneric && !f0:isExternal && !ownedBySlices:has(key: f0:name) } then {
+				specGenFns:set(key: f0:name, value: true);
+			}
+		}
+		local String is secondaryHdr: emitShardHeader(mod: mod, isPrimary: false, emitStrings: false);
+		local Boolean is comdatFlag: effectiveComdatWeakOdr(mod: mod);
+		local Int is waveSize: if({ threads > 1 }, { threads }, { 1 });
+		local Int is baseIdx: 0;
+		while { baseIdx < nSlices } {
+			local Int is endIdx: baseIdx + waveSize;
+			if { endIdx > nSlices } then { endIdx: nSlices; }
+			local [Task of String] is tasks: [];
+			local [Int] is taskSliceIdx: [];
+			local Int is si: baseIdx;
+			while { si < endIdx } {
+				local [Int] is bucket: buildSliceBucket(
+					mod: mod, fnNames: sliceFnSets:get(index: si), fnIdxByName: fnIdxByName, specGenFns: specGenFns
+				);
+				if { bucket:length() > 0 } then {
+					local [Int] is ownerShard: [];
+					times nFn { (Int is _oi) ownerShard:push(item: -1); }
+					each bucket { (Int is bi) ownerShard:set(index: bi, item: 1); }
+					tasks:push(item: spawnShardWorker(
+						scope: scope, myShard: 1, myHdr: secondaryHdr, dbgFlag: false, comdatFlag: comdatFlag,
+						includeBuiltins: false, myBucket: bucket, mod: mod, ownerShard: ownerShard,
+						fnDecls: fnDecls, fnAvailExt: fnAvailExt
+					));
+					taskSliceIdx:push(item: si);
+				} else {
+					onSlice(si, '');
+				}
+				si++;
+			}
+			times tasks:length() { (Int is ti)
+				onSlice(taskSliceIdx:get(index: ti), tasks:get(index: ti):await());
+			}
+			baseIdx: endIdx;
+		}
+	}
+
+	## Emits one secondary shard per entry in [sliceFnSets] in parallel, returning
+	## all slice texts. Prefer [emitSlicesStreamScoped] for large slice batches.
 	Function of [String] is emitSlicesBatchScoped(
 		IrModule is mod,
 		[Map of Boolean] is sliceFnSets,
 		ThreadScope is scope,
 		Map of Boolean is ownedBySlices: Map()
 	){
-		if { sliceFnSets:length() == 0 } then { return []; }
-		local Int is nFn: mod:functions:length();
-		local [String] is fnDecls: [];
-		local [String] is fnAvailExt: [];
-		local Map of Boolean is specGenFns: Map();
-		times nFn { (Int is i)
-			local IrFunction is f0: mod:functions:get(index: i);
-			fnDecls:push(item: emitFunctionDecl(fn: f0));
-			fnAvailExt:push(item: '');
-			if { f0:isSpecializedGeneric && !f0:isExternal && !ownedBySlices:has(key: f0:name) } then {
-				specGenFns:set(key: f0:name, value: true);
-			}
-		}
-		local String is secondaryHdr: emitShardHeader(mod: mod, isPrimary: false, emitStrings: false);
-		local [Task of String] is tasks: [];
-		local [Boolean] is hasTask: [];
-		each sliceFnSets { (Map of Boolean is fnNames)
-			local Map of Boolean is synthHelpers: Map();
-			local Boolean is changed: true;
-			while { changed } {
-				changed: false;
-				each mod:functions { (IrFunction is fn)
-					if { fnNames:has(key: fn:name) || synthHelpers:has(key: fn:name) } then {
-						if { scanFnSynthHelpers(fn: fn, specGenFns: specGenFns, out: synthHelpers) } then { changed: true; }
-					}
-				}
-			}
-			local [Int] is bucket: [];
-			local [Int] is ownerShard: [];
-			times nFn { (Int is i)
-				local IrFunction is f1: mod:functions:get(index: i);
-				if { fnNames:has(key: f1:name) || synthHelpers:has(key: f1:name) } then {
-					bucket:push(item: i);
-					ownerShard:push(item: 0);
-				} else {
-					ownerShard:push(item: -1);
-				}
-			}
-			if { bucket:length() > 0 } then {
-				hasTask:push(item: true);
-				tasks:push(item: spawnShardWorker(
-					scope: scope, myShard: 0, myHdr: secondaryHdr, dbgFlag: false, comdatFlag: effectiveComdatWeakOdr(mod: mod), includeBuiltins: false, myBucket: bucket,
-					mod: mod, ownerShard: ownerShard, fnDecls: fnDecls, fnAvailExt: fnAvailExt
-				));
-			} else {
-				hasTask:push(item: false);
-			}
-		}
 		local [String] is out: [];
-		local Int is ti: 0;
-		each hasTask { (Boolean is ht)
-			if { ht } then {
-				out:push(item: tasks:get(index: ti):await());
-				ti++;
-			} else {
-				out:push(item: '');
-			}
-		}
+		times sliceFnSets:length() { (Int is _i) out:push(item: ''); }
+		emitSlicesStreamScoped(
+			mod: mod, sliceFnSets: sliceFnSets, scope: scope, threads: 8, ownedBySlices: ownedBySlices,
+			onSlice: local Function(Int is idx, String is text){ out:set(index: idx, item: text); }
+		);
 		return out;
 	}
 

@@ -7,7 +7,7 @@ Class is LibCachePolicy{
 
 	merge [[String]] is using: [
 		['base', 'compiler', 'ast', [ClassInfo, Member, MemberKind, Parameter, Type]],
-		['base', 'struct', Array],
+		['base', 'struct', [Array, Map, as Sort()]],
 		['base', 'sys', [as Process(), as Uri()]],
 		['base', 'iterator']
 	];
@@ -156,6 +156,34 @@ Class is LibCachePolicy{
 	){
 		local String is effOs: if({ targetOs != '' }, { targetOs }, { Process:osName() });
 		return "opt={{optFlag}}|lto={{useThinLto}}|dbg={{debugMode}}|noopt={{noOpt}}|cpu={{nativeCpu}}|os={{effOs}}";
+	}
+
+	## Returns a deterministic `|col=...` suffix when [classes] contains bare-name collisions
+	## across distinct namespaces (which switch LLVM symbol prefixes from `Cls` to `ns_Cls`),
+	## or `''` when no collisions exist.
+	held Function of String is collidingSuffix([ClassInfo] is classes){
+		local Map of String is firstFullByQ: Map();
+		local Map of Boolean is seenCol: Map();
+		local Array of String is cols: Array();
+		each classes { (ClassInfo is c)
+			if { !c:isAnonymous && !c:isSpecializedGeneric } then {
+				local String is q: c:qualifiedName();
+				local String is f: c:fullQualifiedName();
+				if { q != '' && f != '' } then {
+					if { firstFullByQ:has(key: q) } then {
+						if { firstFullByQ:get(key: q, default: '') != f && !seenCol:has(key: q) } then {
+							seenCol:set(key: q, value: true);
+							cols:add(item: q);
+						}
+					} else {
+						firstFullByQ:set(key: q, value: f);
+					}
+				}
+			}
+		}
+		if { cols:length() == 0 } then { return ''; }
+		Sort:sortStrings(values: cols);
+		return "|col={{cols:join(separator: ',')}}";
 	}
 
 	## Returns the `.meta` manifest path for [sliceName] and [cacheKey] inside [irDir].

@@ -691,6 +691,7 @@ Class is IrLibCacheEmitter{
 			}
 		}
 		Sort:sortStrings(values: specSliceNames);
+		local String is colSuffix: LibCachePolicy:collidingSuffix(classes: rawClasses);
 		each specSliceNames { (String is sName)
 			local [ClassInfo] is sGroup: specGroupsByName:get(key: sName, default: []);
 			if { sGroup:length() > 0 } then {
@@ -698,6 +699,9 @@ Class is IrLibCacheEmitter{
 				local String is baseTpl: b:specBaseMap:get(key: headCls:name, default: '');
 				local [Type] is tArgs: b:specClassArgsMap:get(key: headCls:name, default: []);
 				local String is sLayout: merkleSpecLayoutHash(sName: sName, headCls: headCls, tArgs: tArgs);
+				if { sLayout != '' && colSuffix != '' } then {
+					sLayout: "{{sLayout}}{{colSuffix}}";
+				}
 				if { sLayout == '' } then {
 					if { !abiPreparedRef:get(index: 0) } then {
 						abiHasher:prepare(classes: rawClasses);
@@ -802,6 +806,7 @@ Class is IrLibCacheEmitter{
 		Map of Boolean is seenFns
 	){
 		Sort:sortStrings(values: clsKeys);
+		local String is colSuffix: LibCachePolicy:collidingSuffix(classes: rawClasses);
 		each clsKeys { (String is cName)
 			local [ClassInfo] is cGroup: classesByKey:get(key: cName, default: []);
 			local [String] is cPaths: pathsByKey:get(key: cName, default: []);
@@ -813,7 +818,7 @@ Class is IrLibCacheEmitter{
 					local String is mHash: b:merkleHasher:hashForNamespace(ns: ns);
 					local String is layout: '';
 					if { mHash != '' } then {
-						layout: "nsm:{{mHash}}";
+						layout: "nsm:{{mHash}}{{colSuffix}}";
 					} else {
 						if { !abiPreparedRef:get(index: 0) } then {
 							abiHasher:prepare(classes: rawClasses);

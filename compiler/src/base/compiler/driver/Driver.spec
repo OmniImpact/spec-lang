@@ -1291,6 +1291,7 @@ Class is Driver{
 			}
 		}
 		Sort:sortStrings(values: pkgNames);
+		local String is colSuffix: LibCachePolicy:collidingSuffix(classes: program:classes);
 		local [LibCacheProbeJob] is jobs: [];
 		each pkgNames { (String is cName)
 			local [ClassInfo] is abiClasses: abiClassesByPkg:get(key: cName, default: []);
@@ -1300,7 +1301,7 @@ Class is Driver{
 				local String is mHash: merkleHasher:hashForNamespace(ns: ns);
 				local String is layout: '';
 				if { mHash != '' } then {
-					layout: "nsm:{{mHash}}";
+					layout: "nsm:{{mHash}}{{colSuffix}}";
 				} else {
 					if { !abiPrepared } then {
 						abiHasher:prepare(classes: program:classes);
@@ -2178,23 +2179,27 @@ Class is Driver{
 		each br:pendingLibSlices { (LibCacheSlice is sl0)
 			sliceFnSets:push(item: sl0:fnNames);
 		}
-		local [String] is sliceTexts: emitter:emitSlicesBatchScoped(
-			mod: br:irMod, sliceFnSets: sliceFnSets, scope: scope, ownedBySlices: br:pendingLibFnNames
+		local [Int] is sliceCounts: [];
+		times br:pendingLibSlices:length() { (Int is _si) sliceCounts:push(item: 0); }
+		emitter:emitSlicesStreamScoped(
+			mod: br:irMod, sliceFnSets: sliceFnSets, scope: scope, threads: threadCount, ownedBySlices: br:pendingLibFnNames,
+			onSlice: local Function(Int is sli, String is stText){
+				if { stText != '' } then {
+					local LibCacheSlice is sl: br:pendingLibSlices:get(index: sli);
+					sliceCounts:set(index: sli, item: 1);
+					llLines: llLines + stText:countByte(byteVal: 10);
+					local String is sLlPath: "{{Uri:systemTempDir()}}/_spec_lib_{{sl:name}}_{{tmpTok}}_0.ll";
+					local String is sObjPath: "{{irDir}}/{{sl:name}}_{{sl:cacheKey}}_0.o";
+					fileWrite(path: sLlPath, content: stText);
+					shardLlPaths:add(item: sLlPath);
+					sl:saveLls:push(item: sLlPath);
+					sl:saveObjs:push(item: sObjPath);
+				}
+			}
 		);
 		range 0 br:pendingLibSlices:length() { (Int is sli)
 			local LibCacheSlice is sl: br:pendingLibSlices:get(index: sli);
-			local String is stText: sliceTexts:get(index: sli);
-			local Int is sCount: 0;
-			if { stText != '' } then {
-				sCount: 1;
-				llLines: llLines + stText:countByte(byteVal: 10);
-				local String is sLlPath: "{{Uri:systemTempDir()}}/_spec_lib_{{sl:name}}_{{tmpTok}}_0.ll";
-				local String is sObjPath: "{{irDir}}/{{sl:name}}_{{sl:cacheKey}}_0.o";
-				fileWrite(path: sLlPath, content: stText);
-				shardLlPaths:add(item: sLlPath);
-				sl:saveLls:push(item: sLlPath);
-				sl:saveObjs:push(item: sObjPath);
-			}
+			local Int is sCount: sliceCounts:get(index: sli);
 			sl:saveMetaPath: "{{irDir}}/{{sl:name}}_{{sl:cacheKey}}.meta";
 			sl:saveMetaData: IrBinaryCodec:encodeStdlibMeta(
 				mod: br:irMod,

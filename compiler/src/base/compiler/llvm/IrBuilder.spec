@@ -1274,11 +1274,7 @@ Class is IrBuilder{
 				mCounts2:set(key: m:name, value: ovIdx + 1);
 				local String is fnName: if({ ovIdx > 0 }, { "{{sname}}_{{m:name}}_{{ovIdx + 1}}" }, { "{{sname}}_{{m:name}}" });
 				if { m:name == ContractMethod:ERROR_HANDLER:value() && ehDispatch } then { fnName: "{{sname}}_{{m:name}}_{{ovIdx + 1}}"; }
-				local Int is dunderIdx: m:name:indexOf(search: '__', default: -1);
-				local Boolean is isSpecGenMethod: m:isSpecializedGeneric && (
-					isCachedLibPkg || isCacheableSpecPkg
-					|| (dunderIdx > 0 && reachableClassMethods:has(key: "{{sname}}:{{m:name:substring(start: 0, end: dunderIdx)}}"))
-				);
+				local Boolean is isSpecGenMethod: m:isSpecializedGeneric && (isCachedLibPkg || isCacheableSpecPkg);
 				local Boolean is isKeepMethod: entryClass == '' || isSysCls || isCachedLibPkg || isCacheableSpecPkg
 					|| isSpecGenMethod || reachableClassMethods:has(key: "{{sname}}:{{m:name}}");
 				local Boolean is skipSysAbiDecl: cls:isSysAbi() && m:hasModifier(kw: Keyword:HELD)
