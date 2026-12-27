@@ -1425,6 +1425,7 @@ Class is Driver{
 		addRaw(raw: cli:getString(name: 'lib-dir'), alsoLib: true);
 		if { !ToolchainConfig:hasStdlibDir(sourceDirs: sourceDirs) } then {
 			local String is stdlibDir: ToolchainConfig:resolveStdlibDir(projectDir: '.');
+			if { stdlibDir == '' && Dir:isDir(path: 'stdlib/src') } then { stdlibDir: 'stdlib/src'; }
 			if { stdlibDir != '' } then { sourceDirs:add(item: stdlibDir); }
 		}
 		local Boolean is hasComp: false;
@@ -1433,6 +1434,9 @@ Class is Driver{
 		}
 		if { !hasComp } then {
 			local String is compDir: ToolchainConfig:resolveCompilerDir(projectDir: '.');
+			if { compDir == '' && Dir:isDir(path: 'compiler/src/base/sysinternal') } then {
+				compDir: 'compiler/src/base/sysinternal';
+			}
 			if { compDir != '' } then { sourceDirs:add(item: compDir); }
 		}
 	}

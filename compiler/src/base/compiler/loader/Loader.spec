@@ -583,6 +583,9 @@ Class is Loader{
 	## True once [buildScanIndex] has run.
 	local Boolean is indexBuilt: false;
 
+	## True once the fallback scan of the executable prefix and cwd (`.`) has run.
+	local Boolean is fallbackScanned: false;
+
 	## Builds the scan map. Two trees, per the resolution model:
 	##
 	## 1. The directory of the .spec file being compiled, recursively.
@@ -598,6 +601,7 @@ Class is Loader{
 		classPaths: Map();
 		packageDirs: Map();
 		scannedDirs: Map();
+		fallbackScanned: false;
 		# 0. User-configured source directories (highest priority project roots).
 		each extraSourceDirs { (String is d)
 			if { d != '' } then {
@@ -609,30 +613,31 @@ Class is Loader{
 		if { inDir != '' } then {
 			:scanTree(dir: inDir, depth: 0);
 		}
-		# 2. The executable's tree — walking UP while the location holds no
-		# .spec content (a bin/-layout install keeps the sources at the
-		# prefix). no hop count — `dirOf` is pure
-		# string work, and the walk terminates at the natural boundary:
-		# the filesystem root (`/` yields '' and is never scanned — a
-		# root-level fruitless climb would otherwise walk the whole
-		# machine). Any install depth works.
+		# 2. If no explicit source dirs were configured, scan the executable's tree immediately.
+		if { extraSourceDirs:length() == 0 } then {
+			:scanExeTree();
+		}
+		lastScanInputDir: inDir;
+		indexBuilt: true;
+	}
+
+	local Function is scanExeTree(){
 		local String is exeDir: Dir:exeDir();
-		# The walk-up loop keeps climbing while the executable's locations
-		# have yielded no .spec content at all.
-		local Int is indexed: 0;
-		while { indexed == 0 && exeDir != '' && exeDir != '/' && exeDir != '\\' && !exeDir:endsWith(suffix: ':') } {
+		local Int is before: classPaths:keys():length();
+		local Int is indexed: before;
+		while { indexed == before && exeDir != '' && exeDir != '/' && exeDir != '\\' && !exeDir:endsWith(suffix: ':') } {
 			:scanTree(dir: exeDir, depth: 0);
 			indexed: classPaths:keys():length();
-			if { indexed == 0 } then {
+			if { indexed == before } then {
 				exeDir: :dirOf(path: exeDir);
 			}
 		}
-		# 3. The working directory: for a compiler invoked from a project
-		# whose packages sit at the cwd, or a stage binary run from the
-		# repository root during bootstrap.
+	}
+
+	local Function is ensureFallbackScan(){
+		if { fallbackScanned } then { return; }
+		fallbackScanned: true;
 		:scanTree(dir: '.', depth: 0);
-		lastScanInputDir: inDir;
-		indexBuilt: true;
 	}
 
 	## Recursively collects .spec files under [dir] into the scan map.
@@ -682,6 +687,9 @@ Class is Loader{
 	## @param className: The class whose file is wanted.
 	## @return: Candidate paths (first-found wins the try order).
 	Function of Array of String is candidatesFor(String is className){
+		if { !classPaths:has(key: className) && !fallbackScanned } then {
+			:ensureFallbackScan();
+		}
 		return classPaths:get(key: className, default: Array());
 	}
 
@@ -790,18 +798,25 @@ Class is Loader{
 		# later resolutions.
 		local Boolean is resolved: false;
 		if { termClass != '' } then {
-			cands:each(action: local Function(String is cand){
-				if { !resolved && !loadedFiles:has(key: cand) } then {
-					local Int is classBefore: loadedClasses:length();
-					:loadFile(filePath: cand);
-					if { :providesFrom(startIdx: classBefore, nsJoined: nsJoined, className: termClass) } then {
-						resolved: true;
-					} else {
-						:unloadClassesFrom(index: classBefore);
-						loadedFiles:remove(key: cand);
+			local Function is tryCandidates: local Function(Array of String is candList){
+				candList:each(action: local Function(String is cand){
+					if { !resolved && !loadedFiles:has(key: cand) } then {
+						local Int is classBefore: loadedClasses:length();
+						:loadFile(filePath: cand);
+						if { :providesFrom(startIdx: classBefore, nsJoined: nsJoined, className: termClass) } then {
+							resolved: true;
+						} else {
+							:unloadClassesFrom(index: classBefore);
+							loadedFiles:remove(key: cand);
+						}
 					}
-				}
-			});
+				});
+			};
+			tryCandidates(candList: cands);
+			if { !resolved && !fallbackScanned } then {
+				:ensureFallbackScan();
+				tryCandidates(candList: :candidatesFor(className: termClass));
+			}
 		}
 		# Wildcard form (no trailing class): everything in the PACKAGE.
 		# The package's directory locates the candidates; the namespace is
@@ -809,20 +824,27 @@ Class is Loader{
 		# whole mechanism, and the convention is one class per named file.
 		if { !resolved && termClass == '' } then {
 			local String is dirSuffix: '/' . nsJoined:replaceAll(search: ':', replacement: '/');
-			# The keys array is owned (a var-decl init is a consumption
-			# position): nested loadFile calls claim hundreds of pool slots
-			# and would evict a pool-held keys array mid-iteration.
-			local Array of String is allDirs: packageDirs:keys();
-			allDirs:each(action: local Function(String is dirPath){
-				if { dirPath:endsWith(suffix: dirSuffix) } then {
-					local Array of String is names: packageDirs:get(key: dirPath, default: Array());
-					names:each(action: local Function(String is name){
-						:loadFile(filePath: (dirPath . '/' . name):copy());
-					});
+			local Function is tryWildcardDirs: local Function(){
+				# The keys array is owned (a var-decl init is a consumption
+				# position): nested loadFile calls claim hundreds of pool slots
+				# and would evict a pool-held keys array mid-iteration.
+				local Array of String is allDirs: packageDirs:keys();
+				allDirs:each(action: local Function(String is dirPath){
+					if { dirPath:endsWith(suffix: dirSuffix) } then {
+						local Array of String is names: packageDirs:get(key: dirPath, default: Array());
+						names:each(action: local Function(String is name){
+							:loadFile(filePath: (dirPath . '/' . name):copy());
+						});
+					}
+				});
+				if { :provides(nsJoined: nsJoined, className: '') } then {
+					resolved: true;
 				}
-			});
-			if { :provides(nsJoined: nsJoined, className: '') } then {
-				resolved: true;
+			};
+			tryWildcardDirs();
+			if { !resolved && !fallbackScanned } then {
+				:ensureFallbackScan();
+				tryWildcardDirs();
 			}
 		}
 		if { !resolved } then {
