@@ -421,6 +421,7 @@ Class is Driver{
 			irb:precomputedLibKeys: br:precomputedLibKeys;
 			irb:preloadedMetaBySlice: br:preloadedMeta;
 			irb:merkleHasher: br:merkleHasher;
+			irb:libColSuffix: br:libColSuffix;
 		}
 		local IrModule is irMod: irb:buildProgram(program: program, entryClass: entryName);
 		if { emitOsShardsDir != '' } then {
@@ -1292,6 +1293,7 @@ Class is Driver{
 		}
 		Sort:sortStrings(values: pkgNames);
 		local String is colSuffix: LibCachePolicy:collidingSuffix(classes: program:classes);
+		br:libColSuffix: colSuffix;
 		local [LibCacheProbeJob] is jobs: [];
 		each pkgNames { (String is cName)
 			local [ClassInfo] is abiClasses: abiClassesByPkg:get(key: cName, default: []);
@@ -1341,8 +1343,39 @@ Class is Driver{
 		}
 		if { reparsePaths:length() > 0 } then {
 			loader:reparseOmittedFiles(program: program, paths: reparsePaths, scope: scope, threads: threads);
+			if { handleReparseCollisionDrift(program: program, loader: loader, oldCol: colSuffix, scope: scope, threads: threads, br: br) } then {
+				skipped: 0;
+			}
 		}
 		return skipped;
+	}
+
+	local Function of Boolean is handleReparseCollisionDrift(
+		ProgramNode is program,
+		Loader is loader,
+		String is oldCol,
+		ThreadScope is scope,
+		Int is threads,
+		BuildResult is br
+	){
+		local String is afterCol: LibCachePolicy:collidingSuffix(classes: program:classes);
+		if { afterCol == oldCol } then { return false; }
+		br:libColSuffix: afterCol;
+		br:precomputedLibKeys: Map();
+		br:preloadedMeta: Map();
+		local [String] is remOmitted: [];
+		local Map of Boolean is seenRem: Map();
+		each program:classes { (ClassInfo is rc)
+			if { rc:bodiesOmitted && rc:sourceFile != '' && !seenRem:has(key: rc:sourceFile) } then {
+				seenRem:set(key: rc:sourceFile, value: true);
+				remOmitted:push(item: rc:sourceFile);
+			}
+			rc:skipBodyCheck: false;
+		}
+		if { remOmitted:length() > 0 } then {
+			loader:reparseOmittedFiles(program: program, paths: remOmitted, scope: scope, threads: threads);
+		}
+		return true;
 	}
 
 	local Function is probeLibCacheKeys(

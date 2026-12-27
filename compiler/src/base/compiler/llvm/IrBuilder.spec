@@ -107,6 +107,7 @@ Class is IrBuilder{
 	Map of String is precomputedLibKeys: Map();
 	Map of LibMetaSummary is preloadedMetaBySlice: Map();
 	NamespaceMerkleHasher is merkleHasher: ();
+	String is libColSuffix: '';
 	[LibCacheSlice] is pendingLibSlices: [];
 	Map of Boolean is pendingLibFnNames: Map();
 	String is expectedMapValType: '';
@@ -1339,6 +1340,7 @@ Class is IrBuilder{
 			specializer:libCacheFlags: libCacheFlags;
 			specializer:libTierPrefixes: libTierPrefixes;
 			specializer:merkleHasher: merkleHasher;
+			specializer:colSuffix: libColSuffix;
 			specializer:precomputedLibKeys: precomputedLibKeys;
 			specializer:preloadedMetaBySlice: preloadedMetaBySlice;
 		}
@@ -1461,17 +1463,26 @@ Class is IrBuilder{
 	}
 
 	local Function is nullUnemittedStructFns(Map of Boolean is seenFns, Map of Boolean is reachableClassMethods, String is entryClass){
-		local Boolean is pruneSpecMeta: useLibCache && entryClass != '' && !clsMap:has(key: 'Reflect');
+		local Boolean is pruneCached: useLibCache && entryClass != '' && !clsMap:has(key: 'Reflect') && !clsMap:has(key: 'Introspection');
+		local Map of Boolean is liveStructNames: Map();
+		if { pruneCached } then {
+			each reachableClassMethods:keys() { (String is rcmKey)
+				local Int is rColon: rcmKey:indexOf(search: ':', default: -1);
+				if { rColon > 0 } then {
+					liveStructNames:set(key: rcmKey:substring(start: 0, end: rColon), value: true);
+				}
+			}
+		}
 		local Int is rsti: 0;
 		while { rsti < mod:structs:length() } {
 			local IrStruct is rstM: mod:structs:get(index: rsti);
-			local Boolean is isSpecStruct: pruneSpecMeta && specBaseMap:has(key: rstM:name);
+			local Boolean is deadStruct: pruneCached && !liveStructNames:has(key: rstM:name);
 			local Int is rmi: 0;
 			while { rmi < rstM:metaMethodFns:length() } {
 				local String is rfn: rstM:metaMethodFns:get(index: rmi);
-				local Boolean is pruneMeta: isSpecStruct && rmi < rstM:metaMethodNames:length()
+				local Boolean is pruneMeta: pruneCached && rmi < rstM:metaMethodNames:length()
 					&& !reachableClassMethods:has(key: "{{rstM:name}}:{{rstM:metaMethodNames:get(index: rmi)}}");
-				if { rfn != 'null' && (!seenFns:has(key: rfn) || pruneMeta) } then {
+				if { rfn != 'null' && (!seenFns:has(key: rfn) || pruneMeta || deadStruct) } then {
 					rstM:metaMethodFns:set(index: rmi, item: 'null');
 				}
 				rmi++;
@@ -1479,7 +1490,7 @@ Class is IrBuilder{
 			local Int is rvi: 0;
 			while { rvi < rstM:vtableFns:length() } {
 				local String is vfn: rstM:vtableFns:get(index: rvi);
-				if { vfn != 'null' && !seenFns:has(key: vfn) } then {
+				if { vfn != 'null' && (!seenFns:has(key: vfn) || deadStruct) } then {
 					rstM:vtableFns:set(index: rvi, item: 'null');
 				}
 				rvi++;
@@ -1490,7 +1501,7 @@ Class is IrBuilder{
 				local Int is rji: 0;
 				while { rji < itRow:length() } {
 					local String is ifn: itRow:get(index: rji);
-					if { ifn != 'null' && !ifn:startsWith(prefix: '__field__:') && !seenFns:has(key: ifn) } then {
+					if { ifn != 'null' && !ifn:startsWith(prefix: '__field__:') && (!seenFns:has(key: ifn) || deadStruct) } then {
 						itRow:set(index: rji, item: 'null');
 					}
 					rji++;
@@ -1500,14 +1511,14 @@ Class is IrBuilder{
 			local Int is rhi: 0;
 			while { rhi < rstM:heldGetters:length() } {
 				local String is hfn: rstM:heldGetters:get(index: rhi);
-				if { hfn != 'null' && !seenFns:has(key: hfn) } then {
+				if { hfn != 'null' && (!seenFns:has(key: hfn) || deadStruct) } then {
 					rstM:heldGetters:set(index: rhi, item: 'null');
 				}
 				rhi++;
 			}
-			if { rstM:constructFn != 'null' && !seenFns:has(key: rstM:constructFn) } then { rstM:constructFn: 'null'; }
-			if { rstM:destroyFn != 'null' && !seenFns:has(key: rstM:destroyFn) } then { rstM:destroyFn: 'null'; }
-			if { rstM:visitFn != 'null' && !seenFns:has(key: rstM:visitFn) } then { rstM:visitFn: 'null'; }
+			if { rstM:constructFn != 'null' && (!seenFns:has(key: rstM:constructFn) || deadStruct) } then { rstM:constructFn: 'null'; }
+			if { rstM:destroyFn != 'null' && (!seenFns:has(key: rstM:destroyFn) || deadStruct) } then { rstM:destroyFn: 'null'; }
+			if { rstM:visitFn != 'null' && (!seenFns:has(key: rstM:visitFn) || deadStruct) } then { rstM:visitFn: 'null'; }
 			rsti++;
 		}
 	}

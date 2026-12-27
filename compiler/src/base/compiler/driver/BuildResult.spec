@@ -27,6 +27,7 @@ Class is BuildResult{
 	Map of String is precomputedLibKeys: Map();
 	Map of LibMetaSummary is preloadedMeta: Map();
 	NamespaceMerkleHasher is merkleHasher: ();
+	String is libColSuffix: '';
 	Map of IrModule is osShardMods: Map();
 	Boolean is usesAudio: false;
 	Boolean is usesWindow: false;

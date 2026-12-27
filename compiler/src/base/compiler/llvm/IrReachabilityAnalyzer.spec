@@ -21,6 +21,9 @@ Class is IrReachabilityAnalyzer{
 	local Map of [String] is ownersByName: Map();
 	local Map of Boolean is seenKeys: Map();
 	local Map of Boolean is liveClasses: Map();
+	local Map of String is omittedSliceByStruct: Map();
+	local Map of [String] is omittedStructsBySlice: Map();
+	local Map of Boolean is loadedOmittedSlices: Map();
 	local Map of ClassInfo is classByStruct: Map();
 	local Map of Boolean is calledAnyMethods: Map();
 	local Map[String, [String]] is calledOnStruct: Map();
@@ -627,6 +630,17 @@ Class is IrReachabilityAnalyzer{
 		if { sname == '' || liveClasses:has(key: sname) || !knownStructs:has(key: sname) } then { return; }
 		liveClasses:set(key: sname, value: true);
 		seenKeys:set(key: "{{sname}}:__live__", value: true);
+		if { omittedSliceByStruct:has(key: sname) } then {
+			local String is osName: omittedSliceByStruct:get(key: sname, default: '');
+			if { osName != '' && !loadedOmittedSlices:has(key: osName) } then {
+				loadedOmittedSlices:set(key: osName, value: true);
+				loadOmittedSliceCallees(sName: osName);
+				local [String] is sibStructs: omittedStructsBySlice:get(key: osName, default: []);
+				each sibStructs { (String is sibSn)
+					markClassLive(sname: sibSn);
+				}
+			}
+		}
 		local [String] is ps: parentsOf:get(key: sname, default: []);
 		each ps { (String is p)
 			markClassLive(sname: p);
@@ -1243,20 +1257,35 @@ Class is IrReachabilityAnalyzer{
 		return true;
 	}
 
-	local Function of Boolean is seedOmittedMetaCallees([ClassInfo] is allClasses){
-		local Map of Boolean is seenSlices: Map();
-		local Boolean is allLoaded: true;
+	local Function of Boolean is registerOmittedSliceMap([ClassInfo] is allClasses){
+		omittedSliceByStruct: Map();
+		omittedStructsBySlice: Map();
+		loadedOmittedSlices: Map();
+		local Boolean is allPresent: true;
 		each allClasses { (ClassInfo is oc)
 			if { oc:bodiesOmitted && !oc:isAnonymous && oc:typeParams:length() == 0 } then {
-				local Boolean is isSpecSlice: oc:isSpecializedGeneric || (oc:outerName != '' && b:specBaseMap:has(key: oc:outerName));
-				local String is sName: if({ isSpecSlice }, { LibCachePolicy:specSliceNameForClass(cls: oc) }, { LibCachePolicy:sliceNameForClass(cls: oc) });
-				if { !seenSlices:has(key: sName) } then {
-					seenSlices:set(key: sName, value: true);
-					if { !loadOmittedSliceCallees(sName: sName) } then { allLoaded: false; }
+				local String is sName: '';
+				if { oc:outerName != '' && b:specBaseMap:has(key: oc:outerName) } then {
+					local String is oNs: oc:namespaceJoined();
+					local String is oFull: if({ oNs != '' }, { "{{oNs}}:{{oc:outerName}}" }, { oc:outerName });
+					sName: "cls_spec_{{LibCachePolicy:sanitizeKey(raw: oFull)}}";
+				} else if { oc:isSpecializedGeneric } then {
+					sName: LibCachePolicy:specSliceNameForClass(cls: oc);
+				} else {
+					sName: LibCachePolicy:sliceNameForClass(cls: oc);
 				}
+				local String is sn: b:irStructNameForClass(cls: oc);
+				if { sn != '' } then {
+					omittedSliceByStruct:set(key: sn, value: sName);
+					if { !omittedStructsBySlice:has(key: sName) } then {
+						omittedStructsBySlice:set(key: sName, value: []);
+					}
+					omittedStructsBySlice:get(key: sName, default: []):push(item: sn);
+				}
+				if { !b:preloadedMetaBySlice:has(key: sName) } then { allPresent: false; }
 			}
 		}
-		return allLoaded;
+		return allPresent;
 	}
 
 	local Function is seedReachableRoots([ClassInfo] is allClasses, String is entryClass){
@@ -1266,23 +1295,26 @@ Class is IrReachabilityAnalyzer{
 		}
 		local Boolean is fallbackOmitted: false;
 		if { hasOmittedLib } then {
-			fallbackOmitted: !seedOmittedMetaCallees(allClasses: allClasses);
+			fallbackOmitted: !registerOmittedSliceMap(allClasses: allClasses);
+		} else {
+			omittedSliceByStruct: Map();
+			loadedOmittedSlices: Map();
 		}
 		local Int is ci: 0;
 		while { ci < allClasses:length() } {
 			local ClassInfo is cls: allClasses:get(index: ci);
 			local String is sname: b:irStructNameForClass(cls: cls);
 			local Boolean is isSysCls: b:bindings:isSysinternal(cls: cls);
-			local Boolean is isLibCls: b:useLibCache && !cls:isSpecializedGeneric && b:libTierForClass(cls: cls) >= 0;
+			local Boolean is isColdLibCls: b:useLibCache && !cls:bodiesOmitted && !cls:isSpecializedGeneric && b:libTierForClass(cls: cls) >= 0;
 			local Boolean is keepForOmitted: fallbackOmitted && !cls:bodiesOmitted && !cls:isSpecializedGeneric && !cls:isAnonymous && cls:typeParams:length() == 0;
-			if { isSysCls || entryClass == '' || isLibCls || keepForOmitted } then {
+			if { isSysCls || entryClass == '' || isColdLibCls || keepForOmitted } then {
 				markClassLive(sname: sname);
 				each cls:members { (Member is m)
 					if { m:kind == MemberKind:METHOD } then {
-						if { isSysCls || entryClass == '' || isLibCls || !m:hasModifier(kw: Keyword:LOCAL) } then {
+						if { isSysCls || entryClass == '' || isColdLibCls || !m:hasModifier(kw: Keyword:LOCAL) } then {
 							enqueueReachKey(cmKey: "{{sname}}:{{m:name}}");
 						}
-						if { (isLibCls || keepForOmitted) && !m:hasModifier(kw: Keyword:LOCAL) } then {
+						if { (isColdLibCls || keepForOmitted) && !m:hasModifier(kw: Keyword:LOCAL) } then {
 							markClassMethodHierarchy(sname: sname, mname: m:name);
 						}
 					}

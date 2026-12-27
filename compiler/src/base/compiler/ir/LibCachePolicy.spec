@@ -166,7 +166,7 @@ Class is LibCachePolicy{
 		local Map of Boolean is seenCol: Map();
 		local Array of String is cols: Array();
 		each classes { (ClassInfo is c)
-			if { !c:isAnonymous && !c:isSpecializedGeneric } then {
+			if { !c:isAnonymous && !c:isSpecializedGeneric && c:namespaceJoined() != 'base:sysinternal' } then {
 				local String is q: c:qualifiedName();
 				local String is f: c:fullQualifiedName();
 				if { q != '' && f != '' } then {

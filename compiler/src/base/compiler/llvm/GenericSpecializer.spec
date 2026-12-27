@@ -56,7 +56,7 @@ Class is GenericSpecializer{
 	local Map of Boolean is verifiedDeps: Map();
 	local Map of String is shaCache: Map();
 	local String is irCacheDir: '';
-	local String is colSuffix: '';
+	String is colSuffix: '';
 	local PackageCacheKey is pk: ();
 	local IrBinaryCodec is bc: ();
 
@@ -647,7 +647,6 @@ Class is GenericSpecializer{
 		verifiedDeps: Map();
 		shaCache: Map();
 		irCacheDir: if({ useLibCache }, { pk:irCacheDir() }, { '' });
-		colSuffix: if({ useLibCache }, { LibCachePolicy:collidingSuffix(classes: program:classes) }, { '' });
 
 		seedBuiltinClassNames();
 

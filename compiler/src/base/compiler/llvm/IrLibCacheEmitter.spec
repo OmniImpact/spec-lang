@@ -691,7 +691,7 @@ Class is IrLibCacheEmitter{
 			}
 		}
 		Sort:sortStrings(values: specSliceNames);
-		local String is colSuffix: LibCachePolicy:collidingSuffix(classes: rawClasses);
+		local String is colSuffix: b:libColSuffix;
 		each specSliceNames { (String is sName)
 			local [ClassInfo] is sGroup: specGroupsByName:get(key: sName, default: []);
 			if { sGroup:length() > 0 } then {
@@ -806,7 +806,7 @@ Class is IrLibCacheEmitter{
 		Map of Boolean is seenFns
 	){
 		Sort:sortStrings(values: clsKeys);
-		local String is colSuffix: LibCachePolicy:collidingSuffix(classes: rawClasses);
+		local String is colSuffix: b:libColSuffix;
 		each clsKeys { (String is cName)
 			local [ClassInfo] is cGroup: classesByKey:get(key: cName, default: []);
 			local [String] is cPaths: pathsByKey:get(key: cName, default: []);
