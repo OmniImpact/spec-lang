@@ -25,7 +25,8 @@ Class is Loader{
 		['base', 'iterator'],
 		['base', 'compiler', [Error, ErrorCode, ErrorText]],
 		['base', 'sys', SourceLocation],
-		['base', 'compiler', 'loader', [InstanceImportSynthesizer, Pass2BodyParser]],
+		['base', 'compiler', 'loader', [InstanceImportSynthesizer, Pass2BodyParser, SpeciWaveDecoder, SpeciWaveItem]],
+		['base', 'core', SpecError],
 		['base', 'sys', 'thread', ThreadScope]
 	];
 
@@ -52,6 +53,8 @@ Class is Loader{
 	local Map of Boolean is scannedDirs: Map();
 	local Map of ClassInfo is loadedByName: Map();
 	local Map of ClassInfo is loadedByFull: Map();
+	local Map of SpeciWaveItem is waveDecoded: Map();
+	local Int is waveThreads: 1;
 
 	## Returns the map of parsed source paths to their pending `.speci` cache keys.
 	Function of Map of String is getPendingAstCacheKeys(){
@@ -190,6 +193,12 @@ Class is Loader{
 			return;
 		}
 		loadedFiles:set(key: filePath, value: 'true');
+		if { waveDecoded:has(key: filePath) } then {
+			local SpeciWaveItem is it: waveDecoded:get(key: filePath, default: SpeciWaveItem());
+			waveDecoded:remove(key: filePath);
+			applyWaveItem(it: it);
+			return;
+		}
 
 		local Boolean is isLib: isLibraryPath(filePath: filePath);
 		local String is normKey: if({ isLib }, { normPathKey(rawPath: filePath) }, { '' });
@@ -238,6 +247,10 @@ Class is Loader{
 			}
 			pendingAstCacheKeys:set(key: filePath, value: fKey);
 		}
+		parseFileHeadersFromSource(filePath: filePath, src: src);
+	}
+
+	local Function is parseFileHeadersFromSource(String is filePath, String is src){
 		local Lexer is lexer: (source: src);
 		lexer:setSourceFile(file: filePath);
 		local Parser is parser: (tokens: []);
@@ -267,6 +280,33 @@ Class is Loader{
 		}
 	}
 
+	local Function is applyWaveItem(SpeciWaveItem is it){
+		if { !it:exists } then {
+			local Error is notFoundErr: (
+				code: ErrorCode:LOAD_ERROR,
+				message: errText:errModuleFileNotFound(path: it:filePath),
+				location: SourceLocation(file: it:filePath, line: 0, col: 0, length: 0)
+			);
+			diagnosticErrors:push(item: notFoundErr);
+			parseErrors:push(item: notFoundErr:toString());
+			return;
+		}
+		if { it:hit } then {
+			if { !it:memHit && it:isLib && it:normKey != '' } then {
+				diskSpeciBlobs:set(key: it:normKey, value: it:rawSpeci);
+			}
+			astCacheHits: astCacheHits + 1;
+			range 0 it:classes:length() { (Int is cci)
+				registerLoadedClass(c: it:classes:get(index: cci), filePath: it:filePath);
+			}
+			return;
+		}
+		if { it:fKey != '' } then {
+			pendingAstCacheKeys:set(key: it:filePath, value: it:fKey);
+		}
+		parseFileHeadersFromSource(filePath: it:filePath, src: it:source);
+	}
+
 	local Function is registerLoadedClass(ClassInfo is c, String is filePath){
 		c:sourceFile: filePath;
 		times c:members:length() { (Int is mi)
@@ -289,10 +329,79 @@ Class is Loader{
 		:collectImportsFromClass(c: c);
 	}
 
+	local Function is prefetchPathsWithScope([String] is rawPaths, ThreadScope is scope, Int is threads){
+		if { threads <= 1 || astCacheDir == '' || astCacheCompilerId == '' } then { return; }
+		local [String] is todo: [];
+		local Map of Boolean is seen: Map();
+		each rawPaths { (String is p)
+			if { p != '' && !loadedFiles:has(key: p) && !waveDecoded:has(key: p) && !seen:has(key: p) } then {
+				seen:set(key: p, value: true);
+				todo:push(item: p);
+			}
+		}
+		if { todo:length() < 4 } then { return; }
+		local [SpeciWaveItem] is items: SpeciWaveDecoder():decodeWave(
+			wave: todo, astCacheDir: astCacheDir, compId: astCacheCompilerId,
+			flags: astCacheFlags, libDirPrefixes: libDirPrefixes,
+			memLibAstCache: memLibAstCache, scope: scope, threads: threads
+		);
+		each items { (SpeciWaveItem is it)
+			waveDecoded:set(key: it:filePath, value: it);
+		}
+	}
+
+	local Function is collectUsingTargetNames(Expression is expr, [String] is outNames){
+		match expr when [
+			Expression:Ident: local Function(String is nm){ outNames:push(item: nm); },
+			Expression:UsingAs: local Function(String is clsName, [NamedArg] is _a){ outNames:push(item: clsName); },
+			Expression:ArrayLit: local Function([Expression] is items){
+				each items { (Expression is sub)
+					collectUsingTargetNames(expr: sub, outNames: outNames);
+				}
+			},
+			else: {}
+		]
+	}
+
+	local Function is prefetchClassImports(ClassInfo is c){
+		if { waveThreads <= 1 || astCacheDir == '' || astCacheCompilerId == '' } then { return; }
+		local [String] is names: [];
+		times c:members:length() { (Int is mi)
+			local Member is m: c:members:get(index: mi);
+			if { m:name == 'using' && m:hasInit } then {
+				collectUsingTargetNames(expr: m:initExpr, outNames: names);
+			}
+		}
+		if { names:length() < 4 } then { return; }
+		if { !indexBuilt } then { :buildScanIndex(); }
+		local [String] is candPaths: [];
+		each names { (String is nm)
+			local Array of String is cands: :candidatesFor(className: nm);
+			cands:each(action: local Function(String is cp){ candPaths:push(item: cp); });
+		}
+		local [String] is todo: [];
+		local Map of Boolean is seen: Map();
+		each candPaths { (String is p)
+			if { p != '' && !loadedFiles:has(key: p) && !waveDecoded:has(key: p) && !seen:has(key: p) } then {
+				seen:set(key: p, value: true);
+				todo:push(item: p);
+			}
+		}
+		if { todo:length() < 4 } then { return; }
+		local Int is wt: waveThreads;
+		ThreadScope:open(
+			body: local Function(ThreadScope is subScope){
+				prefetchPathsWithScope(rawPaths: todo, scope: subScope, threads: wt);
+			},
+			onError: local Function of Boolean(SpecError is _e){ return false; }
+		);
+	}
+
 	## Gathers and loads all `using` imports declared in a class definition.
 	##
 	## @param c: Target [ClassInfo] definition.
 	Function is collectImportsFromClass(ClassInfo is c){
+		prefetchClassImports(c: c);
 		local Int is mi: 0;
 		while { mi < c:members:length() } {
 			local Member is m: c:members:get(index: mi);
@@ -800,10 +909,37 @@ Class is Loader{
 		return ProgramNode(classes: loadedClasses);
 	}
 
-	## Loads [rootPath] and all transitive imports using two-pass parsing with
-	## Pass 2 (method body parsing) parallelized across [threads] workers inside [scope].
-	Function of ProgramNode is loadProgramScoped(String is rootPath, ThreadScope is scope, Int is threads: 1){
+	local Function of InfixRegistry is runPass1Scoped(String is rootPath, ThreadScope is scope, Int is threads){
+		if { threads <= 1 || astCacheDir == '' || astCacheCompilerId == '' } then {
+			return :runPass1(rootPath: rootPath);
+		}
+		waveDecoded: Map();
+		waveThreads: threads;
+		rootInputPath: rootPath;
+		if { !indexBuilt } then { :buildScanIndex(); }
+		local Array of String is preloads: Array([
+			'Any', 'Loadable', 'Stringable', 'Object', 'Mergeable', 'Class',
+			'Partial', 'Interface', 'Enum', 'SpecError', 'Byte', 'Str',
+			'String', 'Array', 'Map', 'Buf', 'Dir', 'CliArgs', 'Arc',
+			'Slab', 'Heap', 'Pool', 'Intern', 'Cleanup', 'SyncQueue', 'Locked'
+		]);
+		local [String] is seedPaths: [];
+		preloads:each(action: local Function(String is cls){
+			local Array of String is cands: :candidatesFor(className: cls);
+			cands:each(action: local Function(String is cand){ seedPaths:push(item: cand); });
+		});
+		seedPaths:push(item: rootPath);
+		prefetchPathsWithScope(rawPaths: seedPaths, scope: scope, threads: threads);
 		local InfixRegistry is reg: :runPass1(rootPath: rootPath);
+		waveThreads: 1;
+		waveDecoded: Map();
+		return reg;
+	}
+
+	## Loads [rootPath] and all transitive imports using two-pass parsing with
+	## Pass 1 `.speci` decoding and Pass 2 body parsing parallelized across [threads] workers.
+	Function of ProgramNode is loadProgramScoped(String is rootPath, ThreadScope is scope, Int is threads: 1){
+		local InfixRegistry is reg: :runPass1Scoped(rootPath: rootPath, scope: scope, threads: threads);
 		local [String] is bodyErrs: Pass2BodyParser():parseBodiesScoped(
 			classes: loadedClasses,
 			registry: reg,
