@@ -12,7 +12,7 @@ Class of Mergeable is Map[K: String, V]{
 
 	replace [[String]] is using: [
 		['base', 'core', Mergeable],
-		['base', 'struct', Array],
+		['base', 'struct', [Array, Sort, Table]],
 		['base', 'sys', as Mem()],
 		['base', 'sys', as Loops()],
 		['base', 'sys', as Conditional()]
@@ -36,6 +36,21 @@ Class of Mergeable is Map[K: String, V]{
 		local Int is raw: Mem:alloc(bytes: 8 + 512);
 		Mem:storeI64(ptr: raw, byteOffset: 0, val: 16);
 		buckets: raw + 8;
+	}
+
+	## Initializes a [Map] by copying all entries from a [Table].
+	replace Function is init([K: V] is table){
+		keyKind: table:storageKeyKind();
+		valKind: table:storageValKind();
+		nbuckets: 16;
+		len: 0;
+		used: 0;
+		local Int is raw: Mem:alloc(bytes: 8 + 512);
+		Mem:storeI64(ptr: raw, byteOffset: 0, val: 16);
+		buckets: raw + 8;
+		table:each(action: local Function(K is k, V is v){
+			:set(key: k, value: v);
+		});
 	}
 
 	## Destroys native/backing storage owned by this instance.
@@ -592,5 +607,68 @@ Class of Mergeable is Map[K: String, V]{
 			}
 		});
 		return total;
+	}
+
+	## Returns a lean [Table] containing a shallow copy of all entries in this map.
+	##
+	## @return: A [Table] with the same key-value entries.
+	Function of [K: V] is toTable(){
+		local [K: V] is out: (keyKind: keyKind, valKind: valKind);
+		:each(action: local Function(K is k, V is v){
+			out:set(key: k, value: v);
+		});
+		return out;
+	}
+
+	## Returns keys sorted according to [compare](a, b) -> Int.
+	##
+	## @param compare: Comparator returning < 0, 0, or > 0.
+	## @return: Sorted [Array] of keys.
+	Function of Array of K is sortedKeys(Function of Int is compare){
+		local Array of K is ks: :keys();
+		local Sort is s: ();
+		s:sortBy(values: ks, compare: compare);
+		return ks;
+	}
+
+	## Iterates entries in key order determined by [compare], invoking [action](key, value).
+	##
+	## @param compare: Comparator returning < 0, 0, or > 0.
+	## @param action: Function invoked with (key, value) for each entry.
+	Function is eachSorted(Function of Int is compare, Function is action){
+		local Array of K is ks: :sortedKeys(compare: compare);
+		local Int is i: 0;
+		while { i < ks:length() } {
+			local K is k: ks:get(index: i);
+			action(k, :getRaw(keyBits: Mem:objToAddr(obj: k), def: 0));
+			i: i + 1;
+		}
+	}
+
+	## Returns a new map with each value transformed by [transform](value) -> V.
+	##
+	## @param transform: Function transforming each value.
+	## @return: A new [Map] with transformed values.
+	Function of Map[K, V] is mapValues(Function of V is transform){
+		local Map[K, V] is out: Map:init(keyKind: keyKind, valKind: valKind);
+		:each(action: local Function(K is k, V is v){
+			out:set(key: k, value: transform(v));
+		});
+		return out;
+	}
+
+	## Returns the value mapped to [key], or computes, inserts, and returns
+	## [fallback]() when [key] is absent.
+	##
+	## @param key: Lookup key.
+	## @param fallback: Factory invoked only when [key] is absent.
+	## @return: Existing or newly inserted value.
+	Function of V is getOrPut(K is key, Function of V is fallback){
+		if { :has(key: key) } then {
+			return :getChecked(key: key);
+		}
+		local V is val: fallback();
+		:set(key: key, value: val);
+		return val;
 	}
 }
