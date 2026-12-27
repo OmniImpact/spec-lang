@@ -408,6 +408,7 @@ Class is Driver{
 		br:irGenT0: Process:clockMs();
 		local IrBuilder is irb: ();
 		irb:targetOs: targetOs;
+		irb:preserveAllOsBodies: emitOsShardsDir != '';
 		irb:debugMode: debugMode;
 		irb:threads: threadCount;
 		irb:entryInitOwner: entryInitOwner;

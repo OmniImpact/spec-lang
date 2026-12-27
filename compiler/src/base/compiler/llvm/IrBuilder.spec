@@ -152,6 +152,7 @@ Class is IrBuilder{
 	Boolean is emittedBoundSelfHelpers: false;
 	Map of String is emittedMethodRefThunks: Map();
 	String is targetOs: '';
+	Boolean is preserveAllOsBodies: false;
 	[Error] is errors: [];
 	[String] is warnings: [];
 	Map of Boolean is seenWarnings: Map();
