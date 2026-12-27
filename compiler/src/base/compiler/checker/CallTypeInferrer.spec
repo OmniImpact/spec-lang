@@ -24,7 +24,7 @@ Class is CallTypeInferrer{
 		if { recvName != '' && call:name != 'init' } then {
 			local Boolean is isSysinternalPath: targetIsPath && tc:strListHas(xs: targetPathSegs, target: 'sysinternal');
 			local Boolean is isTypeLevel: isSysinternalPath || tc:isSimpleEnumName(name: recvName)
-				|| tc:isPrimitive(t: recvName) || recvName == 'Array' || recvName == 'Map'
+				|| tc:isPrimitive(t: recvName) || recvName == 'Array' || recvName == 'Map' || recvName == 'Table'
 				|| recvName == 'List' || recvName == 'Str' || recvName == 'String'
 				|| recvName == 'Function' || recvName == 'LoopControl'
 				|| tc:bindings:isClassModelEnum(c: tc:findClass(name: recvName));

@@ -203,7 +203,8 @@ Class is IrBuilder{
 	Function of Int is resolveMapKeyKind(SemType is resSem){
 		local String is resName: resSem:baseName();
 		local String is kName: '';
-		if { specBaseMap:get(key: resName, default: '') == 'Map' && specClassArgsMap:has(key: resName) } then {
+		local String is specBase: specBaseMap:get(key: resName, default: '');
+		if { (specBase == 'Map' || specBase == 'Table') && specClassArgsMap:has(key: resName) } then {
 			local [Type] is emptyTypes: [];
 			local [Type] is mArgs: specClassArgsMap:get(key: resName, default: emptyTypes);
 			if { mArgs:length() >= 1 } then {
@@ -212,8 +213,10 @@ Class is IrBuilder{
 		} else {
 			if { resSem:isMap() && !resSem:mapKeyType():isEmpty() } then {
 				kName: resSem:mapKeyType():baseName();
+			} else if { resSem:isTable() && !resSem:tableKeyType():isEmpty() } then {
+				kName: resSem:tableKeyType():baseName();
 			} else {
-				if { (resName == 'Map' || resName == '') && expectedMapKeyType != '' } then {
+				if { (resName == 'Map' || resName == 'Table' || resName == '') && expectedMapKeyType != '' } then {
 					kName: expectedMapKeyType;
 				}
 			}
@@ -224,11 +227,12 @@ Class is IrBuilder{
 	}
 
 	## Resolves the map value storage kind (1 ARC-managed/Any, 0 raw scalar)
-	## from a [SemType] (specialized Map__K__V, parameterized Map of K to V,
+	## from a [SemType] (specialized Map__K__V / Table__K__V, parameterized Map/Table,
 	## or contextual expectedMapValType fallback).
 	Function of Int is resolveMapValKind(SemType is resSem){
 		local String is resName: resSem:baseName();
-		if { specBaseMap:get(key: resName, default: '') == 'Map' && specClassArgsMap:has(key: resName) } then {
+		local String is specBase: specBaseMap:get(key: resName, default: '');
+		if { (specBase == 'Map' || specBase == 'Table') && specClassArgsMap:has(key: resName) } then {
 			local [Type] is emptyTypes: [];
 			local [Type] is mArgs: specClassArgsMap:get(key: resName, default: emptyTypes);
 			if { mArgs:length() >= 2 } then {
@@ -246,7 +250,13 @@ Class is IrBuilder{
 			if { :isArcTypeSem(st: vSem) || vSem:isAny() } then { return 1; }
 			return 0;
 		}
-		if { (resName == 'Map' || resName == '') && expectedMapValType != '' } then {
+		if { resSem:isTable() && !resSem:tableValType():isEmpty() } then {
+			local SemType is tvSem: resSem:tableValType();
+			:checkConcreteMapKindType(specType: tvSem:baseName(), role: 'value');
+			if { :isArcTypeSem(st: tvSem) || tvSem:isAny() } then { return 1; }
+			return 0;
+		}
+		if { (resName == 'Map' || resName == 'Table' || resName == '') && expectedMapValType != '' } then {
 			:checkConcreteMapKindType(specType: expectedMapValType, role: 'value');
 			local SemType is evSem: SemTypes:named(name: expectedMapValType);
 			if { :isArcTypeSem(st: evSem) || evSem:isAny() } then { return 1; }
@@ -795,6 +805,13 @@ Class is IrBuilder{
 			return true;
 		}
 		return specBaseMap:get(key: specType, default: '') == 'Map';
+	}
+
+	Function of Boolean is isTableRecvType(String is specType){
+		if { specType == 'Table' || specType:startsWith(prefix: 'Table[') || specType:startsWith(prefix: 'Table:') || specType:startsWith(prefix: 'Table of ') } then {
+			return true;
+		}
+		return specBaseMap:get(key: specType, default: '') == 'Table';
 	}
 
 	Function of Boolean is hasMethodBodies(ClassInfo is cls){

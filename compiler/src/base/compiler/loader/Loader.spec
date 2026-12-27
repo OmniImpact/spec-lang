@@ -973,11 +973,13 @@ Class is Loader{
 			'Interface',
 			'Enum',
 			'SpecError',
+			'Result',
 			'Byte',
 			'Str',
 			'String',
 			'Array',
 			'Map',
+			'Table',
 			'Buf',
 			'CliArgs',
 			'Arc',
@@ -1032,8 +1034,8 @@ Class is Loader{
 		if { !indexBuilt } then { :buildScanIndex(); }
 		local Array of String is preloads: Array([
 			'Any', 'Loadable', 'Stringable', 'Object', 'Mergeable', 'Class',
-			'Partial', 'Interface', 'Enum', 'SpecError', 'Byte', 'Str',
-			'String', 'Array', 'Map', 'Buf', 'CliArgs', 'Arc',
+			'Partial', 'Interface', 'Enum', 'SpecError', 'Result', 'Byte', 'Str',
+			'String', 'Array', 'Map', 'Table', 'Buf', 'CliArgs', 'Arc',
 			'Slab', 'Heap', 'Pool', 'Intern', 'Cleanup', 'SyncQueue', 'Locked'
 		]);
 		local [String] is seedPaths: [];

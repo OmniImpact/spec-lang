@@ -163,7 +163,7 @@ Class is StmtAndFlowChecker{
 			},
 			Expression:Call: local Function(CallData is c){
 				local SemType is recvSem: c:target:getSemType():unwrapReadOnly();
-				if { recvSem:isList() || recvSem:isArray() || recvSem:isMap() } then {
+				if { recvSem:isList() || recvSem:isArray() || recvSem:isMap() || recvSem:isTable() } then {
 					tc:aliasedVars:set(key: dstLocal, value: true);
 				}
 			},

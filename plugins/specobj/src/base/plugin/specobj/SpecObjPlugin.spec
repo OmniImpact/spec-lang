@@ -29,6 +29,14 @@ Class of ICompilerPlugin is SpecObjPlugin{
 		return ['Form'];
 	}
 
+	replace Function of String is listType(){
+		return 'List';
+	}
+
+	replace Function of String is tableType(){
+		return 'Table';
+	}
+
 	replace Function of ClassInfo is onDesugarEnum(ClassInfo is cls, String is backingType){
 		if { cls:declKind != 'Enum' } then {
 			return cls;

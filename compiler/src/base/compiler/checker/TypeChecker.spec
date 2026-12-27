@@ -1273,7 +1273,7 @@ Class is TypeChecker{
 		# work with or without an import (the container branches
 		# were unconditional). When the declaration is loaded its real
 		# signatures apply; when not, calls resolve to the container type.
-		local Array of String is builtinNames: Array(['Array', 'Map', 'List', 'String', 'Function']);
+		local Array of String is builtinNames: Array(['Array', 'Map', 'Table', 'List', 'String', 'Function']);
 		builtinNames:each(action: local Function(String is bn){
 			registeredClasses:set(key: bn, value: bn);
 		});

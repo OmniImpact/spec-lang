@@ -1066,8 +1066,26 @@ Class is Parser{
 		return body;
 	}
 
+	## Parses a bracketed `[T]` list type or `[K: V]` table type.
+	local Function of Type is parseBracketType(){
+		advance();
+		local Type is first: parseType();
+		if { checkPunct(p: Punctuation:PAIR) } then {
+			advance();
+			local Type is val: parseType();
+			matchPunct(p: Punctuation:BRACKET_CLOSE);
+			local Type is tnode: (name: plugins:tableType());
+			tnode:params: [first, val];
+			return tnode;
+		}
+		matchPunct(p: Punctuation:BRACKET_CLOSE);
+		local Type is lnode: (name: plugins:listType());
+		lnode:params: [first];
+		return lnode;
+	}
+
 	## Parses one type reference: a base name with optional `of`/`to`
-	## generic arguments, or a bracketed list literal type.
+	## generic arguments, or a bracketed list/table shorthand type.
 	##
 	## @return: The type descriptor.
 	Function of Type is parseSingleType(){
@@ -1118,12 +1136,7 @@ Class is Parser{
 			return inner;
 		}
 		if { checkPunct(p: Punctuation:BRACKET_OPEN) } then {
-			advance();
-			local Type is elem: parseType();
-			matchPunct(p: Punctuation:BRACKET_CLOSE);
-			local Type is lnode: (name: names:listName());
-			lnode:params: [elem];
-			return lnode;
+			return parseBracketType();
 		}
 		local Token is baseTok: advance();
 		local Array of String is typeParts: Array([baseTok:getValue()]);

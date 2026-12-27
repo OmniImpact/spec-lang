@@ -920,9 +920,15 @@ Class is IrReachabilityAnalyzer{
 				}
 			},
 			Expression:MapLit: local Function([Expression] is keys, [Expression] is values){
-				markClassMethodHierarchy(sname: 'Map', mname: 'init');
-				markClassMethodHierarchy(sname: 'Map', mname: 'set');
-				markClassMethodHierarchy(sname: 'Map', mname: 'setEntry');
+				if { expr:semType:isTable() } then {
+					markClassMethodHierarchy(sname: 'Table', mname: 'init');
+					markClassMethodHierarchy(sname: 'Table', mname: 'set');
+					markClassMethodHierarchy(sname: 'Table', mname: 'setEntry');
+				} else {
+					markClassMethodHierarchy(sname: 'Map', mname: 'init');
+					markClassMethodHierarchy(sname: 'Map', mname: 'set');
+					markClassMethodHierarchy(sname: 'Map', mname: 'setEntry');
+				}
 				local String is mlSn: resolveReachSemStruct(st: expr:semType);
 				if { mlSn != '' } then {
 					markClassMethodHierarchy(sname: mlSn, mname: 'init');
@@ -961,6 +967,10 @@ Class is IrReachabilityAnalyzer{
 					markClassMethodHierarchy(sname: 'Map', mname: 'get');
 					markClassMethodHierarchy(sname: 'Map', mname: 'getChecked');
 					markClassMethodHierarchy(sname: 'Map', mname: 'setEntry');
+				} else if { tSem:isTable() || b:isTableRecvType(specType: tType) } then {
+					markClassMethodHierarchy(sname: 'Table', mname: 'get');
+					markClassMethodHierarchy(sname: 'Table', mname: 'getChecked');
+					markClassMethodHierarchy(sname: 'Table', mname: 'setEntry');
 				} else if { b:isListSem(st: tSem) } then {
 					markClassMethodHierarchy(sname: 'List', mname: 'get');
 					markClassMethodHierarchy(sname: 'List', mname: 'set');

@@ -29,7 +29,8 @@ Class of CallLowerer is MapCallLowerer{
 		local Boolean is isMapCtor: false;
 		match call:target when [
 			Expression:Ident: local Function(String is tn){
-				if { tn == 'Map' || b:specBaseMap:get(key: tn, default: '') == 'Map' } then { isMapCtor: true; }
+				local String is sb: b:specBaseMap:get(key: tn, default: '');
+				if { tn == 'Map' || sb == 'Map' || tn == 'Table' || sb == 'Table' } then { isMapCtor: true; }
 			}
 		] default {}
 		return isMapCtor;
@@ -42,8 +43,10 @@ Class of CallLowerer is MapCallLowerer{
 		local Int is kk: b:resolveMapKeyKind(resSem: resSem);
 		local Int is vk: b:resolveMapValKind(resSem: resSem);
 		local String is mapStruct: b:cStructName(qname: resName);
-		if { !((b:specBaseMap:get(key: resName, default: '') == 'Map' || resSem:isMap()) && b:mod:findStruct(name: mapStruct):name != '') } then {
-			mapStruct: 'Map';
+		local String is resBase: b:specBaseMap:get(key: resName, default: '');
+		local Boolean is isTbl: resBase == 'Table' || resSem:isTable() || resName == 'Table';
+		if { !((resBase == 'Map' || resSem:isMap() || isTbl) && b:mod:findStruct(name: mapStruct):name != '') } then {
+			mapStruct: if({ isTbl }, { 'Table' }, { 'Map' });
 		}
 		b:emit(inst: IrInst:AllocObj(dst: dst, structName: mapStruct, destroyFn: b:destroyFnFor(structName: mapStruct)));
 		local String is kkV: b:nextTmp();

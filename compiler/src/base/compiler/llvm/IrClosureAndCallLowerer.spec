@@ -532,8 +532,8 @@ Class is IrClosureAndCallLowerer{
 		local String is dirCallee: "{{ownerStruct}}_{{mname}}{{ovSuf}}";
 		local Int is vslot: -1;
 		local String is recvBase: b:specBaseMap:get(key: useStruct, default: '');
-		local Boolean is isBuiltinOrFinal: recvBase == 'Map' || recvBase == 'Array' || useStruct == 'String'
-			|| useStruct == 'Str' || useStruct == 'Array' || useStruct == 'Map' || useStruct == 'Math' || useStruct == 'List';
+		local Boolean is isBuiltinOrFinal: recvBase == 'Map' || recvBase == 'Table' || recvBase == 'Array' || useStruct == 'String'
+			|| useStruct == 'Str' || useStruct == 'Array' || useStruct == 'Map' || useStruct == 'Table' || useStruct == 'Math' || useStruct == 'List';
 		if { !isBuiltinOrFinal } then {
 			local IrStruct is rst: b:mod:findStruct(name: useStruct);
 			local String is vkey: if({ expr:methodRefOverload > 0 }, { "{{mname}}_{{(expr:methodRefOverload + 1)}}" }, { mname });
@@ -1918,9 +1918,9 @@ Class is IrClosureAndCallLowerer{
 			}
 			local String is recvBase: b:specBaseMap:get(key: recvStruct, default: '');
 			if { recvBase == '' } then { recvBase: b:specBaseMap:get(key: recvType, default: ''); }
-			local Boolean is finalContainerRecv: recvBase == 'Map' || recvBase == 'Array';
+			local Boolean is finalContainerRecv: recvBase == 'Map' || recvBase == 'Table' || recvBase == 'Array';
 			local Boolean is isBuiltinRecv: recvStruct == 'String' || recvStruct == 'Str' || recvStruct == 'Array'
-				|| recvStruct == 'Map' || recvStruct == 'Math' || recvStruct == 'List';
+				|| recvStruct == 'Map' || recvStruct == 'Table' || recvStruct == 'Math' || recvStruct == 'List';
 			if { !isBuiltinRecv && !finalContainerRecv } then {
 				local IrStruct is rst: b:mod:findStruct(name: recvStruct);
 				local String is vkey: if({ call:overloadIndex > 0 }, { "{{nm}}_{{(call:overloadIndex + 1)}}" }, { nm });

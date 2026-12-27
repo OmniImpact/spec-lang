@@ -696,14 +696,16 @@ Class is IrStmtLowerer{
 				local String is iv: b:lowerExpr(expr: index);
 				local SemType is tSem: target:getSemType();
 				local String is tType: tSem:baseName();
-				if { tSem:isMap() || b:isMapRecvType(specType: tType) } then {
+				if { tSem:isMap() || b:isMapRecvType(specType: tType) || tSem:isTable() || b:isTableRecvType(specType: tType) } then {
+					local Boolean is isTbl: tSem:isTable() || b:isTableRecvType(specType: tType);
+					local String is setCallee: if({ isTbl }, { 'Table_setEntry' }, { 'Map_setEntry' });
 					local String is kp: b:castIfNeeded(val: iv, fromTy: b:irTypeForSem(st: index:getSemType()), toTy: IrType:Ptr);
 					local String is vp: b:castIfNeeded(val: val, fromTy: valTy, toTy: IrType:Ptr);
 					local String is isArcV: b:nextTmp();
 					b:emit(inst: IrInst:ConstBool(dst: isArcV, value: b:isArcTypeSem(st: assignValue:getSemType())));
 					b:emit(inst: IrInst:IrCall(
 						dst: '', hasDst: false, retType: IrType:Void,
-						callee: 'Map_setEntry', argTypes: [IrType:Ptr, IrType:Ptr, IrType:Ptr, IrType:I1],
+						callee: setCallee, argTypes: [IrType:Ptr, IrType:Ptr, IrType:Ptr, IrType:I1],
 						args: [tv, kp, vp, isArcV]
 					));
 				} else {
@@ -830,8 +832,14 @@ Class is IrStmtLowerer{
 			b:expectedMapValType: un:mapValType():baseName();
 			return;
 		}
+		if { un:isTable() && !un:tableValType():isEmpty() } then {
+			b:expectedMapKeyType: un:tableKeyType():baseName();
+			b:expectedMapValType: un:tableValType():baseName();
+			return;
+		}
 		local String is bn: un:baseName();
-		if { b:specBaseMap:get(key: bn, default: '') == 'Map' && b:specClassArgsMap:has(key: bn) } then {
+		local String is sb: b:specBaseMap:get(key: bn, default: '');
+		if { (sb == 'Map' || sb == 'Table') && b:specClassArgsMap:has(key: bn) } then {
 			local [Type] is emptyT: [];
 			local [Type] is mArgs: b:specClassArgsMap:get(key: bn, default: emptyT);
 			if { mArgs:length() >= 2 } then {
@@ -842,9 +850,9 @@ Class is IrStmtLowerer{
 	}
 
 	local Function is setMapHintsFromTypeNode(Type is t){
-		if { t:isMap() && t:params:length() >= 2 } then {
-			b:expectedMapKeyType: t:mapKeyType():name;
-			b:expectedMapValType: t:mapValType():name;
+		if { (t:isMap() || t:name == 'Table') && t:params:length() >= 2 } then {
+			b:expectedMapKeyType: t:params:get(index: 0):name;
+			b:expectedMapValType: t:params:get(index: 1):name;
 		}
 	}
 

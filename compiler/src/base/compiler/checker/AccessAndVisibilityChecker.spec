@@ -611,7 +611,7 @@ Class is AccessAndVisibilityChecker{
 	## @return: true when access is granted.
 	Function of Boolean is classHasAccess(String is className, String is targetName){
 		local Boolean is isBuiltin: targetName == '' || tc:isPrimitive(t: targetName)
-			|| targetName == 'Array' || targetName == 'Map' || targetName == 'List'
+			|| targetName == 'Array' || targetName == 'Map' || targetName == 'Table' || targetName == 'List'
 			|| targetName == 'Str' || targetName == 'String' || targetName == 'SpecError'
 			|| targetName == 'Mergeable' || targetName == 'Function' || targetName == 'LoopControl';
 		if { isBuiltin } then {
