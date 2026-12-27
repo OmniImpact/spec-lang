@@ -28,15 +28,15 @@ The `base` namespace provides Spec's standard library. Most packages include a `
 | `base:math:crypto` | `Sha1`, `Sha256`, `Sha512`, `Pbkdf2`, `Ed25519`, `X25519`, `P256`, `ChaCha20Poly1305`, `Aes128Gcm`, `Aes256Gcm`, `Jwt`, `Pem`, `X509` | [README](math/crypto/README.md) |
 | `base:net` | `Socket`, `UdpSocket`, `Url`, `Http`, `HttpServer`, `HttpRouter`, `WebSocket`, `WsHub`, `FtpClient`, `FtpServer` | [README](net/README.md) |
 | `base:net:tls` | Pure-Spec TLS 1.3 (`TlsClient`, `TlsServer`, `TlsServerSession`, `TlsVerifier`) | [README](net/tls/README.md) |
-| `base:audio` | Raw PCM audio output & DSP effects (`Audio`, `AudioEffectStack`, `PitchShiftEffect`, `PlaybackSpeedEffect`) | [README](audio/README.md) |
+| `base:audio` | Raw PCM audio output and effects (`Audio`, `AudioEffectStack`, `PitchShiftEffect`, `PlaybackSpeedEffect`) | [README](audio/README.md) |
 | `base:media` | Opt-in third-party codecs (`MediaRegistry`, `MediaImage`, `MediaStream`) via `stb_image`, `miniaudio`, `ffmpeg` | [README](media/README.md) |
 
 ## Desktop GUI, Charts, 2D/3D Graphics & Terminal UI
 
 | Package | Summary | Docs |
 |---|---|---|
-| `base:fiber` | Pure-Spec SIMD ARGB8888 pixel blending, blitting, and filtering | [README](fiber/README.md) |
-| `base:loom` | Pure-Spec 2D geometry rasterizers (AET polygons, curves, SDF shadows) | [README](loom/README.md) |
+| `base:fiber` | Pixel blending, blitting, scaling, and filtering helpers | [README](fiber/README.md) |
+| `base:loom` | Fast 2D shape, line, curve, polygon, and shadow rasterizers | [README](loom/README.md) |
 | `base:fabric` | 2D vector engine, `Color`, `DrawContext`, `AnimTrack`, fills | [README](fabric/README.md) |
 | `base:fabric:svg` | Pure-Spec SVG parser & rasterizer (`SvgAsset`, `SvgDoc`, `SvgImage`, `SvgRenderer`) | [README](fabric/svg/README.md) |
 | `base:suit` | Multi-threaded Suit windowing, `SuitApp`, `Theme`, `SuitCanvas`, `SuitFont` | [README](suit/README.md) |
@@ -49,7 +49,7 @@ The `base` namespace provides Spec's standard library. Most packages include a `
 | `base:wardrobe:highlighter` | Pluggable syntax highlighters (`HighlighterSpec`, `SyntaxTheme`) | [README](wardrobe/highlighter/README.md) |
 | `base:wardrobe:terminal` | Terminal emulator view (`TerminalView`, `TerminalBuffer`, `AnsiParser`) | `wardrobe/terminal/` |
 | `base:chart` | Layered reactive vector charts (`Chart`, `LineLayer`, `BarLayer`, `ArcGaugeLayer`, `StackedLineLayer`) | [README](chart/README.md) |
-| `base:mold` | 3D math & Vulkan mesh/SPIR-V helpers (`Mat4`, `CubeMesh`, `SphereMesh`, `SpirvBuilder`) | [README](mold/README.md) |
+| `base:mold` | 3D math, meshes, and shader builder helpers for Vulkan (`Mat4`, `CubeMesh`, `SphereMesh`, `SpirvBuilder`) | [README](mold/README.md) |
 | `base:theo` | Reactive terminal UI framework (`Frame`, `Col`, `Button`, `CodeTextArea`) | [README](theo/README.md) |
 | `base:cli:cleo` | Thread-safe terminal progress, bordered sections, and reactive CLI UI (`Cleo`) | [README](cli/cleo/README.md) |
 

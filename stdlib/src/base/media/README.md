@@ -17,4 +17,4 @@ Opt-in third-party image, audio, and video decoding APIs backed by native librar
 }
 ```
 
-Use `{ "name": "ffmpeg", "external": true }` to place FFmpeg shared libraries next to the executable in `libs/` instead of embedding them in `SPECBNDL`. See [examples/specmedia/specmedia.json](../../../../examples/specmedia/specmedia.json) and [GETTING_STARTED.md](../../../../GETTING_STARTED.md).
+Use `{ "name": "ffmpeg", "external": true }` to place FFmpeg shared libraries next to the executable in `libs/` instead of embedding them inside the binary. See [examples/specmedia/specmedia.json](../../../../examples/specmedia/specmedia.json) and [GETTING_STARTED.md](../../../../GETTING_STARTED.md).

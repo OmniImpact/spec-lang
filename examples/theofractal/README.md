@@ -1,6 +1,6 @@
 # TheoFractal
 
-Interactive terminal fractal explorer rendering 7 fractals (Mandelbrot, Julia, Burning Ship, Sierpinski, Koch Snowflake, Barnsley Fern, Dragon Curve) with 4-wide SIMD, multi-threaded `Parallel` scanlines, 2×2 SSAA, and deep zoom on `base:theo`.
+Interactive terminal fractal explorer rendering 7 fractals (Mandelbrot, Julia, Burning Ship, Sierpinski, Koch Snowflake, Barnsley Fern, Dragon Curve) with multi-threaded rendering, anti-aliasing, and deep zoom on `base:theo`.
 
 ## Highlights
 

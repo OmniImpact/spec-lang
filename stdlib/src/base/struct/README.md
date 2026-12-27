@@ -10,12 +10,12 @@ Generic, growable, never-null collections, trees, and sorting utilities. All con
 
 - [`List`](List.spec) (`[T]`) — Lightweight growable list (`push`, `get`, `set`, `pop`, `length`, `clear`, `each`), plus `List of Byte` binary helpers (`appendBytes`, `pushU16BE` / `pushU32BE` / `pushU32LE`, `readU16BE` / `readU32BE` / `readU32LE`).
 - [`Array`](Array.spec) — Dynamic generic array (`[a, b, c]`) with `add`, `get(index:, default:)`, `set`, `removeAt`, `slice`, `pop(default:)`, `each`, `map`, `filter`, `fold`, `count`, `any`, `all`, `none`, `find`, `take`, `drop`, `reverse`.
-- [`Map`](Map.spec) (`Map[K: String, V]`) — Growing open-addressed hash table (`[:]`, `['k': v]`, `m['k']`) with typed fallbacks (`getString`, `getInt`, `getFloat`, `getBool`), `get(key:, default:)`, `set`, `has`, `remove`, `keys`, `each`, `filter`, `any`, `count`.
+- [`Map`](Map.spec) (`Map[K: String, V]`) — Growable hash map (`[:]`, `['k': v]`, `m['k']`) with typed fallbacks (`getString`, `getInt`, `getFloat`, `getBool`), `get(key:, default:)`, `set`, `has`, `remove`, `keys`, `each`, `filter`, `any`, `count`.
 
 ## Queues, Sets, Trees & Sorting
 
-- [`Deque`](Deque.spec) — Double-ended queue with O(1) amortized `pushFront`/`pushBack`/`popFront`/`popBack`.
-- [`Stack`](Stack.spec) — LIFO stack wrapper (`push`, `pop`, `peek`).
+- [`Deque`](Deque.spec) — Double-ended queue with fast `pushFront`/`pushBack`/`popFront`/`popBack`.
+- [`Stack`](Stack.spec) — Last-in, first-out stack (`push`, `pop`, `peek`).
 - [`HashSet`](HashSet.spec) — Hash-backed unique element set (`add`, `has`, `remove`, `values`).
 - [`PriorityQueue`](PriorityQueue.spec) — Binary heap priority queue with custom comparator.
 - [`Tree`](Tree.spec), [`TreeNode`](TreeNode.spec), [`TreeMap`](TreeMap.spec), [`TreeSet`](TreeSet.spec) — Ordered tree containers for sorted iteration and range queries.

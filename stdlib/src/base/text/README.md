@@ -33,7 +33,7 @@ All fallible operations return `Result[T, String]` carrying structured `SpecErro
 
 ### 1. Generate, Format & Apply a Unified Diff (`Patch`)
 
-`Patch():diff` trims common prefix and suffix lines before running an LCS dynamic-programming diff on only the changed middle slice, then groups changes with `contextLines` (default `3`). Both `Patch` and `TextEdit` helpers are instance methods: invoke them on `Patch()` / `TextEdit()`, or instance-import them (`as Patch()`, `as TextEdit()`).
+`Patch():diff` skips matching lines at the start and end before diffing only the changed middle section, then groups nearby changes with `contextLines` (default `3`). Both `Patch` and `TextEdit` helpers are instance methods: invoke them on `Patch()` / `TextEdit()`, or instance-import them (`as Patch()`, `as TextEdit()`).
 
 ```spec
 merge [[String]] is using: [

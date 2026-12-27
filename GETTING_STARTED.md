@@ -6,7 +6,7 @@ Everything you need to install dependencies, bootstrap and install the Spec tool
 
 ## 1. Prerequisites
 
-Spec bootstraps from the pure-LLVM IR seeds (`bootstrap/spec.ll.gz`, `bootstrap/sysabi-<os>.ll.gz`, and `bootstrap/runtime-<os>.ll.gz`) using `clang` with zero C source files. No external LLVM toolchain, CMake, or Python is needed.
+Spec bootstraps using only `clang` with zero C runtime source files. No external LLVM toolchain, CMake, or Python is needed.
 
 ### Linux (`x86_64`, `arm64`)
 - **Required**: `clang`, `bash`, `diffutils` (`cmp`), `coreutils`
@@ -155,7 +155,7 @@ To enable audio, video, and image decoding in `base:media` (`MediaRegistry`, `Me
 }
 ```
 
-Use `{ "name": "ffmpeg", "external": true }` to stage shared libraries into `<output_dir>/libs/` as sidecar files instead of embedding them inside the executable's `SPECBNDL` blob (as used by [examples/specmedia/specmedia.json](examples/specmedia/specmedia.json)).
+Use `{ "name": "ffmpeg", "external": true }` to place FFmpeg's shared libraries in `<output_dir>/libs/` next to your app instead of bundling them inside the executable (as used by [examples/specmedia/specmedia.json](examples/specmedia/specmedia.json)).
 
 If you include `"ffmpeg"`, install FFmpeg's development headers:
 - **Debian / Ubuntu**: `sudo apt-get install -y libavcodec-dev libavformat-dev libavutil-dev libswscale-dev libswresample-dev`

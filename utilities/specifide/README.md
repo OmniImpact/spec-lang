@@ -4,10 +4,10 @@ Specifide — the Spec IDE, built with Spec's `base:suit`, `base:scrap`, `base:s
 
 ## Features
 
-- **Project Explorer, Editor & Terminals**: Multi-tab code editor with syntax highlighting, find/replace, undo history, build/run/debug panels, and background parser/PTY terminals.
-- **Integrated Lint (`LintView`)**: Multi-facet rule and file `MultiCheckDropdown` filters plus severity toggles, with a side-by-side synced-scroll before/after auto-fix diff preview (**Apply Fix** / **Dismiss**).
-- **Integrated Tests (`TestsView`)**: Live compile/run progress across `SpecUnit` suites, suite-level `#!` doc summaries, and pre-expanded pass/fail-tinted `Accordion` test case results with extracted method docstrings.
-- **Docs Browser (`DocIndexer`)**: Persistent `.specifide-docs.idx` binary cache (`modifiedNs` + `size` validation) and weighted multi-token search ranking via `DocSearchRanker`.
+- **Project Explorer, Editor & Terminals**: Multi-tab code editor with syntax highlighting, find/replace, undo history, build/run/debug panels, and built-in terminals.
+- **Integrated Lint (`LintView`)**: Filter lint issues by rule, file, or severity, with side-by-side before/after auto-fix diff previews (**Apply Fix** / **Dismiss**).
+- **Integrated Tests (`TestsView`)**: Live compile and run progress across test suites, with suite summaries, pass/fail-colored expandable results, and test descriptions.
+- **Docs Browser (`DocIndexer`)**: Fast indexed documentation search with a cached index that updates automatically when files change.
 
 ## Build & Run
 

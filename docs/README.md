@@ -8,11 +8,11 @@ Welcome to the **Spec** language documentation portal. Use the links below to ex
 
 ### 1. [Language Guide](language/README.md)
 Comprehensive reference for the Spec language syntax, typing rules, and execution semantics:
-- **[Syntax & Structure](language/README.md#language-syntax--structure)**: Classes, inline value `Form`s, entrypoints, variable declarations, monomorphized generic classes (`Class is Box of T`), default parameter values, capturing closures, and `using` imports.
-- **[Types & Literals](language/README.md#types--literals)**: Scalar primitives (`Int`, `Byte`/`UInt8`–`UInt64`, `Float`, `Boolean`, `Rune`, `RawPtr`), `Str`/`String` (`Equatable`/`Comparable`), `Any`, generic collections (`Array of T`, `List of T`, `Map[K, V]`), map literals (`['k': v]`), and algebraic tagged union `Enum`s.
-- **[Never Null Philosophy](language/README.md#the-never-null-standard)**: Why `null` values do not exist in Spec, deferred initialization, and default fallbacks.
-- **[Control Flow & Iteration](language/README.md#control-flow--branching)**: `if` branching, pattern and predicate `match` with payload destructuring, and the decoupled iterator model (`Loops`).
-- **[Unblockable Concurrency Model](language/README.md#unblockable-concurrency--iteration-model)**: Decoupled iterators (`Loop`, `LoopControl`) and event-driven I/O (`InputHandler`).
+- **[Syntax & Structure](language/README.md#language-syntax--structure)**: Classes, copy-by-value `Form`s, entry points, variables, generic classes (`Class is Box of T`), default parameters, closures, and `using` imports.
+- **[Types & Literals](language/README.md#types--literals)**: Built-in scalar types, `Str`/`String`, `Any`, collections (`Array of T`, `List of T`, `Map[K, V]`), map literals (`['k': v]`), and tagged `Enum`s.
+- **[Never Null Philosophy](language/README.md#the-never-null-standard)**: Why `null` does not exist in Spec, deferred initialization, and default fallbacks.
+- **[Control Flow & Iteration](language/README.md#control-flow--branching)**: `if` branching, pattern and condition-table `match`, and library-driven loops (`Loops`).
+- **[Concurrency & Iteration](language/README.md#unblockable-concurrency--iteration-model)**: Non-blocking iterators (`Loop`, `LoopControl`) and event-driven I/O (`InputHandler`).
 
 ---
 
@@ -34,9 +34,9 @@ Reference manual for the standard library implemented in Spec (`stdlib/src/`):
 
 ### 3. [Tooling & Compiler Guide](tooling/README.md)
 Guide for building, running, linting, and editing Spec code:
-- **[Compiler CLI (`spec`)](tooling/README.md#compiler-cli-spec)**: Self-hosted bootstrap (`./bootstrap.sh`), CLI flags (`-i`, `-o`, `--emit-llvm`, `--emit-runtime`), multi-file compilation, `SpecOptimizer` passes, and LLVM IR code generation.
-- **[Project Scaffolder & Build Orchestrator (`specinit`, `specbuild`)](tooling/README.md)**: Project initialization and `specbuild.json` manifest-driven builds, tests, and linting.
-- **[Code Standards & Linter (`speclint`)](tooling/README.md#code-standards--built-in-linter)**: Reflection-based lint rules — tab indentation, brace alignment, AST idioms, and instance-model audits.
+- **[Compiler CLI (`spec`)](tooling/README.md#compiler-cli-spec)**: Bootstrapping (`./bootstrap.sh`), CLI flags (`-i`, `-o`, `--emit-llvm`, `--emit-runtime`), multi-file builds, and native code optimization.
+- **[Project Creator & Build Tool (`specinit`, `specbuild`)](tooling/README.md)**: Creating projects and building, testing, and linting from `specbuild.json`.
+- **[Code Standards & Linter (`speclint`)](tooling/README.md#code-standards--built-in-linter)**: Automated checks for indentation, style, architecture, and common mistakes (with auto-fix).
 - **[Kate Editor Syntax Highlighting](tooling/README.md#kate--kwrite-syntax-highlighting)**: Installation and XML definition rules for Kate and KWrite.
 
 ---

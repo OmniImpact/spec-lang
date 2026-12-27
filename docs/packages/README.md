@@ -10,7 +10,7 @@ This document details the standard library packages available in the Spec runtim
 
 | Package | Key Types & Functions | Description |
 |---|---|---|
-| **`base:core`** | `Any`, `Object`, `Class`, `Partial`, `Interface`, `Enum`, `Stringable`, `Equatable`, `Comparable`, `Str`, `String`, `SpecError`, `Result` (`Form` via `plugins/specobj/`) | The root lattice, value contracts, `Str`/`String`, enums, `Result` ADTs, and structured errors. |
+| **`base:core`** | `Any`, `Object`, `Class`, `Partial`, `Interface`, `Enum`, `Stringable`, `Equatable`, `Comparable`, `Str`, `String`, `SpecError`, `Result` (`Form` via `plugins/specobj/`) | Core base types, comparison/string contracts, `Str`/`String`, enums, `Result`, and structured errors. |
 | **`base:math`** | `Math` (`round`, `floor`, `ceil`, `toInt`, `toFloat`, `sqrt`, `pow`, `log`, `log2`, `sin`, `cos`, `tan`, `atan2`, `random`, `fastRandom`, `abs`, `min`, `max`, `clamp`), `Vector`, `Matrix`, `Stats` | Math primitives, linear algebra, statistics, conversions, and transcendental functions. |
 | **`base:math:crypto`** | `Sha1`, `Sha256`, `Sha512`, `Pbkdf2`, `Ed25519`, `X25519`, `P256`, `ChaCha20Poly1305`, `Aes128Gcm`, `Aes256Gcm`, `Base64Url`, `Jwt`, `Pem`, `X509`, `X509Cert`, `CryptoRandom`, `CryptoError` | Pure-Spec cryptographic primitives, AEAD ciphers, JWT, and X.509 DER/PEM/CA chain verification. |
 | **`base:struct`** | `Array` (`length`, `get`, `set`, `add`, `pop`, `removeAt`, `slice`, `clear`, `indexOf`, `join`, `isEmpty`, `each`, `map`, `fold`, `filter`, `count`, `any`, `arr[i]`) · `Map` (`get*`, `set`, `has`, `remove`, `keys`, `length`, `each`, `filter`, `any`, `count`, literals, `m[k]`) · `List` (`[T]`, `push`, `appendBytes`, `appendRange`, `slice`, `pushU16BE/U32BE/U32LE`, `readU16BE/U32BE/U32LE`) · `Deque` · `Stack` · `HashSet` · `PriorityQueue` · `Tree` · `TreeMap` · `TreeSet` · `Sort` | Generic collections, binary byte-buffer helpers, trees, and functional combinators (wrap in `\|\|T\|\|` for cross-thread mutation). |
@@ -25,9 +25,9 @@ This document details the standard library packages available in the Spec runtim
 | **`base:theo`** | `TheoApp`, `TheoScreen`, `Frame`, `Widget`, `Grid`, `Row`, `Col`, `Panel`, `Button`, `TextInput`, `TextArea`, `CodeTextArea`, `ListView`, `Dropdown`, `Overlay`, `TheoTheme` | Retained + reactive terminal UI framework. |
 | **`base:cli:cleo`** | `Cleo`, `CleoTheme`, `CleoSection`, `CleoSlot`, `CleoSlotKind`, `CleoSurfaceState`, `CleoColor`, `CleoWidth`, `CleoImage`, `BorderStyle`, `ThrobberShape`, `ThrobberEffect`, `TitlePlacement` | Thread-safe themed CLI/terminal UI framework with typed slot handles and reactive `base:signal` bindings. |
 | **`base:fabric`** | `DrawContext`, `Color`, `Theme`, `ThemePreset`, `TextStyle`, fills, gradients, `AnimTrack`, `base:fabric:svg` (`SvgAsset`, `SvgDoc`, `SvgImage`, `SvgRenderer`) | 2D vector, text, SVG, animation, and theme rendering engine. |
-| **`base:fiber`** | `FiberTarget`, `FiberBlend`, `FiberBlit`, `FiberFilter`, `RenderQuality` | Low-level pure-Spec ARGB8888 pixel blending, blitting, and filtering primitives backing `base:loom` and `base:fabric`. |
-| **`base:loom`** | `LoomRect`, `LoomLine`, `LoomCurve`, `LoomPolygon`, `LoomShadow` | Low-level pure-Spec 2D geometry rasterizers with Active Edge Table, SIMD spans, and SDF shadows. |
-| **`base:suit`** | `SuitApp`, `SuitWindow`, `SuitCanvas`, `SuitFont`, `InputEvent`, `KeyCode`, `KeyMod`, `FocusNav`, `LayerCompositor`, `Theme`, `base:suit:layout` (`Node`, `Column`, `Row`, `Stack`, `Grid`, `NavStack`, `Padding`, `Spacer`, `Align`, `Scale`, `Size`, `Rect`, `Constraints` as `Form`s) | Retained desktop GUI runtime, windowing/input/DPI PAL, and declarative layout engine. |
+| **`base:fiber`** | `FiberTarget`, `FiberBlend`, `FiberBlit`, `FiberFilter`, `RenderQuality` | Pixel blending, blitting, scaling, and filtering helpers backing `base:loom` and `base:fabric`. |
+| **`base:loom`** | `LoomRect`, `LoomLine`, `LoomCurve`, `LoomPolygon`, `LoomShadow` | Fast 2D shape, line, curve, polygon, and soft-shadow rasterizers. |
+| **`base:suit`** | `SuitApp`, `SuitWindow`, `SuitCanvas`, `SuitFont`, `InputEvent`, `KeyCode`, `KeyMod`, `FocusNav`, `LayerCompositor`, `Theme`, `base:suit:layout` (`Node`, `Column`, `Row`, `Stack`, `Grid`, `NavStack`, `Padding`, `Spacer`, `Align`, `Scale`, `Size`, `Rect`, `Constraints` as `Form`s) | Desktop GUI runtime with cross-platform windowing, input, DPI scaling, and declarative layouts. |
 | **`base:scrap`** | `Button`, `Clickable`, `Label`, `TextInput`, `TextArea`, `ScrollView`, `MenuBar`, `MenuEntry`, `SelectDropdown`, `TabBar`, `Dialog`, `Panel`, `Slider`, `Switch`, `Checkbox`, `RadioGroup`, `ProgressBar`, `Spinner`, `Tooltip`, `VulkanViewport`, etc. | Composable desktop GUI widget library over `base:suit` and `base:fabric`. |
 | **`base:stitch`** | `SuitView`, `StitchBind`, reactive `Button`, `Clickable`, `Checkbox`, `TextInput`, `Label`, `ProgressBar`, `TabBar`, `Accordion`, `Dialog`, `Chart` + layer wrappers, etc. | Declarative reactive widget wrappers binding `base:signal` emitters to `base:scrap`, `base:chart`, and `base:suit`. |
 | **`base:wardrobe`** | `AboutDialog`, `RecentDocumentsView`, `CodeEditorView`, `TextView`, `MarkdownView`, `TreeView`, `FileTreeView`, `ListView`, `TableView`, `Popover`, `Toast`, `base:wardrobe:file` (`FileDialog`, `FileBrowserView`), `base:wardrobe:canvas`, `base:wardrobe:terminal` (`TerminalView`), `base:wardrobe:highlighter` | High-level composite desktop views, file dialogs/browser, terminal emulator, canvas, and syntax highlighters. |
@@ -295,7 +295,7 @@ local Array of Int is primes: Array([2, 3, 5, 7]);
 ---
 
 ### `base:struct:Map`
-A thread-safe, dynamically growing FNV-1a key-value hash table container (starting at 8 buckets and doubling on load) supporting `String`, `Int`, `Float`, `Boolean`, and arbitrary object key and value types (`stdlib/src/base/struct/Map.spec`).
+A dynamically growing key-value hash map supporting `String`, `Int`, `Float`, `Boolean`, and object keys and values (`stdlib/src/base/struct/Map.spec`). Fast and lock-free on its owning thread — wrap in `||Map[K, V]||` whenever sharing mutable maps across threads.
 
 #### Literal Initialization & Bracket Syntax
 Maps can be initialized with inline map literals and accessed via bracket notation:
@@ -409,20 +409,20 @@ replace [[String]] is using: [
 ];
 ```
 
-The system package: the control-flow providers (the conditional and the loop constructs — same-name wrappers over their `base:sysinternal` floors), the console/file/terminal surfaces, process execution, timing, and parallelism.
+The system package: control-flow providers (`Conditional` and `Loops`), console/file/terminal I/O, process execution, timing, and structured concurrency.
 
 ### `base:sys:Conditional` (`stdlib/src/base/sys/Conditional.spec`)
-The conditional provider — served bare through the as-import (`['base', 'sys', as Conditional()]`, inherited by subclasses of `Class`):
-- **`if { cond } then { ... }`** / **`if { cond } then { ... } else if { ... } then { ... } else { ... }`** / **`... finally { ... }`**: Single-branch, chained `else if`, two-branch (value-yielding when both arms unify), and `finally` forms (parenthesized calls `if(check:, then:, else:, finally:)` are also supported).
-- **`unless { cond } then { ... }`** / **`unless { cond } then { ... } else { ... }`**: Negated condition form.
-- **`try { body } guard { (SpecError is err) of Any fallback }`**: Inline `SpecError` unwind guard.
-- **`noneOf(checks: [...])`**: Returns `true` iff every boolean in `checks` is `false` (literal arrays inline to short-circuiting C `&&` checks).
-- **`match val when [ ... ]`** (with optional **`default { ... }`**): The arm-table dispatch — a map literal whose keys are held-member references (an array key matches several) and whose values are the arm bodies; `else` names the fallback. Literal tables lower at compile time (exhaustiveness-checked for value-yielding matches over enum subjects); a runtime-built Map flows to the held dispatch scan (string keys, `else` fallback).
-- **`match [ ... ]` — the predicate table**: omitting the subject makes the keys closures and the first that holds runs its arm — the else-if ladder without the pyramid. The value form requires `else`; compile-time only (a runtime map can neither preserve scan order nor carry closure keys).
+The conditional provider — brought into scope via `['base', 'sys', as Conditional()]` (inherited by subclasses of `Class`):
+- **`if { cond } then { ... }`** / **`if { cond } then { ... } else if { ... } then { ... } else { ... }`** / **`... finally { ... }`**: Single-branch, chained `else if`, value-yielding two-branch, and `finally` forms (parenthesized calls `if(check:, then:, else:, finally:)` also work).
+- **`unless { cond } then { ... }`** / **`unless { cond } then { ... } else { ... }`**: Runs the body when the condition is `false`.
+- **`try { body } guard { (SpecError is err) of Any fallback }`**: Catches `SpecError` failures inline and returns a fallback value.
+- **`noneOf(checks: [...])`**: Returns `true` only when every check is `false` (short-circuits for literal arrays).
+- **`match val when [ ... ]`** (with optional **`default { ... }`**): Pattern matching over enum variants, class constants, or strings; `else` handles anything unmatched. Exhaustiveness is checked at compile time for enum subjects.
+- **`match [ ... ]`**: Omits the subject so each key is a condition evaluated top to bottom, replacing nested `if`/`else if` chains with a flat decision table. Value forms require `else`.
 
 ### `base:sys:Loops` (`stdlib/src/base/sys/Loops.spec`)
-The loop provider — served bare through the as-import (`['base', 'sys', as Loops()]`, inherited by subclasses of `Class`):
-- **`while { cond } { ... }`** (or `while(evaluate:, iteration:)`): The bare predicate loop; inlines directly to native LLVM IR basic blocks with zero closures and zero heap allocations for literal closures.
+The loop provider — brought into scope via `['base', 'sys', as Loops()]` (inherited by subclasses of `Class`):
+- **`while { cond } { ... }`** (or `while(evaluate:, iteration:)`): Repeats while `cond` is `true` (compiled to a tight native loop for inline blocks with no closure overhead).
 - **`repeat n { ... }`**: Executes the worker `n` times.
 - **`until { cond } { ... }`**: The body-always-runs-once form (do-while).
 - **`times n { (Int is i) ... }`, `range start end { (Int is i) ... }`, `downto start end { (Int is i) ... }`, `rangeStep start end step { (Int is i) ... }`**: Indexed range loops passing each `Int` index to the worker block.
@@ -544,7 +544,7 @@ Strings in Spec provide built-in methods for lexical scanning, text transformati
 ## 7. Data, CLI, Compression, Regex & Unicode
 
 ### `base:data` (`Json`, `AppConfig`, `ToolchainConfig`)
-Recursive-descent JSON parser and serializer (`parseObjectText`, `parseArrayText`, `stringify`, `format`), per-app config persistence (`AppConfig`), and toolchain path resolution (`ToolchainConfig`). Used by `specbuild.json`, `speclsp`, `specinit`, and `specedit` config persistence.
+JSON parser and serializer (`parseObjectText`, `parseArrayText`, `stringify`, `format`), per-app config persistence (`AppConfig`), and toolchain path resolution (`ToolchainConfig`). Used by `specbuild.json`, `speclsp`, `specinit`, and `specedit` config persistence.
 ```spec
 merge [[String]] is using: [
 	['base', 'data', as Json()],

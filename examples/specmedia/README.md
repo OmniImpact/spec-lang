@@ -11,7 +11,7 @@ Third-party media library inspector and image/audio/video player built in Spec w
 
 ## Build & Test
 
-`specmedia.json` enables `"stb_image"`, `"miniaudio"`, and `{ "name": "ffmpeg", "external": true }`, which stages FFmpeg shared libraries into `<output_dir>/libs/` as sidecar files instead of embedding them in `SPECBNDL`.
+`specmedia.json` enables `"stb_image"`, `"miniaudio"`, and `{ "name": "ffmpeg", "external": true }`, which places FFmpeg shared libraries next to the executable in `<output_dir>/libs/` instead of embedding them inside the binary.
 
 ```bash
 bin/specbuild examples/specmedia/specmedia.json

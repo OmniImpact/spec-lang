@@ -24,7 +24,7 @@ This guide covers building, running, linting, and configuring editor support for
 
 ## Compiler CLI (`spec`)
 
-The Spec compiler (`bin/spec`) is **100% self-hosted in pure Spec** (`compiler/src/base/compiler/`). It compiles Spec source files directly to LLVM IR and links them with the OS-sharded pure-Spec `base:sysabi` layer and pure-LLVM runtime (`spec_runtime_<os>.o`, zero C source) into native executable binaries using `clang`.
+The Spec compiler (`bin/spec`) is **100% self-hosted in pure Spec** (`compiler/src/base/compiler/`). It compiles Spec source files directly to native machine code using `clang` to link the final binary, with no C runtime source files.
 
 ### Bootstrapping & Building the Compiler
 Building Spec requires `clang` with standard POSIX threads:
@@ -108,23 +108,19 @@ The module loader (`compiler/src/base/compiler/loader/Loader.spec`) scans the ex
 
 All resolved classes are merged into an AST with per-file source provenance before type checking and code generation, allowing seamless multi-file compilation without manual linker flags.
 
-### Compilation Pipeline & Memory Model
-1. **Lexical Analysis (`compiler/src/base/compiler/lexer/Lexer.spec`)**: Tokenizes input source files (`Token.spec`) using $O(1)$ cached string length lookups and a static 256-entry character table with zero per-character heap allocations.
-2. **Multi-File Loader (`compiler/src/base/compiler/loader/Loader.spec`)**: Recursively discovers and parses dependent modules specified in `using` blocks, preloading the root lattice and pure-Spec runtime floor (`Arc`, `Pool`, `Arena`, `Intern`, `CliArgs`).
-3. **Syntactic Parsing (`compiler/src/base/compiler/parser/`)**: Constructs the abstract syntax tree (`compiler/src/base/compiler/ast/`) across `Parser.spec`, `ExprParser.spec`, `TemplateStringExpander.spec`, and `InstanceImportSynthesizer.spec`, with statement-boundary error recovery and `[file:line:col]` diagnostics.
-4. **Static Type Checking (`compiler/src/base/compiler/checker/`)**: `TypeChecker.spec` coordinates specialized checkers (`AccessAndVisibilityChecker`, `CallTypeInferrer`, `ExprTypeInferrer`, `InheritanceChecker`, `MatchChecker`, `OverloadResolver`, `SemTypes`, `StmtAndFlowChecker`, `ThreadingChecker`, `TypeAssignability`) to validate types, generic substitutions, definite field assignment, interface contracts, and `replace` override rules.
-5. **Typed SSA IR & Structural Optimization (`compiler/src/base/compiler/ir/`, `compiler/src/base/compiler/opt/`)**: Lowers the AST into typed SSA IR (`IrModule`, `IrFunction`, `IrBlock`, `IrInst`, `IrStruct`) and runs 15 structural `OptimizerPipeline` passes (`ConstantFoldPass`, `DevirtPass`, `ConstFieldPass`, `ClosureSpecPass`, `ArcPeepholePass`, `ArcBorrowPass`, `PoolElisionPass`, `WrapperUnwrapPass`, `ConcatFusionPass`, `StackAllocPass`, `ArcBorrowPass` cleanup, `PoolElisionPass` cleanup, `AllocaPromoPass`, `IrInlinePass`, `InlineHintPass`).
-6. **LLVM IR Emission, Merkle Library Cache & Native Clang Compilation (`compiler/src/base/compiler/llvm/`, `stdlib/src/base/sysabi/`)**: Lowers and emits LLVM IR (`IrBuilder` + `LlvmEmitter` + call-lowerer plugins), reuses per-namespace Merkle-cached `.a` library archives with parallel `.speci` wave decoding, and links with the OS-sharded pure-Spec `sysabi` layer and cached pure-LLVM runtime object (`spec_runtime_<os>.o`, emitted by `LlvmRuntimeShared` + `Llvm{Linux,MacOs,Windows}Runtime`) via `clang`, producing a standalone native executable. Intermediate `.ll` files are automatically removed upon success unless `--emit-llvm` is specified.
+### Compilation Pipeline
+1. **Lexing (`lexer/`)**: Breaks source text into tokens quickly without allocating per character.
+2. **Loading (`loader/`)**: Finds and parses imported modules declared in `using` blocks along with the core runtime and standard library foundations.
+3. **Parsing (`parser/`, `ast/`)**: Builds the syntax tree, expands template strings and instance imports, and reports accurate `[file:line:col]` syntax errors with recovery.
+4. **Type Checking (`checker/`)**: Validates types, generics, definite field initialization, interfaces, inheritance overrides (`replace`/`merge`), and thread-safety rules.
+5. **Optimization (`ir/`, `opt/`)**: Lowers the program to an intermediate representation and runs optimization passes (constant folding, inlining, devirtualization, unused-allocation removal, stack allocation, and string-concatenation fusion).
+6. **Code Generation & Caching (`llvm/`, `stdlib/src/base/sysabi/`)**: Emits LLVM IR, reuses cached library archives across builds, and links with the OS layer and runtime via `clang` to produce a standalone executable. Temporary `.ll` files are deleted on success unless `--emit-llvm` is passed.
 
 ---
 
 ## Code Standards & Built-in Linter
 
-The code linter is **speclint**, a standalone Spec program in
-`utilities/speclint/` — part of the ecosystem alongside the specunit
-test runner, not a compiler mode. Its binary imports the compiler's
-front-end (lexer, parser, AST) directly, so linting runs in-process,
-and iterating on lint rules never rebuilds or reconverges the compiler.
+The linter is **speclint**, a standalone tool in `utilities/speclint/` — separate from the compiler. It reuses the compiler's front-end directly, so checks run fast in-process and updating lint rules never requires rebuilding the compiler.
 
 ### Running the Linter
 Build the linter binary, then lint one file or whole trees:

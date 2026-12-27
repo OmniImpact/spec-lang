@@ -10,7 +10,7 @@ All benchmark sources and the measurement harness live in [`support/benchmarks/`
 
 | Workload | What It Tests | Spec Result | Peak Memory | vs. C | Highlights |
 |---|---|---|---|---|---|
-| **`channel_pipe`** | MPSC `>>Int<<` channels (3M msgs) | **10.45M msgs/s** (`0.287s`) | **3.1 MB** | **2.19× C** | Lock-free Vyukov bounded ring buffer (**2.19× C**, **2.34× C++**, ahead of Ruby `10.15M`, **8.88× Node**; ~32× less RAM than JVM) |
+| **`channel_pipe`** | MPSC `>>Int<<` channels (3M msgs) | **10.45M msgs/s** (`0.287s`) | **3.1 MB** | **2.19× C** | Lock-free bounded ring buffer (**2.19× C**, **2.34× C++**, ahead of Ruby `10.15M`, **8.88× Node**; ~32× less RAM than JVM) |
 | **`sort_array`** | Quicksort + comparator (4M ints) | **17.47M items/s** (`0.249s`) | **34.9 MB** | **1.29× C** | **#3 overall** (behind C++ `18.37M`, Rust `18.18M`); ahead of Java, Kotlin, C, Go, Node |
 | **`word_freq`** | Strings & hash maps (4M lines) | **9.48M lines/s** (`0.424s`) | **3.2 MB** | **1.08× C** | **#2 overall** (behind C++ `9.75M`; ahead of C `8.78M`, Kotlin `8.70M`, Java `8.66M`, Go `7.99M`, Rust `7.92M`); **2.34× Node**; ~114× less RAM than JVM |
 | **`mc_pi`** (1T) | Tight numeric loop (1B pts) | **417.0M pts/s** (`2.399s`) | **2.9 MB** | **1.00× C** | Parity with C (`417.4M`), C++, Rust, Go, Java, Kotlin; **1.76× Node** |

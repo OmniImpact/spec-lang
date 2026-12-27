@@ -2,7 +2,7 @@
 
 # Spec Language Guide
 
-**Spec** is an object-oriented, statically typed programming language designed with an emphasis on readable syntax, concurrency-first unlocked control flow, and strict value safety.
+**Spec** is an object-oriented, statically typed programming language built around readable syntax, safe concurrency, and explicit value safety.
 
 ---
 
@@ -145,10 +145,10 @@ multiple paths counts once (diamond sharing is not a conflict).
 - `raiseError()` and `SpecErrorHandler` support
 - the `using` and `namespace` declaration slots (inherited via `Stringable -> Loadable`)
 
-`typeName()` on any instance reports its runtime class. Any-typed references dispatch root-contract methods (like `toString`) through the receiver's vtable. The full declaration-type lattice registered by `plugins/specobj/` is `Any → Object → {Class, Partial, Interface, Enum, Form}`.
+`typeName()` on any instance reports its runtime class. Even `Any`-typed references still dispatch shared root methods (like `toString`) to the object's actual override. The default `specobj` plugin provides the full hierarchy: `Any → Object → {Class, Partial, Interface, Enum, Form}`.
 
-### Inline Value Types (`Form`)
-`Form` declares a flat, inheritance-free value aggregate (registered by `plugins/specobj/` via `ICompilerPlugin:valueTypeHeaders()`):
+### Copy-by-Value Data (`Form`)
+`Form` defines a simple, flat data type whose values copy on assignment instead of sharing a heap reference:
 
 ```spec
 Form is Point{
@@ -159,17 +159,17 @@ Form is Point{
 }
 
 local Point is a: Point(x: 3, y: 4);
-local Point is b: a;             # copy-by-value
-b:x: 10;                         # mutates copy 'b'; 'a' stays (3, 4)
-local Boolean is same: a == b;   # structural == / != (false)
+local Point is b: a;             # copies the value
+b:x: 10;                         # updates copy 'b'; 'a' stays (3, 4)
+local Boolean is same: a == b;   # compares fields (false)
 ```
 
 Key guarantees:
-- **Copy-by-value**: assignment and parameter binding copy the value instead of aliasing a heap object.
-- **Read-only methods**: methods on a `Form` cannot mutate its fields outside `init`.
-- **Option 2 lvalue mutability**: mutating fields on a local variable (`b:x: 10;`) is allowed; mutating temporaries or `<<T>>` references is a compile error.
-- **Structural equality**: `==` and `!=` recurse into nested `Form`s and dispatch `Equatable:isEqual` on `Equatable` fields (such as `Str` and `String`).
-- **Structural field validation**: fields may hold scalar primitives, simple value `Enum`s, acyclic `Form`s, `<<T>>`, or structurally immutable classes (`TypeChecker:isImmutableClass`, e.g. `Str`/`String`). Prefer public fields without trivial getters or boilerplate field-assigning `init`s.
+- **Copy-by-value**: assigning or passing a `Form` copies its fields rather than sharing a mutable object.
+- **Read-only methods**: methods on a `Form` cannot modify its fields outside `init`, keeping helper logic predictable.
+- **Safe local updates**: you can edit fields directly on a local variable (`b:x: 10;`), while editing temporary values or read-only `<<T>>` references is a compile error.
+- **Value comparison**: `==` and `!=` automatically compare fields, including nested `Form`s and `Str`/`String` values.
+- **Safe fields only**: fields may hold scalars, simple enums, other `Form`s, read-only `<<T>>` references, or immutable classes (like `Str`/`String`). Prefer plain public fields over unnecessary getters or boilerplate `init` methods.
 
 ### Member Visibility
 Members are **public by default** — overridable and callable from anywhere.
@@ -446,19 +446,19 @@ Enum of String is LogLevel {
 ```
 
 #### Enum Reflection & Methods
-The enum contract splits by where it lives:
-- On the **Enum root** (`stdlib/src/base/core/Enum.spec`), implemented once, reflectively, over the Introspection metadata floor — the desugared variants are held singletons in declaration order, so a runtime identity scan (`Introspection:heldIndexOf`) answers both:
+Every enum comes with built-in inspection and lookup helpers:
+- Inherited from `Enum` (`stdlib/src/base/core/Enum.spec`):
   - `instance:name() -> String`: The variant's identifier name (e.g. `"NOT_FOUND"`).
-  - `instance:ordinal() -> Int`: The 0-indexed declaration-order position.
-- Synthesized **per enum** by the desugarer (they need the variant types and the backing field):
-  - `Enum:values() -> Array of Name`: All variants in declaration order (held function).
-  - `Name:of(value) -> Name`: The reverse lookup over the backing values; the first variant is the no-match default (held function).
+  - `instance:ordinal() -> Int`: Its 0-based position in the enum declaration.
+- Generated automatically for each enum:
+  - `Enum:values() -> Array of Name`: All variants in declaration order.
+  - `Name:of(value) -> Name`: Looks up a variant by its backing value (falling back to the first variant if none match).
   - `instance:value() -> Value`: The backing value (or the ordinal integer if unbacked).
   - `instance:toString() -> String`: Renders the variant's name.
 
-Tagged enums (payload variants) override `name`/`ordinal` with field readers over the tag machinery — also synthesized.
+Tagged enums (variants with fields) automatically supply matching `name()` and `ordinal()` implementations.
 
-#### Tagged Union Enums (Algebraic Data Types)
+#### Tagged Enums (Variants with Data)
 Variants with parameters become nested subclasses carrying real payload fields:
 
 ```spec
@@ -513,7 +513,7 @@ Class is HeldRegistry{
 }
 ```
 
-- **Lazy once-guard initialization**: a held field constructs on first access — a CAS once-guard constructs, caches, and guarantees pointer identity forever. Cross-class references inside held initializers resolve through independent guards; same-class references are rejected (the mutual guards would deadlock).
+- **Thread-safe lazy initialization**: a held field is created once on first access and reused everywhere after that. Cross-class references in held initializers are safe; same-class references are rejected to avoid deadlocks.
 - **Read-only**: assignment through the class-name prefix is a compile error.
 - **Inheritance**: held members resolve up the lattice, nearest declaration wins; a subclass name reaches the ancestors' held members.
 - **Held functions** are receiver-free (no `self`, no vtable) and dispatched by the class-name prefix; they cannot be root-contract members and do not overload.
@@ -847,7 +847,7 @@ match [
 ]
 ```
 
-The keys coerce to Boolean before their bodies check, and the table lowers to the zero-allocation else-if ladder — each key closure inlines into the enclosing frame. The value form requires `else` (no exhaustive-predicate notion exists to prove coverage); the statement form falls through freely when nothing holds. The predicate table is **compile-time only** — a runtime map can neither preserve scan order nor carry closure keys — so a non-literal predicate table is a compile error rather than silent garbage.
+The keys coerce to Boolean before their bodies check, and the whole table compiles directly into a flat `if`/`else if` chain with no extra allocations. The value form requires `else` (so it always produces a value); the statement form skips safely when nothing matches. Because predicate tables depend on compile-time order and conditions, a dynamically built runtime map cannot be used here and is rejected by the compiler.
 
 ```spec
 replace [[String]] is using: [
@@ -946,16 +946,16 @@ Loops:run(loop: CounterLoop(), control: LoopControl());
 ```
 
 ### The `Loops` Provider
-One as-import (`['base', 'sys', as Loops()]`) serves the loop constructs bare. Like the conditionals, the constructs are **real wrapper implementations** — composed in `base:sys:Loops` from the iteration floor's single `while` primitive (`base:sysinternal:Loops`, the loop-shape counterpart of the conditional floor's `branch`) — with the compiler inlining the literal-closure forms as native LLVM IR basic blocks (zero closure allocation) as the fast path. A call whose closures are not inline literals (Function variables, callbacks held as values) flows to the runtime body:
-- `while { cond } { ... }` — the predicate loop (`as Function` infix call); inlined into native LLVM IR basic blocks with zero closure allocation for literal closures.
-- `repeat n { ... }` — the counting loop.
-- `until { cond } { ... }` — the body-always-runs-once form (do-while).
+One as-import (`['base', 'sys', as Loops()]`) brings all loop constructs into scope. They are ordinary library functions in `base:sys:Loops`; when you pass inline `{ ... }` blocks, the compiler compiles them straight into tight native loops with zero closure allocation. If you pass a function variable instead, it simply calls the loop function normally:
+- `while { cond } { ... }` — repeats while `cond` is `true` (compiled to a tight native loop for inline blocks).
+- `repeat n { ... }` — repeats a block `n` times.
+- `until { cond } { ... }` — runs the body first, then repeats until `cond` becomes `true`.
 - `times n { (Int is i) ... }`, `range start end { (Int is i) ... }`, `downto start end { (Int is i) ... }`, `rangeStep start end step { (Int is i) ... }` — indexed integer loops.
-- `each list { (String is s) ... }` — iterates `[String]` elements.
+- `each list { (String is s) ... }` — iterates over `[String]` elements.
 - `forever { () of Boolean ... }` — repeats until the block returns `false`.
 - `Loops:run(loop:, control:)` — drives the `Loop` protocol directly.
 
-The two tiers' capture semantics: the literal closures inline into the enclosing frame and share its locals (the counter idiom — a local mutated by both closures — is theirs). Runtime closures share mutable frame locals via heap-allocated cells (`SpecBox`).
+Inline blocks share your function's local variables directly (so loop counters work naturally with no extra allocations). Function variables passed at runtime can also share local variables automatically when captured.
 
 ```spec
 replace [[String]] is using: [
@@ -976,11 +976,11 @@ repeat 10 {
 }
 ```
 
-- **Zero Overhead**: Inlined directly by the compiler into native LLVM IR loop blocks with zero heap allocations, zero closure wrappers, and pure register loop performance.
-- **Function Block Shorthand**: `{ ... }` acts as an anonymous function argument, auto-returning single-expression bodies `{ i < max }`.
+- **Zero Overhead**: Inline loop blocks compile straight into tight native loops with no heap allocations or wrapper overhead.
+- **Function Block Shorthand**: `{ ... }` acts as an anonymous function argument, automatically returning single-expression bodies like `{ i < max }`.
 
-### Scoped Region Desugaring (`as`)
-Spec supports Gleam-style scoped block desugaring using the existing `as` keyword. An `as` statement desugars the entire remainder of its enclosing block into an anonymous callback passed as the trailing positional argument to the target call:
+### Scoped Cleanup & Linear Pipelines (`as`)
+An `as` statement turns the rest of its enclosing block into a callback passed to the target call, letting you acquire resources or chain callbacks without nested indentation:
 
 ```spec
 replace [[String]] is using: [
@@ -1071,7 +1071,7 @@ local String is first: events:pop(default: '');
 events:close();
 ```
 
-When configured with an exact power-of-2 `setCapacity(limit:)` on an empty queue, `SyncQueue` uses a lock-free Vyukov atomic sequence-slot ring buffer; otherwise it uses a resizable mutex+condvar ring buffer. Unaliased mutable locals can also be single-transfer moved directly into `ThreadScope:spawn` / `spawnTyped` — later reads in the outer scope fail to compile until reassigned.
+By default the queue resizes automatically as needed; if you set a power-of-2 capacity on an empty queue with `setCapacity(limit:)`, it switches to a fast lock-free fixed-size ring buffer. Unaliased local variables can also be moved directly into `ThreadScope:spawn` / `spawnTyped` or `q:transfer(item:)` — the compiler prevents using them again until you reassign them.
 
 ### Lock-Free Atomic Scalars (`|Scalar|`)
 Surrounding a scalar type (`Int`, `Float`, `Boolean`, `Byte`, fixed-width integers) with `|...|` declares a lock-free atomic cell backed by inline LLVM atomic instructions:
@@ -1087,7 +1087,7 @@ local Boolean is swapped: hits:cas(expected: 1, desired: 2);
 ### Mutex-Guarded Shared Objects (`||T||`)
 Surrounding a non-scalar type (`Array of T`, `[T]`, `Map[K, V]`, or a domain `Class`) with `||...||` declares a mutex-guarded shared mutable object backed by `base:sys:Locked`:
 - Methods: `with(action:)` (acquires the lock, invokes `action` with the inner `T`, unconditionally unlocks on normal return or `SpecError` unwind, and returns `action`'s return value `R` directly — `Void` or any value type), and `set(value:)` (atomically swaps the guarded object under lock).
-- **Compile-time escape checking**: `with(action:)` accepts inline closures or statically resolved method references (whose body is structurally verified not to escape parameter 0); opaque `Function` variables are rejected. Inside `with`, the borrowed `T` and any non-immutable fields or container elements read from it cannot escape into outer variables, `self` fields, non-borrowed calls, or the return value. Inherently immutable or thread-safe types (scalars, `String`/`Str`, simple enums, `<<T>>`, `>>T<<`, `|Scalar|`, `||U||`) and freshly constructed objects copy or return freely.
+- **Compile-time escape checking**: `with(action:)` accepts inline blocks or methods that the compiler can verify won't store or return a reference to the locked object outside the block. Inherently safe values (scalars, `String`/`Str`, simple enums, `<<T>>`, `>>T<<`, `|Scalar|`, `||U||`) and newly created objects can be returned freely.
 - Scalar types (`Int`, `Float`, `Boolean`, etc.) are rejected inside `||...||` — use lock-free `|Scalar|` instead. Direct assignment (`shared: newVal;`) fails at compile time — use `shared:set(value: newVal);`.
 - Plain containers (`[T]`, `Array of T`, `Map[K, V]`) are lock-free on their owning thread; wrap them in `||T||` when sharing mutable containers across threads.
 

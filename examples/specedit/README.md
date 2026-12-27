@@ -5,7 +5,7 @@ Full-featured desktop code and text editor built in Spec with Suit, Fabric, Scra
 ## Highlights
 
 - Pure **CIMV** architecture: `EditorModel`/`SettingsModel` → `coordinator/interfaces/` (`IEditorCoordinator`, `ITabsCoordinator`, `IFindReplaceCoordinator`, `ISettingsCoordinator`, `IAboutCoordinator`, `IConflictCoordinator`, `IFileDialogCoordinator`, `IEditorHost`) + `EditorCoordinator` & sub-coordinators → logic-free `EditorView` & dialog views → `SpecEdit`.
-- Bundled monochrome SVG icons via `SPECBNDL` and native Linux desktop install via `specbuild ... install`.
+- Bundled monochrome SVG icons inside the executable and native Linux desktop install via `specbuild ... install`.
 
 ## Build, Install & Test
 

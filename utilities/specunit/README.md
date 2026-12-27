@@ -8,7 +8,7 @@ Parallel test runner and unit-test framework for Spec. Compiles each test suite 
 - **Models (`src/model/`):** `WorkItem`, `ReadyRunItem`, `SuiteResult`.
 - **Coordinators (`src/coordinator/`):**
   - `TestDiscovery` — recursive directory scan, `#!` banner and `testGroup`/`testScope` extraction, and `(scopeLevel, priorityPosition)` ordering.
-  - `SpecTestScheduler` — unified multi-scope compile pipeline that keeps worker cores compiling upcoming scopes while gating execution and Cleo reporting in strict scope order (`SURFACE` -> `STRUCTURE` -> `BEHAVIOR` -> `STRESS` -> `DEEP`).
+  - `SpecTestScheduler` — keeps CPU cores busy compiling upcoming test scopes while running and reporting results in deterministic scope order (`SURFACE` → `STRUCTURE` → `BEHAVIOR` → `STRESS` → `DEEP`).
 - **View (`src/view/`):** `SpecTestUi` — Cleo terminal presenter for per-scope progress, worker activity, and wall/CPU/memory summaries.
 - **Composition Root (`src/SpecUnit.spec`):** CLI argument parsing, worker pool wiring, compile/execute process orchestration, and CI exit reporting.
 

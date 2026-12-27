@@ -1,6 +1,6 @@
 # SpecDbg (`utilities/specdbg`)
 
-Pure-Spec CLI debugger utility driving `gdb -i dap` (Linux) or `lldb-dap` (macOS/Windows) via `base:tooling:debug:DapClient` with zero Python. Designed for both human terminal debugging and non-interactive AI/agent crash triage.
+Pure-Spec command-line debugger (wrapping `gdb` on Linux or `lldb-dap` on macOS/Windows with no Python required). Built for both interactive terminal debugging and automated crash triage.
 
 ## Build
 

@@ -1,6 +1,6 @@
 # `base:compress`
 
-Pure-Spec RFC 1951 DEFLATE, RFC 1950 Zlib, RFC 1952 Gzip compression, and IEEE CRC-32 / Adler-32 checksums.
+Pure-Spec DEFLATE, Zlib, and Gzip compression, plus CRC-32 and Adler-32 checksums.
 
 ## Components
 

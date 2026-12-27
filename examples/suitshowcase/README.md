@@ -4,9 +4,9 @@ Comprehensive desktop gallery for Suit, Fabric, Scrap, Stitch, and Wardrobe: 18 
 
 ## Architecture (CIMV)
 
-- **Interfaces (`src/coordinator/interfaces/`):** `IShowcaseCoordinator`, `IAboutCoordinator`, and outbound port `IShowcaseHost` hoisted into `ShowcaseView`, `AboutDialogView`, and all 18 gallery views.
-- **Coordinators (`src/coordinator/`):** `ShowcaseCoordinator`, `AboutCoordinator`, and `NoOpShowcaseHost`.
-- **Views (`src/view/`):** `ShowcaseView` (`NavStack` lazy routes, `ThemeBuilderView` live material editor, `AboutDialogView`, and 18 route pages).
+- **Interfaces (`src/coordinator/interfaces/`):** `IShowcaseCoordinator`, `IAboutCoordinator`, and outbound port `IThemePort` hoisted into `ShowcaseView` and all 18 gallery views (uses the shared `base:wardrobe:AboutDialog`).
+- **Coordinators (`src/coordinator/`):** `ShowcaseCoordinator`, `AboutCoordinator`, and per-page coordinators.
+- **Views (`src/view/`):** `ShowcaseView` (lazy `NavStack` routes, `ThemeBuilderView` live material editor, and 18 route pages).
 
 ## Build, Run & Test
 

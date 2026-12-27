@@ -9,8 +9,8 @@ Structured data parsing, high-speed binary serialization, and cross-platform app
 ## Key Types
 
 ### JSON, CSV & XML
-- [`Json`](Json.spec) — Recursive-descent JSON parser (`parseObjectText`, `parseArrayText`, `parseMapResult`) and serializer (`stringify`, `format`). Paired with [`JsonNull`](JsonNull.spec), [`JsonBool`](JsonBool.spec), [`JsonNumber`](JsonNumber.spec), and [`JsonError`](JsonError.spec).
-- [`JsonMapper`](JsonMapper.spec), [`JsonModel`](JsonModel.spec), & [`JsonMapOptions`](JsonMapOptions.spec) — Deterministic reflection-driven auto-mapper that deserializes JSON objects directly into typed Spec model classes with strict type checking, no-null enforcement, authoritative field-name overrides, required-field validation, and non-blocking strict-violation callbacks.
+- [`Json`](Json.spec) — JSON parser (`parseObjectText`, `parseArrayText`, `parseMapResult`) and serializer (`stringify`, `format`). Paired with [`JsonNull`](JsonNull.spec), [`JsonBool`](JsonBool.spec), [`JsonNumber`](JsonNumber.spec), and [`JsonError`](JsonError.spec).
+- [`JsonMapper`](JsonMapper.spec), [`JsonModel`](JsonModel.spec), & [`JsonMapOptions`](JsonMapOptions.spec) — Maps JSON objects straight into typed Spec model classes with strict type checks, no-null safety, required-field validation, and custom field names.
 - [`Csv`](Csv.spec) — RFC-compliant CSV parser and formatter.
 - [`Xml`](Xml.spec) — XML parser producing a navigable [`XmlNode`](XmlNode.spec) tree, with typed [`XmlError`](XmlError.spec).
 

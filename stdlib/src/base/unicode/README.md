@@ -1,10 +1,10 @@
 # `base:unicode`
 
-Unicode Character Database (UCD) classification, General Category lookup, and case-mapping over 21-bit code points.
+Unicode character classification, category lookup, and case conversion across the full Unicode range.
 
 ## Overview
 
-[Unicode](Unicode.spec) provides code-point predicates (`isWhitespace`, `isDigit`, `isUpper`, `isLower`, `isLetter`, `isControl`, `isCombiningMark`), General Category tags (`category(cp:)` returning `'Lu'`, `'Ll'`, `'Nd'`, etc.), and case transforms (`toLowerCodePoint`, `toUpperCodePoint`, `foldCodePoint`) backing `base:core:String`.
+[Unicode](Unicode.spec) provides character checks (`isWhitespace`, `isDigit`, `isUpper`, `isLower`, `isLetter`, `isControl`, `isCombiningMark`), Unicode category tags (`category(cp:)` returning `'Lu'`, `'Ll'`, `'Nd'`, etc.), and case conversions (`toLowerCodePoint`, `toUpperCodePoint`, `foldCodePoint`) backing `base:core:String`.
 
 ## Example
 

@@ -12,7 +12,7 @@ Reusable interactive 2D canvas `Node` composed of a background stage, ordered do
 | `ICanvasOverlay` / `CanvasOverlay` | Interactive screen-space overlay contract and callback-backed overlay (`onPaint`, `onDown`, `onMove`, `onUp`, `onKeyInput`, `onTextInput`) | [ICanvasOverlay.spec](ICanvasOverlay.spec), [CanvasOverlay.spec](CanvasOverlay.spec) |
 | `CanvasOverlayPrimitives` | Theme-driven embossed screen-space geometry helpers (lines, boundaries, selection boxes, polylines, handles) | [CanvasOverlayPrimitives.spec](CanvasOverlayPrimitives.spec) |
 | `OverlayHandleKind` | Standard handle shapes and directional orientations (`SQUARE`, `CIRCLE`, `SPIKE`, `CORNER_*`, `CURVE_*`, `TRIANGLE_*`) | [OverlayHandleKind.spec](OverlayHandleKind.spec) |
-| `CanvasSurfaceSlot` | Double-buffered off-thread `PixelCanvas` slot used by `CanvasView` stages | [CanvasSurfaceSlot.spec](CanvasSurfaceSlot.spec) |
+| `CanvasSurfaceSlot` | Double-buffered background-rendered drawing surface used by `CanvasView` stages | [CanvasSurfaceSlot.spec](CanvasSurfaceSlot.spec) |
 
 ---
 
@@ -36,18 +36,18 @@ Reusable interactive 2D canvas `Node` composed of a background stage, ordered do
 | `padPx` | `32` | Viewport margin around the document frame (room for drop shadow) |
 | `clipLayers` | `true` | Clips document layers to `[0..docWidth, 0..docHeight]` |
 | `enableLayerCache` | `false` | Caches flattened layers across frames until `docRev`, size, `zoom`, or `quality` changes |
-| `threadedBackground` | `false` | Rasterizes background off-thread into a `CanvasSurfaceSlot` |
-| `threadedLayers` | `true` | Rasterizes each layer off-thread into its own `CanvasSurfaceSlot` |
-| `threadedOverlay` | `false` | Rasterizes overlays off-thread into a `CanvasSurfaceSlot` |
+| `threadedBackground` | `false` | Renders the background on a background thread |
+| `threadedLayers` | `true` | Renders each layer on a background thread |
+| `threadedOverlay` | `false` | Renders overlays on a background thread |
 | `applyLayerZoomVisual` | `true` | Scales cached `1.0x` layers by `zoom` (`false` = redraw crisp vectors at live `zoom`) |
 | `stablePainting` | `true` | Keeps displaying the previous completed async buffer while the next renders |
 | `docRev` | `0` | Bump to invalidate `enableLayerCache` |
 
 ### Threading, Caching & Vector Zooming
 
-`CanvasView` supports both synchronous and off-thread double-buffered rendering (`CanvasSurfaceSlot`):
+`CanvasView` supports both synchronous and background-thread double-buffered rendering:
 
-- `onLockRenderState` / `onUnlockRenderState`: Optional mutex hooks invoked around off-thread stage callbacks when reading shared document state.
+- `onLockRenderState` / `onUnlockRenderState`: Optional lock hooks invoked around background rendering callbacks when reading shared document state.
 - `revision` (`IntEmitter`): Emitting a new value triggers relayout and repaint.
 - `originX()` / `originY()`: Public helpers returning the document's screen-space origin after padding and pan offset.
 

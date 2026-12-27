@@ -45,7 +45,7 @@ local Result[String, String] is applied: p:applyTo(original: "one\ntwo\nthree\n"
 <!-- @end -->
 
 <!-- @before base:text:Patch:diff -->
-Trims matching prefix and suffix lines before computing an LCS DP table over the middle slice, then merges changes separated by at most `contextLines * 2` unchanged lines into contiguous `PatchHunk`s. Identical inputs return an empty `Patch` (`isEmpty() == true`).
+Skips matching prefix and suffix lines before computing the minimal edit diff over the changed middle section, then merges changes separated by at most `contextLines * 2` unchanged lines into contiguous `PatchHunk`s. Identical inputs return an empty `Patch` (`isEmpty() == true`).
 <!-- @end -->
 
 <!-- @before base:text:Patch:parse -->

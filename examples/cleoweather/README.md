@@ -47,5 +47,5 @@ bin/cleoweather -s NC -c Raleigh
 
 ### Notes
 
-- `locations.json` is bundled into `bin/cleoweather` via `SPECBNDL` (`cleoweather.json`), so the binary works from any directory.
+- `locations.json` is bundled directly into `bin/cleoweather` (`cleoweather.json`), so the binary works from any directory.
 - Forecast data is fetched live from `https://api.weather.gov/gridpoints/<office>/<x>,<y>/forecast` (requires network access).

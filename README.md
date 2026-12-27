@@ -1,8 +1,8 @@
 # Spec Programming Language
 
-**Spec** is a statically typed, native language that compiles directly to machine code via LLVM IR. It is **100% self-hosted with zero C runtime source**: the compiler and OS layer (`base:sysabi`) are written in Spec, bootstrap from pure-LLVM IR seeds, and reproduce their own seed byte-for-byte.
+**Spec** is a fast, statically typed language that compiles straight to native code with no garbage collector and no C runtime. The compiler, standard library, and OS layer are all written in Spec.
 
-> **[README-FULL.md](README-FULL.md)** for the complete breakdown · **[GETTING_STARTED.md](GETTING_STARTED.md)** for setup · **[ARCHITECTURE-SPEC.md](ARCHITECTURE-SPEC.md)** for **CIMV**
+> **[README-FULL.md](README-FULL.md)** for the full deep dive · **[GETTING_STARTED.md](GETTING_STARTED.md)** for setup · **[ARCHITECTURE-SPEC.md](ARCHITECTURE-SPEC.md)** for app architecture
 
 ---
 
@@ -18,33 +18,33 @@ specunit -t tests
 speclint .
 ```
 
-See **[GETTING_STARTED.md](GETTING_STARTED.md)** for Linux/macOS/Windows prerequisites, step-by-step installation, installers, and optional media libraries (`ffmpeg`, `stb_image`, `miniaudio`).
+See **[GETTING_STARTED.md](GETTING_STARTED.md)** for platform prerequisites, installation options, packaging installers, and optional media support.
 
 ---
 
 ## Key Highlights
 
-- **9-keyword grammar** — `local`, `contained`, `replace`, `merge`, `held`, `is`, `as`, `of`, `return`.
-- **Library-defined control flow** — `if`, `unless`, `try`, `match`, `while`, `repeat`, `times`, `range`, and `each` inline to zero-allocation LLVM IR.
-- **Inline value `Form`s** — Flat copy-by-value aggregates with read-only methods and structural `==`/`!=`.
-- **Never null** — No `null` exists; fallible reads require `default:` or `Result[T, E]`.
-- **One error currency** — Sync `Result[T, E]`, async `onError(SpecError of E)`, and inline `try { ... } guard { ... }`.
-- **Plugin-based OOP** — `Object`, `Class`, `Partial`, `Interface`, `Enum`, and `Form` live in `plugins/specobj/`.
-- **First-class functions & method refs** — Typed `Function of R(A, B)` signatures with bind-time vtable dispatch (`vm:onClick`, `Point:init`).
-- **Four thread-safe types** — Deep read-only `<<T>>`, FIFO queues `>>T<<`, lock-free atomics `|Scalar|`, and mutex-guarded `||T||`.
-- **Isolated anonymous workers** — Self-contained `Class of TaskWorker of R` dispatched straight to `ThreadScope:spawn`.
-- **Single-transfer move checking** — Transfer unaliased locals into `spawn` or `q:transfer(...)` with compile-time use-after-move errors.
-- **ARC + escape-analyzed stack alloc** — No GC: pure-Spec `Arc` (with cycle pruning), `Pool`, 64 KiB `Slab` cartons, and `StackAllocPass`.
-- **Zero-C self-hosted compiler** — Pure-Spec OS ABI (`base:sysabi`) with Merkle-cached `.a` library archives and byte-identical bootstrap.
-- **Networking & TLS 1.3** — `Socket`, `UdpSocket`, `Http`/`HttpServer`, `WebSocket`, `Ftp`, and pure-Spec `TlsClient`/`TlsServer`.
-- **Pure-Spec cryptography** — `Sha256`, `Sha512`, `Ed25519`, `X25519`, `P256`, `Aes128Gcm`/`Aes256Gcm`, `ChaCha20Poly1305`, `Jwt`, `X509`.
-- **Data, regex & compression** — `Json` (+ `JsonMapper`), `Csv`, `Xml`, binary codecs, `Arex` regex, streaming `Gzip`/`Deflate`/`Crc32`.
-- **Desktop GUI & 3D stack** — Pure-Spec SIMD rasterizers (`fiber`, `loom`), SVG, TrueType/emoji fonts, `suit`, `scrap`, `stitch`, `wardrobe`, `chart`, `mold` (Vulkan).
-- **Terminal & CLI UI** — Full-screen reactive TUIs (`base:theo`) and themed concurrent CLI dashboards (`base:cli:cleo`).
-- **Audio & media codecs** — Raw PCM playback (`base:audio` + effects) and opt-in `base:media` (`stb_image`, `miniaudio`, `ffmpeg`).
-- **Batteries-included toolchain** — `specbuild` (`--installer`), `specbind`, `specinit`, `specunit`, `speclint` (auto-fix), `specdbg` (DAP), `speclsp`, `spectoolkit`, `specifide`.
+- **Only 9 keywords** — `local`, `contained`, `replace`, `merge`, `held`, `is`, `as`, `of`, `return`.
+- **Control flow as libraries** — `if`, `unless`, `try`, `match`, `while`, `repeat`, `times`, `range`, and `each` are ordinary functions that still run at native speed.
+- **Copy-by-value data (`Form`)** — Simple data records that copy cleanly, keep methods read-only, and compare by value.
+- **No `null`** — Missing values must be handled with defaults or explicit results, eliminating null-pointer crashes.
+- **Consistent error handling** — One error model works across both normal and background code, with `Result`, `try { ... } guard { ... }`, and error callbacks.
+- **Pluggable object system** — Classes, interfaces, mixins (partials), enums, and value types come from a plugin instead of being locked into the core syntax.
+- **Functions as values** — Pass functions and object methods (`vm:onClick`) directly as type-checked callbacks.
+- **Compiler-checked thread safety** — Dedicated wrappers for shared read-only data (`<<T>>`), message queues (`>>T<<`), atomic counters (`|T|`), and locked state (`||T||`) prevent data races.
+- **Safe background tasks** — Spawn self-contained workers that run concurrently without sharing mutable state.
+- **One-way value transfers** — Move a value into another thread once; the compiler stops you from accidentally reusing it.
+- **Automatic memory, no GC pauses** — Reference counting with cycle cleanup, scoped memory pools, and automatic stack allocation keep memory usage predictable.
+- **Zero-C self-hosted compiler** — Integrate with OS and library ABIs without writing a line of C, exposed through typed, memory-managed Spec APIs.
+- **Built-in networking & security** — TCP/UDP sockets, HTTP client and server, WebSockets, FTP, and native TLS 1.3 encryption.
+- **Built-in cryptography** — Modern hashing, digital signatures, key exchange, authenticated encryption, JWTs, and X.509 certificates, all written in Spec.
+- **Data, text & compression** — JSON (with automatic object mapping), CSV, XML, binary formats, regular expressions, and streaming gzip/deflate.
+- **Desktop apps, charts & 3D** — Built-in 2D vector drawing, SVG, fonts with emoji support, reactive UI components, charts, and Vulkan 3D.
+- **Terminal & CLI apps** — Build full-screen terminal interfaces and live progress dashboards right out of the box.
+- **Audio & media** — Play audio with built-in effects, plus optional image, audio, and video decoding.
+- **Complete toolchain included** — Project creator, builder, installer packager, binding generator, test runner, auto-fixing linter, debugger, language server, and IDE.
 
-*Details, semantics, and language comparisons live in **[README-FULL.md](README-FULL.md)**.*
+*Technical details, internals, and language comparisons live in **[README-FULL.md](README-FULL.md)**.*
 
 ---
 
@@ -64,10 +64,10 @@ Class is HelloWorld{
 }
 ```
 
-### Value `Form`s, Enums, Matching & Loops
+### Value Types, Enums, Matching & Loops
 
 ```spec
-# Flat value aggregate: copy-by-value, read-only methods, structural == / !=
+# Value type: copies cleanly, read-only methods, automatic == and !=
 Form is Point{
 	Int is x: 0;
 	Int is y: 0;
@@ -79,7 +79,7 @@ local Point is a: Point(x: 3, y: 4);
 local Point is b: a;
 b:x: 10;                                    # mutates copy 'b'; 'a' stays (3, 4)
 
-# Exhaustiveness-checked tagged-union enum + match
+# Enum where the compiler verifies you handle every case
 Enum is Outcome {
 	Ok(String is data),
 	Err(Int is code, String is msg),
@@ -92,7 +92,7 @@ match res when [
 	Outcome:Pending: { line('Pending...'); }
 ]
 
-# Value-yielding conditional, Array combinators, and zero-alloc loops
+# Conditional expressions, array transforms, and simple loops
 local String is grade: if { score >= 90 } then { 'A' } else { 'B' };
 local Array of Int is numbers: Array([1, 2, 3]);
 local Array of Int is doubled: numbers:map(transform: { (Int is n) of Int return n * 2; });
@@ -102,9 +102,9 @@ repeat 3 { line('tick'); }
 ### Thread-Safe Concurrency
 
 ```spec
-local <<Config>> is cfg: Config(label: 'build', factor: 6);
-local >>String<< is logs: ();
-local |Int| is hits: 0;
+local <<Config>> is cfg: Config(label: 'build', factor: 6);   # read-only shared config
+local >>String<< is logs: ();                                # thread-safe queue
+local |Int| is hits: 0;                                      # atomic counter
 
 ThreadScope:open(
 	onError: local Function of Boolean(SpecError is err){ return false; },
@@ -125,47 +125,47 @@ ThreadScope:open(
 );
 ```
 
-See **[docs/language/README.md](docs/language/README.md)** for full syntax and **[stdlib/src/base/sys/thread/README.md](stdlib/src/base/sys/thread/README.md)** for pools, services, and `transfer`.
+See **[docs/language/README.md](docs/language/README.md)** for the full language guide and **[stdlib/src/base/sys/thread/README.md](stdlib/src/base/sys/thread/README.md)** for concurrency details.
 
 ---
 
-## Application Architecture (CIMV)
+## App Architecture (CIMV)
 
-Spec apps follow **CIMV (Coordinator–Interface–Model–View)** across GUI, TUI, CLI, and services:
+Spec uses a simple four-part pattern called **CIMV** across desktop, terminal, CLI, and server apps:
 
-- **Model** (`model/`) — Pure domain state and `Form` value records; zero UI or I/O.
-- **Interface** (`coordinator/interfaces/`) — Cohesive capability contracts (`Emitter`s + intents) and outbound ports.
-- **Coordinator** (`coordinator/`) — State, signals, intent handlers, and I/O orchestration.
-- **View** (`view/`) — Pure declarative boundary wired to Interfaces via method references (`coord:onSave`).
+- **Model** (`model/`) — Your app's data structures; no UI or I/O.
+- **Interface** (`coordinator/interfaces/`) — The contract of updates and actions between the UI and logic.
+- **Coordinator** (`coordinator/`) — App state, event handling, and I/O.
+- **View** (`view/`) — The UI or external entry point, wired straight to Interfaces (`coord:onSave`).
 
-Unidirectional ownership (**View → Interface → Model**) keeps apps cycle-free under ARC. See **[ARCHITECTURE-SPEC.md](ARCHITECTURE-SPEC.md)**.
+Because dependencies only flow one way (**View → Interface → Model**), apps stay easy to test and free of reference cycles. See **[ARCHITECTURE-SPEC.md](ARCHITECTURE-SPEC.md)**.
 
 ---
 
 ## Common Commands
 
 ```bash
-bin/specunit -t .                                  # Run full test suite
-bin/speclint .                                     # Lint repository
-bin/specbuild examples/specedit/specedit.json      # Build SpecEdit
-bin/specbuild utilities/specifide/specifide.json   # Build Specifide IDE
-bin/specdbg --break src/Main.spec:15 ./app_dbg     # Debug with DAP CLI
+bin/specunit -t .                                  # Run all tests
+bin/speclint .                                     # Check style and lint rules
+bin/specbuild examples/specedit/specedit.json      # Build the SpecEdit editor
+bin/specbuild utilities/specifide/specifide.json   # Build the Specifide IDE
+bin/specdbg --break src/Main.spec:15 ./app_dbg     # Debug interactively
 ```
 
-See **[SPEC-DEBUGGING.md](SPEC-DEBUGGING.md)** for batch, JSON, and tracepoint debugging.
+See **[SPEC-DEBUGGING.md](SPEC-DEBUGGING.md)** for scripted debugging, tracepoints, and crash triage.
 
 ---
 
 ## Documentation
 
-- **[GETTING_STARTED.md](GETTING_STARTED.md)** — Prerequisites, install, `specinit`, `specbuild`, media libs
-- **[README-FULL.md](README-FULL.md)** — Design philosophy, full feature breakdown, bootstrapping, comparison table
-- **[ARCHITECTURE-SPEC.md](ARCHITECTURE-SPEC.md)** — CIMV standard, pure-view rules, library/utility patterns
-- **[SPEC-AGENTS.md](SPEC-AGENTS.md)** — Agentic workflow setup (`specinit --agentic`, `AGENTS.md`, hooks)
-- **[Documentation Portal](docs/README.md)** — [Language Guide](docs/language/README.md) · [Standard Library](docs/packages/README.md) · [Tooling](docs/tooling/README.md) · [Style & SpecDoc](docs/STYLE-GUIDE.md)
-- **[Utilities](utilities/README.md)** — `specbuild`, `specbind`, `specinit`, `specinstaller`, `specunit`, `speclint`, `specdbg`, `speclsp`, `spechook`, `spectoolkit`, `specifide`
-- **[Examples](examples/README.md)** — 18 CLI, TUI, HTTP, audio, Vulkan 3D, SVG, media, and desktop GUI apps
-- **[README-PERFORMANCE.md](README-PERFORMANCE.md)** — Cross-language benchmarks (`support/run_benchmarks.sh`)
+- **[GETTING_STARTED.md](GETTING_STARTED.md)** — Setup, first project, building, installers, and media support
+- **[README-FULL.md](README-FULL.md)** — Full technical overview, design philosophy, bootstrapping, and language comparison
+- **[ARCHITECTURE-SPEC.md](ARCHITECTURE-SPEC.md)** — App structure guide (CIMV), library patterns, and design rules
+- **[SPEC-AGENTS.md](SPEC-AGENTS.md)** — Setting up AI coding agents (`specinit --agentic`, hooks, and guidelines)
+- **[Documentation Portal](docs/README.md)** — [Language Guide](docs/language/README.md) · [Standard Library](docs/packages/README.md) · [Tooling](docs/tooling/README.md) · [Style Guide](docs/STYLE-GUIDE.md)
+- **[Utilities](utilities/README.md)** — Build tools, packager, test runner, linter, debugger, language server, and IDE
+- **[Examples](examples/README.md)** — 18 sample apps covering CLI, terminal, web, audio, 3D, and desktop GUIs
+- **[README-PERFORMANCE.md](README-PERFORMANCE.md)** — Benchmarks comparing Spec against other languages
 
 ---
 

@@ -8,15 +8,15 @@ Pure-Spec backing APIs for building, installing, scaffolding, linting, testing, 
 
 | Package | Purpose | Primary Classes |
 | :--- | :--- | :--- |
-| `base:tooling:analysis` | Shared cross-file class/inheritance indexing | `ProjectSourceResolver`, `WorkspaceIndex` |
-| `base:tooling:build` | Manifest loading, compilation, `SPECBNDL` packing, and clean | `BuildManifest`, `BuildRunner`, `BuildResult` |
-| `base:tooling:init` | Application & library project scaffolding | `ProjectScaffolder`, `ScaffoldResult` |
-| `base:tooling:install` | Cross-platform install/uninstall & elevated IPC helper engine | Used by `specinstaller` and `specinstall-helper` |
-| `base:tooling:lint` | AST/source code-standards linter engine | `LintRunner`, `Linter`, `LintReport`, `LintFileResult`, `LintIssue`, `SourceMasker`, `FixApplier` |
-| `base:tooling:lint:rules` | Built-in reflection-discovered lint rules (51 rules) | `CimvBoundaryRule`, `PureLayerCapabilityRule`, `UnwindGuardMismatchRule`, `TabIndentationRule`, `TemplateStringRule`, etc. |
-| `base:tooling:unit` | Parallel test discovery & batch execution | `SpecUnitBatchRunner`, `SpecUnitBatchListener`, `SpecUnitSuiteWork`, `SpecUnitSuiteOutcome` |
-| `base:tooling:lsp` | In-process diagnostics, hover, go-to-definition, completions & JSON-RPC server | `SpecLanguageService`, `LspProtocol`, `SpecLspServer` |
-| `base:tooling:debug` | Pure-Spec DAP client driving `gdb -i dap` / `lldb-dap` (zero Python) | `DapClient`, `DapTransport`, `SpecValueFormatter`, `DapFrame`, `DapVariable`, `DapStopEvent` |
+| `base:tooling:analysis` | Shared cross-file class and inheritance indexing | `ProjectSourceResolver`, `WorkspaceIndex` |
+| `base:tooling:build` | Manifest loading, building, asset bundling, and cleaning | `BuildManifest`, `BuildRunner`, `BuildResult` |
+| `base:tooling:init` | Application and library project creation | `ProjectScaffolder`, `ScaffoldResult` |
+| `base:tooling:install` | Cross-platform install/uninstall and elevated helper engine | Used by `specinstaller` and `specinstall-helper` |
+| `base:tooling:lint` | Source and AST code-quality linter engine | `LintRunner`, `Linter`, `LintReport`, `LintFileResult`, `LintIssue`, `SourceMasker`, `FixApplier` |
+| `base:tooling:lint:rules` | Built-in auto-discovered lint rules (51 rules) | `CimvBoundaryRule`, `PureLayerCapabilityRule`, `UnwindGuardMismatchRule`, `TabIndentationRule`, `TemplateStringRule`, etc. |
+| `base:tooling:unit` | Parallel test discovery and batch execution | `SpecUnitBatchRunner`, `SpecUnitBatchListener`, `SpecUnitSuiteWork`, `SpecUnitSuiteOutcome` |
+| `base:tooling:lsp` | Live diagnostics, hover, go-to-definition, completions, and language server | `SpecLanguageService`, `LspProtocol`, `SpecLspServer` |
+| `base:tooling:debug` | Pure-Spec debugger client driving `gdb` / `lldb-dap` | `DapClient`, `DapTransport`, `SpecValueFormatter`, `DapFrame`, `DapVariable`, `DapStopEvent` |
 
 ---
 

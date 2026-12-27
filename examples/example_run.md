@@ -9,7 +9,7 @@ All 18 examples ship with a `<name>.json` manifest and can be built directly wit
   bin/specbuild examples/helloworld/helloworld.json
   ./bin/helloworld --name Daniel
   ```
-- **`cleodbg/`** — Pure-Spec DAP TUI debugger driving `gdb -i dap` / `lldb-dap` via `base:tooling:debug` + `base:cli:cleo`. (The CLI debugger `specdbg` lives under `utilities/specdbg/`.)
+- **`cleodbg/`** — Pure-Spec terminal debugger built on `base:tooling:debug` and `base:cli:cleo`. (The CLI debugger `specdbg` lives under `utilities/specdbg/`.)
   ```bash
   bin/specbuild examples/cleodbg/cleodbg.json
   ./bin/cleodbg --help
@@ -30,7 +30,7 @@ All 18 examples ship with a `<name>.json` manifest and can be built directly wit
   bin/specbuild examples/specedit/specedit.json
   ./bin/specedit
   ```
-- **`specterm/`** — Tabbed VT100/ANSI terminal emulator built with `base:suit`, `base:scrap`, and POSIX `Pty`.
+- **`specterm/`** — Tabbed desktop terminal emulator built with `base:suit`, `base:scrap`, and `base:sys:Pty`.
   ```bash
   bin/specbuild examples/specterm/specterm.json
   ./bin/specterm
