@@ -483,10 +483,9 @@ Class is ClassInfo{
 		return enabled;
 	}
 
-	## Returns `'linux'`, `'windows'`, or `'macos'` if this `sysabi` class is scoped to an OS sub-package,
-	## or `''` when cross-platform (e.g. `base:sysabi`, `base:sysabi:c`, `base:sysabi:interfaces`).
-	Function of String is sysAbiTargetOs(){
-		if { !isSysAbi() } then { return ''; }
+	## Returns `'linux'`, `'windows'`, or `'macos'` if this class lives in an OS-scoped
+	## `base:sysabi:<os>` sub-package, or `''` when cross-platform.
+	Function of String is osScopedNamespaceTarget(){
 		local Array of String is segs: namespaceSegments();
 		local Int is i: 0;
 		while { i + 1 < segs:length() } {
@@ -500,6 +499,13 @@ Class is ClassInfo{
 			i++;
 		}
 		return '';
+	}
+
+	## Returns `'linux'`, `'windows'`, or `'macos'` if this `sysabi` class is scoped to an OS sub-package,
+	## or `''` when cross-platform (e.g. `base:sysabi`, `base:sysabi:c`, `base:sysabi:interfaces`).
+	Function of String is sysAbiTargetOs(){
+		if { !isSysAbi() } then { return ''; }
+		return osScopedNamespaceTarget();
 	}
 
 	## Extracts string literal entries from a class metadata field named [fieldName] (e.g. `linkLibs`, `linkFrameworks`).

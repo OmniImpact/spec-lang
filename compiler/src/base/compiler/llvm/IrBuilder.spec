@@ -1386,11 +1386,13 @@ Class is IrBuilder{
 			registerClassStruct(cls: allClasses:get(index: ci), seenStructs: seenStructs);
 			ci++;
 		}
+		local Map of Boolean is seenItables: Map();
 		ci: 0;
 		while { ci < allClasses:length() } {
 			local ClassInfo is itCls: allClasses:get(index: ci);
 			local IrStruct is itSt: mod:findStruct(name: irStructNameForClass(cls: itCls));
-			if { itSt:name != '' } then {
+			if { itSt:name != '' && !seenItables:has(key: itSt:name) } then {
+				seenItables:set(key: itSt:name, value: true);
 				buildItables(st: itSt, cls: itCls, clsMap: clsMap);
 			}
 			ci++;
@@ -1454,7 +1456,7 @@ Class is IrBuilder{
 			}
 		}
 
-		nullUnemittedStructFns(seenFns: seenFns);
+		nullUnemittedStructFns(seenFns: seenFns, reachableClassMethods: reachableClassMethods, entryClass: entryClass);
 
 		buildHeldResolvers(seenFns: seenFns);
 		buildRttiHelpers(allClasses: allClasses);
@@ -1462,14 +1464,18 @@ Class is IrBuilder{
 		return mod;
 	}
 
-	local Function is nullUnemittedStructFns(Map of Boolean is seenFns){
+	local Function is nullUnemittedStructFns(Map of Boolean is seenFns, Map of Boolean is reachableClassMethods, String is entryClass){
+		local Boolean is pruneSpecMeta: useLibCache && entryClass != '' && !clsMap:has(key: 'Reflect');
 		local Int is rsti: 0;
 		while { rsti < mod:structs:length() } {
 			local IrStruct is rstM: mod:structs:get(index: rsti);
+			local Boolean is isSpecStruct: pruneSpecMeta && specBaseMap:has(key: rstM:name);
 			local Int is rmi: 0;
 			while { rmi < rstM:metaMethodFns:length() } {
 				local String is rfn: rstM:metaMethodFns:get(index: rmi);
-				if { rfn != 'null' && !seenFns:has(key: rfn) } then {
+				local Boolean is pruneMeta: isSpecStruct && rmi < rstM:metaMethodNames:length()
+					&& !reachableClassMethods:has(key: "{{rstM:name}}:{{rstM:metaMethodNames:get(index: rmi)}}");
+				if { rfn != 'null' && (!seenFns:has(key: rfn) || pruneMeta) } then {
 					rstM:metaMethodFns:set(index: rmi, item: 'null');
 				}
 				rmi++;

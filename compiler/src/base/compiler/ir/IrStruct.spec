@@ -122,6 +122,20 @@ Class is IrStruct{
 
 	## Attaches an interface/secondary-base dispatch table [fns] keyed by [ifaceName].
 	Function is addItable(String is ifaceName, [String] is fns){
+		if { itableKeyCount != itableKeys:length() } then {
+			itableKeyMap: Map();
+			times itableKeys:length() { (Int is ii)
+				itableKeyMap:set(key: itableKeys:get(index: ii), value: ii);
+			}
+			itableKeyCount: itableKeys:length();
+		}
+		if { itableKeyMap:has(key: ifaceName) } then {
+			local Int is existingIdx: itableKeyMap:get(key: ifaceName, default: -1);
+			if { existingIdx >= 0 && existingIdx < itableFns:length() } then {
+				itableFns:set(index: existingIdx, item: fns);
+				return;
+			}
+		}
 		local Int is idx: itableKeys:length();
 		itableKeys:push(item: ifaceName);
 		itableFns:push(item: fns);

@@ -1086,7 +1086,8 @@ Class is Driver{
 		local Map of [String] is importsByCls: Map();
 		each program:classes { (ClassInfo is c0)
 			if { !c0:isSpecializedGeneric && !c0:isAnonymous } then {
-				local Boolean is nonLib: c0:sourceFile != '' && !LibCachePolicy:isLibraryPath(rawPath: c0:sourceFile, libDirPrefixes: libPrefixes);
+				local Boolean is isSysInt: c0:namespaceJoined() == 'base:sysinternal';
+				local Boolean is nonLib: !isSysInt && c0:sourceFile != '' && !LibCachePolicy:isLibraryPath(rawPath: c0:sourceFile, libDirPrefixes: libPrefixes);
 				if { (c0:typeParams:length() == 0 && LibCachePolicy:hasGenericMethod(cls: c0)) || nonLib } then {
 					uncached:set(key: c0:name, value: true);
 				}

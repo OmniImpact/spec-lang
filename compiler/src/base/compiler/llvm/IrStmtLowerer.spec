@@ -19,6 +19,35 @@ Class is IrStmtLowerer{
 		:b: b;
 	}
 
+	local Function is emitWrongOsStub(IrFunction is fn, IrType is retTy){
+		local IrBlock is stubEntry: fn:addBlock(label: 'entry');
+		b:curFn: fn;
+		b:switchBlock(blk: stubEntry);
+		if { retTy == IrType:Void } then {
+			b:terminate(inst: IrInst:Ret(hasVal: false, val: '', ty: IrType:Void));
+		} else {
+			b:terminate(inst: IrInst:Ret(hasVal: true, val: b:emitDefaultVal(ty: retTy), ty: retTy));
+		}
+		b:mod:addFunction(fn: fn);
+	}
+
+	local Function is resetMethodLoweringState(IrFunction is fn, IrBlock is entry){
+		b:curFn: fn;
+		b:switchBlock(blk: entry);
+		b:tmpCounter: 0;
+		b:lblCounter: 0;
+		b:localSlots: Map();
+		b:localTypes: Map();
+		b:localIsArc: Map();
+		b:localSemTypes: Map();
+		b:boxedLocals: Map();
+		b:capturedNames: Map();
+		b:byValCapturedNames: Map();
+		b:nonEscapingMutatedNames: Map();
+		b:ownedSlots: [];
+		b:resetScopes();
+	}
+
 	Function is buildMethod(ClassInfo is cls, Member is m, String is fnName){
 		local IrType is retTy: b:methodReturnType(mt: m:memberType);
 		local Boolean is isHeldMethod: m:hasModifier(kw: Keyword:HELD);
@@ -44,21 +73,14 @@ Class is IrStmtLowerer{
 			pi++;
 		}
 
+		local String is osScope: cls:osScopedNamespaceTarget();
+		if { osScope != '' && osScope != b:effectiveTargetOs() } then {
+			emitWrongOsStub(fn: fn, retTy: retTy);
+			return;
+		}
+
 		local IrBlock is entry: fn:addBlock(label: 'entry');
-		b:curFn: fn;
-		b:switchBlock(blk: entry);
-		b:tmpCounter: 0;
-		b:lblCounter: 0;
-		b:localSlots: Map();
-		b:localTypes: Map();
-		b:localIsArc: Map();
-		b:localSemTypes: Map();
-		b:boxedLocals: Map();
-		b:capturedNames: Map();
-		b:byValCapturedNames: Map();
-		b:nonEscapingMutatedNames: Map();
-		b:ownedSlots: [];
-		b:resetScopes();
+		resetMethodLoweringState(fn: fn, entry: entry);
 
 		local Map of Boolean is decls: Map();
 		times m:params:length() { (Int is dpi)
@@ -767,7 +789,12 @@ Class is IrStmtLowerer{
 			}
 			b:emitReleaseOwnedLocals();
 			b:emitPoolExit();
-			b:terminate(inst: IrInst:Ret(hasVal: false, val: '', ty: IrType:Void));
+			if { b:curFn:retType != IrType:Void } then {
+				local String is defRet: b:emitDefaultVal(ty: b:curFn:retType);
+				b:terminate(inst: IrInst:Ret(hasVal: true, val: defRet, ty: b:curFn:retType));
+			} else {
+				b:terminate(inst: IrInst:Ret(hasVal: false, val: '', ty: IrType:Void));
+			}
 		}
 	}
 
