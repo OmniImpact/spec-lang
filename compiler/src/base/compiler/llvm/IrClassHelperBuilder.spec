@@ -478,11 +478,14 @@ Class is IrClassHelperBuilder{
 			dst: '', hasDst: false, retType: IrType:Void,
 			callee: RuntimeSymbols:MEM_TLS_SET_I64, argTypes: [IrType:I64, IrType:I64], args: [tlsArgv, argvInt]
 		));
-		local String is argsMap: b:nextTmp();
-		b:emit(inst: IrInst:IrCall(
-			dst: argsMap, hasDst: true, retType: IrType:Ptr,
-			callee: 'CliArgs_fromGlobals', argTypes: [IrType:Ptr], args: ['null']
-		));
+		local String is argsMap: 'null';
+		if { b:entryInitTakesMap } then {
+			argsMap: b:nextTmp();
+			b:emit(inst: IrInst:IrCall(
+				dst: argsMap, hasDst: true, retType: IrType:Ptr,
+				callee: 'CliArgs_fromGlobals', argTypes: [IrType:Ptr], args: ['null']
+			));
+		}
 
 		# Allocate entry object and call the resolved entry init
 		local String is obj: b:nextTmp();

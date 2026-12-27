@@ -52,7 +52,7 @@ Class is IrLibCacheEmitter{
 			if { ok && !isLibraryTypeArg(ty: fp) } then { ok: false; }
 		}
 		if { !ok } then { return false; }
-		if { ty:kind != TypeKind:NORMAL } then { return true; }
+		if { ty:kind != TypeKind:NORMAL || ty:name == 'Function' } then { return true; }
 		if { b:clsMap:has(key: ty:name) } then {
 			local ClassInfo is tc: b:clsMap:get(key: ty:name, default: ClassInfo:EMPTY);
 			return LibCachePolicy:isLibraryPath(rawPath: tc:sourceFile, libDirPrefixes: b:libTierPrefixes);
@@ -267,7 +267,9 @@ Class is IrLibCacheEmitter{
 			local Boolean is matchSt: sliceStructNames:has(key: ms:name);
 			if { !matchSt } then {
 				each ms:baseNames { (String is bn)
-					if { sliceStructNames:has(key: bn) } then { matchSt: true; }
+					if { sliceStructNames:has(key: bn) && ms:name:startsWith(prefix: "{{bn}}_") } then {
+						matchSt: true;
+					}
 				}
 			}
 			if { matchSt } then {
@@ -376,8 +378,7 @@ Class is IrLibCacheEmitter{
 
 	local Function of Boolean is finalizeOneSlice(
 		LibCacheSlice is slice,
-		Map of IrFunction is specFnByName,
-		Map of Boolean is droppedSliceFns
+		Map of IrFunction is specFnByName
 	){
 		local Map of Boolean is seenUvRef: Map();
 		each slice:unitVariants { (String is exUv) seenUvRef:set(key: exUv, value: true); }
@@ -386,6 +387,7 @@ Class is IrLibCacheEmitter{
 		local String is selfDepPrefix: "{{slice:name}}\t";
 		local Map of Boolean is seenExtraSt: Map();
 		each slice:extraStructs { (IrStruct is es0) seenExtraSt:set(key: es0:name, value: true); }
+		local [IrStruct] is deferredTypenameStructs: [];
 		local [Boolean] is hasUncachedSpecRef: [false];
 		local [IrFunction] is scanQueue: [];
 		local Map of Boolean is scannedFns: Map();
@@ -405,8 +407,8 @@ Class is IrLibCacheEmitter{
 							enqueueSpecFnRef(
 								rawSym: df, fromStruct: false, slice: slice, selfDepPrefix: selfDepPrefix,
 								seenExtCallee: seenExtCallee, fnToSpecSliceDep: fnToSpecSliceDep, seenSpecDep: seenSpecDep,
-								specFnByName: specFnByName, droppedSliceFns: droppedSliceFns,
-								hasUncachedSpecRef: hasUncachedSpecRef, scannedFns: scannedFns, scanQueue: scanQueue
+								specFnByName: specFnByName, hasUncachedSpecRef: hasUncachedSpecRef,
+								scannedFns: scannedFns, scanQueue: scanQueue
 							);
 						},
 						IrInst:AllocaStruct: local Function(String is _s, String is sn){
@@ -428,30 +430,30 @@ Class is IrLibCacheEmitter{
 								addAnyStructIfNeeded(slice: slice, seenExtraSt: seenExtraSt, sn: uvs);
 							}
 							each callArgs { (String is ca)
-								addTypenameStructIfNeeded(slice: slice, seenExtraSt: seenExtraSt, rawSym: ca);
+								addTypenameStructIfNeeded(outStructs: deferredTypenameStructs, seenExtraSt: seenExtraSt, rawSym: ca);
 							}
 							enqueueSpecFnRef(
 								rawSym: callee, fromStruct: false, slice: slice, selfDepPrefix: selfDepPrefix,
 								seenExtCallee: seenExtCallee, fnToSpecSliceDep: fnToSpecSliceDep, seenSpecDep: seenSpecDep,
-								specFnByName: specFnByName, droppedSliceFns: droppedSliceFns,
-								hasUncachedSpecRef: hasUncachedSpecRef, scannedFns: scannedFns, scanQueue: scanQueue
+								specFnByName: specFnByName, hasUncachedSpecRef: hasUncachedSpecRef,
+								scannedFns: scannedFns, scanQueue: scanQueue
 							);
 						},
 						IrInst:IrCallVariadic: local Function(String is _d, Boolean is _hd, IrType is _rt, String is callee, [IrType] is _ft, [IrType] is _at, [String] is _a){
 							enqueueSpecFnRef(
 								rawSym: callee, fromStruct: false, slice: slice, selfDepPrefix: selfDepPrefix,
 								seenExtCallee: seenExtCallee, fnToSpecSliceDep: fnToSpecSliceDep, seenSpecDep: seenSpecDep,
-								specFnByName: specFnByName, droppedSliceFns: droppedSliceFns,
-								hasUncachedSpecRef: hasUncachedSpecRef, scannedFns: scannedFns, scanQueue: scanQueue
+								specFnByName: specFnByName, hasUncachedSpecRef: hasUncachedSpecRef,
+								scannedFns: scannedFns, scanQueue: scanQueue
 							);
 						},
 						IrInst:GlobalAddr: local Function(String is _d, String is gn){
-							addTypenameStructIfNeeded(slice: slice, seenExtraSt: seenExtraSt, rawSym: gn);
+							addTypenameStructIfNeeded(outStructs: deferredTypenameStructs, seenExtraSt: seenExtraSt, rawSym: gn);
 							enqueueSpecFnRef(
 								rawSym: gn, fromStruct: false, slice: slice, selfDepPrefix: selfDepPrefix,
 								seenExtCallee: seenExtCallee, fnToSpecSliceDep: fnToSpecSliceDep, seenSpecDep: seenSpecDep,
-								specFnByName: specFnByName, droppedSliceFns: droppedSliceFns,
-								hasUncachedSpecRef: hasUncachedSpecRef, scannedFns: scannedFns, scanQueue: scanQueue
+								specFnByName: specFnByName, hasUncachedSpecRef: hasUncachedSpecRef,
+								scannedFns: scannedFns, scanQueue: scanQueue
 							);
 						},
 						else: {}
@@ -459,14 +461,17 @@ Class is IrLibCacheEmitter{
 				}
 			}
 		}
-		scanSliceStructRefs(slice: slice, enqueueFn: local Function(String is s){
+		scanSliceStructRefs(slice: slice, enqueueFn: local Function(String is s, Boolean is isEnvStruct){
 			enqueueSpecFnRef(
-				rawSym: s, fromStruct: true, slice: slice, selfDepPrefix: selfDepPrefix,
+				rawSym: s, fromStruct: !isEnvStruct, slice: slice, selfDepPrefix: selfDepPrefix,
 				seenExtCallee: seenExtCallee, fnToSpecSliceDep: fnToSpecSliceDep, seenSpecDep: seenSpecDep,
-				specFnByName: specFnByName, droppedSliceFns: droppedSliceFns,
-				hasUncachedSpecRef: hasUncachedSpecRef, scannedFns: scannedFns, scanQueue: scanQueue
+				specFnByName: specFnByName, hasUncachedSpecRef: hasUncachedSpecRef,
+				scannedFns: scannedFns, scanQueue: scanQueue
 			);
 		});
+		each deferredTypenameStructs { (IrStruct is ts)
+			slice:extraStructs:push(item: ts);
+		}
 		return !hasUncachedSpecRef:get(index: 0);
 	}
 
@@ -479,11 +484,18 @@ Class is IrLibCacheEmitter{
 		}
 	}
 
-	local Function is addTypenameStructIfNeeded(LibCacheSlice is slice, Map of Boolean is seenExtraSt, String is rawSym){
+	local Function is addTypenameStructIfNeeded([IrStruct] is outStructs, Map of Boolean is seenExtraSt, String is rawSym){
 		if { rawSym == '' } then { return; }
 		local String is sym: if({ rawSym:startsWith(prefix: '@') }, { rawSym:substring(start: 1, end: rawSym:length()) }, { rawSym });
 		if { sym:startsWith(prefix: '.typename.') && sym:length() > 10 } then {
-			addAnyStructIfNeeded(slice: slice, seenExtraSt: seenExtraSt, sn: sym:substring(start: 10, end: sym:length()));
+			local String is sn: sym:substring(start: 10, end: sym:length());
+			if { sn != '' && !seenExtraSt:has(key: sn) } then {
+				local IrStruct is sst: b:mod:findStruct(name: sn);
+				if { sst:name != '' } then {
+					seenExtraSt:set(key: sn, value: true);
+					outStructs:push(item: sst);
+				}
+			}
 		}
 	}
 
@@ -495,7 +507,7 @@ Class is IrLibCacheEmitter{
 	local Function is enqueueSpecFnRef(
 		String is rawSym, Boolean is fromStruct, LibCacheSlice is slice, String is selfDepPrefix,
 		Map of Boolean is seenExtCallee, Map of String is fnToSpecSliceDep, Map of Boolean is seenSpecDep,
-		Map of IrFunction is specFnByName, Map of Boolean is droppedSliceFns, [Boolean] is hasUncachedSpecRef,
+		Map of IrFunction is specFnByName, [Boolean] is hasUncachedSpecRef,
 		Map of Boolean is scannedFns, [IrFunction] is scanQueue
 	){
 		if { rawSym == '' } then { return; }
@@ -508,10 +520,6 @@ Class is IrLibCacheEmitter{
 		if { !isRuntimeSym && !slice:fnNames:has(key: sym) && !seenExtCallee:has(key: sym) } then {
 			seenExtCallee:set(key: sym, value: true);
 			slice:extCallees:push(item: sym);
-		}
-		if { !slice:fnNames:has(key: sym) && droppedSliceFns:has(key: sym) } then {
-			hasUncachedSpecRef:set(index: 0, item: true);
-			return;
 		}
 		if { fnToSpecSliceDep:has(key: sym) } then {
 			local String is depRec: fnToSpecSliceDep:get(key: sym, default: '');
@@ -532,27 +540,28 @@ Class is IrLibCacheEmitter{
 		}
 	}
 
-	local Function is scanSliceStructRefs(LibCacheSlice is slice, Function(String) is enqueueFn){
+	local Function is scanSliceStructRefs(LibCacheSlice is slice, Function(String, Boolean) is enqueueFn){
 		local [IrStruct] is sliceStructs: [];
 		range slice:startSt slice:endSt { (Int is ssti) sliceStructs:push(item: b:mod:structs:get(index: ssti)); }
 		each slice:extraStructs { (IrStruct is exst) sliceStructs:push(item: exst); }
 		each sliceStructs { (IrStruct is sst0)
-			if { sst0:constructFn != '' && sst0:constructFn != 'null' } then { enqueueFn(sst0:constructFn); }
-			if { sst0:destroyFn != '' && sst0:destroyFn != 'null' } then { enqueueFn(sst0:destroyFn); }
-			if { sst0:visitFn != '' && sst0:visitFn != 'null' } then { enqueueFn(sst0:visitFn); }
+			local Boolean is isEnv: sst0:name:startsWith(prefix: '__env_');
+			if { sst0:constructFn != '' && sst0:constructFn != 'null' } then { enqueueFn(sst0:constructFn, isEnv); }
+			if { sst0:destroyFn != '' && sst0:destroyFn != 'null' } then { enqueueFn(sst0:destroyFn, isEnv); }
+			if { sst0:visitFn != '' && sst0:visitFn != 'null' } then { enqueueFn(sst0:visitFn, isEnv); }
 			each sst0:vtableFns { (String is vf)
-				if { vf != '' && vf != 'null' } then { enqueueFn(vf); }
+				if { vf != '' && vf != 'null' } then { enqueueFn(vf, isEnv); }
 			}
 			each sst0:itableFns { ([String] is irow)
 				each irow { (String is ifn)
-					if { ifn != '' && ifn != 'null' && !ifn:startsWith(prefix: '__field__:') } then { enqueueFn(ifn); }
+					if { ifn != '' && ifn != 'null' && !ifn:startsWith(prefix: '__field__:') } then { enqueueFn(ifn, isEnv); }
 				}
 			}
 			each sst0:metaMethodFns { (String is mf)
-				if { mf != '' && mf != 'null' } then { enqueueFn(mf); }
+				if { mf != '' && mf != 'null' } then { enqueueFn(mf, isEnv); }
 			}
 			each sst0:heldGetters { (String is hg)
-				if { hg != '' && hg != 'null' } then { enqueueFn(hg); }
+				if { hg != '' && hg != 'null' } then { enqueueFn(hg, isEnv); }
 			}
 		}
 	}
@@ -566,7 +575,6 @@ Class is IrLibCacheEmitter{
 			}
 		}
 		local [LibCacheSlice] is activeSlices: b:pendingLibSlices;
-		local Map of Boolean is droppedSliceFns: Map();
 		local Boolean is changed: true;
 		while { changed } {
 			changed: false;
@@ -574,13 +582,12 @@ Class is IrLibCacheEmitter{
 			each activeSlices { (LibCacheSlice is slice)
 				slice:specDeps: [];
 				slice:extCallees: [];
-				if { finalizeOneSlice(slice: slice, specFnByName: specFnByName, droppedSliceFns: droppedSliceFns) } then {
+				if { finalizeOneSlice(slice: slice, specFnByName: specFnByName) } then {
 					nextSlices:push(item: slice);
 				} else {
 					changed: true;
 					each slice:fnsList { (IrFunction is droppedFn)
 						fnToSpecSliceDep:remove(key: droppedFn:name);
-						droppedSliceFns:set(key: droppedFn:name, value: true);
 					}
 				}
 			}

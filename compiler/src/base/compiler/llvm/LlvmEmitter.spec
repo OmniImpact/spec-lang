@@ -408,6 +408,12 @@ Class is LlvmEmitter{
 		return "declare {{retStr}} @{{fn:name}}({{sig}})\n";
 	}
 
+	local Function is recordShardSym(String is raw, Map of Boolean is calledInShard){
+		if { raw:startsWith(prefix: '@') && raw:length() > 1 } then {
+			calledInShard:set(key: raw:substring(start: 1, end: raw:length()), value: true);
+		}
+	}
+
 	local Function is collectShardCalledFns(
 		IrModule is modLocal,
 		[Int] is myFnsLocal,
@@ -421,14 +427,49 @@ Class is LlvmEmitter{
 				local IrBlock is blk: scanFn:blocks:get(index: bi);
 				times blk:insts:length() { (Int is ii)
 					match blk:insts:get(index: ii) when [
-						IrInst:IrCall: local Function(String is _d, Boolean is _hd, IrType is _rt, String is callee, [IrType] is _at, [String] is _av){
-							calledInShard:set(key: callee, value: true);
+						IrInst:IrCall: local Function(String is _d, Boolean is _hd, IrType is _rt, String is callee, [IrType] is _at, [String] is av){
+							local String is cleanCallee: if({ callee:startsWith(prefix: '@') }, { callee:substring(start: 1, end: callee:length()) }, { callee });
+							calledInShard:set(key: cleanCallee, value: true);
+							each av { (String is a) recordShardSym(raw: a, calledInShard: calledInShard); }
 						},
 						IrInst:IrCallVariadic: local Function(
 							String is _d, Boolean is _hd, IrType is _rt, String is callee,
-							[IrType] is _ft, [IrType] is _at, [String] is _av
+							[IrType] is _ft, [IrType] is _at, [String] is av
 						){
-							calledInShard:set(key: callee, value: true);
+							local String is cleanCallee: if({ callee:startsWith(prefix: '@') }, { callee:substring(start: 1, end: callee:length()) }, { callee });
+							calledInShard:set(key: cleanCallee, value: true);
+							each av { (String is a) recordShardSym(raw: a, calledInShard: calledInShard); }
+						},
+						IrInst:IndirectCall: local Function(String is _d, Boolean is _hd, IrType is _rt, String is fp, [IrType] is _at, [String] is av){
+							recordShardSym(raw: fp, calledInShard: calledInShard);
+							each av { (String is a) recordShardSym(raw: a, calledInShard: calledInShard); }
+						},
+						IrInst:IndirectCallVariadic: local Function(String is _d, Boolean is _hd, IrType is _rt, String is fp, [IrType] is _ft, [IrType] is _at, [String] is av){
+							recordShardSym(raw: fp, calledInShard: calledInShard);
+							each av { (String is a) recordShardSym(raw: a, calledInShard: calledInShard); }
+						},
+						IrInst:IndirectCallAbi: local Function(String is _d, Boolean is _hd, String is _ra, String is _ro, String is fp, [String] is _aa, [String] is av){
+							recordShardSym(raw: fp, calledInShard: calledInShard);
+							each av { (String is a) recordShardSym(raw: a, calledInShard: calledInShard); }
+						},
+						IrInst:AllocObj: local Function(String is _d, String is _sn, String is df){
+							if { df != '' && df != 'null' } then {
+								local String is cleanDf: if({ df:startsWith(prefix: '@') }, { df:substring(start: 1, end: df:length()) }, { df });
+								calledInShard:set(key: cleanDf, value: true);
+							}
+						},
+						IrInst:GlobalAddr: local Function(String is _d, String is gn){
+							local String is cleanGn: if({ gn:startsWith(prefix: '@') }, { gn:substring(start: 1, end: gn:length()) }, { gn });
+							calledInShard:set(key: cleanGn, value: true);
+						},
+						IrInst:IrCast: local Function(String is _d, String is val, IrType is _ft, IrType is _tt){
+							recordShardSym(raw: val, calledInShard: calledInShard);
+						},
+						IrInst:Store: local Function(String is _sl, String is val, IrType is _ty){
+							recordShardSym(raw: val, calledInShard: calledInShard);
+						},
+						IrInst:Ret: local Function(Boolean is _hv, String is val, IrType is _ty){
+							recordShardSym(raw: val, calledInShard: calledInShard);
 						}
 					] default {}
 				}
@@ -441,11 +482,23 @@ Class is LlvmEmitter{
 		calledInShard:set(key: 'Arc_allocObjAcyclic', value: true);
 		calledInShard:set(key: 'Arc_retain', value: true);
 		calledInShard:set(key: 'Arc_release', value: true);
+		calledInShard:set(key: 'Arc_destroyObj', value: true);
+		calledInShard:set(key: 'Arc_onVisitEdge', value: true);
+		calledInShard:set(key: 'Arc_visitByDestroy', value: true);
 		calledInShard:set(key: 'Arc_addPossibleRoot', value: true);
 		calledInShard:set(key: 'Arc_recordPruneRescue', value: true);
 		calledInShard:set(key: 'Arc_prune', value: true);
+		calledInShard:set(key: 'Buf_bufAppendBuf', value: true);
+		calledInShard:set(key: 'Cleanup_threadCleanup', value: true);
+		calledInShard:set(key: 'Heap_allocMem', value: true);
+		calledInShard:set(key: 'Heap_freeMem', value: true);
+		calledInShard:set(key: 'Heap_reallocMem', value: true);
+		calledInShard:set(key: 'Intern_internCstr', value: true);
 		calledInShard:set(key: 'Pool_poolFrame', value: true);
 		calledInShard:set(key: 'Pool_poolReleaseTo', value: true);
+		calledInShard:set(key: 'Pool_releaseToTransferring', value: true);
+		calledInShard:set(key: 'Pool_threadCleanup', value: true);
+		calledInShard:set(key: 'Pool_unclaimAddr', value: true);
 		calledInShard:set(key: 'Pool_claimPool', value: true);
 
 		local Int is nFn: modLocal:functions:length();
@@ -537,13 +590,6 @@ Class is LlvmEmitter{
 			local [String] is fnAvailExtLocal: fnAvailExtQ:pop(default: []);
 			local [Int] is myFnsLocal: myFnsQ:pop(default: []);
 			local Int is nFn: modLocal:functions:length();
-			local Map of Boolean is calledInShard: Map();
-			if { !dbgFlag } then {
-				wEm:collectShardCalledFns(
-					modLocal: modLocal, myFnsLocal: myFnsLocal, ownerShardLocal: ownerShardLocal,
-					fnAvailExtLocal: fnAvailExtLocal, myShard: myShard, calledInShard: calledInShard
-				);
-			}
 			local Map[Int, Boolean] is usedStrIds: Map();
 			if { includeBuiltins } then {
 				range 0 modLocal:rttiPairStrIds:length() { (Int is rpi)
@@ -556,6 +602,20 @@ Class is LlvmEmitter{
 				ownedFns:set(key: ownFn:name, value: true);
 				wEm:collectFnStrIds(sFn: ownFn, usedStrIds: usedStrIds);
 			}
+			local Map of Boolean is calledInShard: Map();
+			times modLocal:visitDestroyFns:length() { (Int is vi)
+				local String is vdName: modLocal:visitDestroyFns:get(index: vi);
+				local String is vfName: modLocal:visitFns:get(index: vi);
+				if { ownedFns:has(key: vfName) } then {
+					calledInShard:set(key: vdName, value: true);
+				}
+			}
+			if { !dbgFlag } then {
+				wEm:collectShardCalledFns(
+					modLocal: modLocal, myFnsLocal: myFnsLocal, ownerShardLocal: ownerShardLocal,
+					fnAvailExtLocal: fnAvailExtLocal, myShard: myShard, calledInShard: calledInShard
+				);
+			}
 			local Array of String is declOut: Array();
 			local Map of Boolean is seenDecls: Map();
 			range 0 nFn { (Int is di)
@@ -567,7 +627,7 @@ Class is LlvmEmitter{
 						if { !dbgFlag && aeBody != '' && calledInShard:has(key: dName) } then {
 							wEm:collectFnStrIds(sFn: modLocal:functions:get(index: di), usedStrIds: usedStrIds);
 							declOut:add(item: aeBody);
-						} else {
+						} else if { dbgFlag || myShard == 0 || calledInShard:has(key: dName) } then {
 							declOut:add(item: fnDeclsLocal:get(index: di));
 						}
 					}

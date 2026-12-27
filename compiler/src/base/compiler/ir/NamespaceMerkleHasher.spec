@@ -14,6 +14,7 @@ Class is NamespaceMerkleHasher{
 		['base', 'compiler', 'ir', [LibCachePolicy, as PackageCacheKey()]],
 		['base', 'struct', [Array, Map, as Sort()]],
 		['base', 'sys', [as Dir(), as File()]],
+		['base', 'sys', 'thread', [ThreadScope, Task]],
 		['base', 'iterator']
 	];
 
@@ -28,12 +29,57 @@ Class is NamespaceMerkleHasher{
 	##
 	## @param roots: Library source root directories (e.g. `stdlib/src`, `--lib-dir`s).
 	Function is prepare([String] is roots){
+		local [String] is allFiles: resetAndCollectFiles(roots: roots);
+		ingestFileRecords(recs: scanFileChunk(chunkFiles: allFiles));
+		finalizeOwnHashes();
+	}
+
+	## Parallel variant of [prepare] that reads and hashes `.spec` files across [threads] workers.
+	Function is prepareScoped([String] is roots, ThreadScope is scope, Int is threads: 1){
+		local [String] is allFiles: resetAndCollectFiles(roots: roots);
+		local Int is nFiles: allFiles:length();
+		if { threads > 1 && nFiles >= 16 } then {
+			local >>String<< is fileQ: ();
+			each allFiles { (String is fp) fileQ:push(item: fp); }
+			local Int is nWorkers: if({ threads < nFiles }, { threads }, { nFiles });
+			local Array of Task is tasks: Array();
+			local >>[String]<< is resQ: ();
+			times nWorkers { (Int is _wi)
+				local Task is tk: scope:spawn(task: local Function(){
+					local NamespaceMerkleHasher is worker: ();
+					local [String] is wRecs: [];
+					local Boolean is running: true;
+					while { running } {
+						local String is fp: '';
+						local Boolean is got: fileQ:tryPop(local Function(String is v){ fp: v; });
+						if { !got || fp == '' } then {
+							running: false;
+						} else {
+							worker:scanSingleFile(fp: fp, outRecs: wRecs);
+						}
+					}
+					resQ:push(item: wRecs);
+				});
+				tasks:add(item: tk);
+			}
+			scope:awaitAll(group: tasks);
+			times nWorkers { (Int is _ri)
+				local [String] is wRecs: [];
+				resQ:tryPop(local Function([String] is v){ wRecs: v; });
+				ingestFileRecords(recs: wRecs);
+			}
+		} else {
+			ingestFileRecords(recs: scanFileChunk(chunkFiles: allFiles));
+		}
+		finalizeOwnHashes();
+	}
+
+	local Function of [String] is resetAndCollectFiles([String] is roots){
 		filesByNs: Map();
 		depNsByNs: Map();
 		ownHashByNs: Map();
 		merkleByNs: Map();
 		prepared: true;
-
 		local Map of Boolean is seenFiles: Map();
 		local [String] is allFiles: [];
 		each roots { (String is root)
@@ -41,33 +87,10 @@ Class is NamespaceMerkleHasher{
 				collectSpecFilesIterative(rootDir: root, seenFiles: seenFiles, outFiles: allFiles);
 			}
 		}
+		return allFiles;
+	}
 
-		each allFiles { (String is fp)
-			local String is src: File:fileRead(path: fp, default: '');
-			local [String] is declNsList: [];
-			local [String] is depNsList: [];
-			scanNamespacesAndDeps(src: src, outDeclNs: declNsList, outDepNs: depNsList);
-			if { declNsList:length() == 0 } then {
-				declNsList:push(item: '');
-			}
-			local String is fHash: PackageCacheKey:fileAstCacheKey(
-				compilerId: 'ns-file-v1', flagsKey: '', filePath: baseNameOf(path: fp), source: src
-			);
-			each declNsList { (String is ns)
-				if { !filesByNs:has(key: ns) } then {
-					filesByNs:set(key: ns, value: Array());
-					depNsByNs:set(key: ns, value: Map());
-				}
-				filesByNs:get(key: ns, default: Array()):add(item: "{{baseNameOf(path: fp)}}={{fHash}}");
-				local Map of Boolean is dmap: depNsByNs:get(key: ns, default: Map());
-				each depNsList { (String is dns)
-					if { dns != '' && dns != ns } then {
-						dmap:set(key: dns, value: true);
-					}
-				}
-			}
-		}
-
+	local Function is finalizeOwnHashes(){
 		each filesByNs:keys() { (String is ns)
 			local Array of String is entries: filesByNs:get(key: ns, default: Array());
 			Sort:sortStrings(values: entries);
@@ -76,6 +99,60 @@ Class is NamespaceMerkleHasher{
 				compilerId: 'ns-own-v1', flagsKey: '', filePath: ns, source: manifest
 			);
 			ownHashByNs:set(key: ns, value: oh);
+		}
+	}
+
+	Function is scanSingleFile(String is fp, [String] is outRecs){
+		local String is src: File:fileRead(path: fp, default: '');
+		local [String] is declNsList: [];
+		local [String] is depNsList: [];
+		scanNamespacesAndDeps(src: src, outDeclNs: declNsList, outDepNs: depNsList);
+		if { declNsList:length() == 0 } then {
+			declNsList:push(item: '');
+		}
+		local String is bn: baseNameOf(path: fp);
+		local String is fHash: PackageCacheKey:fileAstCacheKey(
+			compilerId: 'ns-file-v1', flagsKey: '', filePath: bn, source: src
+		);
+		local Array of String is depArr: Array();
+		each depNsList { (String is dn) depArr:add(item: dn); }
+		local String is depJoined: depArr:join(separator: ',');
+		each declNsList { (String is ns)
+			outRecs:push(item: "{{ns}}\t{{bn}}={{fHash}}\t{{depJoined}}");
+		}
+	}
+
+	Function of [String] is scanFileChunk([String] is chunkFiles){
+		local [String] is recs: [];
+		each chunkFiles { (String is fp)
+			scanSingleFile(fp: fp, outRecs: recs);
+		}
+		return recs;
+	}
+
+	local Function is ingestFileRecords([String] is recs){
+		each recs { (String is rec)
+			local Int is t1: rec:indexOf(search: "\t", default: -1);
+			if { t1 >= 0 } then {
+				local String is ns: rec:substring(start: 0, end: t1);
+				local String is rest: rec:substring(start: t1 + 1, end: rec:length());
+				local Int is t2: rest:indexOf(search: "\t", default: -1);
+				local String is entry: if({ t2 >= 0 }, { rest:substring(start: 0, end: t2) }, { rest });
+				local String is depsRaw: if({ t2 >= 0 }, { rest:substring(start: t2 + 1, end: rest:length()) }, { '' });
+				if { !filesByNs:has(key: ns) } then {
+					filesByNs:set(key: ns, value: Array());
+					depNsByNs:set(key: ns, value: Map());
+				}
+				filesByNs:get(key: ns, default: Array()):add(item: entry);
+				if { depsRaw != '' } then {
+					local Map of Boolean is dmap: depNsByNs:get(key: ns, default: Map());
+					depsRaw:split(delimiter: ','):each(action: local Function(String is dns){
+						if { dns != '' && dns != ns } then {
+							dmap:set(key: dns, value: true);
+						}
+					});
+				}
+			}
 		}
 	}
 

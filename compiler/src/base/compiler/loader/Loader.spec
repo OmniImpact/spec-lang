@@ -951,7 +951,6 @@ Class is Loader{
 			'Array',
 			'Map',
 			'Buf',
-			'Dir',
 			'CliArgs',
 			'Arc',
 			'Slab',
@@ -1006,7 +1005,7 @@ Class is Loader{
 		local Array of String is preloads: Array([
 			'Any', 'Loadable', 'Stringable', 'Object', 'Mergeable', 'Class',
 			'Partial', 'Interface', 'Enum', 'SpecError', 'Byte', 'Str',
-			'String', 'Array', 'Map', 'Buf', 'Dir', 'CliArgs', 'Arc',
+			'String', 'Array', 'Map', 'Buf', 'CliArgs', 'Arc',
 			'Slab', 'Heap', 'Pool', 'Intern', 'Cleanup', 'SyncQueue', 'Locked'
 		]);
 		local [String] is seedPaths: [];

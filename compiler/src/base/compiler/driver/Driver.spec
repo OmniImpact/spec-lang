@@ -1142,7 +1142,7 @@ Class is Driver{
 		local Map of Map of Boolean is seenByPkg: Map();
 		local Array of String is pkgNames: Array();
 		local NamespaceMerkleHasher is merkleHasher: ();
-		merkleHasher:prepare(roots: collectMerkleRoots(libDirs: libDirs, loader: loader));
+		merkleHasher:prepareScoped(roots: collectMerkleRoots(libDirs: libDirs, loader: loader), scope: scope, threads: threads);
 		br:merkleHasher: merkleHasher;
 		local ClassAbiHash is abiHasher: ();
 		local Boolean is abiPrepared: false;
