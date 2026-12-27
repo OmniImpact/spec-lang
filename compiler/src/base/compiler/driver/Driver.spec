@@ -18,7 +18,7 @@ Class is Driver{
 		['base', 'sys', ProcessPipe],
 		['base', 'sys', as Dir()],
 		['base', 'compiler', Error],
-		['base', 'compiler', 'ast', [AstBinaryCodec, ProgramNode, ClassInfo, Member, MemberKind, Parameter]],
+		['base', 'compiler', 'ast', [AstBinaryCodec, ProgramNode, ClassInfo, Member, MemberKind, Parameter, Type, Expression, CallData, NamedArg]],
 		['base', 'compiler', 'checker', [TypeChecker, TypeError]],
 		['base', 'compiler', 'loader', Loader],
 		['base', 'compiler', 'plugin', PluginRegistry],
@@ -931,6 +931,106 @@ Class is Driver{
 		}
 	}
 
+	local Function is addTypeSurfaceDeps(Type is ty, Map of Boolean is seen, [String] is out){
+		if { ty:name != '' && !seen:has(key: ty:name) } then {
+			seen:set(key: ty:name, value: true);
+			out:push(item: ty:name);
+		}
+		each ty:params { (Type is pt) addTypeSurfaceDeps(ty: pt, seen: seen, out: out); }
+		each ty:fnParams { (Type is fp) addTypeSurfaceDeps(ty: fp, seen: seen, out: out); }
+	}
+
+	local Function is addExprSurfaceDeps(Expression is expr, Map of Boolean is seen, [String] is out){
+		match expr when [
+			Expression:Ident: local Function(String is nm){
+				if { nm != '' && !seen:has(key: nm) } then {
+					seen:set(key: nm, value: true);
+					out:push(item: nm);
+				}
+			},
+			Expression:UsingAs: local Function(String is clsName, [NamedArg] is args){
+				if { clsName != '' && !seen:has(key: clsName) } then {
+					seen:set(key: clsName, value: true);
+					out:push(item: clsName);
+				}
+				each args { (NamedArg is na) addExprSurfaceDeps(expr: na:value, seen: seen, out: out); }
+			},
+			Expression:FieldAccess: local Function(Expression is obj, String is _f){
+				addExprSurfaceDeps(expr: obj, seen: seen, out: out);
+			},
+			Expression:Call: local Function(CallData is cd){
+				addExprSurfaceDeps(expr: cd:target, seen: seen, out: out);
+				each cd:args { (NamedArg is na) addExprSurfaceDeps(expr: na:value, seen: seen, out: out); }
+			},
+			Expression:ArrayLit: local Function([Expression] is items){
+				each items { (Expression is it) addExprSurfaceDeps(expr: it, seen: seen, out: out); }
+			},
+			Expression:Binary: local Function(String is _op, Expression is lhs, Expression is rhs){
+				addExprSurfaceDeps(expr: lhs, seen: seen, out: out);
+				addExprSurfaceDeps(expr: rhs, seen: seen, out: out);
+			},
+			Expression:Unary: local Function(String is _op, Expression is operand){
+				addExprSurfaceDeps(expr: operand, seen: seen, out: out);
+			},
+			Expression:Cast: local Function(Expression is val, String is targetType){
+				addExprSurfaceDeps(expr: val, seen: seen, out: out);
+				if { targetType != '' && !seen:has(key: targetType) } then {
+					seen:set(key: targetType, value: true);
+					out:push(item: targetType);
+				}
+			},
+			else: {}
+		]
+	}
+
+	local Function is collectClassSurfaceDeps(ClassInfo is cls, Map of Boolean is seen, [String] is out){
+		if { cls:baseClass != '' && !seen:has(key: cls:baseClass) } then {
+			seen:set(key: cls:baseClass, value: true);
+			out:push(item: cls:baseClass);
+		}
+		each cls:baseClasses { (String is bc)
+			if { bc != '' && !seen:has(key: bc) } then {
+				seen:set(key: bc, value: true);
+				out:push(item: bc);
+			}
+		}
+		each cls:baseTypeNodes { (Type is bt) addTypeSurfaceDeps(ty: bt, seen: seen, out: out); }
+		each cls:members { (Member is m)
+			if { m:kind == MemberKind:CLASS || m:kind == MemberKind:ENUM } then {
+				collectClassSurfaceDeps(cls: m:nestedClass, seen: seen, out: out);
+			} else if { m:kind == MemberKind:FIELD } then {
+				if { m:name == 'using' && m:hasInit } then {
+					addUsingAsSurfaceDeps(expr: m:initExpr, seen: seen, out: out);
+				} else if { m:name != 'namespace' } then {
+					addTypeSurfaceDeps(ty: m:memberType, seen: seen, out: out);
+					if { m:hasInit } then { addExprSurfaceDeps(expr: m:initExpr, seen: seen, out: out); }
+				}
+			} else if { m:kind == MemberKind:METHOD } then {
+				addTypeSurfaceDeps(ty: m:memberType, seen: seen, out: out);
+				each m:params { (Parameter is p)
+					addTypeSurfaceDeps(ty: p:paramType, seen: seen, out: out);
+					if { p:hasDefault } then { addExprSurfaceDeps(expr: p:defaultExpr, seen: seen, out: out); }
+				}
+			}
+		}
+	}
+
+	local Function is addUsingAsSurfaceDeps(Expression is expr, Map of Boolean is seen, [String] is out){
+		match expr when [
+			Expression:UsingAs: local Function(String is clsName, [NamedArg] is args){
+				if { clsName != '' && !seen:has(key: clsName) } then {
+					seen:set(key: clsName, value: true);
+					out:push(item: clsName);
+				}
+				each args { (NamedArg is na) addExprSurfaceDeps(expr: na:value, seen: seen, out: out); }
+			},
+			Expression:ArrayLit: local Function([Expression] is items){
+				each items { (Expression is it) addUsingAsSurfaceDeps(expr: it, seen: seen, out: out); }
+			},
+			else: {}
+		]
+	}
+
 	local Function is captureLibrarySpeciBlobs(
 		ProgramNode is program,
 		TypeChecker is tc,
@@ -969,6 +1069,13 @@ Class is Driver{
 			if { !fileExists(path: dst) } then {
 				local [ClassInfo] is fClasses: byFile:get(key: fp, default: []);
 				if { fClasses:length() > 0 } then {
+					each fClasses { (ClassInfo is fc)
+						local Map of Boolean is sSeen: Map();
+						local [String] is sDeps: [];
+						collectClassSurfaceDeps(cls: fc, seen: sSeen, out: sDeps);
+						fc:hasSurfaceDeps: true;
+						fc:surfaceDeps: sDeps;
+					}
 					br:pendingSpeciPaths:set(key: fp, value: dst);
 					br:pendingSpeciBlobs:set(key: fp, value: codec:encodeClasses(classes: fClasses, includeMethodBodies: false));
 				}
@@ -976,7 +1083,7 @@ Class is Driver{
 		}
 	}
 
-	local Function of [String] is collectMerkleRoots([String] is libDirs){
+	local Function of [String] is collectMerkleRoots([String] is libDirs, Loader is loader){
 		local [String] is roots: [];
 		local Map of Boolean is seen: Map();
 		local Function is addRoot: local Function(String is r){
@@ -990,9 +1097,23 @@ Class is Driver{
 		};
 		local String is stdlibDir: ToolchainConfig:resolveStdlibDir(projectDir: '.');
 		addRoot(r: stdlibDir);
+		if { Dir:isDir(path: 'stdlib/src') } then {
+			addRoot(r: 'stdlib/src');
+		}
 		local String is compDir: ToolchainConfig:resolveCompilerDir(projectDir: '.');
 		if { compDir != '' } then {
 			addRoot(r: "{{compDir}}/base/sysinternal");
+		}
+		if { Dir:isDir(path: 'compiler/src/base/sysinternal') } then {
+			addRoot(r: 'compiler/src/base/sysinternal');
+		}
+		each loader:getExtraSourceDirs() { (String is sd)
+			if { ToolchainConfig:isStdlibDir(dir: sd) } then {
+				addRoot(r: sd);
+			}
+			if { Dir:isDir(path: "{{sd}}/base/sysinternal") } then {
+				addRoot(r: "{{sd}}/base/sysinternal");
+			}
 		}
 		each libDirs { (String is ld) addRoot(r: ld); }
 		return roots;
@@ -1021,7 +1142,7 @@ Class is Driver{
 		local Map of Map of Boolean is seenByPkg: Map();
 		local Array of String is pkgNames: Array();
 		local NamespaceMerkleHasher is merkleHasher: ();
-		merkleHasher:prepare(roots: collectMerkleRoots(libDirs: libDirs));
+		merkleHasher:prepare(roots: collectMerkleRoots(libDirs: libDirs, loader: loader));
 		br:merkleHasher: merkleHasher;
 		local ClassAbiHash is abiHasher: ();
 		local Boolean is abiPrepared: false;
@@ -1983,6 +2104,7 @@ Class is Driver{
 				unwindSummaries: sl:unwindSummaries,
 				nonEscParams: sl:nonEscParams,
 				extraStructs: sl:extraStructs,
+				extraGlobalIndices: sl:extraGlobalIndices,
 				specDeps: sl:specDeps,
 				extCallees: sl:extCallees,
 				linkLibs: sl:linkLibs,

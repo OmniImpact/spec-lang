@@ -13,7 +13,7 @@ Class is AstBinaryCodec{
 	];
 
 	String is magic: 'SPAC';
-	Int is version: 8;
+	Int is version: 9;
 	local Boolean is streamTruncated: false;
 
 	local Function of Int is readCount(BinaryReader is r){
@@ -791,6 +791,12 @@ Class is AstBinaryCodec{
 			|| cls:name == 'Iterator' || cls:name == 'Control';
 		local Boolean is keepBodies: includeBodies || cls:typeParams:length() > 0 || isInlineCtrl;
 		w:writeBool(v: !keepBodies);
+		if { !keepBodies } then {
+			w:writeBool(v: cls:hasSurfaceDeps);
+			if { cls:hasSurfaceDeps } then {
+				writeAtomList(w: w, items: cls:surfaceDeps, atoms: atoms, atomIds: atomIds);
+			}
+		}
 		local [Member] is persistMembers: [];
 		each cls:members { (Member is m)
 			if { !(m:kind == MemberKind:FIELD && m:name:startsWith(prefix: '_import_')) } then {
@@ -823,6 +829,14 @@ Class is AstBinaryCodec{
 		local [Type] is tds: [];
 		times ntd { (Int is _i) tds:push(item: readType(r: r, atoms: atoms)); }
 		local Boolean is omitted: r:readBoolOr(default: false);
+		local Boolean is hasSurf: false;
+		local [String] is surfDeps: [];
+		if { omitted } then {
+			hasSurf: r:readBoolOr(default: false);
+			if { hasSurf } then {
+				surfDeps: readAtomList(r: r, atoms: atoms);
+			}
+		}
 		local Int is nm2: readCount(r: r);
 		local [Member] is ms: [];
 		times nm2 { (Int is _i) ms:push(item: readMember(r: r, atoms: atoms)); }
@@ -838,6 +852,8 @@ Class is AstBinaryCodec{
 		cls:isContained: cont;
 		cls:isValueType: valTy;
 		cls:bodiesOmitted: omitted;
+		cls:hasSurfaceDeps: hasSurf;
+		cls:surfaceDeps: surfDeps;
 		cls:typeParams: tps;
 		cls:typeParamDefaults: tds;
 		return cls;

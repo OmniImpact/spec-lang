@@ -69,6 +69,13 @@ Class is ClassInfo{
 	## concrete method bodies omitted.
 	Boolean is bodiesOmitted: false;
 
+	## True when [surfaceDeps] was recorded in `.speci` for demand-driven lazy loading.
+	Boolean is hasSurfaceDeps: false;
+
+	## Bare class names referenced by this class's public surface (base classes,
+	## field/method signatures, defaults, `as` providers, nested surfaces).
+	[String] is surfaceDeps: [];
+
 	## True when this class declared method-level generic templates (preserved
 	## after `GenericSpecializer` strips generic method templates from `members`).
 	Boolean is hasGenericMethods: false;

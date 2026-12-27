@@ -32,6 +32,7 @@ Class is LibCacheSlice{
 	[String] is nonEscParams: [];
 	[String] is sourcePaths: [];
 	[IrStruct] is extraStructs: [];
+	[Int] is extraGlobalIndices: [];
 	[String] is specDeps: [];
 	[String] is extCallees: [];
 	[String] is linkLibs: [];

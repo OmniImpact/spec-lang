@@ -187,6 +187,7 @@ Class is IrBinaryCodec{
 		[String] is unwindSummaries: [],
 		[String] is nonEscParams: [],
 		[IrStruct] is extraStructs: [],
+		[Int] is extraGlobalIndices: [],
 		[String] is specDeps: [],
 		[String] is extCallees: [],
 		[String] is linkLibs: [],
@@ -224,13 +225,20 @@ Class is IrBinaryCodec{
 		range startString endString { (Int is si)
 			w:writeString(s: mod:stringLiterals:get(index: si));
 		}
-		w:writeUVarint(v: endGlobal - startGlobal);
+		w:writeUVarint(v: (endGlobal - startGlobal) + extraGlobalIndices:length());
 		range startGlobal endGlobal { (Int is gi)
 			w:writeString(s: mod:globalNames:get(index: gi));
 			w:writeByte(v: typeToByte(ty: mod:globalTypes:get(index: gi)));
 			w:writeString(s: mod:globalInits:get(index: gi));
 			w:writeBool(v: mod:globalThreadLocal:get(index: gi, default: false));
 			w:writeUVarint(v: mod:globalArrayLen:get(index: gi, default: 0));
+		}
+		each extraGlobalIndices { (Int is egi)
+			w:writeString(s: mod:globalNames:get(index: egi));
+			w:writeByte(v: typeToByte(ty: mod:globalTypes:get(index: egi)));
+			w:writeString(s: mod:globalInits:get(index: egi));
+			w:writeBool(v: mod:globalThreadLocal:get(index: egi, default: false));
+			w:writeUVarint(v: mod:globalArrayLen:get(index: egi, default: 0));
 		}
 		w:writeUVarint(v: endVisit - startVisit);
 		range startVisit endVisit { (Int is vi)

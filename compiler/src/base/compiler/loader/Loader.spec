@@ -55,6 +55,7 @@ Class is Loader{
 	local Map of ClassInfo is loadedByFull: Map();
 	local Map of SpeciWaveItem is waveDecoded: Map();
 	local Int is waveThreads: 1;
+	local Boolean is suppressAstCache: false;
 
 	## Returns the map of parsed source paths to their pending `.speci` cache keys.
 	Function of Map of String is getPendingAstCacheKeys(){
@@ -114,6 +115,11 @@ Class is Loader{
 	## Returns the [InfixRegistry] built during Pass 1 of the most recent load.
 	Function of InfixRegistry is getInfixRegistry(){
 		return lastInfixRegistry;
+	}
+
+	## Returns extra source directories registered on this loader.
+	Function of [String] is getExtraSourceDirs(){
+		return extraSourceDirs;
 	}
 
 	## Releases loaded class lists and tracking maps after program assembly.
@@ -202,7 +208,7 @@ Class is Loader{
 
 		local Boolean is isLib: isLibraryPath(filePath: filePath);
 		local String is normKey: if({ isLib }, { normPathKey(rawPath: filePath) }, { '' });
-		if { isLib && memLibAstCache:has(key: normKey) } then {
+		if { !suppressAstCache && isLib && memLibAstCache:has(key: normKey) } then {
 			local String is memRaw: memLibAstCache:get(key: normKey, default: '');
 			local [ClassInfo] is memClasses: AstBinaryCodec():decodeClasses(data: memRaw);
 			if { memClasses:length() > 0 } then {
@@ -397,11 +403,86 @@ Class is Loader{
 		);
 	}
 
+	local Function of Boolean is usingEntryMatchesSurface([Expression] is subItems, Map of Boolean is surfSet){
+		if { subItems:length() == 0 } then { return true; }
+		local Boolean is hasExplicitTarget: false;
+		local Boolean is matched: false;
+		each subItems { (Expression is seg)
+			match seg when [
+				Expression:StringLit: local Function(String is v){
+					if { v == '*' } then { matched: true; }
+				},
+				Expression:Ident: local Function(String is nm){
+					hasExplicitTarget: true;
+					if { surfSet:has(key: nm) } then { matched: true; }
+				},
+				Expression:UsingAs: local Function(String is _cn, [NamedArg] is _a){
+					matched: true;
+				},
+				Expression:ArrayLit: local Function([Expression] is grp){
+					hasExplicitTarget: true;
+					each grp { (Expression is g)
+						match g when [
+							Expression:Ident: local Function(String is gnm){
+								if { surfSet:has(key: gnm) } then { matched: true; }
+							},
+							Expression:UsingAs: local Function(String is _gcn, [NamedArg] is _ga){
+								matched: true;
+							},
+							else: {}
+						]
+					}
+				},
+				else: {}
+			]
+		}
+		return !hasExplicitTarget || matched;
+	}
+
+	local Function of [Expression] is filterSurfaceUsingEntry([Expression] is subItems, Map of Boolean is surfSet){
+		local [Expression] is out: [];
+		local Boolean is keepWholeEntry: false;
+		each subItems { (Expression is seg)
+			match seg when [
+				Expression:ArrayLit: local Function([Expression] is grp){
+					local [Expression] is kept: [];
+					each grp { (Expression is g)
+						local Boolean is keepG: match(on: g, when: [
+							Expression:Ident: local Function of Boolean(String is gnm){
+								if { !surfSet:has(key: gnm) } then { return false; }
+								if { :candidatesFor(className: gnm):length() == 0 } then {
+									keepWholeEntry: true;
+								}
+								return true;
+							},
+							Expression:UsingAs: local Function of Boolean(String is _gcn, [NamedArg] is _ga){ return true; },
+							else: { true }
+						]);
+						if { keepG } then { kept:push(item: g); }
+					}
+					if { kept:length() > 0 } then {
+						out:push(item: Expression:ArrayLit(items: kept));
+					}
+				},
+				else: { out:push(item: seg); }
+			]
+		}
+		if { keepWholeEntry } then { return subItems; }
+		return out;
+	}
+
 	## Gathers and loads all `using` imports declared in a class definition.
+	## When [c] was loaded from a cached `bodiesOmitted` `.speci` with [surfaceDeps],
+	## implementation-only `using` entries are skipped for demand-driven lazy loading.
 	##
 	## @param c: Target [ClassInfo] definition.
 	Function is collectImportsFromClass(ClassInfo is c){
-		prefetchClassImports(c: c);
+		local Boolean is useSurfaceFilter: c:bodiesOmitted && c:hasSurfaceDeps;
+		local Map of Boolean is surfSet: Map();
+		if { useSurfaceFilter } then {
+			each c:surfaceDeps { (String is sd) surfSet:set(key: sd, value: true); }
+		}
+		if { !useSurfaceFilter } then { prefetchClassImports(c: c); }
 		local Int is mi: 0;
 		while { mi < c:members:length() } {
 			local Member is m: c:members:get(index: mi);
@@ -415,7 +496,12 @@ Class is Loader{
 						while { ii < items:length() } {
 							local Boolean is handled: match(on: items:get(index: ii), when: [
 								Expression:ArrayLit: local Function([Expression] is subItems){
-									:loadArrayFormUsing(items: subItems, c: c);
+									if { !useSurfaceFilter } then {
+										:loadArrayFormUsing(items: subItems, c: c);
+									} else if { usingEntryMatchesSurface(subItems: subItems, surfSet: surfSet) } then {
+										local [Expression] is filtered: filterSurfaceUsingEntry(subItems: subItems, surfSet: surfSet);
+										:loadArrayFormUsing(items: filtered, c: c);
+									}
 									return true;
 								},
 								else: { false }
@@ -984,15 +1070,6 @@ Class is Loader{
 			}
 		}
 		if { freshClasses:length() == 0 } then { return; }
-		local [String] is reparseErrs: Pass2BodyParser():parseBodiesScoped(
-			classes: freshClasses,
-			registry: lastInfixRegistry,
-			scope: scope,
-			threads: threads
-		);
-		each reparseErrs { (String is pe)
-			parseErrors:push(item: pe);
-		}
 		local Map of ClassInfo is byKey: Map();
 		each freshClasses { (ClassInfo is fc)
 			byKey:set(key: "{{fc:sourceFile}}|{{fc:namespaceJoined()}}|{{fc:name}}", value: fc);
@@ -1005,20 +1082,41 @@ Class is Loader{
 				loadedClasses:set(index: li, item: byKey:get(key: k, default: oldC));
 			}
 		}
+		local String is savedAstDir: astCacheDir;
+		astCacheDir: '';
+		suppressAstCache: true;
+		each freshClasses { (ClassInfo is fc2)
+			:collectImportsFromClass(c: fc2);
+		}
+		suppressAstCache: false;
+		astCacheDir: savedAstDir;
+		:rebuildLoadedIndexes();
+		:appendImplicitClass();
+		lastInfixRegistry: Pass2BodyParser():buildInfixRegistry(loader: :, classes: loadedClasses);
+		local [ClassInfo] is toParse: [];
+		each freshClasses { (ClassInfo is fc3) toParse:push(item: fc3); }
+		local [ClassInfo] is extraNew: [];
+		if { loadedClasses:length() > beforeLen } then {
+			range beforeLen loadedClasses:length() { (Int is eni)
+				local ClassInfo is ec: loadedClasses:get(index: eni);
+				extraNew:push(item: ec);
+				toParse:push(item: ec);
+			}
+		}
+		local [String] is reparseErrs: Pass2BodyParser():parseBodiesScoped(
+			classes: toParse,
+			registry: lastInfixRegistry,
+			scope: scope,
+			threads: threads
+		);
+		each reparseErrs { (String is pe)
+			parseErrors:push(item: pe);
+		}
 		:rebuildLoadedIndexes();
 		:synthesizeInstanceImports();
-		:hoistAnonymousClassesFor(classes: freshClasses);
+		:hoistAnonymousClassesFor(classes: toParse);
 		:appendImplicitClass();
-		range 0 program:classes:length() { (Int is pi)
-			if { pi < loadedClasses:length() } then {
-				program:classes:set(index: pi, item: loadedClasses:get(index: pi));
-			}
-		}
-		if { loadedClasses:length() > beforeLen } then {
-			range beforeLen loadedClasses:length() { (Int is ni)
-				program:classes:push(item: loadedClasses:get(index: ni));
-			}
-		}
+		program:classes: loadedClasses;
 	}
 
 	## Deterministically hoists all anonymous `Class of ... { ... }` expressions
