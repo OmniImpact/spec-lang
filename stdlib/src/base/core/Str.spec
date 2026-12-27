@@ -6,10 +6,11 @@
 ## sanitization (`sanitizeUtf8`), and boundary-safe byte slicing (`sliceUtf8`)
 ## without any Unicode table or checkpoint overhead.
 
-Class of Buf is Str{
+Class of Buf, Equatable of Str, Comparable of Str is Str{
 	replace [String] is namespace: ['base', 'core'];
 
 	replace [[String]] is using: [
+		['base', 'core', [Equatable, Comparable]],
 		['base', 'sys', Buf],
 		['base', 'sys', as Buf()],
 		['base', 'sys', as Mem()],
@@ -262,10 +263,20 @@ Class of Buf is Str{
 		return true;
 	}
 
+	## True when this string equals [other] byte-for-byte.
+	replace Function of Boolean is isEqual(Str is other){
+		return :stringEquals(a: :, b: other);
+	}
+
+	## Compares this string lexicographically against [other].
+	replace Function of Int is compareTo(Str is other){
+		return :stringCompare(a: :, b: other);
+	}
+
 	## True when this string equals [other] (optionally case-insensitive for ASCII).
 	Function of Boolean is equals(Str is other, Boolean is caseSensitive: true){
 		if { caseSensitive } then {
-			return : == other;
+			return :stringEquals(a: :, b: other);
 		}
 		local Int is len: :length();
 		if { len != other:length() } then {

@@ -1,7 +1,7 @@
 #! Package base:suit:layout
 #! 2D integer size returned by [Node:measure].
 
-Class is Size{
+Form is Size{
 	replace [String] is namespace: ['base', 'suit', 'layout'];
 
 	Int is width: 0;

@@ -19,6 +19,35 @@ Class is IrStmtLowerer{
 		:b: b;
 	}
 
+	local Function is emitWrongOsStub(IrFunction is fn, IrType is retTy){
+		local IrBlock is stubEntry: fn:addBlock(label: 'entry');
+		b:curFn: fn;
+		b:switchBlock(blk: stubEntry);
+		if { retTy == IrType:Void } then {
+			b:terminate(inst: IrInst:Ret(hasVal: false, val: '', ty: IrType:Void));
+		} else {
+			b:terminate(inst: IrInst:Ret(hasVal: true, val: b:emitDefaultVal(ty: retTy), ty: retTy));
+		}
+		b:mod:addFunction(fn: fn);
+	}
+
+	local Function is resetMethodLoweringState(IrFunction is fn, IrBlock is entry){
+		b:curFn: fn;
+		b:switchBlock(blk: entry);
+		b:tmpCounter: 0;
+		b:lblCounter: 0;
+		b:localSlots: Map();
+		b:localTypes: Map();
+		b:localIsArc: Map();
+		b:localSemTypes: Map();
+		b:boxedLocals: Map();
+		b:capturedNames: Map();
+		b:byValCapturedNames: Map();
+		b:nonEscapingMutatedNames: Map();
+		b:ownedSlots: [];
+		b:resetScopes();
+	}
+
 	Function is buildMethod(ClassInfo is cls, Member is m, String is fnName){
 		local IrType is retTy: b:methodReturnType(mt: m:memberType);
 		local Boolean is isHeldMethod: m:hasModifier(kw: Keyword:HELD);
@@ -44,21 +73,14 @@ Class is IrStmtLowerer{
 			pi++;
 		}
 
+		local String is osScope: cls:osScopedNamespaceTarget();
+		if { osScope != '' && osScope != b:effectiveTargetOs() } then {
+			emitWrongOsStub(fn: fn, retTy: retTy);
+			return;
+		}
+
 		local IrBlock is entry: fn:addBlock(label: 'entry');
-		b:curFn: fn;
-		b:switchBlock(blk: entry);
-		b:tmpCounter: 0;
-		b:lblCounter: 0;
-		b:localSlots: Map();
-		b:localTypes: Map();
-		b:localIsArc: Map();
-		b:localSemTypes: Map();
-		b:boxedLocals: Map();
-		b:capturedNames: Map();
-		b:byValCapturedNames: Map();
-		b:nonEscapingMutatedNames: Map();
-		b:ownedSlots: [];
-		b:resetScopes();
+		resetMethodLoweringState(fn: fn, entry: entry);
 
 		local Map of Boolean is decls: Map();
 		times m:params:length() { (Int is dpi)
@@ -229,15 +251,20 @@ Class is IrStmtLowerer{
 			b:localTypes:set(key: p:name, value: pty);
 			b:localIsArc:set(key: p:name, value: pArc);
 			b:localSemTypes:set(key: p:name, value: SemTypes:fromAstType(t: p:paramType));
+			local String is pInitVal: '%p_' . p:name;
+			local String is pFormSn: b:cStructName(qname: p:paramType:name);
+			if { pty == IrType:Ptr && b:isFormStruct(structName: pFormSn) } then {
+				pInitVal: b:emitCloneFormValue(src: pInitVal, sname: pFormSn);
+			}
 			if { b:shouldBoxLocal(name: p:name, isArc: pArc) } then {
 				b:boxedLocals:set(key: p:name, value: true);
 				b:emit(inst: IrInst:Alloca(slot: slot, ty: IrType:Ptr));
 				b:curFn:addDebugVar(name: p:name, slot: slot, irType: pty, specType: p:paramType:name, argIndex: pi + argOffset, line: m:line, isBoxed: true);
-				local String is boxPtr: b:emitNewBox(initVal: '%p_' . p:name, ty: pty, isArc: pArc);
+				local String is boxPtr: b:emitNewBox(initVal: pInitVal, ty: pty, isArc: pArc);
 				b:emit(inst: IrInst:Store(slot: slot, val: boxPtr, ty: IrType:Ptr));
 			} else {
 				b:emit(inst: IrInst:Alloca(slot: slot, ty: pty));
-				b:emit(inst: IrInst:Store(slot: slot, val: '%p_' . p:name, ty: pty));
+				b:emit(inst: IrInst:Store(slot: slot, val: pInitVal, ty: pty));
 				b:curFn:addDebugVar(name: p:name, slot: slot, irType: pty, specType: p:paramType:name, argIndex: pi + argOffset, line: m:line);
 			}
 			pi++;
@@ -404,6 +431,10 @@ Class is IrStmtLowerer{
 			b:emitClaimPool(val: strCopy);
 			val: strCopy;
 		}
+		local String is varFormSn: b:cStructName(qname: varType:name);
+		if { vty == IrType:Ptr && b:isFormStruct(structName: varFormSn) && val != '' && val != 'null' && !isFreshFormExpr(expr: initExpr) } then {
+			val: b:emitCloneFormValue(src: val, sname: varFormSn);
+		}
 		if { isBoxed } then {
 			b:emitStoreLocal(name: varName, val: val, ty: vty, isArc: vIsArc);
 		} else {
@@ -485,6 +516,13 @@ Class is IrStmtLowerer{
 		));
 	}
 
+	local Function of Boolean is isFreshFormExpr(Expression is expr){
+		return match(on: expr, when: [
+			Expression:Call: local Function of Boolean(CallData is call){ return call:name == 'init'; },
+			else: { false }
+		]);
+	}
+
 	local Function is emitAssignObjectField(
 		String is obj,
 		String is sname,
@@ -517,6 +555,12 @@ Class is IrStmtLowerer{
 			}
 		}
 		cval: b:castIfNeeded(val: cval, fromTy: cvalTy, toTy: fty);
+		if { fty == IrType:Ptr && b:fieldSemTypes:has(key: fKey) && cval != '' && cval != 'null' && !isFreshFormExpr(expr: assignValue) } then {
+			local String is fldFormSn: b:cStructName(qname: b:fieldSemTypes:get(key: fKey, default: SemTypes:EMPTY):baseName());
+			if { b:isFormStruct(structName: fldFormSn) } then {
+				cval: b:emitCloneFormValue(src: cval, sname: fldFormSn);
+			}
+		}
 		local String is ptr: b:nextTmp();
 		b:emit(inst: IrInst:FieldPtr(dst: ptr, objPtr: obj, structName: sname, fieldIndex: fidx));
 		local String is oldFVal: '';
@@ -556,11 +600,17 @@ Class is IrStmtLowerer{
 				}
 			}
 			cval: b:castIfNeeded(val: cval, fromTy: cvalTy, toTy: ty);
+			if { ty == IrType:Ptr && b:localSemTypes:has(key: name) && cval != '' && cval != 'null' && !isFreshFormExpr(expr: assignValue) } then {
+				local String is locFormSn: b:cStructName(qname: b:localSemTypes:get(key: name, default: SemTypes:EMPTY):baseName());
+				if { b:isFormStruct(structName: locFormSn) } then {
+					cval: b:emitCloneFormValue(src: cval, sname: locFormSn);
+				}
+			}
 			local Boolean is isStrLitAsgn: false;
 			match assignValue when [
 				Expression:StringLit: local Function(String is _sv){ isStrLitAsgn: true; }
 			] default {}
-			local Boolean is isStrLoc: b:localSemTypes:get(key: name, default: SemTypes:EMPTY):unwrapReadOnly():isStringLike();
+			local Boolean is isStrLoc: b:isSubtypeByName(sub: b:localSemTypes:get(key: name, default: SemTypes:EMPTY):unwrapReadOnly():baseName(), base: 'Str');
 			if { isStrLitAsgn && !b:boxedLocals:has(key: name) && isStrLoc && cval != '' && cval != 'null' } then {
 				if { b:lazyLocalStateSlots:has(key: name) } then {
 					local String is stSlot: b:lazyLocalStateSlots:get(key: name, default: '');
@@ -739,7 +789,12 @@ Class is IrStmtLowerer{
 			}
 			b:emitReleaseOwnedLocals();
 			b:emitPoolExit();
-			b:terminate(inst: IrInst:Ret(hasVal: false, val: '', ty: IrType:Void));
+			if { b:curFn:retType != IrType:Void } then {
+				local String is defRet: b:emitDefaultVal(ty: b:curFn:retType);
+				b:terminate(inst: IrInst:Ret(hasVal: true, val: defRet, ty: b:curFn:retType));
+			} else {
+				b:terminate(inst: IrInst:Ret(hasVal: false, val: '', ty: IrType:Void));
+			}
 		}
 	}
 
@@ -890,7 +945,7 @@ Class is IrStmtLowerer{
 			return emitScalarToString(val: r, fromTy: rTy, fromSpec: rSem:baseName(), claimPool: true);
 		}
 		local String is rKey: rSem:toKey();
-		if { rTy == IrType:Ptr && !rSem:isStringLike() && (b:clsMap:has(key: rKey) || rSem:isAny()) } then {
+		if { rTy == IrType:Ptr && !b:isSubtypeByName(sub: rSem:baseName(), base: 'Str') && (b:clsMap:has(key: rKey) || rSem:isAny()) } then {
 			return b:emitObjectToString(objVal: r, specType: rKey);
 		}
 		return r;
@@ -936,7 +991,7 @@ Class is IrStmtLowerer{
 		if { targetName == '' || !b:localSlots:has(key: targetName) || b:boxedLocals:has(key: targetName) || b:lazyLocalStateSlots:has(key: targetName) } then {
 			return false;
 		}
-		if { !b:localSemTypes:get(key: targetName, default: SemTypes:EMPTY):unwrapReadOnly():isStringLike() } then {
+		if { !b:isSubtypeByName(sub: b:localSemTypes:get(key: targetName, default: SemTypes:EMPTY):unwrapReadOnly():baseName(), base: 'Str') } then {
 			return false;
 		}
 		local [Expression] is rhsList: [];

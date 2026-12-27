@@ -56,6 +56,18 @@ Class is Arc{
 		if { Mem:loadI64(ptr: h, byteOffset: 8) == 73083690742142 } then {
 			Mem:panic(msg: 'arc: retain of already-freed object');
 		}
+		if { !base:sysinternal:Mem:isMultithreaded() } then {
+			local Int is sf0: Mem:loadI32(ptr: h, byteOffset: 4);
+			if { (sf0 & 1) != 0 } then { return objAddr; }
+			Mem:storeI32(ptr: h, byteOffset: 0, val: Mem:loadI32(ptr: h, byteOffset: 0) + 1);
+			if { (sf0 & 16) == 0 } then {
+				local Int is st0: base:sysinternal:Mem:arcPruneStateAddr();
+				if { Mem:loadI64(ptr: st0, byteOffset: 56) != 0 } then {
+					:recordPruneRescue(st: st0, objAddr: objAddr);
+				}
+			}
+			return objAddr;
+		}
 		local Int is sf: Mem:atomicLoadI32(addr: h + 4);
 		if { (sf & 1) != 0 } then { return objAddr; }
 		Mem:atomicAddI32(addr: h, delta: 1);
@@ -69,6 +81,12 @@ Class is Arc{
 	}
 
 	local Function of Boolean is trySetImmortalBit(Int is h){
+		if { !base:sysinternal:Mem:isMultithreaded() } then {
+			local Int is sf0: Mem:loadI32(ptr: h, byteOffset: 4);
+			if { (sf0 & 1) != 0 } then { return false; }
+			Mem:storeI32(ptr: h, byteOffset: 4, val: sf0 | 1);
+			return true;
+		}
 		local Int is hdr: Mem:atomicLoadI64(addr: h);
 		local Int is sf: (hdr >> 32) & 4294967295;
 		while { (sf & 1) == 0 } {
@@ -97,13 +115,14 @@ Class is Arc{
 			Mem:panic(msg: 'arc: destroyObj of already-freed object');
 		}
 		:trySetImmortalBit(h: h);
-		local Int is sf0: Mem:atomicLoadI32(addr: h + 4);
+		local Boolean is mt: base:sysinternal:Mem:isMultithreaded();
+		local Int is sf0: if({ mt }, { Mem:atomicLoadI32(addr: h + 4) }, { Mem:loadI32(ptr: h, byteOffset: 4) });
 		if { (sf0 & 40) != 0 } then {
 			:removePossibleRoot(objAddr: objAddr);
 		}
 		Mem:storeI64(ptr: h, byteOffset: 8, val: 0);
 		:runDestroyHook(h: h, objAddr: objAddr, d: d);
-		local Int is sf2: Mem:atomicLoadI32(addr: h + 4);
+		local Int is sf2: if({ base:sysinternal:Mem:isMultithreaded() }, { Mem:atomicLoadI32(addr: h + 4) }, { Mem:loadI32(ptr: h, byteOffset: 4) });
 		if { (sf2 & 4) != 0 } then { return; }
 		local Int is slen: sf2 >> 16;
 		if { slen != 0 } then {
@@ -118,6 +137,25 @@ Class is Arc{
 		local Int is h: objAddr - 16;
 		if { Mem:loadI64(ptr: h, byteOffset: 8) == 73083690742142 } then {
 			Mem:panic(msg: 'arc: release of already-freed object');
+		}
+		if { !base:sysinternal:Mem:isMultithreaded() } then {
+			local Int is sf0: Mem:loadI32(ptr: h, byteOffset: 4);
+			if { (sf0 & 1) != 0 } then { return; }
+			local Int is rc0: Mem:loadI32(ptr: h, byteOffset: 0);
+			if { rc0 == 0 } then {
+				Mem:storeI32(ptr: h, byteOffset: 4, val: sf0 | 1);
+				local Int is d00: Mem:loadI64(ptr: h, byteOffset: 8);
+				Mem:storeI64(ptr: h, byteOffset: 8, val: 0);
+				:runDestroyHook(h: h, objAddr: objAddr, d: d00);
+				return;
+			}
+			if { rc0 == 1 } then {
+				Mem:storeI32(ptr: h, byteOffset: 0, val: 0);
+				:destroyObj(objAddr: objAddr);
+				return;
+			}
+			Mem:storeI32(ptr: h, byteOffset: 0, val: rc0 - 1);
+			return;
 		}
 		local Int is sf: Mem:atomicLoadI32(addr: h + 4);
 		if { (sf & 1) != 0 } then { return; }

@@ -7,6 +7,7 @@ Class of IInstallerCoordinator is InstallerCoordinator{
 	replace [String] is namespace: ['specinstaller', 'coordinator'];
 
 	merge [[String]] is using: [
+		['base', 'compress', [CompressError, Gzip]],
 		['base', 'core', [Result, SpecError]],
 		['base', 'data', [as Json(), JsonError, JsonMapper]],
 		['base', 'fabric', ThemePreset],
@@ -478,37 +479,106 @@ Class of IInstallerCoordinator is InstallerCoordinator{
 		progressValue:emit(value: pct);
 	}
 
-	local Function of String is helperFileName(){
+	local held Function of String is helperFileNameForOs(){
 		return if({ Process:isWindows }, { 'helper.exe' }, { 'helper' });
 	}
 
-	local Function is extractHelperTo(String is stageDir){
-		local String is helperData: bundle:readText(path: 'payload/helper', default: '');
-		if { helperData == '' } then { return; }
-		local String is hPath: "{{stageDir}}/{{helperFileName()}}";
-		File:fileWrite(path: hPath, content: helperData);
-		if { !Process:isWindows } then { Process:execute(command: 'chmod', args: Array(['755', hPath])); }
-	}
-
-	local Function is extractPayloadTo(String is stageDir){
-		File:fileWrite(path: "{{stageDir}}/meta.json", content: JsonMapper():serialize(source: manifest));
-		local String is appData: bundle:readText(path: 'payload/app', default: '');
-		if { appData != '' } then {
-			File:fileWrite(path: "{{stageDir}}/app", content: appData);
-			if { !Process:isWindows } then { Process:execute(command: 'chmod', args: Array(['755', "{{stageDir}}/app"])); }
-		}
-		extractHelperTo(stageDir: stageDir);
-		local String is specBundle: bundle:readText(path: 'payload/spec.bundle', default: '');
-		if { specBundle != '' } then {
-			File:fileWrite(path: "{{stageDir}}/spec.bundle", content: specBundle);
-		}
-		if { manifest:iconExt != '' } then {
-			local String is iconData: bundle:readText(path: "payload/app-icon{{manifest:iconExt}}", default: '');
-			if { iconData != '' } then {
-				File:fileWrite(path: "{{stageDir}}/app-icon{{manifest:iconExt}}", content: iconData);
+	local held Function of String is extractEntryStream(
+		Bundle is b,
+		String is basePath,
+		String is destPath,
+		String is label,
+		Boolean is isExec,
+		SyncQueue is q,
+		Function is redraw
+	){
+		local String is gzPath: "{{basePath}}.gz";
+		if { b:has(path: gzPath) } then {
+			local String is gzData: b:readText(path: gzPath, default: '');
+			local Int is lastPct: -1;
+			local Gzip is gz: ();
+			local Result[Int, CompressError] is res: gz:decompressBytesToFile(
+				gzData: gzData,
+				destPath: destPath,
+				onProgress: local Function(Int is done, Int is total){
+					local Int is pct: if({ total > 0 }, { (done * 100) / total }, { 100 });
+					if { pct > 100 } then { pct: 100; }
+					if { pct != lastPct } then {
+						lastPct: pct;
+						InstallerCoordinator:pushStepJson(q: q, s: InstallStep(
+							id: 'unpack', label: 'Unpack installer payload', status: StepStatus:RUNNING,
+							detail: "{{label}} ({{pct}}%)"
+						));
+						redraw();
+					}
+				}
+			);
+			local String is errMsg: '';
+			match res when [
+				Result:Ok: local Function of Void(Int is _written){},
+				Result:Err: local Function of Void(SpecError of CompressError is e){
+					errMsg: "Failed to unpack {{label}}: {{e:description}}";
+				}
+			]
+			if { errMsg != '' } then { return errMsg; }
+		} else {
+			local String is raw: b:readText(path: basePath, default: '');
+			if { raw == '' } then { return ''; }
+			if { !File:fileWriteResult(path: destPath, content: raw):isOk() } then {
+				return "Failed to write {{label}}";
 			}
 		}
-		local Array of String is libKeys: bundle:list(prefix: 'payload/libs/');
+		if { isExec && !Process:isWindows } then {
+			Process:execute(command: 'chmod', args: Array(['755', destPath]));
+		}
+		return '';
+	}
+
+	local held Function of String is extractHelperFromBundle(Bundle is b, String is stageDir, SyncQueue is q, Function is redraw){
+		local String is hPath: "{{stageDir}}/{{InstallerCoordinator:helperFileNameForOs()}}";
+		return InstallerCoordinator:extractEntryStream(
+			b: b, basePath: 'payload/helper', destPath: hPath, label: 'helper', isExec: true, q: q, redraw: redraw
+		);
+	}
+
+	local held Function of String is extractAllForAction(
+		Bundle is b,
+		InstallManifest is m,
+		InstallAction is action,
+		Boolean is needElevation,
+		String is stageDir,
+		SyncQueue is q,
+		Function is redraw
+	){
+		File:fileWrite(path: "{{stageDir}}/meta.json", content: JsonMapper():serialize(source: m));
+		InstallerCoordinator:pushStepJson(q: q, s: InstallStep(id: 'unpack', label: 'Unpack installer payload', status: StepStatus:RUNNING, detail: 'Preparing...'));
+		redraw();
+		if { action == InstallAction:UNINSTALL } then {
+			if { needElevation } then {
+				local String is hErr: InstallerCoordinator:extractHelperFromBundle(b: b, stageDir: stageDir, q: q, redraw: redraw);
+				if { hErr != '' } then { return hErr; }
+			}
+			InstallerCoordinator:pushStepJson(q: q, s: InstallStep(id: 'unpack', label: 'Unpack installer payload', status: StepStatus:DONE, detail: ''));
+			redraw();
+			return '';
+		}
+		local String is appErr: InstallerCoordinator:extractEntryStream(
+			b: b, basePath: 'payload/app', destPath: "{{stageDir}}/app", label: 'app', isExec: true, q: q, redraw: redraw
+		);
+		if { appErr != '' } then { return appErr; }
+		local String is hErr2: InstallerCoordinator:extractHelperFromBundle(b: b, stageDir: stageDir, q: q, redraw: redraw);
+		if { hErr2 != '' } then { return hErr2; }
+		local String is bndErr: InstallerCoordinator:extractEntryStream(
+			b: b, basePath: 'payload/spec.bundle', destPath: "{{stageDir}}/spec.bundle", label: 'resources', isExec: false, q: q, redraw: redraw
+		);
+		if { bndErr != '' } then { return bndErr; }
+		if { m:iconExt != '' } then {
+			local String is iconData: b:readText(path: "payload/app-icon{{m:iconExt}}", default: '');
+			if { iconData != '' } then {
+				File:fileWrite(path: "{{stageDir}}/app-icon{{m:iconExt}}", content: iconData);
+			}
+		}
+		local Array of String is libKeys: b:list(prefix: 'payload/libs/');
 		if { libKeys:length() > 0 } then {
 			local String is libsOut: "{{stageDir}}/libs";
 			Dir:makeDirAll(path: libsOut);
@@ -516,10 +586,20 @@ Class of IInstallerCoordinator is InstallerCoordinator{
 				local String is k: libKeys:get(index: i, default: '');
 				local String is fname: k:substring(start: 13, end: k:length());
 				if { fname != '' } then {
-					File:fileWrite(path: "{{libsOut}}/{{fname}}", content: bundle:readText(path: k, default: ''));
+					local String is baseName: if({ fname:endsWith(suffix: '.gz') }, {
+						fname:substring(start: 0, end: fname:length() - 3)
+					}, { fname });
+					local String is baseKey: "payload/libs/{{baseName}}";
+					local String is libErr: InstallerCoordinator:extractEntryStream(
+						b: b, basePath: baseKey, destPath: "{{libsOut}}/{{baseName}}", label: baseName, isExec: false, q: q, redraw: redraw
+					);
+					if { libErr != '' } then { return libErr; }
 				}
 			}
 		}
+		InstallerCoordinator:pushStepJson(q: q, s: InstallStep(id: 'unpack', label: 'Unpack installer payload', status: StepStatus:DONE, detail: ''));
+		redraw();
+		return '';
 	}
 
 	local Function is finishAction(InstallAction is action, InstallResult is res){
@@ -559,8 +639,15 @@ Class of IInstallerCoordinator is InstallerCoordinator{
 	Function is startAction(InstallAction is action, String is destDir, Boolean is synchronous: false){
 		activeFlowAction: action;
 		local InstallScope is scope: if({ action == InstallAction:EXTRACT_STANDALONE }, { InstallScope:USER }, { currentScope() });
+		local Boolean is needElevation: scope == InstallScope:SYSTEM && action != InstallAction:EXTRACT_STANDALONE && !backend:isElevated();
+		local Boolean is needsUnpack: !synchronous && (action != InstallAction:UNINSTALL || needElevation);
 		activeSteps: Array();
 		local [StepRow] is seeded: [];
+		if { needsUnpack } then {
+			local StepRow is unpackRow: stepRowFrom(s: InstallStep(id: 'unpack', label: 'Unpack installer payload', status: StepStatus:PENDING, detail: ''));
+			activeSteps:add(item: unpackRow);
+			seeded:push(item: unpackRow);
+		}
 		local Array of InstallStep is planned: InstallMetaUtil:plannedSteps(action: action);
 		times planned:length() { (Int is i)
 			local StepRow is sRow: stepRowFrom(s: planned:get(index: i));
@@ -575,7 +662,6 @@ Class of IInstallerCoordinator is InstallerCoordinator{
 		workerActive: true;
 		setRoute(name: 'progress');
 
-		local Boolean is needElevation: scope == InstallScope:SYSTEM && action != InstallAction:EXTRACT_STANDALONE && !backend:isElevated();
 		if { synchronous } then {
 			local InstallResult is syncRes: runLocalOperation(action: action, scope: scope, destDir: destDir, stageDir: '');
 			finishAction(action: action, res: syncRes);
@@ -585,12 +671,6 @@ Class of IInstallerCoordinator is InstallerCoordinator{
 		if { stageDir == '' } then {
 			finishAction(action: action, res: InstallResult(ok: false, action: action, scope: scope, error: 'Could not create private staging directory.'));
 			return;
-		}
-		if { action != InstallAction:UNINSTALL } then {
-			extractPayloadTo(stageDir: stageDir);
-		} else {
-			File:fileWrite(path: "{{stageDir}}/meta.json", content: JsonMapper():serialize(source: manifest));
-			if { needElevation } then { extractHelperTo(stageDir: stageDir); }
 		}
 		if { needElevation } then {
 			launchElevatedWorker(action: action, scope: scope, stageDir: stageDir);
@@ -659,6 +739,7 @@ Class of IInstallerCoordinator is InstallerCoordinator{
 	}
 
 	local Function is launchLocalWorker(InstallAction is action, InstallScope is scope, String is destDir, String is stageDir){
+		local Bundle is bnd: bundle;
 		local IInstallBackend is b: backend;
 		local InstallManifest is m: manifest;
 		local String is cDir: customInstallDir;
@@ -666,6 +747,18 @@ Class of IInstallerCoordinator is InstallerCoordinator{
 		local Function is redraw: onRedrawRequested;
 		local Function is spawner: spawnWorker;
 		spawner(local Function(){
+			if { action != InstallAction:UNINSTALL } then {
+				local String is uErr: InstallerCoordinator:extractAllForAction(
+					b: bnd, m: m, action: action, needElevation: false, stageDir: stageDir, q: q, redraw: redraw
+				);
+				if { uErr != '' } then {
+					InstallerCoordinator:pushStepJson(q: q, s: InstallStep(id: 'unpack', label: 'Unpack installer payload', status: StepStatus:FAILED, detail: uErr));
+					AppInstallService:removeDirRecursive(dir: stageDir);
+					InstallerCoordinator:pushDoneJson(q: q, action: action, ok: false, installPath: '', err: uErr);
+					redraw();
+					return;
+				}
+			}
 			local InstallResult is res: InstallerCoordinator:executeLocal(
 				b: b, m: m, action: action, scope: scope, destDir: destDir,
 				customDir: cDir, stageDir: stageDir, q: q, redraw: redraw
@@ -684,77 +777,90 @@ Class of IInstallerCoordinator is InstallerCoordinator{
 			finishAction(action: action, res: InstallResult(ok: false, action: action, scope: scope, error: 'Failed to open local IPC endpoint.'));
 			return;
 		}
-		local String is helperExe: "{{stageDir}}/{{helperFileName()}}";
+		local Bundle is bnd: bundle;
+		local InstallManifest is m: manifest;
+		local String is helperExe: "{{stageDir}}/{{InstallerCoordinator:helperFileNameForOs()}}";
 		local String is metaPath: "{{stageDir}}/meta.json";
 		local String is appPath: "{{stageDir}}/app";
-		local String is libsDir: if({ manifest:hasLibs }, { "{{stageDir}}/libs" }, { '' });
-		local String is bundlePath: if({ File:fileExists(path: "{{stageDir}}/spec.bundle") }, { "{{stageDir}}/spec.bundle" }, { '' });
-		local String is iconPath: if({ manifest:iconExt != '' && File:fileExists(path: "{{stageDir}}/app-icon{{manifest:iconExt}}") }, {
-			"{{stageDir}}/app-icon{{manifest:iconExt}}"
-		}, { '' });
 		local IInstallBackend is b: backend;
 		local String is cDir: customInstallDir;
 		local SyncQueue is q: eventQueue;
 		local Function is redraw: onRedrawRequested;
 		local Function is spawner: spawnWorker;
 		spawner(local Function(){
-			ThreadScope:open(onError: local Function of Boolean(Any is _e){ return false; }, body: { (ThreadScope is sc)
-				local Task of Int is helperTask: sc:spawn(worker: Class of TaskWorker of Int {
-					(
-						IInstallBackend is workerBackend: b,
-						String is wHelper: helperExe,
-						InstallAction is wAction: action,
-						InstallScope is wScope: scope,
-						String is wMeta: metaPath,
-						String is wApp: appPath,
-						String is wLibs: libsDir,
-						String is wBundle: bundlePath,
-						String is wIcon: iconPath,
-						String is wDir: cDir,
-						String is wEp: ep
-					)
-					replace Function of Int is run(){
-						return workerBackend:runElevatedHelper(
-							helperExe: wHelper, action: wAction, scope: wScope, metaPath: wMeta,
-							appPath: wApp, libsDir: wLibs, bundlePath: wBundle, iconPath: wIcon,
-							customDir: wDir, ipcEndpoint: wEp
-						);
-					}
-				});
-				local IpcChannel is peer: ();
-				local Boolean is connected: false;
-				local Int is waitedMs: 0;
-				while { !connected && !helperTask:isDone() && waitedMs < 120000 } {
-					peer: srv:accept(timeoutMs: 200);
-					if { peer:isOpen() } then { connected: true; }
-					waitedMs: waitedMs + 200;
-				}
-				if { !connected } then {
-					peer: srv:accept(timeoutMs: 0);
-					if { peer:isOpen() } then { connected: true; }
-				}
-				local Boolean is sawDone: false;
-				if { connected } then {
-					while { !sawDone && !peer:atEof() } {
-						local String is line: peer:recvLine(timeoutMs: 500);
-						if { line != '' } then {
-							sawDone: InstallerCoordinator:dispatchIpcLine(line: line, action: action, q: q);
-							redraw();
-						}
-					}
-					peer:close();
-				}
+			local String is uErr: InstallerCoordinator:extractAllForAction(
+				b: bnd, m: m, action: action, needElevation: true, stageDir: stageDir, q: q, redraw: redraw
+			);
+			if { uErr != '' } then {
 				srv:close();
-				local Int is rc: helperTask:await();
-				if { !sawDone } then {
-					local String is msg: if({ rc == 126 }, { 'Administrator authorization was cancelled.' }, {
-						if({ rc != 0 }, { "Elevated helper exited with code {{rc}}." }, { 'Helper exited before reporting completion.' })
-					});
-					InstallerCoordinator:pushDoneJson(q: q, action: action, ok: false, installPath: '', err: msg);
-					redraw();
-				}
+				InstallerCoordinator:pushStepJson(q: q, s: InstallStep(id: 'unpack', label: 'Unpack installer payload', status: StepStatus:FAILED, detail: uErr));
 				AppInstallService:removeDirRecursive(dir: stageDir);
-			});
+				InstallerCoordinator:pushDoneJson(q: q, action: action, ok: false, installPath: '', err: uErr);
+				redraw();
+			} else {
+				local String is libsDir: if({ m:hasLibs }, { "{{stageDir}}/libs" }, { '' });
+				local String is bundlePath: if({ File:fileExists(path: "{{stageDir}}/spec.bundle") }, { "{{stageDir}}/spec.bundle" }, { '' });
+				local String is iconPath: if({ m:iconExt != '' && File:fileExists(path: "{{stageDir}}/app-icon{{m:iconExt}}") }, {
+					"{{stageDir}}/app-icon{{m:iconExt}}"
+				}, { '' });
+				ThreadScope:open(onError: local Function of Boolean(Any is _e){ return false; }, body: { (ThreadScope is sc)
+					local Task of Int is helperTask: sc:spawn(worker: Class of TaskWorker of Int {
+						(
+							IInstallBackend is workerBackend: b,
+							String is wHelper: helperExe,
+							InstallAction is wAction: action,
+							InstallScope is wScope: scope,
+							String is wMeta: metaPath,
+							String is wApp: appPath,
+							String is wLibs: libsDir,
+							String is wBundle: bundlePath,
+							String is wIcon: iconPath,
+							String is wDir: cDir,
+							String is wEp: ep
+						)
+						replace Function of Int is run(){
+							return workerBackend:runElevatedHelper(
+								helperExe: wHelper, action: wAction, scope: wScope, metaPath: wMeta,
+								appPath: wApp, libsDir: wLibs, bundlePath: wBundle, iconPath: wIcon,
+								customDir: wDir, ipcEndpoint: wEp
+							);
+						}
+					});
+					local IpcChannel is peer: ();
+					local Boolean is connected: false;
+					local Int is waitedMs: 0;
+					while { !connected && !helperTask:isDone() && waitedMs < 120000 } {
+						peer: srv:accept(timeoutMs: 200);
+						if { peer:isOpen() } then { connected: true; }
+						waitedMs: waitedMs + 200;
+					}
+					if { !connected } then {
+						peer: srv:accept(timeoutMs: 0);
+						if { peer:isOpen() } then { connected: true; }
+					}
+					local Boolean is sawDone: false;
+					if { connected } then {
+						while { !sawDone && !peer:atEof() } {
+							local String is line: peer:recvLine(timeoutMs: 500);
+							if { line != '' } then {
+								sawDone: InstallerCoordinator:dispatchIpcLine(line: line, action: action, q: q);
+								redraw();
+							}
+						}
+						peer:close();
+					}
+					srv:close();
+					local Int is rc: helperTask:await();
+					if { !sawDone } then {
+						local String is msg: if({ rc == 126 }, { 'Administrator authorization was cancelled.' }, {
+							if({ rc != 0 }, { "Elevated helper exited with code {{rc}}." }, { 'Helper exited before reporting completion.' })
+						});
+						InstallerCoordinator:pushDoneJson(q: q, action: action, ok: false, installPath: '', err: msg);
+						redraw();
+					}
+					AppInstallService:removeDirRecursive(dir: stageDir);
+				});
+			}
 		});
 	}
 

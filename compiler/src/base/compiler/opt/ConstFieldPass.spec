@@ -42,10 +42,20 @@ Class of SpecOptimizer is ConstFieldPass{
 		local Map of Boolean is addrTaken: collectAddrTakenFns(mod: mod);
 		local Map of Boolean is externStructs: collectExternStructs(mod: mod);
 		local Map of Boolean is polyStructs: collectPolymorphicStructs(mod: mod, externStructs: externStructs);
+		local Map of Boolean is fnCalled1: Map();
+		local Map of ConstVal is paramConsts1: Map();
+		collectConstCallArgs(
+			mod: mod, addrTaken: addrTaken,
+			seedCalled: Map(), seedParams: Map(),
+			fnCalled: fnCalled1, paramConsts: paramConsts1
+		);
 		local Map of Boolean is fnCalled: Map();
 		local Map of ConstVal is paramConsts: Map();
-
-		collectConstCallArgs(mod: mod, addrTaken: addrTaken, fnCalled: fnCalled, paramConsts: paramConsts);
+		collectConstCallArgs(
+			mod: mod, addrTaken: addrTaken,
+			seedCalled: fnCalled1, seedParams: paramConsts1,
+			fnCalled: fnCalled, paramConsts: paramConsts
+		);
 
 		local Map of ConstVal is fieldConsts: Map();
 		local Int is fi: 0;
@@ -354,9 +364,31 @@ Class of SpecOptimizer is ConstFieldPass{
 		}
 	}
 
+	local Function is seedParamConsts(
+		IrFunction is fn,
+		Map of Boolean is addrTaken,
+		Map of Boolean is fnCalled,
+		Map of ConstVal is paramConsts,
+		Map of ConstVal is rConsts
+	){
+		if { addrTaken:has(key: fn:name) || !fnCalled:has(key: fn:name) } then { return; }
+		times fn:params:length() { (Int is pi)
+			local IrParam is p: fn:params:get(index: pi);
+			local String is k: "{{fn:name}}#{{pi}}";
+			if { paramConsts:has(key: k) } then {
+				local ConstVal is cv: paramConsts:get(key: k, default: ConstVal:Poison);
+				if { !isPoison(v: cv) && constMatchesType(cv: cv, ty: p:ty) } then {
+					rConsts:set(key: p:name, value: cv);
+				}
+			}
+		}
+	}
+
 	local Function is collectConstCallArgs(
 		IrModule is mod,
 		Map of Boolean is addrTaken,
+		Map of Boolean is seedCalled,
+		Map of ConstVal is seedParams,
 		Map of Boolean is fnCalled,
 		Map of ConstVal is paramConsts
 	){
@@ -365,6 +397,7 @@ Class of SpecOptimizer is ConstFieldPass{
 			if { !fn:isExternal && fn:blocks:length() > 0 } then {
 				local Map of ConstVal is rConsts: Map();
 				seedLocalConsts(fn: fn, rConsts: rConsts);
+				seedParamConsts(fn: fn, addrTaken: addrTaken, fnCalled: seedCalled, paramConsts: seedParams, rConsts: rConsts);
 				times fn:blocks:length() { (Int is bi)
 					local IrBlock is blk: fn:blocks:get(index: bi);
 					times blk:insts:length() { (Int is ii)
@@ -454,19 +487,7 @@ Class of SpecOptimizer is ConstFieldPass{
 	){
 		local Map of ConstVal is rConsts: Map();
 		seedLocalConsts(fn: fn, rConsts: rConsts);
-
-		if { !addrTaken:has(key: fn:name) && fnCalled:has(key: fn:name) } then {
-			times fn:params:length() { (Int is pi)
-				local IrParam is p: fn:params:get(index: pi);
-				local String is k: "{{fn:name}}#{{pi}}";
-				if { paramConsts:has(key: k) } then {
-					local ConstVal is cv: paramConsts:get(key: k, default: ConstVal:Poison);
-					if { !isPoison(v: cv) && constMatchesType(cv: cv, ty: p:ty) } then {
-						rConsts:set(key: p:name, value: cv);
-					}
-				}
-			}
-		}
+		seedParamConsts(fn: fn, addrTaken: addrTaken, fnCalled: fnCalled, paramConsts: paramConsts, rConsts: rConsts);
 
 		propagateSlotConsts(fn: fn, rConsts: rConsts);
 

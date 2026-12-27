@@ -9,7 +9,7 @@ Class is BuildResult{
 	replace [String] is namespace: ['base', 'compiler', 'driver'];
 
 	merge [[String]] is using: [
-		['base', 'compiler', 'ir', [IrModule, LibCacheSlice, LibMetaSummary]],
+		['base', 'compiler', 'ir', [IrModule, LibCacheSlice, LibMetaSummary, NamespaceMerkleHasher]],
 		['base', 'struct', Map]
 	];
 
@@ -26,6 +26,8 @@ Class is BuildResult{
 	Map of String is pendingSpeciBlobs: Map();
 	Map of String is precomputedLibKeys: Map();
 	Map of LibMetaSummary is preloadedMeta: Map();
+	NamespaceMerkleHasher is merkleHasher: ();
+	String is libColSuffix: '';
 	Map of IrModule is osShardMods: Map();
 	Boolean is usesAudio: false;
 	Boolean is usesWindow: false;

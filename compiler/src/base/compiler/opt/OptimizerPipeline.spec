@@ -9,7 +9,7 @@ Class is OptimizerPipeline{
 		['base', 'compiler', PluginOrder],
 		['base', 'compiler', 'opt', [
 			SpecOptimizer, ConstantFoldPass, ConstFieldPass, ClosureSpecPass, ArcPeepholePass, ArcBorrowPass, PoolElisionPass,
-			IrInlinePass, WrapperUnwrapPass, ConcatFusionPass, AllocaPromoPass, InlineHintPass, DevirtPass
+			IrInlinePass, WrapperUnwrapPass, ConcatFusionPass, StackAllocPass, AllocaPromoPass, InlineHintPass, DevirtPass
 		]],
 		['base', 'compiler', 'ir', [IrFunction, IrModule]],
 		['base', 'struct', Array],
@@ -34,6 +34,7 @@ Class is OptimizerPipeline{
 			PoolElisionPass(passOrder: 20, passName: 'pool-elision'),
 			WrapperUnwrapPass(),
 			ConcatFusionPass(),
+			StackAllocPass(),
 			ArcBorrowPass(passOrder: 33, passName: 'arc-borrow-cleanup'),
 			PoolElisionPass(passOrder: 34, passName: 'pool-elision-cleanup'),
 			AllocaPromoPass(preserveDebugVars: debugMode)

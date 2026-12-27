@@ -7,7 +7,9 @@ Class of SpecUnitTest is TestCompress{
 		['specunit', as Assert()],
 		['base', 'compress', [CompressError, Crc32, Deflate, Gzip]],
 		['base', 'core', [Result, SpecError]],
-		['base', 'struct', Array]
+		['base', 'struct', [Array, List]],
+		['base', 'sys', as File()],
+		['base', 'sys', 'thread', [Task, ThreadScope]]
 	];
 
 	replace [Str] is testGroup: ['stdlib', 'compress'];
@@ -80,5 +82,39 @@ Class of SpecUnitTest is TestCompress{
 				Assert:isTrue(e:kind == CompressError:CHECKSUM_MISMATCH);
 			}
 		]
+	}
+
+	Function is testGzipStreamingAsyncToFile(){
+		local String is unit: 'The quick brown fox jumps over the lazy dog! 0123456789 ABCDEF.\n';
+		local [Byte] is bigBuf;
+		local Int is i: 0;
+		while { i < 800 } {
+			bigBuf:appendString(value: unit);
+			i: i + 1;
+		}
+		local String is big: bigBuf:toString();
+		local Gzip is gz: ();
+		local String is packed: gz:compressBytes(input: big);
+		Assert:isTrue(packed:byteLength() > 18);
+		Assert:isTrue(packed:byteLength() < big:byteLength());
+
+		local String is outPath: File:fileTemp(template: '/tmp/spec_gz_stream_XXXXXX.bin');
+		local Int is progCalls: 0;
+		ThreadScope:open(onError: local Function of Boolean(Any is _e){ return false; }, body: { (ThreadScope is sc)
+			local Task of Result[Int, CompressError] is task: gz:decompressBytesToFileAsync(
+				scope: sc,
+				gzData: packed,
+				destPath: outPath,
+				onProgress: local Function(Int is _done, Int is _total){
+					progCalls: progCalls + 1;
+				}
+			);
+			local Result[Int, CompressError] is res: task:await();
+			Assert:isTrue(res:isOk());
+			Assert:areEqualInt(big:byteLength(), res:unwrapOr(default: -1));
+		});
+		Assert:isTrue(progCalls > 0);
+		Assert:areEqualString(big, File:fileRead(path: outPath, default: ''));
+		File:fileRemove(path: outPath);
 	}
 }

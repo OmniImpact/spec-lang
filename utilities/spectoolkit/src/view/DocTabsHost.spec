@@ -177,7 +177,7 @@ Class of SuitView is DocTabsHost{
 	## Updates the visible tab title at [tabIdx] to [title].
 	Function is updateTabTitle(Int is tabIdx, String is title){
 		if { tabIdx >= 0 && tabIdx < docTabs:tabBar:tabs:length() } then {
-			docTabs:tabBar:tabs:get(index: tabIdx):label: title;
+			docTabs:tabBar:tabs:set(index: tabIdx, item: title);
 			docTabs:tabBar:markLayoutDirty();
 			app:requestUiRedraw();
 		}

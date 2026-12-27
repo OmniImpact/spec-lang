@@ -1519,7 +1519,7 @@ Class is IrClosureAndCallLowerer{
 		local String is nm: call:name;
 		local Boolean is elemIsArc: b:isArcTypeSem(st: elemSem);
 		local IrType is elemIrTy: b:irTypeForSem(st: elemSem);
-		if { nm == 'push' } then {
+		if { nm == 'push' || nm == 'transfer' } then {
 			local Expression is a0: call:args:get(index: 0):value;
 			local String is v: b:lowerExpr(expr: a0);
 			if { elemIsArc } then {
@@ -2067,6 +2067,10 @@ Class is IrClosureAndCallLowerer{
 						local String is val: b:lowerExpr(expr: na:value);
 						if { aty != fty } then {
 							val: b:castIfNeeded(val: val, fromTy: aty, toTy: fty);
+						}
+						local String is fFormSn: b:cStructName(qname: fBase);
+						if { fty == IrType:Ptr && b:isFormStruct(structName: fFormSn) && val != '' && val != 'null' } then {
+							val: b:emitCloneFormValue(src: val, sname: fFormSn);
 						}
 						local String is fPtr: b:nextTmp();
 						b:emit(inst: IrInst:FieldPtr(dst: fPtr, objPtr: obj, structName: structName, fieldIndex: fidx));

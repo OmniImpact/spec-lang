@@ -61,8 +61,8 @@ Class is DiagnosticRenderer{
 	}
 
 	local Function is appendSourceContext(Array of String is out, SourceLocation is loc){
-		local String is filePath: loc:getFile();
-		local Int is line: loc:getLine();
+		local String is filePath: loc:file;
+		local Int is line: loc:line;
 		if { filePath == '' || line <= 0 || !File:fileExists(path: filePath) } then { return; }
 		local String is content: File:fileRead(path: filePath, default: '');
 		if { content == '' } then { return; }
@@ -83,10 +83,10 @@ Class is DiagnosticRenderer{
 			if { ln == line } then {
 				local String is gutter: style(fgCode: 196, text: '>', isBold: true);
 				out:add(item: "  {{gutter}} {{style(fgCode: 245, text: numStr)}} {{style(fgCode: 240, text: '|')}} {{expanded}}");
-				local Int is col: loc:getCol();
+				local Int is col: loc:col;
 				if { col > 0 } then {
 					local Int is visOffset: visualColOffset(rawLine: raw, oneBasedCol: col);
-					local Int is spanLen: if({ loc:getLength() > 0 }, { loc:getLength() }, { 1 });
+					local Int is spanLen: if({ loc:length > 0 }, { loc:length }, { 1 });
 					if { spanLen > 80 } then { spanLen: 80; }
 					local String is carets: repeatStr(s: '^', count: spanLen);
 					local String is pad: repeatStr(s: ' ', count: visOffset);
@@ -100,8 +100,8 @@ Class is DiagnosticRenderer{
 	}
 
 	local Function of String is formatFrameSymbol(StackFrame is f){
-		local String is cn: f:getClassName();
-		local String is mn: f:getMethodName();
+		local String is cn: f:className;
+		local String is mn: f:methodName;
 		if { cn != '' && mn != '' } then { return "`{{cn}}:{{mn}}()`"; }
 		if { cn != '' } then { return "`{{cn}}`"; }
 		if { mn != '' } then { return "`{{mn}}()`"; }
@@ -122,8 +122,8 @@ Class is DiagnosticRenderer{
 		local String is tag: "[{{code:kindLabel()}} {{code:value()}}]";
 		out:add(item: "{{style(fgCode: 196, text: tag, isBold: true)}} {{message}}");
 
-		local String is filePath: location:getFile();
-		local String is locBracket: formatLocBracket(line: location:getLine(), col: location:getCol());
+		local String is filePath: location:file;
+		local String is locBracket: formatLocBracket(line: location:line, col: location:col);
 		local String is symCtx: '';
 		if { className != '' && methodName != '' } then {
 			symCtx: " in `{{className}}:{{methodName}}()`";
@@ -147,10 +147,10 @@ Class is DiagnosticRenderer{
 			times trace:length() { (Int is ti)
 				local StackFrame is f: trace:get(index: ti);
 				local String is spine: if({ ti + 1 < trace:length() }, { '  ╠ ' }, { '  ╚ ' });
-				local SourceLocation is fl: f:getLocation();
-				local String is fLoc: formatLocBracket(line: fl:getLine(), col: fl:getCol());
+				local SourceLocation is fl: f:location;
+				local String is fLoc: formatLocBracket(line: fl:line, col: fl:col);
 				local String is fSym: formatFrameSymbol(f: f);
-				local String is fFile: fl:getFile();
+				local String is fFile: fl:file;
 				local Array of String is segs: Array();
 				if { fLoc != '' } then { segs:add(item: fLoc); }
 				if { fSym != '' } then { segs:add(item: fSym); }

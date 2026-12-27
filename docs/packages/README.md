@@ -497,19 +497,20 @@ Base class for OS-specific value dispatch (`linux()`, `macos()`, `windows()`):
 - **`getOsBlock(Boolean is separatePosix: false) -> String`**: Joins the OS-specific strings inside `#if defined(_WIN32)` / `#elif defined(__APPLE__) && defined(__MACH__)` / `#else` / `#endif` blocks.
 
 ### `base:sys:SourceLocation` (`stdlib/src/base/sys/SourceLocation.spec`)
-Encapsulates source file provenance, line numbers, and column offsets:
-- `SourceLocation(file: String, line: Int, col: Int)`
-- `loc:getFile() -> String`
-- `loc:getLine() -> Int`
-- `loc:getCol() -> Int`
+Encapsulates source file provenance, line numbers, and column offsets (`Form`):
+- `SourceLocation(file: String, line: Int, col: Int, length: Int)`
+- `loc:file -> String`
+- `loc:line -> Int`
+- `loc:col -> Int`
+- `loc:length -> Int`
 - `loc:toString() -> String` (e.g. `"Player.spec:42:15"`)
 
 ### `base:sys:StackFrame` (`stdlib/src/base/sys/StackFrame.spec`)
-Represents a call frame in a runtime call stack or debugging trace:
+Represents a call frame in a runtime call stack or debugging trace (`Form`):
 - `StackFrame(location: SourceLocation, className: String, methodName: String)`
-- `frame:getLocation() -> SourceLocation`
-- `frame:getClassName() -> String`
-- `frame:getMethodName() -> String`
+- `frame:location -> SourceLocation`
+- `frame:className -> String`
+- `frame:methodName -> String`
 - `frame:toString() -> String` (e.g. `"Player:takeDamage (Player.spec:42:15)"`)
 
 ---

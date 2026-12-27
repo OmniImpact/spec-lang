@@ -1,7 +1,7 @@
 #! Package spectoolkit:model
 #! Structured search result hit containing display metadata, context snippets, and navigation target.
 
-Class is SearchHit{
+Form is SearchHit{
 	replace [String] is namespace: ['spectoolkit', 'model'];
 
 	merge [[String]] is using: [

@@ -13,7 +13,7 @@ Class is AstBinaryCodec{
 	];
 
 	String is magic: 'SPAC';
-	Int is version: 5;
+	Int is version: 9;
 	local Boolean is streamTruncated: false;
 
 	local Function of Int is readCount(BinaryReader is r){
@@ -29,10 +29,10 @@ Class is AstBinaryCodec{
 		return match(on: p, when: [
 			Primitive:NONE: { 0 }, Primitive:INT: { 1 }, Primitive:INT8: { 2 }, Primitive:INT16: { 3 },
 			Primitive:INT32: { 4 }, Primitive:INT128: { 5 }, Primitive:ISIZE: { 6 }, Primitive:FLOAT: { 7 },
-			Primitive:FLOAT32: { 8 }, Primitive:BOOLEAN: { 9 }, Primitive:STRING: { 10 }, Primitive:BYTE: { 11 },
-			Primitive:UINT8: { 12 }, Primitive:UINT16: { 13 }, Primitive:UINT32: { 14 }, Primitive:UINT64: { 15 },
-			Primitive:UINT128: { 16 }, Primitive:USIZE: { 17 }, Primitive:RUNE: { 18 }, Primitive:RAWPTR: { 19 },
-			Primitive:VOID: { 20 }, Primitive:ANY: { 21 }, Primitive:FUNCTION: { 22 }
+			Primitive:FLOAT32: { 8 }, Primitive:BOOLEAN: { 9 }, Primitive:BYTE: { 10 },
+			Primitive:UINT8: { 11 }, Primitive:UINT16: { 12 }, Primitive:UINT32: { 13 }, Primitive:UINT64: { 14 },
+			Primitive:UINT128: { 15 }, Primitive:USIZE: { 16 }, Primitive:RUNE: { 17 }, Primitive:RAWPTR: { 18 },
+			Primitive:VOID: { 19 }
 		]);
 	}
 
@@ -40,10 +40,10 @@ Class is AstBinaryCodec{
 		local [Primitive] is tbl: [
 			Primitive:NONE, Primitive:INT, Primitive:INT8, Primitive:INT16,
 			Primitive:INT32, Primitive:INT128, Primitive:ISIZE, Primitive:FLOAT,
-			Primitive:FLOAT32, Primitive:BOOLEAN, Primitive:STRING, Primitive:BYTE,
+			Primitive:FLOAT32, Primitive:BOOLEAN, Primitive:BYTE,
 			Primitive:UINT8, Primitive:UINT16, Primitive:UINT32, Primitive:UINT64,
 			Primitive:UINT128, Primitive:USIZE, Primitive:RUNE, Primitive:RAWPTR,
-			Primitive:VOID, Primitive:ANY, Primitive:FUNCTION
+			Primitive:VOID
 		];
 		if { b >= 0 && b < tbl:length() } then { return tbl:get(index: b); }
 		return Primitive:NONE;
@@ -781,6 +781,7 @@ Class is AstBinaryCodec{
 		}
 		w:writeBool(v: cls:isAnonymous);
 		w:writeBool(v: cls:isContained);
+		w:writeBool(v: cls:isValueType);
 		writeAtomList(w: w, items: cls:typeParams, atoms: atoms, atomIds: atomIds);
 		w:writeUVarint(v: cls:typeParamDefaults:length());
 		each cls:typeParamDefaults { (Type is td)
@@ -790,6 +791,12 @@ Class is AstBinaryCodec{
 			|| cls:name == 'Iterator' || cls:name == 'Control';
 		local Boolean is keepBodies: includeBodies || cls:typeParams:length() > 0 || isInlineCtrl;
 		w:writeBool(v: !keepBodies);
+		if { !keepBodies } then {
+			w:writeBool(v: cls:hasSurfaceDeps);
+			if { cls:hasSurfaceDeps } then {
+				writeAtomList(w: w, items: cls:surfaceDeps, atoms: atoms, atomIds: atomIds);
+			}
+		}
 		local [Member] is persistMembers: [];
 		each cls:members { (Member is m)
 			if { !(m:kind == MemberKind:FIELD && m:name:startsWith(prefix: '_import_')) } then {
@@ -816,11 +823,20 @@ Class is AstBinaryCodec{
 		times nbt { (Int is _i) bts:push(item: readType(r: r, atoms: atoms)); }
 		local Boolean is anon: r:readBoolOr(default: false);
 		local Boolean is cont: r:readBoolOr(default: false);
+		local Boolean is valTy: r:readBoolOr(default: false);
 		local [String] is tps: readAtomList(r: r, atoms: atoms);
 		local Int is ntd: readCount(r: r);
 		local [Type] is tds: [];
 		times ntd { (Int is _i) tds:push(item: readType(r: r, atoms: atoms)); }
 		local Boolean is omitted: r:readBoolOr(default: false);
+		local Boolean is hasSurf: false;
+		local [String] is surfDeps: [];
+		if { omitted } then {
+			hasSurf: r:readBoolOr(default: false);
+			if { hasSurf } then {
+				surfDeps: readAtomList(r: r, atoms: atoms);
+			}
+		}
 		local Int is nm2: readCount(r: r);
 		local [Member] is ms: [];
 		times nm2 { (Int is _i) ms:push(item: readMember(r: r, atoms: atoms)); }
@@ -834,7 +850,10 @@ Class is AstBinaryCodec{
 		cls:baseTypeNodes: bts;
 		cls:isAnonymous: anon;
 		cls:isContained: cont;
+		cls:isValueType: valTy;
 		cls:bodiesOmitted: omitted;
+		cls:hasSurfaceDeps: hasSurf;
+		cls:surfaceDeps: surfDeps;
 		cls:typeParams: tps;
 		cls:typeParamDefaults: tds;
 		return cls;

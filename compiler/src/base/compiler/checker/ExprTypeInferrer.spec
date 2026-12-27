@@ -62,13 +62,13 @@ Class is ExprTypeInferrer{
 					Expression:AnonFn: local Function(Type is returnType, [Parameter] is params, [Statement] is body){
 						if { params:length() >= 1 } then {
 							local Parameter is p0: params:get(index: 0);
-							if { p0:paramType:name == Primitive:ANY:value() || p0:paramType:name == '' } then {
+							if { p0:paramType:name == tc:names:anyName() || p0:paramType:name == '' } then {
 								p0:paramType: initSem:toAstType();
 							}
 						}
 						if { params:length() >= 2 } then {
 							local Parameter is p1: params:get(index: 1);
-							if { p1:paramType:name == Primitive:ANY:value() || p1:paramType:name == '' } then {
+							if { p1:paramType:name == tc:names:anyName() || p1:paramType:name == '' } then {
 								p1:paramType: cbElemSem:toAstType();
 							}
 						}
@@ -82,7 +82,7 @@ Class is ExprTypeInferrer{
 						Expression:AnonFn: local Function(Type is returnType, [Parameter] is params, [Statement] is body){
 							times params:length() { (Int is pi)
 								local Parameter is p: params:get(index: pi);
-								if { p:paramType:name == Primitive:ANY:value() || p:paramType:name == '' } then {
+								if { p:paramType:name == tc:names:anyName() || p:paramType:name == '' } then {
 									p:paramType: cbElemSem:toAstType();
 								}
 							}
@@ -96,18 +96,18 @@ Class is ExprTypeInferrer{
 				local SemType is keySem: targetSem:mapKeyType();
 				local SemType is valSem: targetSem:mapValType();
 				local Type is keyNode: if({ !keySem:isEmpty() }, { keySem:toAstType() }, { Type(name: 'String') });
-				local Type is valNode: if({ !valSem:isEmpty() }, { valSem:toAstType() }, { Type(name: Primitive:STRING:value()) });
+				local Type is valNode: if({ !valSem:isEmpty() }, { valSem:toAstType() }, { Type(name: tc:names:stringName()) });
 				times cd:args:length() { (Int is ai)
 					local Expression is av: cd:args:get(index: ai):value;
 					match av when [
 						Expression:AnonFn: local Function(Type is returnType, [Parameter] is params, [Statement] is body){
 							if { params:length() >= 2 } then {
 								local Parameter is p0: params:get(index: 0);
-								if { p0:paramType:name == Primitive:ANY:value() || p0:paramType:name == '' } then {
+								if { p0:paramType:name == tc:names:anyName() || p0:paramType:name == '' } then {
 									p0:paramType: keyNode:clone();
 								}
 								local Parameter is p1: params:get(index: 1);
-								if { p1:paramType:name == Primitive:ANY:value() || p1:paramType:name == '' } then {
+								if { p1:paramType:name == tc:names:anyName() || p1:paramType:name == '' } then {
 									p1:paramType: valNode:clone();
 								}
 							}
@@ -148,13 +148,13 @@ Class is ExprTypeInferrer{
 		}
 		if { tc:narrowedVars:has(key: name) } then {
 			if { tc:movedVars:has(key: name) } then {
-				tc:addError(line: tc:currentLine, msg: "Use of moved variable '{{name}}' (ownership was transferred to 'ThreadScope:spawn' at line {{tc:movedVars:get(key: name, default: 0)}}).");
+				tc:reportMovedVarUse(name: name);
 			}
 			return tc:narrowedVars:get(key: name, default: SemTypes:ANY);
 		}
 		if { tc:localVars:has(key: name) } then {
 			if { tc:movedVars:has(key: name) } then {
-				tc:addError(line: tc:currentLine, msg: "Use of moved variable '{{name}}' (ownership was transferred to 'ThreadScope:spawn' at line {{tc:movedVars:get(key: name, default: 0)}}).");
+				tc:reportMovedVarUse(name: name);
 			}
 			return tc:localVars:get(key: name, default: SemTypes:ANY);
 		}
@@ -174,7 +174,7 @@ Class is ExprTypeInferrer{
 			return tc:fieldTypes:get(key: name, default: SemTypes:ANY);
 		}
 		if { tc:allEnumVariants:has(key: name) } then {
-			return SemTypes:named(name: tc:allEnumVariants:getString(key: name, default: Primitive:ANY:value()));
+			return SemTypes:named(name: tc:allEnumVariants:getString(key: name, default: tc:names:anyName()));
 		}
 		if { tc:isRegisteredClassName(name: name) } then {
 			return SemTypes:named(name: name);
@@ -242,14 +242,14 @@ Class is ExprTypeInferrer{
 			},
 			{ tc:narrowedVars:has(key: root) }: {
 				if { tc:movedVars:has(key: root) } then {
-					tc:addError(line: tc:currentLine, msg: "Use of moved variable '{{root}}' (ownership was transferred to 'ThreadScope:spawn' at line {{tc:movedVars:get(key: root, default: 0)}}).");
+					tc:reportMovedVarUse(name: root);
 				}
 				rootSem: tc:narrowedVars:get(key: root, default: SemTypes:EMPTY);
 				expr:pathRootType: rootSem:toKey();
 			},
 			{ tc:localVars:has(key: root) }: {
 				if { tc:movedVars:has(key: root) } then {
-					tc:addError(line: tc:currentLine, msg: "Use of moved variable '{{root}}' (ownership was transferred to 'ThreadScope:spawn' at line {{tc:movedVars:get(key: root, default: 0)}}).");
+					tc:reportMovedVarUse(name: root);
 				}
 				rootSem: tc:localVars:get(key: root, default: SemTypes:EMPTY);
 			},
@@ -430,7 +430,7 @@ Class is ExprTypeInferrer{
 				}
 				if { currSem:isEmpty() && !(heldAdmitted && pIdx == 2) } then {
 					local String is pBase: prevSem:baseName();
-					if { pIdx == segs:length() && pBase != '' && pBase != Primitive:ANY:value() && tc:isRegisteredClassName(name: pBase)
+					if { pIdx == segs:length() && pBase != '' && pBase != tc:names:anyName() && tc:isRegisteredClassName(name: pBase)
 						&& tc:findHeldMember(className: pBase, memberName: seg):name == '' } then {
 						local SemType is mrSem: resolveMethodRef(
 							expr: expr,
@@ -444,7 +444,7 @@ Class is ExprTypeInferrer{
 							return mrSem;
 						}
 					}
-					if { pBase != '' && pBase != Primitive:ANY:value() && tc:isRegisteredClassName(name: pBase)
+					if { pBase != '' && pBase != tc:names:anyName() && tc:isRegisteredClassName(name: pBase)
 						&& !isBindingDeclaration(cls: tc:findClass(name: pBase))
 						&& tc:findHeldMember(className: pBase, memberName: seg):name == ''
 						&& tc:findHeldMethod(className: pBase, methodName: seg):name == '' } then {
@@ -578,10 +578,10 @@ Class is ExprTypeInferrer{
 			['==', '!=', 'is', '<', '<=', '>', '>=']: {
 				res: SemTypes:BOOLEAN;
 				local Boolean is isRel: op == '<' || op == '<=' || op == '>' || op == '>=';
-				local Boolean is leftStr: leftSem:isStringLike();
-				local Boolean is rightStr: rightSem:isStringLike();
-				if { isRel && (leftStr || rightStr) && !(leftStr && rightStr) } then {
-					tc:addError(line: tc:currentLine, msg: "Relational operator '{{op}}' requires two String operands (got '{{leftSem:toDisplayString()}}' and '{{rightSem:toDisplayString()}}').");
+				local Boolean is leftCmp: tc:implementsCoreInterface(st: leftSem, ifaceName: 'Comparable');
+				local Boolean is rightCmp: tc:implementsCoreInterface(st: rightSem, ifaceName: 'Comparable');
+				if { isRel && (leftCmp || rightCmp) && !(leftCmp && rightCmp) } then {
+					tc:addError(line: tc:currentLine, msg: "Relational operator '{{op}}' requires two Comparable operands (got '{{leftSem:toDisplayString()}}' and '{{rightSem:toDisplayString()}}').");
 				}
 				if { op == 'is' && (leftSem:isEmpty() || rightSem:isEmpty()) } then {
 					tc:addError(line: tc:currentLine, msg: "Operator 'is' requires two value operands (got '{{leftSem:toDisplayString()}}' and '{{rightSem:toDisplayString()}}').");
@@ -636,7 +636,7 @@ Class is ExprTypeInferrer{
 
 	Function of SemType is inferCastExpr(Expression is inner, String is target, [Expression] is args, Expression is castExpr: Expression:Unknown){
 		local SemType is innerSem: inferExpressionType(expr: inner);
-		local String is src: if({ !innerSem:isEmpty() }, { innerSem:toKey() }, { Primitive:ANY:value() });
+		local String is src: if({ !innerSem:isEmpty() }, { innerSem:toKey() }, { tc:names:anyName() });
 		local Boolean is isFormat: target == 'Hex' || target == 'Bin' || target == 'Oct';
 		if { args:length() > 0 && !isFormat } then {
 			tc:addError(line: tc:currentLine, msg: "Cast 'as {{target}}' takes no arguments.");
@@ -645,10 +645,11 @@ Class is ExprTypeInferrer{
 			if { args:length() > 1 } then {
 				tc:addError(line: tc:currentLine, msg: "Cast 'as {{target}}' accepts at most one width argument.");
 			}
-			if { !innerSem:isEmpty() && !innerSem:isAny() && !innerSem:isStringLike() && innerSem:primitive() != Primitive:INT } then {
-				tc:addError(line: tc:currentLine, msg: "Cast 'as {{target}}' requires an Int or String operand (got '{{src}}').");
+			local Boolean is isParseableToInt: tc:castableMethod(srcSem: innerSem, target: tc:names:intName()) != '';
+			if { !innerSem:isEmpty() && !innerSem:isAny() && !isParseableToInt && innerSem:primitive() != Primitive:INT } then {
+				tc:addError(line: tc:currentLine, msg: "Cast 'as {{target}}' requires an Int or Int-castable operand (got '{{src}}').");
 			}
-			return if({ innerSem:isStringLike() }, { SemTypes:INT }, { SemTypes:STRING });
+			return if({ isParseableToInt }, { SemTypes:INT }, { SemTypes:STRING });
 		}
 		local Type is astCastType: castExpr:castTargetType;
 		local SemType is targetSem: if({ !astCastType:isEmpty() }, { tc:semTypeFromAst(t: astCastType) }, { SemTypes:named(name: target) });
@@ -660,7 +661,7 @@ Class is ExprTypeInferrer{
 		if { tc:castableMethod(srcSem: innerSem, target: target) != '' } then {
 			return targetSem;
 		}
-		if { targetSem:isPrimitive() && !targetSem:isAny() } then {
+		if { targetSem:isScalarPrimitive() || tc:isSubclassOf(subName: target, baseName: tc:names:strName()) } then {
 			if { !tc:isCastable(src: src, target: target) } then {
 				tc:addError(line: tc:currentLine, msg: "Cannot cast '{{src}}' to '{{targetDisplay}}'.");
 			}
@@ -716,6 +717,20 @@ Class is ExprTypeInferrer{
 			}
 			if { tc:inLazyBlock && !tc:isLazyLocalTarget(expr: operand) } then {
 				tc:addError(line: tc:currentLine, msg: "Cannot modify external state inside a 'lazy' initializer; 'lazy' blocks have read-only access to outer variables and fields.");
+			}
+			if { tc:currentClassDef:isValueType && tc:currentMethodName != 'init' } then {
+				match operand when [
+					Expression:Ident: local Function(String is idName){
+						if { !tc:localVars:has(key: idName) && tc:fieldTypes:has(key: idName) } then {
+							tc:addError(line: tc:currentLine, msg: "Cannot mutate field '{{idName}}' inside Form method '{{tc:currentMethodName}}'; Form methods are read-only.");
+						}
+					},
+					Expression:Path: local Function([String] is pSegs){
+						if { pSegs:length() >= 2 && pSegs:get(index: 0) == tc:names:selfIdent() } then {
+							tc:addError(line: tc:currentLine, msg: "Cannot mutate field '{{pSegs:get(index: 1)}}' inside Form method '{{tc:currentMethodName}}'; Form methods are read-only.");
+						}
+					}
+				] default {}
 			}
 		}
 		if { op == '!' } then {

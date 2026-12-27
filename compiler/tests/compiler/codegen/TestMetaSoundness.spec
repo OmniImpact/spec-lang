@@ -3,14 +3,14 @@
 
 Class of SpecUnitTest is TestMetaSoundness{
 	merge [[String]] is using: [
-		['specunit', [SpecUnitTest, as Assert()]],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'compiler', 'ir', [IrModule, IrStruct, IrFunction, IrBlock, IrInst, IrType, LibCachePolicy, SpecDepRecord, as IrBinaryCodec()]],
 		['base', 'compiler', 'llvm', LlvmEmitter],
 		['base', 'struct', Map],
 		['base', 'sys', 'thread', ThreadScope]
 	];
 
-	replace String is testScope: 'STRUCTURE';
+	replace TestScope is testScope: TestScope:STRUCTURE;
 
 	Function is testDecodeMetaFiltersOverriddenNonEscParams(){
 		local IrModule is srcMod: ();

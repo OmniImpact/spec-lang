@@ -199,9 +199,10 @@ Class of SpecUnitTest is TestCompilerUtilities{
 	## Verifies OptimizerPipeline registers all 7 passes explicitly and reports live order.
 	Function is testOptimizerPipelineExplicitRegistration(){
 		local OptimizerPipeline is pipe: (assumeSimd: false);
-		Assert:areEqualInt(14, pipe:passes:length());
+		Assert:areEqualInt(15, pipe:passes:length());
 		local String is names: pipe:passNames();
 		Assert:isTrue(names:contains(needle: 'constant-fold'));
+		Assert:isTrue(names:contains(needle: 'stack-alloc'));
 		Assert:isTrue(names:contains(needle: 'pool-elision'));
 		Assert:isTrue(names:contains(needle: 'pool-elision-cleanup'));
 		Assert:isTrue(names:contains(needle: 'devirt'));

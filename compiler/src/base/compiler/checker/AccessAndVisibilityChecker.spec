@@ -501,7 +501,7 @@ Class is AccessAndVisibilityChecker{
 				local Int is gpi: 0;
 				while { gpi < g:params:length() && !nonConcrete } {
 					local String is pt: g:params:get(index: gpi):paramType:name;
-					if { pt == '' || pt == Primitive:ANY:value() || (sharesArity && tc:strListHas(xs: c:typeParams, target: pt)) } then {
+					if { pt == '' || pt == tc:names:anyName() || (sharesArity && tc:strListHas(xs: c:typeParams, target: pt)) } then {
 						nonConcrete: true;
 					}
 					gpi++;
@@ -907,7 +907,7 @@ Class is AccessAndVisibilityChecker{
 				tc:addError(line: line, msg: "'{{t:name}}' is not imported by '{{tc:currentClassName}}'; add it to the using declaration (§I.6).");
 			}
 		} else {
-			local Boolean is isUnknownType: !tc:isPrimitive(t: t:name) && !tc:isRegisteredClassName(name: t:name)
+			local Boolean is isUnknownType: !tc:isBuiltinTypeName(t: t:name) && !tc:isRegisteredClassName(name: t:name)
 				&& !tc:isSimpleEnumName(name: t:name)
 				&& !tc:strListHas(xs: tc:currentClassDef:typeParams, target: t:name)
 				&& !tc:currentMethodTypeParams:has(key: t:name);

@@ -28,12 +28,12 @@ Class is SpecLanguageService{
 		['base', 'sys', as Dir()],
 		['base', 'sys', as File()],
 		['base', 'sys', as Uri()],
-		['base', 'tooling', 'analysis', ProjectSourceResolver],
+		['base', 'tooling', 'analysis', [ProjectSourceResolver, WorkspaceIndex, UnwindAnalyzer, UnwindSurface]],
 		['base', 'tooling', 'lsp', LspProtocol]
 	];
 
 	held Array of String is SPEC_KEYWORDS: Array([
-		'local', 'contained', 'replace', 'merge', 'held', 'is', 'as', 'of', 'to', 'return', 'Class', 'Enum'
+		'local', 'contained', 'replace', 'merge', 'held', 'is', 'as', 'of', 'to', 'return', 'Class', 'Partial', 'Interface', 'Enum', 'Form'
 	]);
 	held Array of String is SPEC_PRIMITIVES: Array([
 		'Int', 'Int8', 'Int16', 'Int32', 'Int128', 'ISize',
@@ -129,9 +129,9 @@ Class is SpecLanguageService{
 				local Error is err: lErrs:get(index: lei);
 				local SourceLocation is loc: err:getLocation();
 				diags:add(item: proto:makeDiagnosticJson(
-					line: loc:getLine(),
-					col: loc:getCol(),
-					length: loc:getLength(),
+					line: loc:line,
+					col: loc:col,
+					length: loc:length,
 					message: err:getMessage(),
 					severity: 1
 				));
@@ -144,9 +144,9 @@ Class is SpecLanguageService{
 				local Error is err: pErrs:get(index: pei);
 				local SourceLocation is loc: err:getLocation();
 				diags:add(item: proto:makeDiagnosticJson(
-					line: loc:getLine(),
-					col: loc:getCol(),
-					length: loc:getLength(),
+					line: loc:line,
+					col: loc:col,
+					length: loc:length,
 					message: err:getMessage(),
 					severity: 1
 				));
@@ -259,6 +259,20 @@ Class is SpecLanguageService{
 		return found;
 	}
 
+	local Function of String is formatMemberHover(ProgramNode is prog, ClassInfo is cls, Member is m){
+		local String is md: "```spec\n{{formatMemberSig(cls: cls, m: m)}}\n```";
+		if { m:kind == MemberKind:METHOD && m:body:length() > 0 } then {
+			local WorkspaceIndex is idx: ();
+			idx:indexProgram(program: prog);
+			local UnwindSurface is surf: UnwindAnalyzer():analyzeMethod(cls: cls, m: m, index: idx);
+			local String is disp: surf:formatDisplay();
+			if { disp != '' } then {
+				md: "{{md}}\n\n**Unwinds:** `{{disp}}`";
+			}
+		}
+		return md;
+	}
+
 	## Returns Markdown hover documentation for the symbol at ([line0], [char0]) in [uri], or `''`.
 	Function of String is hoverAt(String is uri, Int is line0, Int is char0){
 		if { !docTexts:has(key: uri) || !docPrograms:has(key: uri) } then { return ''; }
@@ -277,7 +291,7 @@ Class is SpecLanguageService{
 				local Int is mi: 0;
 				while { hoverMd == '' && mi < qc:members:length() } {
 					local Member is m: qc:members:get(index: mi);
-					if { m:name == word } then { hoverMd: "```spec\n{{formatMemberSig(cls: qc, m: m)}}\n```"; }
+					if { m:name == word } then { hoverMd: formatMemberHover(prog: prog, cls: qc, m: m); }
 					mi: mi + 1;
 				}
 			}
@@ -297,7 +311,8 @@ Class is SpecLanguageService{
 						}
 						parents: " of {{baseParts:join(separator: ', ')}}";
 					}
-					hoverMd: "```spec\nClass{{parents}} is {{cls:name}}\n```";
+					local String is hdr: if({ cls:declKind != '' }, { cls:declKind }, { 'Class' });
+					hoverMd: "```spec\n{{hdr}}{{parents}} is {{cls:name}}\n```";
 				}
 			}
 		}
@@ -311,7 +326,7 @@ Class is SpecLanguageService{
 					local Int is mi: 0;
 					while { hoverMd == '' && mi < c:members:length() } {
 						local Member is m: c:members:get(index: mi);
-						if { m:name == word } then { hoverMd: "```spec\n{{formatMemberSig(cls: c, m: m)}}\n```"; }
+						if { m:name == word } then { hoverMd: formatMemberHover(prog: prog, cls: c, m: m); }
 						mi: mi + 1;
 					}
 				}

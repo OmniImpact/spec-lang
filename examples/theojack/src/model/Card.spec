@@ -1,7 +1,7 @@
 #! Package theojack:model
 #! Playing card value combining [Rank] and [Suit], plus deck/random helpers.
 
-Class is Card{
+Form is Card{
 	replace [String] is namespace: ['theojack', 'model'];
 
 	merge [[String]] is using: [

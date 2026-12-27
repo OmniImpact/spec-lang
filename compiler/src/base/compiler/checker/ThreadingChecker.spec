@@ -124,6 +124,30 @@ Class is ThreadingChecker{
 		tc:addError(line: tc:currentLine, msg: "Cannot capture mutable 'self' ('{{tc:currentClassName}}') in concurrent task; wrap shared state in '<<T>>', '>>T<<', or '|Scalar|'.");
 	}
 
+	## Transfers ownership of local variable [varName] to [targetName] when eligible
+	## (unaliased, declared at current loop depth, not already moved).
+	Function is transferLocalVar(String is varName, String is targetName){
+		if { tc:movedVars:has(key: varName) } then { return; }
+		local SemType is vSem: tc:localVars:get(key: varName, default: SemType:Empty);
+		if { isThreadSafeCaptureSem(st: vSem) } then { return; }
+		local Int is declDepth: tc:localVarLoopDepth:get(key: varName, default: 0);
+		if { tc:loopDepth > declDepth } then {
+			tc:addError(
+				line: tc:currentLine,
+				msg: "Cannot transfer mutable local '{{varName}}' into '{{targetName}}' inside a loop because '{{varName}}' was declared outside the loop; declare it inside the loop or wrap shared state in '<<T>>', '>>T<<', or '|Scalar|'."
+			);
+			return;
+		}
+		if { tc:aliasedVars:has(key: varName) } then {
+			tc:addError(
+				line: tc:currentLine,
+				msg: "Cannot transfer aliased mutable local '{{varName}}' of type '{{vSem:toDisplayString()}}' into '{{targetName}}'; wrap shared state in '<<T>>', '>>T<<', or '|Scalar|'."
+			);
+			return;
+		}
+		tc:recordMovedVar(name: varName, target: targetName, line: tc:currentLine);
+	}
+
 	Function is reportUnsafeLocalCapture(String is varName, Map of Boolean is reported, Int is mode: 0){
 		if { reported:has(key: varName) } then { return; }
 		local SemType is vSem: tc:localVars:get(key: varName, default: SemType:Empty);
@@ -134,23 +158,7 @@ Class is ThreadingChecker{
 			return;
 		}
 		if { mode == 1 } then {
-			if { tc:movedVars:has(key: varName) } then { return; }
-			local Int is declDepth: tc:localVarLoopDepth:get(key: varName, default: 0);
-			if { tc:loopDepth > declDepth } then {
-				tc:addError(
-					line: tc:currentLine,
-					msg: "Cannot transfer mutable local '{{varName}}' into 'ThreadScope:spawn' inside a loop because '{{varName}}' was declared outside the loop; declare it inside the loop or wrap shared state in '<<T>>', '>>T<<', or '|Scalar|'."
-				);
-				return;
-			}
-			if { tc:aliasedVars:has(key: varName) } then {
-				tc:addError(
-					line: tc:currentLine,
-					msg: "Cannot transfer aliased mutable local '{{varName}}' of type '{{vSem:toDisplayString()}}' into 'ThreadScope:spawn'; wrap shared state in '<<T>>', '>>T<<', or '|Scalar|'."
-				);
-				return;
-			}
-			tc:movedVars:set(key: varName, value: tc:currentLine);
+			transferLocalVar(varName: varName, targetName: 'ThreadScope:spawn');
 			return;
 		}
 		tc:addError(

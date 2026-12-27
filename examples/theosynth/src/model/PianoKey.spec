@@ -1,7 +1,7 @@
 #! Package theosynth:model
 #! Metadata for a single piano key mapped to a computer keyboard character and MIDI pitch.
 
-Class is PianoKey{
+Form is PianoKey{
 	replace [String] is namespace: ['theosynth', 'model'];
 
 	Int is midi: 60;

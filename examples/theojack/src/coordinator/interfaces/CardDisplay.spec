@@ -2,7 +2,7 @@
 #! Pure display DTO for rendering a playing card without model dependencies.
 
 ## Immutable display representation of a single playing card for [CardView] and [HandView].
-Class is CardDisplay{
+Form is CardDisplay{
 	replace [String] is namespace: ['theojack', 'coordinator', 'interfaces'];
 
 	String is rankText: '';

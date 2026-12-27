@@ -113,7 +113,7 @@ Class is MatchChecker{
 				}
 				if { params:length() == 1 } then {
 					local Parameter is bp: params:get(index: 0);
-					if { bp:paramType:name == '' || bp:paramType:name == Primitive:ANY:value() } then {
+					if { bp:paramType:name == '' || bp:paramType:name == tc:names:anyName() } then {
 						bp:paramType: matchedMem:toAstType();
 					} else {
 						local SemType is bpSem: tc:semTypeFromAst(t: bp:paramType);
@@ -315,7 +315,7 @@ Class is MatchChecker{
 			local Parameter is bp: params:get(index: pbi);
 			if { pbi < pvMem:params:length() } then {
 				local Parameter is vp: pvMem:params:get(index: pbi);
-				if { bp:paramType:name == '' || bp:paramType:name == Primitive:ANY:value() } then {
+				if { bp:paramType:name == '' || bp:paramType:name == tc:names:anyName() } then {
 					if { groundedArgs:length() > pbi } then {
 						bp:paramType: groundedArgs:get(index: pbi):toAstType();
 					} else {
@@ -350,7 +350,7 @@ Class is MatchChecker{
 		local Boolean is bad: false;
 		local Boolean is handledStr: match(on: one, when: [
 			Expression:StringLit: local Function of Boolean(String is value){
-				if { subjT != Primitive:STRING:value() } then {
+				if { subjT != tc:names:stringName() } then {
 					tc:addError(line: tc:currentLine, msg: "String-literal match keys match String subjects; '{{subjT}}' is not one.");
 					bad: true;
 				} else {
@@ -487,11 +487,11 @@ Class is MatchChecker{
 			return checkUnionMatchArms(subjSem: subjSem, arms: arms, expected: expected, defaultArm: defaultArm, hasDefault: hasDefault);
 		}
 		local String is subjT: subjSem:baseName();
-		if { subjT == '' || subjT == Primitive:ANY:value() || !tc:isRegisteredClassName(name: subjT) } then {
+		if { subjT == '' || subjT == tc:names:anyName() || !tc:isRegisteredClassName(name: subjT) } then {
 			tc:addError(line: tc:currentLine, msg: "Conditional:match subjects must be class-typed values; '{{subjT}}' cannot be matched.");
 			return SemTypes:ANY;
 		}
-		if { tc:isPrimitive(t: subjT) && subjT != Primitive:STRING:value() && subjT != 'Str' } then {
+		if { tc:isScalarPrimitive(t: subjT) } then {
 			tc:addError(line: tc:currentLine, msg: 'Match subjects are class instances; primitive-typed held constants are compared directly with == or spec_string_equals.');
 			return SemTypes:ANY;
 		}

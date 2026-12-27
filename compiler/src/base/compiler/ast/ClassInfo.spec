@@ -18,6 +18,10 @@ Class is ClassInfo{
 	## Declaration header token that introduced this type ('Class', 'Partial', 'Interface', 'Enum', etc.).
 	String is declKind: 'Class';
 
+	## True when the plugin that registered [declKind] marks it as a value type
+	## (copy-by-value, read-only methods, structural equality).
+	Boolean is isValueType: false;
+
 	## the qualified enclosing-class chain for a
 	## nested (inner) class — 'Outer' or 'Outer:Mid'; '' for top-level
 	## classes. The parent link rides baseClasses (the outer's bare name is
@@ -64,6 +68,13 @@ Class is ClassInfo{
 	## True when this class was decoded from an interface-only `.speci` blob with
 	## concrete method bodies omitted.
 	Boolean is bodiesOmitted: false;
+
+	## True when [surfaceDeps] was recorded in `.speci` for demand-driven lazy loading.
+	Boolean is hasSurfaceDeps: false;
+
+	## Bare class names referenced by this class's public surface (base classes,
+	## field/method signatures, defaults, `as` providers, nested surfaces).
+	[String] is surfaceDeps: [];
 
 	## True when this class declared method-level generic templates (preserved
 	## after `GenericSpecializer` strips generic method templates from `members`).
@@ -472,10 +483,9 @@ Class is ClassInfo{
 		return enabled;
 	}
 
-	## Returns `'linux'`, `'windows'`, or `'macos'` if this `sysabi` class is scoped to an OS sub-package,
-	## or `''` when cross-platform (e.g. `base:sysabi`, `base:sysabi:c`, `base:sysabi:interfaces`).
-	Function of String is sysAbiTargetOs(){
-		if { !isSysAbi() } then { return ''; }
+	## Returns `'linux'`, `'windows'`, or `'macos'` if this class lives in an OS-scoped
+	## `base:sysabi:<os>` sub-package, or `''` when cross-platform.
+	Function of String is osScopedNamespaceTarget(){
 		local Array of String is segs: namespaceSegments();
 		local Int is i: 0;
 		while { i + 1 < segs:length() } {
@@ -489,6 +499,13 @@ Class is ClassInfo{
 			i++;
 		}
 		return '';
+	}
+
+	## Returns `'linux'`, `'windows'`, or `'macos'` if this `sysabi` class is scoped to an OS sub-package,
+	## or `''` when cross-platform (e.g. `base:sysabi`, `base:sysabi:c`, `base:sysabi:interfaces`).
+	Function of String is sysAbiTargetOs(){
+		if { !isSysAbi() } then { return ''; }
+		return osScopedNamespaceTarget();
 	}
 
 	## Extracts string literal entries from a class metadata field named [fieldName] (e.g. `linkLibs`, `linkFrameworks`).

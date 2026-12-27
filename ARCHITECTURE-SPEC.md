@@ -169,6 +169,7 @@ Because Views contain zero logic, **100% of application behavior is unit-testabl
 - Instantiate the Coordinator with mock/fake port interfaces (`MockEditorHost`, `InMemoryFileStore`).
 - Call intent methods directly (`coord:openFile(...)`, `findCoord:setQuery(...)`).
 - Assert on `Emitter` values or returned `Result[T, E]` values via `bin/specunit`.
+- Run `bin/speclint` to statically enforce CIMV layer boundaries (`pure-layer-capability` flags I/O or UI imports in `model/` and `view/`; `cimv-boundary` flags domain conditionals/loops/mutable fields in `view/`).
 
 ---
 
@@ -176,7 +177,7 @@ Because Views contain zero logic, **100% of application behavior is unit-testabl
 
 *Reference packages: `base:struct`, `base:math`, `base:text`, `base:data:Json`, `base:compress`, `base:regex`*
 
-- **Stateless helpers vs. value/container types**: Stateless utilities expose `held` functions (`Math`, `Path`, `Json:parse`) with zero hidden module state. Data structures and containers own their internal storage cleanly behind explicit methods.
+- **Stateless helpers vs. value `Form`s vs. stateful `Class`es**: Stateless utilities expose `held` functions (`Math`, `Path`, `Json:parse`) with zero hidden module state. Immutable value records and DTOs (such as `SourceLocation`, `StackFrame`, `TextEdit`, `Size`, `Rect`, `Constraints`, `Card`, `CityLocation`) should be declared as **`Form`** with public fields and no trivial getters or boilerplate field-assigning `init`s — gaining copy-by-value safety, structural `==`/`!=`, and read-only methods. Stateful entities, inheritance hierarchies, and containers owning mutable storage remain `Class`.
 - **No I/O, no UI, no ambient globals**: Pure libraries take data in and return data out; callers handle filesystem, network, or terminal I/O at the boundary.
 - **Explicit error & fallback semantics**: Return `Result[T, E]` (with a typed `Enum` or `SpecError`) or require a caller-supplied `default:` fallback — never silent fallbacks or ambiguous sentinel values (`-1`, `''`) when failure is distinct from a valid result.
 - **Collection boundaries**: Prefer `[T]` (`List`) for small, fixed, or return-value sequences and `Array of T` for mutable/resizable buffers and indexed loops.

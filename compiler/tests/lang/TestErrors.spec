@@ -62,7 +62,7 @@ Class of SpecUnitTest, SpecLintOverrides is TestErrors{
 				observedFrames: err:stackTrace:length();
 				if { observedFrames > 0 } then {
 					local StackFrame is f0: err:stackTrace:get(index: 0);
-					firstFrameMethod: f0:getMethodName();
+					firstFrameMethod: f0:methodName;
 				}
 				match err:kind when [
 					FileOpError:NOT_FOUND: { matchedBranch: 'not_found'; },

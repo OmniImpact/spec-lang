@@ -1,7 +1,7 @@
 #! Package base:compiler:ir
 #! Debug-info descriptor for a Spec parameter or local variable stored in an IR alloca slot.
 
-Class is IrDebugVar{
+Form is IrDebugVar{
 	replace [String] is namespace: ['base', 'compiler', 'ir'];
 
 	replace [[String]] is using: [

@@ -44,7 +44,8 @@ Class is TypeChecker{
 		return PluginCheckContext(
 			addErrorFn: local Function(Int is ln, String is msg){ :addError(line: ln, msg: msg); },
 			findClassFn: local Function of ClassInfo(String is name){ return :findClass(name: name); },
-			isImplicitRootFn: local Function of Boolean(String is name){ return :isImplicitRootClass(name: name); }
+			isImplicitRootFn: local Function of Boolean(String is name){ return :isImplicitRootClass(name: name); },
+			isImmutableClassFn: local Function of Boolean(String is name){ return :isImmutableClass(name: name); }
 		);
 	}
 
@@ -72,6 +73,7 @@ Class is TypeChecker{
 	Map of SemType is localVars: Map();
 	Map of SemType is narrowedVars: Map();
 	Map of Int is movedVars: Map();
+	Map of String is movedTargets: Map();
 	Map of Boolean is aliasedVars: Map();
 	Map of Boolean is closureMutatedLocals: Map();
 	Map of Int is localVarLoopDepth: Map();
@@ -222,6 +224,7 @@ Class is TypeChecker{
 		currentMethodTypeParams: Map();
 		localVars: Map();
 		movedVars: Map();
+		movedTargets: Map();
 		aliasedVars: Map();
 		closureMutatedLocals: Map();
 		localVarLoopDepth: Map();
@@ -405,6 +408,168 @@ Class is TypeChecker{
 		return Primitive:of(t) != Primitive:NONE;
 	}
 
+	## True when [t] is an unboxed machine scalar primitive.
+	Function of Boolean is isScalarPrimitive(String is t){
+		return isPrimitive(t: t);
+	}
+
+	## True when [cls] (and every loaded subclass) has zero non-init instance field mutations
+	## and every instance field is structurally value-safe.
+	Function of Boolean is isImmutableClass(String is name, Map of Boolean is visited: Map()){
+		if { name == '' } then { return false; }
+		if { isSimpleEnumName(name: name) } then { return true; }
+		if { visited:has(key: name) } then { return false; }
+		local ClassInfo is cls: findClass(name: name);
+		if { cls:name == '' || cls:declKind == 'Interface' || cls:declKind == 'Partial' } then { return false; }
+		if { cls:isValueType } then { return true; }
+		visited:set(key: name, value: true);
+		if { !isClassBodyImmutable(cls: cls, visited: visited) } then { return false; }
+		local Boolean is subsOk: true;
+		each programClasses { (ClassInfo is sub)
+			if { subsOk && sub:name != '' && sub:name != cls:name && isSubclassOf(subName: sub:name, baseName: cls:name) } then {
+				if { !isClassBodyImmutable(cls: sub, visited: visited) } then {
+					subsOk: false;
+				}
+			}
+		}
+		return subsOk;
+	}
+
+	local Function of Boolean is isClassBodyImmutable(ClassInfo is cls, Map of Boolean is visited){
+		local Map of Boolean is instFields: Map();
+		local Boolean is ok: true;
+		each cls:members { (Member is m)
+			if { ok && m:kind == MemberKind:FIELD && !m:hasModifier(kw: Keyword:HELD) } then {
+				local Boolean is isMeta: m:name == 'namespace' || m:name == 'using' || m:name == 'castable';
+				if { !isMeta } then {
+					if { !m:hasModifier(kw: Keyword:LOCAL) } then {
+						ok: false;
+					} else {
+						instFields:set(key: m:name, value: true);
+						local Type is ft: m:memberType;
+						local Boolean is fieldSafe: ft:isScalarPrimitive() || ft:isReadOnly()
+							|| isImmutableClass(name: ft:name, visited: visited);
+						if { !fieldSafe } then { ok: false; }
+					}
+				}
+			}
+		}
+		if { !ok } then { return false; }
+		each cls:members { (Member is m)
+			if { ok && m:kind == MemberKind:METHOD && m:name != 'init' && !m:hasModifier(kw: Keyword:HELD) && m:body:length() > 0 } then {
+				if { stmtsMutateInstanceField(stmts: m:body, instFields: instFields) } then {
+					ok: false;
+				}
+			}
+		}
+		return ok;
+	}
+
+	local Function of Boolean is stmtsMutateInstanceField([Statement] is stmts, Map of Boolean is instFields){
+		local Boolean is mutated: false;
+		each stmts { (Statement is st)
+			if { !mutated } then {
+				match st when [
+					Statement:Assign: local Function(Expression is tgt, Expression is _v){
+						match tgt when [
+							Expression:Ident: local Function(String is nm){
+								if { instFields:has(key: nm) } then { mutated: true; }
+							},
+							Expression:Path: local Function([String] is segs){
+								if { segs:length() >= 2 && segs:get(index: 0) == names:selfIdent() } then { mutated: true; }
+							},
+							Expression:FieldAccess: local Function(Expression is faTgt, String is _f){
+								match faTgt when [
+									Expression:Ident: local Function(String is nm){
+										if { nm == names:selfIdent() } then { mutated: true; }
+									}
+								] default {}
+							}
+						] default {}
+					},
+					Statement:Expr: local Function(Expression is e){
+						if { exprMutatesInstanceField(expr: e, instFields: instFields) } then { mutated: true; }
+					}
+				] default {}
+			}
+		}
+		return mutated;
+	}
+
+	local Function of Boolean is exprMutatesInstanceField(Expression is expr, Map of Boolean is instFields){
+		local Boolean is mutated: false;
+		match expr when [
+			Expression:Unary: local Function(String is op, Expression is operand){
+				if { op == '++' || op == '--' || op == 'post++' || op == 'post--' } then {
+					match operand when [
+						Expression:Ident: local Function(String is nm){
+							if { instFields:has(key: nm) } then { mutated: true; }
+						},
+						Expression:Path: local Function([String] is segs){
+							if { segs:length() >= 2 && segs:get(index: 0) == names:selfIdent() } then { mutated: true; }
+						},
+						Expression:FieldAccess: local Function(Expression is faTgt, String is _f){
+							match faTgt when [
+								Expression:Ident: local Function(String is nm){
+									if { nm == names:selfIdent() } then { mutated: true; }
+								}
+							] default {}
+						}
+					] default {}
+				}
+			},
+			Expression:Call: local Function(CallData is call){
+				each call:args { (NamedArg is na)
+					if { !mutated && exprMutatesInstanceField(expr: na:value, instFields: instFields) } then { mutated: true; }
+				}
+			},
+			Expression:AnonFn: local Function(Type is _rt, [Parameter] is _ps, [Statement] is body){
+				if { stmtsMutateInstanceField(stmts: body, instFields: instFields) } then { mutated: true; }
+			}
+		] default {}
+		return mutated;
+	}
+
+	## True when [st] is a class/interface implementing the structural core contract [ifaceName]
+	## (e.g. `Equatable`, `Comparable`, `Stringable`).
+	Function of Boolean is implementsCoreInterface(SemType is st, String is ifaceName){
+		local SemType is u: st:unwrapReadOnly();
+		if { u:isEmpty() || u:isAny() || u:isPrimitive() } then { return false; }
+		local String is bn: u:baseName();
+		if { bn == '' } then { return false; }
+		if { bn == ifaceName || isSubclassOf(subName: bn, baseName: ifaceName) } then { return true; }
+		local ClassInfo is cls: findClass(name: bn);
+		if { cls:name == '' } then { return false; }
+		local Boolean is found: false;
+		local [String] is queue: [cls:name];
+		local Map of Boolean is seen: Map();
+		seen:set(key: cls:name, value: true);
+		local Int is qi: 0;
+		while { qi < queue:length() && !found } {
+			local String is cur: queue:get(index: qi);
+			qi++;
+			local ClassInfo is curCls: findClass(name: cur);
+			each curCls:baseClasses { (String is bc)
+				local String is bcRoot: if({ bc:contains(needle: '__') }, {
+					bc:substring(start: 0, end: bc:indexOf(search: '__', default: bc:length()))
+				}, { bc });
+				if { bc == ifaceName || bcRoot == ifaceName } then {
+					found: true;
+				} else if { !seen:has(key: bc) } then {
+					seen:set(key: bc, value: true);
+					queue:push(item: bc);
+				}
+			}
+		}
+		return found;
+	}
+
+	## True when [t] is a builtin primitive, Any, Function, or core string class name.
+	Function of Boolean is isBuiltinTypeName(String is t){
+		return isPrimitive(t: t) || t == names:anyName() || t == names:fnName()
+			|| t == names:stringName() || t == names:strName();
+	}
+
 	Function of Boolean is isSignedInt(String is t){
 		local Primitive is p: Primitive:of(t);
 		return p == Primitive:INT || p == Primitive:INT8 || p == Primitive:INT16 || p == Primitive:INT32 || p == Primitive:INT128 || p == Primitive:ISIZE;
@@ -439,7 +604,7 @@ Class is TypeChecker{
 		if { t:isReadOnly() || t:isQueue() || t:isAtomic() || t:isLocked() } then {
 			return :semTypeFromAst(t: t):toKey();
 		}
-		if { Primitive:of(t:name) == Primitive:FUNCTION } then {
+		if { t:name == names:fnName() } then {
 			if { t:hasFnParams } then {
 				return :semTypeFromAst(t: t):toKey();
 			}
@@ -477,10 +642,10 @@ Class is TypeChecker{
 		if { baseName == '|' } then {
 			return :semTypeFromAst(t: t):toKey();
 		}
-		if { Primitive:of(baseName) == Primitive:FUNCTION } then {
+		if { baseName == names:fnName() } then {
 			if { t:params:length() > 0 } then {
 				local Type is ret: if({ t:params:length() >= 2 }, { t:params:get(index: 1) }, { t:params:get(index: 0) });
-				if { Primitive:of(ret:name) == Primitive:FUNCTION } then {
+				if { ret:name == names:fnName() } then {
 					return :formatVarTypeString(t: ret);
 				}
 				return :formatTypeString(t: ret);
@@ -585,7 +750,7 @@ Class is TypeChecker{
 	## Converts an AST [Type] into a cached [SemType], unwrapping `Function of R`
 	## to its return type `R` (or `Void`) to match member/expression return semantics.
 	Function of SemType is semReturnTypeFromAst(Type is t){
-		if { Primitive:of(t:name) == Primitive:FUNCTION } then {
+		if { t:name == names:fnName() } then {
 			if { t:params:length() > 0 } then {
 				local Type is ret: if({ t:params:length() >= 2 }, { t:params:get(index: 1) }, { t:params:get(index: 0) });
 				return :semTypeFromAst(t: ret);
@@ -1140,7 +1305,7 @@ Class is TypeChecker{
 					}
 					if { !isArrayInit } then {
 						allEnumVariants:set(key: m:name, value: c:name);
-						if { m:memberType:name == Primitive:STRING:value() } then {
+						if { m:memberType:name == names:stringName() } then {
 							allStringBackedEnums:set(key: enumKey, value: 'true');
 						}
 					}
@@ -1385,6 +1550,7 @@ Class is TypeChecker{
 		programClasses: [];
 		localVars: Map();
 		movedVars: Map();
+		movedTargets: Map();
 		aliasedVars: Map();
 		closureMutatedLocals: Map();
 		localVarLoopDepth: Map();
@@ -1781,6 +1947,7 @@ Class is TypeChecker{
 		hThread:scanSpawnStmts(stmts: stmts, shadowed: shadowed, reported: reported);
 	}
 
+	## Clones a moved-variable line map for isolated branch checking.
 	Function of Map of Int is cloneMovedVarsMap(Map of Int is src){
 		local Map of Int is out: Map();
 		src:keys():each(action: local Function(String is k){
@@ -1789,16 +1956,45 @@ Class is TypeChecker{
 		return out;
 	}
 
+	## Clones the current moved-variable line map.
 	Function of Map of Int is cloneMovedVars(){
 		return cloneMovedVarsMap(src: movedVars);
 	}
 
+	## Merges moved-variable entries from [src] into [dst] conservatively across branches.
 	Function is unionMovedVars(Map of Int is dst, Map of Int is src){
 		src:keys():each(action: local Function(String is k){
 			if { !dst:has(key: k) } then {
 				dst:set(key: k, value: src:get(key: k, default: 0));
 			}
 		});
+	}
+
+	## Resets all moved-variable and transfer-target tracking for a new method body.
+	Function is resetMovedVars(){
+		movedVars: Map();
+		movedTargets: Map();
+	}
+
+	## Records a single-transfer ownership move of local [name] to [target] at [line].
+	Function is recordMovedVar(String is name, String is target, Int is line){
+		movedVars:set(key: name, value: line);
+		movedTargets:set(key: name, value: target);
+	}
+
+	## Clears moved-variable tracking for [name] (e.g., on reassignment or shadowing).
+	## Preserves [movedTargets] until method reset so sibling branch snapshots retain accurate target names.
+	Function is clearMovedVar(String is name){
+		if { movedVars:has(key: name) } then {
+			movedVars:remove(key: name);
+		}
+	}
+
+	## Emits a move-after-transfer diagnostic for local variable [name].
+	Function is reportMovedVarUse(String is name){
+		local String is target: movedTargets:get(key: name, default: 'ThreadScope:spawn');
+		local Int is line: movedVars:get(key: name, default: 0);
+		addError(line: currentLine, msg: "Use of moved variable '{{name}}' (ownership was transferred to '{{target}}' at line {{line}}).");
 	}
 
 	Function is checkSpawnTaskCaptures(CallData is call, String is argName, Boolean is allowMove: false){

@@ -164,7 +164,7 @@ Class is InheritanceChecker{
 	## @param memberName: Member name to locate.
 	## @return: The declaring class\'s name, or '' when absent.
 	Function of String is findHeldOwnerClass(String is className, String is memberName){
-		if { className == '' || className == Primitive:ANY:value() } then {
+		if { className == '' || className == tc:names:anyName() } then {
 			return '';
 		}
 		local ClassInfo is cls: tc:findClass(name: className);
@@ -237,7 +237,7 @@ Class is InheritanceChecker{
 	## @param methodName: Held function name to locate.
 	## @return: The member, or an empty-named one when absent.
 	Function of Member is findHeldMethod(String is className, String is methodName){
-		if { className == '' || className == Primitive:ANY:value() } then {
+		if { className == '' || className == tc:names:anyName() } then {
 			return Member(kind: MemberKind:METHOD);
 		}
 		local ClassInfo is cls: tc:findClass(name: className);
@@ -274,7 +274,7 @@ Class is InheritanceChecker{
 	## @param methodName: Held function name to locate.
 	## @return: The declaring class\'s name, or '' when absent.
 	Function of String is findHeldMethodOwner(String is className, String is methodName){
-		if { className == '' || className == Primitive:ANY:value() } then {
+		if { className == '' || className == tc:names:anyName() } then {
 			return '';
 		}
 		local ClassInfo is cls: tc:findClass(name: className);
@@ -364,7 +364,7 @@ Class is InheritanceChecker{
 		local Boolean is isExemptName: name == ContractMethod:INIT:value() || name == 'destroy'
 			|| name == ContractMethod:USING:value() || name == MetadataField:NAMESPACE:value()
 			|| name == MetadataField:CASTABLE:value() || name == ContractMethod:TO_STRING:value()
-			|| findMemberOwnerClass(className: clsKey, memberName: name) == Primitive:ANY:value();
+			|| findMemberOwnerClass(className: clsKey, memberName: name) == tc:names:anyName();
 		if { isExemptName } then { return; }
 		local Member is anc: findAncestorMember(className: clsKey, memberName: name);
 		if { anc:name == '' } then {
@@ -410,7 +410,7 @@ Class is InheritanceChecker{
 				local Parameter is nameP: m:params:get(index: 0);
 				local Parameter is missP: m:params:get(index: 1);
 				local Type is missT: missP:paramType;
-				if { nameP:paramType:name == Primitive:STRING:value() && missT:name == 'Function' && missT:params:length() > 0 } then {
+				if { nameP:paramType:name == tc:names:stringName() && missT:name == 'Function' && missT:params:length() > 0 } then {
 					local Type is missRet: missT:params:get(index: 0);
 					sigOk: missRet:name == resRetName && resRetName != '' && resRetName != Primitive:VOID:value();
 				}
@@ -575,7 +575,7 @@ Class is InheritanceChecker{
 	}
 
 	local Function is checkOverrideMethodSignature(ClassInfo is classDef, Member is subM, Member is parentM, String is baseName){
-		if { baseName == Primitive:ANY:value() } then {
+		if { baseName == tc:names:anyName() } then {
 			if { !subM:hasModifier(kw: Keyword:REPLACE) && !subM:hasModifier(kw: Keyword:MERGE) } then {
 				local String is msg: "Member '{{subM:name}}' in class '{{classDef:name}}' overrides root-contract member from 'Any', but is missing 'replace' modifier.";
 				tc:addError(line: subM:line, msg: msg);
@@ -701,7 +701,7 @@ Class is InheritanceChecker{
 			local Boolean is isOuterLink: classDef:outerName != ''
 				&& (classDef:outerName == baseName || classDef:outerName:contains(needle: ':' . baseName));
 			if { parent:name == baseName && !isOuterLink } then {
-				if { hasInit && baseName != Primitive:ANY:value() } then {
+				if { hasInit && baseName != tc:names:anyName() } then {
 					checkParentAbstractMembers(classDef: classDef, parent: parent, baseName: baseName);
 				}
 				checkParentOverrides(classDef: classDef, parent: parent, baseName: baseName);
@@ -726,20 +726,20 @@ Class is InheritanceChecker{
 				if { m:name == MetadataField:USING:value() } then {
 					local Boolean is okUsing: mt:name == 'List' && mt:params:length() == 1
 						&& mt:params:get(index: 0):name == 'List' && mt:params:get(index: 0):params:length() == 1
-						&& mt:params:get(index: 0):params:get(index: 0):name == Primitive:STRING:value();
+						&& mt:params:get(index: 0):params:get(index: 0):name == tc:names:stringName();
 					if { !okUsing } then {
 						tc:addError(line: m:line, msg: "Metadata field 'using' in class '{{classDef:name}}' must have type '[[String]]'.");
 					}
 				}
 				if { m:name == MetadataField:NAMESPACE:value() } then {
-					local Boolean is okNs: mt:name == 'List' && mt:params:length() == 1 && mt:params:get(index: 0):name == Primitive:STRING:value();
+					local Boolean is okNs: mt:name == 'List' && mt:params:length() == 1 && mt:params:get(index: 0):name == tc:names:stringName();
 					if { !okNs } then {
 						tc:addError(line: m:line, msg: "Metadata field 'namespace' in class '{{classDef:name}}' must have type '[String]'.");
 					}
 				}
 				if { m:name == MetadataField:CASTABLE:value() } then {
 					local Boolean is okCast: mt:name == 'Map' && mt:params:length() == 2
-						&& mt:params:get(index: 0):name == Primitive:ANY:value()
+						&& mt:params:get(index: 0):name == tc:names:anyName()
 						&& mt:params:get(index: 1):name == 'Function';
 					if { !okCast } then {
 						tc:addError(line: m:line, msg: "Metadata field 'castable' in class '{{classDef:name}}' must have type 'Map[Any, Function]'.");
@@ -1009,7 +1009,7 @@ Class is InheritanceChecker{
 					if { fm:hasModifier(kw: Keyword:HELD) } then {
 						tc:addError(line: fm:line, msg: "Held field '{{fm:name}}' of type '{{fSem:toDisplayString()}}' in class '{{classDef:name}}' must be initialized (Spec does not have null).");
 					} else {
-						local Boolean is isPubDefaultStr: !fm:hasModifier(kw: Keyword:LOCAL) && fSem:isStringLike();
+						local Boolean is isPubDefaultStr: !fm:hasModifier(kw: Keyword:LOCAL) && tc:isSubclassOf(subName: fSem:baseName(), baseName: tc:names:strName());
 						if { !classHasInit && !isPubDefaultStr && classDef:declKind != 'Interface' } then {
 							tc:addError(line: fm:line, msg: "Field '{{fm:name}}' of type '{{fSem:toDisplayString()}}' in class '{{classDef:name}}' must be initialized or assigned in 'init' (Spec does not have null).");
 						}

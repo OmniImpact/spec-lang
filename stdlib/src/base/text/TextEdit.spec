@@ -6,7 +6,7 @@
 ## ```spec
 ## local TextEdit is edit: TextEdit(startLine: 1, startCol: 0, endLine: 1, endCol: 5, newText: 'hello');
 ## ```
-Class is TextEdit{
+Form is TextEdit{
 	replace [String] is namespace: ['base', 'text'];
 
 	merge [[String]] is using: [

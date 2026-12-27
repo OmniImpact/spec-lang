@@ -17,19 +17,22 @@ Class is GenericAstTransformer{
 	Map of Boolean is tplParams: Map();
 	String is selfTemplateName: '';
 	String is selfSpecName: '';
+	Boolean is omitMethodBodies: false;
 
 	replace Function is init(
 		GenericSpecializer is gs,
 		Map of Type is subst: Map(),
 		Map of Boolean is tplParams: Map(),
 		String is selfTemplateName: '',
-		String is selfSpecName: ''
+		String is selfSpecName: '',
+		Boolean is omitMethodBodies: false
 	){
 		:gs: gs;
 		:subst: subst;
 		:tplParams: tplParams;
 		:selfTemplateName: selfTemplateName;
 		:selfSpecName: selfSpecName;
+		:omitMethodBodies: omitMethodBodies;
 	}
 
 	## Transforms a structured [Type] AST node directly over its [params] array.
@@ -871,7 +874,9 @@ Class is GenericAstTransformer{
 			}
 			nm:params: nps;
 			nm:isAbstract: m:isAbstract;
-			nm:body: :transformStmts(stmts: m:body);
+			if { !omitMethodBodies } then {
+				nm:body: :transformStmts(stmts: m:body);
+			}
 			return nm;
 		}
 		if { m:kind == MemberKind:CLASS } then {
@@ -902,6 +907,9 @@ Class is GenericAstTransformer{
 			nsub:setLine(line: sub:line);
 			nsub:setSourceFile(file: sub:sourceFile);
 			nsub:setTypeParams(params: []);
+			if { omitMethodBodies } then {
+				nsub:bodiesOmitted: true;
+			}
 			if { selfSpecName != '' } then {
 				nsub:setOuter(name: selfSpecName);
 			} else {

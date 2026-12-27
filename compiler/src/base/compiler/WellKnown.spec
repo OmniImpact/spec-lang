@@ -20,7 +20,7 @@ Class is WellKnown{
 
 	## The Any builtin type name.
 	Function of String is anyName(){
-		return Primitive:ANY:value();
+		return 'Any';
 	}
 
 	## The Void builtin type name.
@@ -30,12 +30,22 @@ Class is WellKnown{
 
 	## The Function builtin type name.
 	Function of String is fnName(){
-		return Primitive:FUNCTION:value();
+		return 'Function';
 	}
 
 	## The List builtin type name.
 	Function of String is listName(){
 		return 'List';
+	}
+
+	## The core String class name (literal target for `"..."`).
+	Function of String is stringName(){
+		return 'String';
+	}
+
+	## The core Str class name.
+	Function of String is strName(){
+		return 'Str';
 	}
 
 	## The void spelling for untyped method member types — delegates to

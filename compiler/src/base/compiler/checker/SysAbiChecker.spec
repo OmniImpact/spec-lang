@@ -26,7 +26,7 @@ Class is SysAbiChecker{
 			return false;
 		}
 		local Primitive is p: st:primitive();
-		if { p == Primitive:NONE || p == Primitive:STRING || p == Primitive:ANY || p == Primitive:FUNCTION || p == Primitive:VOID } then {
+		if { p == Primitive:NONE || p == Primitive:VOID } then {
 			return false;
 		}
 		return true;

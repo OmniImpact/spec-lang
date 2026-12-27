@@ -179,6 +179,11 @@ Class is Type{
 		return Primitive:of(name) != Primitive:NONE;
 	}
 
+	## True when this type is an unboxed machine scalar primitive (excludes Any and Function).
+	Function of Boolean is isScalarPrimitive(){
+		return isPrimitive();
+	}
+
 	## True when this type is Void.
 	Function of Boolean is isVoid(){
 		return Primitive:of(name) == Primitive:VOID;
@@ -186,7 +191,7 @@ Class is Type{
 
 	## True when this type is Any.
 	Function of Boolean is isAny(){
-		return Primitive:of(name) == Primitive:ANY;
+		return name == 'Any';
 	}
 
 	## True when this type is a signed integer primitive (Int8/16/32/Int/Int128/ISize).
@@ -223,11 +228,6 @@ Class is Type{
 		return Primitive:of(name) == Primitive:RAWPTR;
 	}
 
-	## True when this type is String or Str.
-	Function of Boolean is isStringLike(){
-		return Primitive:of(name) == Primitive:STRING || name == 'Str';
-	}
-
 	## True when this type is Array (bare or parameterized).
 	Function of Boolean is isArray(){
 		return name == 'Array';
@@ -245,7 +245,7 @@ Class is Type{
 
 	## True when this type is Function (bare or with return type).
 	Function of Boolean is isFunction(){
-		return Primitive:of(name) == Primitive:FUNCTION;
+		return name == 'Function';
 	}
 
 	## True when this type is a builtin container (Array, List, or Map).
@@ -279,7 +279,7 @@ Class is Type{
 
 	## Returns the return type of a Function type, or an empty [Type].
 	Function of Type is functionReturn(){
-		if { Primitive:of(name) == Primitive:FUNCTION && params:length() >= 1 } then {
+		if { name == 'Function' && params:length() >= 1 } then {
 			return params:get(index: 0);
 		}
 		return Type:EMPTY;

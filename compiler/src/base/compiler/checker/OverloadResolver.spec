@@ -43,7 +43,7 @@ Class is OverloadResolver{
 			return;
 		}
 		local String is baseClassName: targetSem:rootName();
-		if { baseClassName == '' || baseClassName == Primitive:ANY:value() || baseClassName == 'Loops' } then {
+		if { baseClassName == '' || baseClassName == tc:names:anyName() || baseClassName == 'Loops' } then {
 			return;
 		}
 		local Member is m: lookupOverloadedMember(className: tc:memberLookupRoot(className: targetType), methodName: cd:name, idx: cd:overloadIndex);
@@ -748,7 +748,7 @@ Class is OverloadResolver{
 	}
 
 	Function of Boolean is isUnboundTypeIdent(String is tp, ClassInfo is cls){
-		if { tp == '' || tc:isPrimitive(t: tp) || tc:isRegisteredClassName(name: tp) || tc:isSimpleEnumName(name: tp) } then {
+		if { tp == '' || tc:isBuiltinTypeName(t: tp) || tc:isRegisteredClassName(name: tp) || tc:isSimpleEnumName(name: tp) } then {
 			return false;
 		}
 		if { tc:strListHas(xs: cls:typeParams, target: tp) } then {

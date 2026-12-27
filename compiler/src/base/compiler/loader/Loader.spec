@@ -25,7 +25,8 @@ Class is Loader{
 		['base', 'iterator'],
 		['base', 'compiler', [Error, ErrorCode, ErrorText]],
 		['base', 'sys', SourceLocation],
-		['base', 'compiler', 'loader', [InstanceImportSynthesizer, Pass2BodyParser]],
+		['base', 'compiler', 'loader', [InstanceImportSynthesizer, Pass2BodyParser, SpeciWaveDecoder, SpeciWaveItem]],
+		['base', 'core', SpecError],
 		['base', 'sys', 'thread', ThreadScope]
 	];
 
@@ -52,6 +53,9 @@ Class is Loader{
 	local Map of Boolean is scannedDirs: Map();
 	local Map of ClassInfo is loadedByName: Map();
 	local Map of ClassInfo is loadedByFull: Map();
+	local Map of SpeciWaveItem is waveDecoded: Map();
+	local Int is waveThreads: 1;
+	local Boolean is suppressAstCache: false;
 
 	## Returns the map of parsed source paths to their pending `.speci` cache keys.
 	Function of Map of String is getPendingAstCacheKeys(){
@@ -111,6 +115,11 @@ Class is Loader{
 	## Returns the [InfixRegistry] built during Pass 1 of the most recent load.
 	Function of InfixRegistry is getInfixRegistry(){
 		return lastInfixRegistry;
+	}
+
+	## Returns extra source directories registered on this loader.
+	Function of [String] is getExtraSourceDirs(){
+		return extraSourceDirs;
 	}
 
 	## Releases loaded class lists and tracking maps after program assembly.
@@ -190,10 +199,16 @@ Class is Loader{
 			return;
 		}
 		loadedFiles:set(key: filePath, value: 'true');
+		if { waveDecoded:has(key: filePath) } then {
+			local SpeciWaveItem is it: waveDecoded:get(key: filePath, default: SpeciWaveItem());
+			waveDecoded:remove(key: filePath);
+			applyWaveItem(it: it);
+			return;
+		}
 
 		local Boolean is isLib: isLibraryPath(filePath: filePath);
 		local String is normKey: if({ isLib }, { normPathKey(rawPath: filePath) }, { '' });
-		if { isLib && memLibAstCache:has(key: normKey) } then {
+		if { !suppressAstCache && isLib && memLibAstCache:has(key: normKey) } then {
 			local String is memRaw: memLibAstCache:get(key: normKey, default: '');
 			local [ClassInfo] is memClasses: AstBinaryCodec():decodeClasses(data: memRaw);
 			if { memClasses:length() > 0 } then {
@@ -238,6 +253,10 @@ Class is Loader{
 			}
 			pendingAstCacheKeys:set(key: filePath, value: fKey);
 		}
+		parseFileHeadersFromSource(filePath: filePath, src: src);
+	}
+
+	local Function is parseFileHeadersFromSource(String is filePath, String is src){
 		local Lexer is lexer: (source: src);
 		lexer:setSourceFile(file: filePath);
 		local Parser is parser: (tokens: []);
@@ -267,6 +286,33 @@ Class is Loader{
 		}
 	}
 
+	local Function is applyWaveItem(SpeciWaveItem is it){
+		if { !it:exists } then {
+			local Error is notFoundErr: (
+				code: ErrorCode:LOAD_ERROR,
+				message: errText:errModuleFileNotFound(path: it:filePath),
+				location: SourceLocation(file: it:filePath, line: 0, col: 0, length: 0)
+			);
+			diagnosticErrors:push(item: notFoundErr);
+			parseErrors:push(item: notFoundErr:toString());
+			return;
+		}
+		if { it:hit } then {
+			if { !it:memHit && it:isLib && it:normKey != '' } then {
+				diskSpeciBlobs:set(key: it:normKey, value: it:rawSpeci);
+			}
+			astCacheHits: astCacheHits + 1;
+			range 0 it:classes:length() { (Int is cci)
+				registerLoadedClass(c: it:classes:get(index: cci), filePath: it:filePath);
+			}
+			return;
+		}
+		if { it:fKey != '' } then {
+			pendingAstCacheKeys:set(key: it:filePath, value: it:fKey);
+		}
+		parseFileHeadersFromSource(filePath: it:filePath, src: it:source);
+	}
+
 	local Function is registerLoadedClass(ClassInfo is c, String is filePath){
 		c:sourceFile: filePath;
 		times c:members:length() { (Int is mi)
@@ -289,10 +335,160 @@ Class is Loader{
 		:collectImportsFromClass(c: c);
 	}
 
+	local Function is prefetchPathsWithScope([String] is rawPaths, ThreadScope is scope, Int is threads){
+		if { threads <= 1 || astCacheDir == '' || astCacheCompilerId == '' } then { return; }
+		local [String] is todo: [];
+		local Map of Boolean is seen: Map();
+		each rawPaths { (String is p)
+			if { p != '' && !loadedFiles:has(key: p) && !waveDecoded:has(key: p) && !seen:has(key: p) } then {
+				seen:set(key: p, value: true);
+				todo:push(item: p);
+			}
+		}
+		if { todo:length() < 4 } then { return; }
+		local [SpeciWaveItem] is items: SpeciWaveDecoder():decodeWave(
+			wave: todo, astCacheDir: astCacheDir, compId: astCacheCompilerId,
+			flags: astCacheFlags, libDirPrefixes: libDirPrefixes,
+			memLibAstCache: memLibAstCache, scope: scope, threads: threads
+		);
+		each items { (SpeciWaveItem is it)
+			waveDecoded:set(key: it:filePath, value: it);
+		}
+	}
+
+	local Function is collectUsingTargetNames(Expression is expr, [String] is outNames){
+		match expr when [
+			Expression:Ident: local Function(String is nm){ outNames:push(item: nm); },
+			Expression:UsingAs: local Function(String is clsName, [NamedArg] is _a){ outNames:push(item: clsName); },
+			Expression:ArrayLit: local Function([Expression] is items){
+				each items { (Expression is sub)
+					collectUsingTargetNames(expr: sub, outNames: outNames);
+				}
+			},
+			else: {}
+		]
+	}
+
+	local Function is prefetchClassImports(ClassInfo is c){
+		if { waveThreads <= 1 || astCacheDir == '' || astCacheCompilerId == '' } then { return; }
+		local [String] is names: [];
+		times c:members:length() { (Int is mi)
+			local Member is m: c:members:get(index: mi);
+			if { m:name == 'using' && m:hasInit } then {
+				collectUsingTargetNames(expr: m:initExpr, outNames: names);
+			}
+		}
+		if { names:length() < 4 } then { return; }
+		if { !indexBuilt } then { :buildScanIndex(); }
+		local [String] is candPaths: [];
+		each names { (String is nm)
+			local Array of String is cands: :candidatesFor(className: nm);
+			cands:each(action: local Function(String is cp){ candPaths:push(item: cp); });
+		}
+		local [String] is todo: [];
+		local Map of Boolean is seen: Map();
+		each candPaths { (String is p)
+			if { p != '' && !loadedFiles:has(key: p) && !waveDecoded:has(key: p) && !seen:has(key: p) } then {
+				seen:set(key: p, value: true);
+				todo:push(item: p);
+			}
+		}
+		if { todo:length() < 4 } then { return; }
+		local Int is wt: waveThreads;
+		ThreadScope:open(
+			body: local Function(ThreadScope is subScope){
+				prefetchPathsWithScope(rawPaths: todo, scope: subScope, threads: wt);
+			},
+			onError: local Function of Boolean(SpecError is _e){ return false; }
+		);
+	}
+
+	local Function of Boolean is usingEntryMatchesSurface([Expression] is subItems, Map of Boolean is surfSet){
+		if { subItems:length() == 0 } then { return true; }
+		local Boolean is hasExplicitTarget: false;
+		local Boolean is matched: false;
+		each subItems { (Expression is seg)
+			match seg when [
+				Expression:StringLit: local Function(String is v){
+					if { v == '*' } then { matched: true; }
+				},
+				Expression:Ident: local Function(String is nm){
+					hasExplicitTarget: true;
+					if { surfSet:has(key: nm) } then { matched: true; }
+				},
+				Expression:UsingAs: local Function(String is _cn, [NamedArg] is _a){
+					matched: true;
+				},
+				Expression:Cast: local Function(Expression is _ci, String is _ct, [Expression] is _ca){
+					matched: true;
+				},
+				Expression:ArrayLit: local Function([Expression] is grp){
+					hasExplicitTarget: true;
+					each grp { (Expression is g)
+						match g when [
+							Expression:Ident: local Function(String is gnm){
+								if { surfSet:has(key: gnm) } then { matched: true; }
+							},
+							Expression:UsingAs: local Function(String is _gcn, [NamedArg] is _ga){
+								matched: true;
+							},
+							Expression:Cast: local Function(Expression is _gci, String is _gct, [Expression] is _gca){
+								matched: true;
+							},
+							else: {}
+						]
+					}
+				},
+				else: {}
+			]
+		}
+		return !hasExplicitTarget || matched;
+	}
+
+	local Function of [Expression] is filterSurfaceUsingEntry([Expression] is subItems, Map of Boolean is surfSet){
+		local [Expression] is out: [];
+		local Boolean is keepWholeEntry: false;
+		each subItems { (Expression is seg)
+			match seg when [
+				Expression:ArrayLit: local Function([Expression] is grp){
+					local [Expression] is kept: [];
+					each grp { (Expression is g)
+						local Boolean is keepG: match(on: g, when: [
+							Expression:Ident: local Function of Boolean(String is gnm){
+								if { !surfSet:has(key: gnm) } then { return false; }
+								if { :candidatesFor(className: gnm):length() == 0 } then {
+									keepWholeEntry: true;
+								}
+								return true;
+							},
+							Expression:UsingAs: local Function of Boolean(String is _gcn, [NamedArg] is _ga){ return true; },
+							else: { true }
+						]);
+						if { keepG } then { kept:push(item: g); }
+					}
+					if { kept:length() > 0 } then {
+						out:push(item: Expression:ArrayLit(items: kept));
+					}
+				},
+				else: { out:push(item: seg); }
+			]
+		}
+		if { keepWholeEntry } then { return subItems; }
+		return out;
+	}
+
 	## Gathers and loads all `using` imports declared in a class definition.
+	## When [c] was loaded from a cached `bodiesOmitted` `.speci` with [surfaceDeps],
+	## implementation-only `using` entries are skipped for demand-driven lazy loading.
 	##
 	## @param c: Target [ClassInfo] definition.
 	Function is collectImportsFromClass(ClassInfo is c){
+		local Boolean is useSurfaceFilter: c:bodiesOmitted && c:hasSurfaceDeps;
+		local Map of Boolean is surfSet: Map();
+		if { useSurfaceFilter } then {
+			each c:surfaceDeps { (String is sd) surfSet:set(key: sd, value: true); }
+		}
+		if { !useSurfaceFilter } then { prefetchClassImports(c: c); }
 		local Int is mi: 0;
 		while { mi < c:members:length() } {
 			local Member is m: c:members:get(index: mi);
@@ -306,7 +502,12 @@ Class is Loader{
 						while { ii < items:length() } {
 							local Boolean is handled: match(on: items:get(index: ii), when: [
 								Expression:ArrayLit: local Function([Expression] is subItems){
-									:loadArrayFormUsing(items: subItems, c: c);
+									if { !useSurfaceFilter } then {
+										:loadArrayFormUsing(items: subItems, c: c);
+									} else if { usingEntryMatchesSurface(subItems: subItems, surfSet: surfSet) } then {
+										local [Expression] is filtered: filterSurfaceUsingEntry(subItems: subItems, surfSet: surfSet);
+										:loadArrayFormUsing(items: filtered, c: c);
+									}
 									return true;
 								},
 								else: { false }
@@ -388,6 +589,9 @@ Class is Loader{
 	## True once [buildScanIndex] has run.
 	local Boolean is indexBuilt: false;
 
+	## True once the fallback scan of the executable prefix and cwd (`.`) has run.
+	local Boolean is fallbackScanned: false;
+
 	## Builds the scan map. Two trees, per the resolution model:
 	##
 	## 1. The directory of the .spec file being compiled, recursively.
@@ -403,6 +607,7 @@ Class is Loader{
 		classPaths: Map();
 		packageDirs: Map();
 		scannedDirs: Map();
+		fallbackScanned: false;
 		# 0. User-configured source directories (highest priority project roots).
 		each extraSourceDirs { (String is d)
 			if { d != '' } then {
@@ -414,36 +619,37 @@ Class is Loader{
 		if { inDir != '' } then {
 			:scanTree(dir: inDir, depth: 0);
 		}
-		# 2. The executable's tree — walking UP while the location holds no
-		# .spec content (a bin/-layout install keeps the sources at the
-		# prefix). no hop count — `dirOf` is pure
-		# string work, and the walk terminates at the natural boundary:
-		# the filesystem root (`/` yields '' and is never scanned — a
-		# root-level fruitless climb would otherwise walk the whole
-		# machine). Any install depth works.
+		# 2. If no explicit source dirs were configured, scan the executable's tree immediately.
+		if { extraSourceDirs:length() == 0 } then {
+			:scanExeTree();
+		}
+		lastScanInputDir: inDir;
+		indexBuilt: true;
+	}
+
+	local Function is scanExeTree(){
 		local String is exeDir: Dir:exeDir();
-		# The walk-up loop keeps climbing while the executable's locations
-		# have yielded no .spec content at all.
-		local Int is indexed: 0;
-		while { indexed == 0 && exeDir != '' && exeDir != '/' && exeDir != '\\' && !exeDir:endsWith(suffix: ':') } {
+		local Int is before: classPaths:keys():length();
+		local Int is indexed: before;
+		while { indexed == before && exeDir != '' && exeDir != '/' && exeDir != '\\' && !exeDir:endsWith(suffix: ':') } {
 			:scanTree(dir: exeDir, depth: 0);
 			indexed: classPaths:keys():length();
-			if { indexed == 0 } then {
+			if { indexed == before } then {
 				exeDir: :dirOf(path: exeDir);
 			}
 		}
-		# 3. The working directory: for a compiler invoked from a project
-		# whose packages sit at the cwd, or a stage binary run from the
-		# repository root during bootstrap.
+	}
+
+	local Function is ensureFallbackScan(){
+		if { fallbackScanned } then { return; }
+		fallbackScanned: true;
 		:scanTree(dir: '.', depth: 0);
-		lastScanInputDir: inDir;
-		indexBuilt: true;
 	}
 
 	## Recursively collects .spec files under [dir] into the scan map.
 	## Descends only into directories that list entries (the floor's
 	## dirList returns empty for files, pruning them naturally), skips
-	## dot-directories, and stops at [depth] 6.
+	## dot-directories, and stops at [depth] 32.
 	##
 	## @param dir: Directory to scan.
 	## @param depth: Current recursion depth.
@@ -487,6 +693,9 @@ Class is Loader{
 	## @param className: The class whose file is wanted.
 	## @return: Candidate paths (first-found wins the try order).
 	Function of Array of String is candidatesFor(String is className){
+		if { !classPaths:has(key: className) && !fallbackScanned } then {
+			:ensureFallbackScan();
+		}
 		return classPaths:get(key: className, default: Array());
 	}
 
@@ -595,18 +804,25 @@ Class is Loader{
 		# later resolutions.
 		local Boolean is resolved: false;
 		if { termClass != '' } then {
-			cands:each(action: local Function(String is cand){
-				if { !resolved && !loadedFiles:has(key: cand) } then {
-					local Int is classBefore: loadedClasses:length();
-					:loadFile(filePath: cand);
-					if { :providesFrom(startIdx: classBefore, nsJoined: nsJoined, className: termClass) } then {
-						resolved: true;
-					} else {
-						:unloadClassesFrom(index: classBefore);
-						loadedFiles:remove(key: cand);
+			local Function is tryCandidates: local Function(Array of String is candList){
+				candList:each(action: local Function(String is cand){
+					if { !resolved && !loadedFiles:has(key: cand) } then {
+						local Int is classBefore: loadedClasses:length();
+						:loadFile(filePath: cand);
+						if { :providesFrom(startIdx: classBefore, nsJoined: nsJoined, className: termClass) } then {
+							resolved: true;
+						} else {
+							:unloadClassesFrom(index: classBefore);
+							loadedFiles:remove(key: cand);
+						}
 					}
-				}
-			});
+				});
+			};
+			tryCandidates(candList: cands);
+			if { !resolved && !fallbackScanned } then {
+				:ensureFallbackScan();
+				tryCandidates(candList: :candidatesFor(className: termClass));
+			}
 		}
 		# Wildcard form (no trailing class): everything in the PACKAGE.
 		# The package's directory locates the candidates; the namespace is
@@ -614,20 +830,27 @@ Class is Loader{
 		# whole mechanism, and the convention is one class per named file.
 		if { !resolved && termClass == '' } then {
 			local String is dirSuffix: '/' . nsJoined:replaceAll(search: ':', replacement: '/');
-			# The keys array is owned (a var-decl init is a consumption
-			# position): nested loadFile calls claim hundreds of pool slots
-			# and would evict a pool-held keys array mid-iteration.
-			local Array of String is allDirs: packageDirs:keys();
-			allDirs:each(action: local Function(String is dirPath){
-				if { dirPath:endsWith(suffix: dirSuffix) } then {
-					local Array of String is names: packageDirs:get(key: dirPath, default: Array());
-					names:each(action: local Function(String is name){
-						:loadFile(filePath: (dirPath . '/' . name):copy());
-					});
+			local Function is tryWildcardDirs: local Function(){
+				# The keys array is owned (a var-decl init is a consumption
+				# position): nested loadFile calls claim hundreds of pool slots
+				# and would evict a pool-held keys array mid-iteration.
+				local Array of String is allDirs: packageDirs:keys();
+				allDirs:each(action: local Function(String is dirPath){
+					if { dirPath:endsWith(suffix: dirSuffix) } then {
+						local Array of String is names: packageDirs:get(key: dirPath, default: Array());
+						names:each(action: local Function(String is name){
+							:loadFile(filePath: (dirPath . '/' . name):copy());
+						});
+					}
+				});
+				if { :provides(nsJoined: nsJoined, className: '') } then {
+					resolved: true;
 				}
-			});
-			if { :provides(nsJoined: nsJoined, className: '') } then {
-				resolved: true;
+			};
+			tryWildcardDirs();
+			if { !resolved && !fallbackScanned } then {
+				:ensureFallbackScan();
+				tryWildcardDirs();
 			}
 		}
 		if { !resolved } then {
@@ -756,7 +979,6 @@ Class is Loader{
 			'Array',
 			'Map',
 			'Buf',
-			'Dir',
 			'CliArgs',
 			'Arc',
 			'Slab',
@@ -800,10 +1022,37 @@ Class is Loader{
 		return ProgramNode(classes: loadedClasses);
 	}
 
-	## Loads [rootPath] and all transitive imports using two-pass parsing with
-	## Pass 2 (method body parsing) parallelized across [threads] workers inside [scope].
-	Function of ProgramNode is loadProgramScoped(String is rootPath, ThreadScope is scope, Int is threads: 1){
+	local Function of InfixRegistry is runPass1Scoped(String is rootPath, ThreadScope is scope, Int is threads){
+		if { threads <= 1 || astCacheDir == '' || astCacheCompilerId == '' } then {
+			return :runPass1(rootPath: rootPath);
+		}
+		waveDecoded: Map();
+		waveThreads: threads;
+		rootInputPath: rootPath;
+		if { !indexBuilt } then { :buildScanIndex(); }
+		local Array of String is preloads: Array([
+			'Any', 'Loadable', 'Stringable', 'Object', 'Mergeable', 'Class',
+			'Partial', 'Interface', 'Enum', 'SpecError', 'Byte', 'Str',
+			'String', 'Array', 'Map', 'Buf', 'CliArgs', 'Arc',
+			'Slab', 'Heap', 'Pool', 'Intern', 'Cleanup', 'SyncQueue', 'Locked'
+		]);
+		local [String] is seedPaths: [];
+		preloads:each(action: local Function(String is cls){
+			local Array of String is cands: :candidatesFor(className: cls);
+			cands:each(action: local Function(String is cand){ seedPaths:push(item: cand); });
+		});
+		seedPaths:push(item: rootPath);
+		prefetchPathsWithScope(rawPaths: seedPaths, scope: scope, threads: threads);
 		local InfixRegistry is reg: :runPass1(rootPath: rootPath);
+		waveThreads: 1;
+		waveDecoded: Map();
+		return reg;
+	}
+
+	## Loads [rootPath] and all transitive imports using two-pass parsing with
+	## Pass 1 `.speci` decoding and Pass 2 body parsing parallelized across [threads] workers.
+	Function of ProgramNode is loadProgramScoped(String is rootPath, ThreadScope is scope, Int is threads: 1){
+		local InfixRegistry is reg: :runPass1Scoped(rootPath: rootPath, scope: scope, threads: threads);
 		local [String] is bodyErrs: Pass2BodyParser():parseBodiesScoped(
 			classes: loadedClasses,
 			registry: reg,
@@ -848,15 +1097,6 @@ Class is Loader{
 			}
 		}
 		if { freshClasses:length() == 0 } then { return; }
-		local [String] is reparseErrs: Pass2BodyParser():parseBodiesScoped(
-			classes: freshClasses,
-			registry: lastInfixRegistry,
-			scope: scope,
-			threads: threads
-		);
-		each reparseErrs { (String is pe)
-			parseErrors:push(item: pe);
-		}
 		local Map of ClassInfo is byKey: Map();
 		each freshClasses { (ClassInfo is fc)
 			byKey:set(key: "{{fc:sourceFile}}|{{fc:namespaceJoined()}}|{{fc:name}}", value: fc);
@@ -869,20 +1109,41 @@ Class is Loader{
 				loadedClasses:set(index: li, item: byKey:get(key: k, default: oldC));
 			}
 		}
+		local String is savedAstDir: astCacheDir;
+		astCacheDir: '';
+		suppressAstCache: true;
+		each freshClasses { (ClassInfo is fc2)
+			:collectImportsFromClass(c: fc2);
+		}
+		suppressAstCache: false;
+		astCacheDir: savedAstDir;
+		:rebuildLoadedIndexes();
+		:appendImplicitClass();
+		lastInfixRegistry: Pass2BodyParser():buildInfixRegistry(loader: :, classes: loadedClasses);
+		local [ClassInfo] is toParse: [];
+		each freshClasses { (ClassInfo is fc3) toParse:push(item: fc3); }
+		local [ClassInfo] is extraNew: [];
+		if { loadedClasses:length() > beforeLen } then {
+			range beforeLen loadedClasses:length() { (Int is eni)
+				local ClassInfo is ec: loadedClasses:get(index: eni);
+				extraNew:push(item: ec);
+				toParse:push(item: ec);
+			}
+		}
+		local [String] is reparseErrs: Pass2BodyParser():parseBodiesScoped(
+			classes: toParse,
+			registry: lastInfixRegistry,
+			scope: scope,
+			threads: threads
+		);
+		each reparseErrs { (String is pe)
+			parseErrors:push(item: pe);
+		}
 		:rebuildLoadedIndexes();
 		:synthesizeInstanceImports();
-		:hoistAnonymousClassesFor(classes: freshClasses);
+		:hoistAnonymousClassesFor(classes: toParse);
 		:appendImplicitClass();
-		range 0 program:classes:length() { (Int is pi)
-			if { pi < loadedClasses:length() } then {
-				program:classes:set(index: pi, item: loadedClasses:get(index: pi));
-			}
-		}
-		if { loadedClasses:length() > beforeLen } then {
-			range beforeLen loadedClasses:length() { (Int is ni)
-				program:classes:push(item: loadedClasses:get(index: ni));
-			}
-		}
+		program:classes: loadedClasses;
 	}
 
 	## Deterministically hoists all anonymous `Class of ... { ... }` expressions

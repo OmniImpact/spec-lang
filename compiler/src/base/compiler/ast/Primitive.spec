@@ -19,7 +19,6 @@ Enum of String is Primitive {
 	FLOAT: 'Float',
 	FLOAT32: 'Float32',
 	BOOLEAN: 'Boolean',
-	STRING: 'String',
 	BYTE: 'Byte',
 	UINT8: 'UInt8',
 	UINT16: 'UInt16',
@@ -29,7 +28,5 @@ Enum of String is Primitive {
 	USIZE: 'USize',
 	RUNE: 'Rune',
 	RAWPTR: 'RawPtr',
-	VOID: 'Void',
-	ANY: 'Any',
-	FUNCTION: 'Function'
+	VOID: 'Void'
 }

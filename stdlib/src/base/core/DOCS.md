@@ -93,4 +93,28 @@ Class of Stringable is Point {
 	}
 }
 ```
+
+<!-- @before base:core:Equatable -->
+`Equatable of T` defines structural value equality via `isEqual(T is other) -> Boolean`. The compiler dispatches `==` / `!=` (and `Form` structural field comparisons) through `Equatable:isEqual` for any class implementing `Equatable` (including `Str` and `String`).
+<!-- @after base:core:Equatable -->
+```spec
+Class of Equatable of Tag is Tag {
+	String is id: '';
+	replace Function of Boolean is isEqual(Tag is other){
+		return id == other:id;
+	}
+}
+```
+
+<!-- @before base:core:Comparable -->
+`Comparable of T` defines total ordering via `compareTo(T is other) -> Int` (returning `< 0`, `0`, or `> 0`). The compiler dispatches `<`, `<=`, `>`, and `>=` through `Comparable:compareTo` for any class implementing `Comparable` (including `Str` and `String`).
+<!-- @after base:core:Comparable -->
+```spec
+Class of Comparable of Version is Version {
+	Int is major: 0;
+	replace Function of Int is compareTo(Version is other){
+		return major - other:major;
+	}
+}
+```
 <!-- @end -->

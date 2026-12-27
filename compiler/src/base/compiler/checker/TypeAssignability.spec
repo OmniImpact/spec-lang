@@ -462,12 +462,12 @@ Class is TypeAssignability{
 		if { st:isEmpty() || st:isAny() || st:isReadOnly() || st:isQueue() || st:isAtomic() || st:isLocked() } then {
 			return true;
 		}
-		if { st:isNumeric() || st:primitive() == Primitive:BOOLEAN || st:isStringLike() || st:isRawPtr() } then {
+		if { st:isNumeric() || st:primitive() == Primitive:BOOLEAN || st:isRawPtr() } then {
 			return true;
 		}
 		if { st:isNamed() } then {
 			local String is bn: st:baseName();
-			if { tc:isSimpleEnumName(name: bn) } then { return true; }
+			if { tc:isSimpleEnumName(name: bn) || tc:isImmutableClass(name: bn) } then { return true; }
 		}
 		return false;
 	}
@@ -637,7 +637,7 @@ Class is TypeAssignability{
 	## @param methodName: Member name to locate.
 	## @return: The member, or an empty-named one when absent.
 	Function of Member is lookupAnyMember(String is className, String is methodName){
-		if { className == '' || className == Primitive:ANY:value() } then {
+		if { className == '' || className == tc:names:anyName() } then {
 			return Member(kind: MemberKind:FIELD);
 		}
 		local String is baseClassName: memberLookupRoot(className: className);

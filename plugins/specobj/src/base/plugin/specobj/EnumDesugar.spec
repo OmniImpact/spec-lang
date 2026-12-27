@@ -7,7 +7,8 @@
 #! name/ordinal are NOT synthesized — the Enum root implements the
 #! identity scan reflectively over the held metadata. The tagged shape
 #! (variants with parameters) desugars to nested subclasses whose
-#! field-reader name/ordinal replace the root's reflective scan.
+#! constant-returning name()/ordinal() overrides replace the root's
+#! reflective scan with zero per-instance tag/name field overhead.
 
 Class is EnumDesugar{
 	replace [String] is namespace: ['base', 'plugin', 'specobj'];
@@ -83,21 +84,14 @@ Class is EnumDesugar{
 			}
 		}
 
-		# The tag machinery: the base's fields and the reflective readers.
-		local Member is tagField: (kind: MemberKind:FIELD);
-		tagField:memberType: Type(name: 'Int');
-		tagField:name: '_tag';
-		out:push(item: tagField);
-		local Member is vnameField: (kind: MemberKind:FIELD);
-		vnameField:memberType: Type(name: 'String');
-		vnameField:name: '_variant_name';
-		out:push(item: vnameField);
+		# Base fallback overrides (avoid reflective held scan on tagged enums);
+		# each concrete variant subclass overrides name() and ordinal() with constants.
 		local Member is nameFn: (kind: MemberKind:METHOD);
 		nameFn:modifiers: ['replace'];
 		nameFn:memberType: Type(name: 'String');
 		nameFn:name: 'name';
 		local [Statement] is nameBody: [];
-		nameBody:push(item: tailReturn(expr: selfPath(member: '_variant_name')));
+		nameBody:push(item: tailReturn(expr: strLit(text: '')));
 		nameFn:body: nameBody;
 		out:push(item: nameFn);
 		local Member is ordFn: (kind: MemberKind:METHOD);
@@ -105,7 +99,7 @@ Class is EnumDesugar{
 		ordFn:memberType: Type(name: 'Int');
 		ordFn:name: 'ordinal';
 		local [Statement] is ordBody: [];
-		ordBody:push(item: tailReturn(expr: selfPath(member: '_tag')));
+		ordBody:push(item: tailReturn(expr: Expression:NumberLit(value: -1, text: '-1')));
 		ordFn:body: ordBody;
 		out:push(item: ordFn);
 
@@ -144,13 +138,24 @@ Class is EnumDesugar{
 				local Statement is a: Statement:Assign(assignTarget: selfPath(member: p:name), assignValue: ident(name: p:name));
 				initBody:push(item: a);
 			}
-			local Expression is tagNum: Expression:NumberLit(value: idx, text: '' . idx);
-			local Statement is tagAssign: Statement:Assign(assignTarget: selfPath(member: '_tag'), assignValue: tagNum);
-			initBody:push(item: tagAssign);
-			local Statement is vnameAssign: Statement:Assign(assignTarget: selfPath(member: '_variant_name'), assignValue: strLit(text: m:name));
-			initBody:push(item: vnameAssign);
 			subInit:body: initBody;
 			subMembers:push(item: subInit);
+			local Member is subNameFn: (kind: MemberKind:METHOD);
+			subNameFn:modifiers: ['replace'];
+			subNameFn:memberType: Type(name: 'String');
+			subNameFn:name: 'name';
+			local [Statement] is subNameBody: [];
+			subNameBody:push(item: tailReturn(expr: strLit(text: m:name)));
+			subNameFn:body: subNameBody;
+			subMembers:push(item: subNameFn);
+			local Member is subOrdFn: (kind: MemberKind:METHOD);
+			subOrdFn:modifiers: ['replace'];
+			subOrdFn:memberType: Type(name: 'Int');
+			subOrdFn:name: 'ordinal';
+			local [Statement] is subOrdBody: [];
+			subOrdBody:push(item: tailReturn(expr: Expression:NumberLit(value: idx, text: '' . idx)));
+			subOrdFn:body: subOrdBody;
+			subMembers:push(item: subOrdFn);
 			sub:members: subMembers;
 			local Member is nest: (kind: MemberKind:CLASS);
 			nest:name: m:name;

@@ -53,7 +53,7 @@ check, and emit the NEXT generation's sources. Consequences:
 
 ### Seed hygiene
 
-- After ANY failed bootstrap, `git checkout -- bootstrap/spec.ll bootstrap/sysabi-*.ll bootstrap/runtime-*.ll`
+- After ANY failed bootstrap, restore clean uncompressed seeds from the tracked archives with `gzip -dkf bootstrap/spec.ll.gz bootstrap/sysabi-*.ll.gz bootstrap/runtime-*.ll.gz`
   before diagnosing: a failed run's drift-cp can save a partial or
   broken emission, and a stale `bin/spec` makes tests lie.
 - **But never destroy a drifted seed you are debugging** — the drifted
@@ -339,13 +339,14 @@ check, and emit the NEXT generation's sources. Consequences:
   while the reusable lint engine and rules live in `tooling/src/base/tooling/lint/`
   (`Linter.spec`, `LintIssue.spec`, `LintRule.spec`, `LintRunner.spec`,
   `SourceMasker.spec`, `FixApplier.spec`, and `rules/*.spec`).
-  Cross-file inheritance and member queries live in `tooling/src/base/tooling/analysis/`
-  (`ProjectSourceResolver.spec`, `WorkspaceIndex.spec`), shared by `LintRunner`
+  Cross-file inheritance, unwind-kind propagation, and member queries live in `tooling/src/base/tooling/analysis/`
+  (`ProjectSourceResolver.spec`, `WorkspaceIndex.spec`, `UnwindAnalyzer.spec`), shared by `LintRunner`
   (two-pass parallel indexing powering `checkProgramWithIndex`/`collectFixesWithIndex`
-  rules such as `abstract-class-header`, `interface-parent`, and `unimplemented-abstract`)
-  and `SpecLanguageService` (`speclsp`/IDE).
+  rules such as `abstract-class-header`, `interface-parent`, `unimplemented-abstract`,
+  `pure-layer-capability`, `cimv-boundary`, and `unwind-guard-mismatch`)
+  and `SpecLanguageService` (`speclsp`/IDE hover).
   `utilities/speclint/tests/` (`TestSpeclint.spec`, `TestSpecLintFix.spec`,
-  `TestWorkspaceIndexLintRules.spec`) is the rules' regression net.
+  `TestWorkspaceIndexLintRules.spec`, `TestCimvAndUnwindLintRules.spec`) is the rules' regression net.
 - **Namespace-scoped class loading**: `Loader` deduplicates classes by
   qualified name (`seenClasses` = `namespace:ClassName`), so same-named
   classes in distinct namespaces (for example, during a package migration)
@@ -416,7 +417,14 @@ counterpart:
 - Existing examples of the structural form: the sysinternal wall
   (namespace segments), the class-model-enum classification (Enum
   root + held members, not a name list), the held-member registries
-  (built from declarations, not hardcoded surfaces).
+  (built from declarations, not hardcoded surfaces), the purified
+  `Primitive` enum (strictly unboxed machine scalars — `String`/`Str`,
+  `Any`, and `Function` are normal heap/reference types; equality,
+  ordering, and casts dispatch structurally via `Equatable`, `Comparable`,
+  `Stringable`, `castable`, and `TypeChecker:isImmutableClass` with zero
+  `isStringLike()` checks), and plugin-declared value-type traits
+  (`ICompilerPlugin:valueTypeHeaders()` stamped onto `ClassInfo:isValueType`,
+  removing all stringly-typed `'Form'` checks from `compiler/src/`).
 - The control-flow constructs are the model for the whole standard
   library: a minimal floor primitive in base:sysinternal, a real
   same-name wrapper implementation in base:sys composed from it, and
@@ -527,6 +535,16 @@ legible, and fast:
 | The Buf accumulators | NEUTRAL — kept: better shaped |
 | The parallel GENERATION | LANDED: gen 1493→811 ms |
 | The parallel LOAD | FALSIFIED: the discovery is inherently serial (the namespace acceptance needs each parse first); the batches lose to spawn overhead |
+| Per-object `SHARED`/`THREAD_LOCAL` ARC bit (without store write barriers) | FALSIFIED: unsound under multi-wave `Parallel:run` (Wave 1 worker-allocated objects stored into pre-existing main-thread containers are read concurrently in Wave 2); adding store write barriers would penalize single-threaded code everywhere. Replaced by inline `IMMORTAL` short-circuit + inline MT atomic fast paths in `LlvmRuntimePrelude.spec` (`binary_trees` 8T +8.7%) |
+| Non-escaping closure by-value capture (`IrStaticAnalysis`) | LANDED: `closure_pipe` +7.2% (`111.1M` -> `119.1M items/s`, ahead of Kotlin) |
+| Lock-free Vyukov bounded `SyncQueue` (`>>T<<`, power-of-2 capacity) | LANDED: `channel_pipe` +200% / 3.00× (`3.48M` -> `10.45M msgs/s`, `2.19× C`) |
+| `!invariant.load` on constant `@.vtable.*` slot loads (`LlvmInstEmitter`) | LANDED: globally immutable read-only vtable slot metadata (object header `FieldPtr` loads intentionally excluded for `StackAllocPass` loop safety) |
+| Zero-field tagged `Enum` `name()`/`ordinal()` overrides (`EnumDesugar`) | LANDED: removes `_tag` + `_variant_name` fields (−16 B/instance, zero string intern/ARC work on enum init/destroy); `binary_trees` 1T +16.9% (`77.1M` -> `90.15M`, `0.97× C`, −24% RSS) and 8T +7.8% (`198.1M` -> `213.5M`, `0.92× C`, −25% RSS) |
+| Dev cache `.speci` flush + decoupled AST keys + reachable Stage 3 + parallel `.speci` wave decode + consolidated `.a` archive | LANDED: warm dev build `3,253 ms` -> `2,725 ms` (−16%), peak RAM `119 MB` -> `93 MB` (−22%), AST cache hits `0/121` -> `92/121`, Stage 3 IR build `1,537 ms` -> `1,102 ms` (−28%) |
+| Full-body `.speci` for generic stdlib files (serial decode) | FALSIFIED: +293 ms slower in Stage 1 (`736 ms` -> `1,029 ms`) — serial binary AST decode of large generic bodies loses to 12-thread `Pass2BodyParser` |
+| 124-shard ThinLTO bitcode library cache in release (`-O 2 --lto`) | FALSIFIED: slower link (`534 ms` -> `1,148 ms`) AND 52–57% runtime regressions (`PolyDispatch`, `ClosurePipe`) because `!mod:isLibCacheBuild` disables closed-world Spec IR passes (`DevirtPass`, `ClosureSpecPass`, `ArcBorrowPass`, `IrInlinePass`) across library boundaries |
+| `surfaceDeps` lazy loading on top of per-class `ClassAbiHash` | FALSIFIED (architectural precondition): `ClassAbiHash` hashes full transitive `using` graphs for invalidation soundness, so skipping implementation-only `using` files changes hashes between cold and warm builds; superseded by per-namespace Merkle package cache below |
+| Per-namespace Merkle package cache (`NamespaceMerkleHasher`, `nsm:`/`nsm-spec:`, demand-driven `surfaceDeps`, parallel `.meta` decode via `DecodedLibMeta`, cached `cls_spec_*` `GenericSpecializer` body skip, lazy cwd fallback scan, minimal shard declares) | LANDED: warm dev build (`BinaryTrees.spec`, `-O g`, 12T) `~6.8s` -> `2,228 ms` (**3.05× faster**, `build IR: 957 ms -> 546 ms` −43%, peak RAM `78 MB`); `specunit` STRUCTURE batch `38.90s` -> `8.97s` (**4.3× faster**); release `-O 2 --lto` `3.79s` with zero runtime regression; **259/259 suites (1,439/1,439 tests) passed** |
 
 ### The limits table
 

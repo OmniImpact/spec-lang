@@ -15,7 +15,7 @@ Class is SemTypes{
 
 	held SemType is EMPTY: SemType:Empty;
 	held SemType is VOID: SemType:Prim(kind: Primitive:VOID);
-	held SemType is ANY: SemType:Prim(kind: Primitive:ANY);
+	held SemType is ANY: SemType:Named(path: ['Any'], params: []);
 	held SemType is INT: SemType:Prim(kind: Primitive:INT);
 	held SemType is INT8: SemType:Prim(kind: Primitive:INT8);
 	held SemType is INT16: SemType:Prim(kind: Primitive:INT16);
@@ -25,7 +25,7 @@ Class is SemTypes{
 	held SemType is FLOAT: SemType:Prim(kind: Primitive:FLOAT);
 	held SemType is FLOAT32: SemType:Prim(kind: Primitive:FLOAT32);
 	held SemType is BOOLEAN: SemType:Prim(kind: Primitive:BOOLEAN);
-	held SemType is STRING: SemType:Prim(kind: Primitive:STRING);
+	held SemType is STRING: SemType:Named(path: ['String'], params: []);
 	held SemType is STR: SemType:StrView;
 	held SemType is BYTE: SemType:Prim(kind: Primitive:BYTE);
 	held SemType is UINT8: SemType:Prim(kind: Primitive:UINT8);
@@ -54,7 +54,6 @@ Class is SemTypes{
 			Primitive:FLOAT: { SemTypes:FLOAT },
 			Primitive:FLOAT32: { SemTypes:FLOAT32 },
 			Primitive:BOOLEAN: { SemTypes:BOOLEAN },
-			Primitive:STRING: { SemTypes:STRING },
 			Primitive:BYTE: { SemTypes:BYTE },
 			Primitive:UINT8: { SemTypes:UINT8 },
 			Primitive:UINT16: { SemTypes:UINT16 },
@@ -64,9 +63,7 @@ Class is SemTypes{
 			Primitive:USIZE: { SemTypes:USIZE },
 			Primitive:RUNE: { SemTypes:RUNE },
 			Primitive:RAWPTR: { SemTypes:RAWPTR },
-			Primitive:VOID: { SemTypes:VOID },
-			Primitive:ANY: { SemTypes:ANY },
-			Primitive:FUNCTION: { SemTypes:BARE_FN }
+			Primitive:VOID: { SemTypes:VOID }
 		]);
 	}
 
@@ -192,6 +189,7 @@ Class is SemTypes{
 		if { name == 'Array' } then { return SemTypes:BARE_ARRAY; }
 		if { name == 'List' } then { return SemTypes:BARE_LIST; }
 		if { name == 'Map' } then { return SemTypes:BARE_MAP; }
+		if { name == 'Function' } then { return SemTypes:BARE_FN; }
 		return SemType:Named(path: splitPath(name: name), params: []);
 	}
 

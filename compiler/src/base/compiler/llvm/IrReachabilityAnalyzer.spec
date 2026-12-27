@@ -21,6 +21,9 @@ Class is IrReachabilityAnalyzer{
 	local Map of [String] is ownersByName: Map();
 	local Map of Boolean is seenKeys: Map();
 	local Map of Boolean is liveClasses: Map();
+	local Map of String is omittedSliceByStruct: Map();
+	local Map of [String] is omittedStructsBySlice: Map();
+	local Map of Boolean is loadedOmittedSlices: Map();
 	local Map of ClassInfo is classByStruct: Map();
 	local Map of Boolean is calledAnyMethods: Map();
 	local Map[String, [String]] is calledOnStruct: Map();
@@ -35,7 +38,7 @@ Class is IrReachabilityAnalyzer{
 			return !b:hasMethodBodies(cls: cls);
 		}
 		local Primitive is cp: Primitive:of(cls:name);
-		if { (cp != Primitive:NONE && cp != Primitive:STRING) || cls:name == 'Object' } then { return true; }
+		if { cp != Primitive:NONE || cls:name == 'Object' } then { return true; }
 		return false;
 	}
 
@@ -627,6 +630,17 @@ Class is IrReachabilityAnalyzer{
 		if { sname == '' || liveClasses:has(key: sname) || !knownStructs:has(key: sname) } then { return; }
 		liveClasses:set(key: sname, value: true);
 		seenKeys:set(key: "{{sname}}:__live__", value: true);
+		if { omittedSliceByStruct:has(key: sname) } then {
+			local String is osName: omittedSliceByStruct:get(key: sname, default: '');
+			if { osName != '' && !loadedOmittedSlices:has(key: osName) } then {
+				loadedOmittedSlices:set(key: osName, value: true);
+				loadOmittedSliceCallees(sName: osName);
+				local [String] is sibStructs: omittedStructsBySlice:get(key: osName, default: []);
+				each sibStructs { (String is sibSn)
+					markClassLive(sname: sibSn);
+				}
+			}
+		}
 		local [String] is ps: parentsOf:get(key: sname, default: []);
 		each ps { (String is p)
 			markClassLive(sname: p);
@@ -858,7 +872,7 @@ Class is IrReachabilityAnalyzer{
 					if { call:name == 'toHex' || call:name == 'toBin' || call:name == 'toOct' || call:name == 'toBase' } then {
 						markClassMethodHierarchy(sname: 'Str', mname: 'intToBase');
 					}
-					if { call:name == 'toString' && call:target:semType:isPrimitive() && !call:target:semType:isStringLike() } then {
+					if { call:name == 'toString' && call:target:semType:isScalarPrimitive() } then {
 						markClassMethodHierarchy(sname: 'Str', mname: 'intToString');
 					}
 					if { recvSn == 'SyncQueue' || call:target:semType:isQueue() } then {
@@ -924,15 +938,15 @@ Class is IrReachabilityAnalyzer{
 			},
 			Expression:Cast: local Function(Expression is inner, String is target, [Expression] is args){
 				local SemType is inSem: inner:getSemType();
-				if { (target == 'String' || target == 'Str') && !inSem:isStringLike() } then {
+				if { (target == 'String' || target == 'Str') && !b:isSubtypeByName(sub: inSem:baseName(), base: target) } then {
 					markClassMethodHierarchy(sname: 'Str', mname: 'intToString');
 				} else if { target == 'Hex' || target == 'Bin' || target == 'Oct' } then {
-					if { inSem:isStringLike() || b:irTypeForSem(st: inSem) == IrType:Ptr } then {
+					if { b:irTypeForSem(st: inSem) == IrType:Ptr } then {
 						markClassMethodHierarchy(sname: 'Str', mname: 'parseInt');
 					} else {
 						markClassMethodHierarchy(sname: 'Str', mname: 'intToBase');
 					}
-				} else if { inSem:isStringLike() && b:isIntIrType(ty: b:irTypeFor(specType: target)) } then {
+				} else if { b:isIntIrType(ty: b:irTypeFor(specType: target)) && b:hasCastableEntry(st: inSem, targetName: 'Int') } then {
 					markClassMethodHierarchy(sname: 'Str', mname: 'parseInt');
 				}
 				collectRefsInExpr(expr: inner, curSname: curSname);
@@ -962,16 +976,20 @@ Class is IrReachabilityAnalyzer{
 				local SemType is rSem: right:getSemType();
 				if { op == '.' } then {
 					markClassMethodHierarchy(sname: 'String', mname: 'concat');
-					if { !lSem:isStringLike() || !rSem:isStringLike() } then {
+					if { !b:isSubtypeByName(sub: lSem:baseName(), base: 'Str') || !b:isSubtypeByName(sub: rSem:baseName(), base: 'Str') } then {
 						markClassMethodHierarchy(sname: 'Str', mname: 'intToString');
 					}
 				} else if { op == '==' || op == '!=' } then {
-					if { lSem:isStringLike() || rSem:isStringLike() } then {
-						markClassMethodHierarchy(sname: 'Str', mname: 'stringEquals');
+					if { b:implementsCoreInterface(st: lSem, ifaceName: 'Equatable') } then {
+						markClassMethodHierarchy(sname: lSem:baseName(), mname: 'isEqual');
+					} else if { b:implementsCoreInterface(st: rSem, ifaceName: 'Equatable') } then {
+						markClassMethodHierarchy(sname: rSem:baseName(), mname: 'isEqual');
 					}
 				} else if { op == '<' || op == '<=' || op == '>' || op == '>=' } then {
-					if { lSem:isStringLike() || rSem:isStringLike() } then {
-						markClassMethodHierarchy(sname: 'Str', mname: 'stringCompare');
+					if { b:implementsCoreInterface(st: lSem, ifaceName: 'Comparable') } then {
+						markClassMethodHierarchy(sname: lSem:baseName(), mname: 'compareTo');
+					} else if { b:implementsCoreInterface(st: rSem, ifaceName: 'Comparable') } then {
+						markClassMethodHierarchy(sname: rSem:baseName(), mname: 'compareTo');
 					}
 				}
 				collectRefsInExpr(expr: left, curSname: curSname);
@@ -993,12 +1011,13 @@ Class is IrReachabilityAnalyzer{
 				times inputArgs:length() { (Int is ai)
 					collectRefsInExpr(expr: inputArgs:get(index: ai):value, curSname: curSname);
 				}
-				markClassMethodHierarchy(sname: anonCls:name, mname: 'init');
-				markClassMethodHierarchy(sname: anonCls:name, mname: 'destroy');
+				local String is anonSn: b:irStructNameForClass(cls: anonCls);
+				markClassMethodHierarchy(sname: anonSn, mname: 'init');
+				markClassMethodHierarchy(sname: anonSn, mname: 'destroy');
 				times anonCls:members:length() { (Int is mi)
 					local Member is am: anonCls:members:get(index: mi);
 					if { am:kind == MemberKind:METHOD } then {
-						markClassMethodHierarchy(sname: anonCls:name, mname: am:name);
+						markClassMethodHierarchy(sname: anonSn, mname: am:name);
 					}
 				}
 			},
@@ -1239,19 +1258,35 @@ Class is IrReachabilityAnalyzer{
 		return true;
 	}
 
-	local Function of Boolean is seedOmittedMetaCallees([ClassInfo] is allClasses){
-		local Map of Boolean is seenSlices: Map();
-		local Boolean is allLoaded: true;
+	local Function of Boolean is registerOmittedSliceMap([ClassInfo] is allClasses){
+		omittedSliceByStruct: Map();
+		omittedStructsBySlice: Map();
+		loadedOmittedSlices: Map();
+		local Boolean is allPresent: true;
 		each allClasses { (ClassInfo is oc)
-			if { oc:bodiesOmitted && !oc:isSpecializedGeneric && !oc:isAnonymous && oc:typeParams:length() == 0 } then {
-				local String is sName: LibCachePolicy:sliceNameForClass(cls: oc);
-				if { !seenSlices:has(key: sName) } then {
-					seenSlices:set(key: sName, value: true);
-					if { !loadOmittedSliceCallees(sName: sName) } then { allLoaded: false; }
+			if { oc:bodiesOmitted && !oc:isAnonymous && oc:typeParams:length() == 0 } then {
+				local String is sName: '';
+				if { oc:outerName != '' && b:specBaseMap:has(key: oc:outerName) } then {
+					local String is oNs: oc:namespaceJoined();
+					local String is oFull: if({ oNs != '' }, { "{{oNs}}:{{oc:outerName}}" }, { oc:outerName });
+					sName: "cls_spec_{{LibCachePolicy:sanitizeKey(raw: oFull)}}";
+				} else if { oc:isSpecializedGeneric } then {
+					sName: LibCachePolicy:specSliceNameForClass(cls: oc);
+				} else {
+					sName: LibCachePolicy:sliceNameForClass(cls: oc);
 				}
+				local String is sn: b:irStructNameForClass(cls: oc);
+				if { sn != '' } then {
+					omittedSliceByStruct:set(key: sn, value: sName);
+					if { !omittedStructsBySlice:has(key: sName) } then {
+						omittedStructsBySlice:set(key: sName, value: []);
+					}
+					omittedStructsBySlice:get(key: sName, default: []):push(item: sn);
+				}
+				if { !b:preloadedMetaBySlice:has(key: sName) } then { allPresent: false; }
 			}
 		}
-		return allLoaded;
+		return allPresent;
 	}
 
 	local Function is seedReachableRoots([ClassInfo] is allClasses, String is entryClass){
@@ -1261,23 +1296,26 @@ Class is IrReachabilityAnalyzer{
 		}
 		local Boolean is fallbackOmitted: false;
 		if { hasOmittedLib } then {
-			fallbackOmitted: !seedOmittedMetaCallees(allClasses: allClasses);
+			fallbackOmitted: !registerOmittedSliceMap(allClasses: allClasses);
+		} else {
+			omittedSliceByStruct: Map();
+			loadedOmittedSlices: Map();
 		}
 		local Int is ci: 0;
 		while { ci < allClasses:length() } {
 			local ClassInfo is cls: allClasses:get(index: ci);
 			local String is sname: b:irStructNameForClass(cls: cls);
 			local Boolean is isSysCls: b:bindings:isSysinternal(cls: cls);
-			local Boolean is isLibCls: b:useLibCache && !cls:isSpecializedGeneric && b:libTierForClass(cls: cls) >= 0;
+			local Boolean is isColdLibCls: b:useLibCache && !cls:bodiesOmitted && !cls:isSpecializedGeneric && b:libTierForClass(cls: cls) >= 0;
 			local Boolean is keepForOmitted: fallbackOmitted && !cls:bodiesOmitted && !cls:isSpecializedGeneric && !cls:isAnonymous && cls:typeParams:length() == 0;
-			if { isSysCls || entryClass == '' || isLibCls || keepForOmitted } then {
+			if { isSysCls || entryClass == '' || isColdLibCls || keepForOmitted } then {
 				markClassLive(sname: sname);
 				each cls:members { (Member is m)
 					if { m:kind == MemberKind:METHOD } then {
-						if { isSysCls || entryClass == '' || isLibCls || !m:hasModifier(kw: Keyword:LOCAL) } then {
+						if { isSysCls || entryClass == '' || isColdLibCls || !m:hasModifier(kw: Keyword:LOCAL) } then {
 							enqueueReachKey(cmKey: "{{sname}}:{{m:name}}");
 						}
-						if { (isLibCls || keepForOmitted) && !m:hasModifier(kw: Keyword:LOCAL) } then {
+						if { (isColdLibCls || keepForOmitted) && !m:hasModifier(kw: Keyword:LOCAL) } then {
 							markClassMethodHierarchy(sname: sname, mname: m:name);
 						}
 					}

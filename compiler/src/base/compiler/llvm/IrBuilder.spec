@@ -10,7 +10,7 @@ Class is IrBuilder{
 		['base', 'compiler', 'lexer', Keyword],
 		['base', 'compiler', 'ir', [
 			IrType, IrInst, IrBlock, IrFunction, IrStruct, IrModule,
-			LibCachePolicy, LibCacheSlice, LibMetaSummary
+			LibCachePolicy, LibCacheSlice, LibMetaSummary, NamespaceMerkleHasher
 		]],
 		['base', 'compiler', 'llvm', [CallLowerer, CallLowererRegistry, GenericSpecializer, InlineScopeSnapshot, IrFnState, PathFieldTarget, IrReachabilityAnalyzer, IrClassHelperBuilder, IrHeldAndLazyBuilder, IrLibCacheEmitter, IrStaticAnalysis, IrStmtLowerer, IrExprLowerer, IrClosureAndCallLowerer]],
 		['base', 'compiler', [Error, ErrorCode]],
@@ -96,6 +96,7 @@ Class is IrBuilder{
 	String is expectedMapKeyType: '';
 	Boolean is useLibCache: false;
 	Boolean is debugMode: false;
+	Int is threads: 1;
 	[String] is libDirs: [];
 	[String] is libTierNames: [];
 	[String] is libTierPrefixes: [];
@@ -105,6 +106,8 @@ Class is IrBuilder{
 	[String] is cachedLibObjPaths: [];
 	Map of String is precomputedLibKeys: Map();
 	Map of LibMetaSummary is preloadedMetaBySlice: Map();
+	NamespaceMerkleHasher is merkleHasher: ();
+	String is libColSuffix: '';
 	[LibCacheSlice] is pendingLibSlices: [];
 	Map of Boolean is pendingLibFnNames: Map();
 	String is expectedMapValType: '';
@@ -140,6 +143,9 @@ Class is IrBuilder{
 	Map of Boolean is canUnwindCallees: Map();
 	Map of Boolean is canUnwindMethodNames: Map();
 	Map of Boolean is canUnwindClosureSigs: Map();
+	Map of String is unwindKindsByFn: Map();
+	Map of String is unwindKindsByMethod: Map();
+	Map of String is unwindKindsByClosure: Map();
 	Map of Boolean is overriddenMethods: Map();
 	Map of Int is maxClosureReqArity: Map();
 	Map of Boolean is nonEscapingFnParams: Map();
@@ -327,11 +333,11 @@ Class is IrBuilder{
 			SemType:QueueOf: local Function of Boolean(SemType is _elem){ return true; },
 			SemType:AtomicOf: local Function of Boolean(SemType is _scalar){ return true; },
 			SemType:LockedOf: local Function of Boolean(SemType is _inner){ return true; },
-			SemType:Prim: local Function of Boolean(Primitive is kind){
-				return kind == Primitive:STRING || kind == Primitive:FUNCTION;
+			SemType:Prim: local Function of Boolean(Primitive is _kind){
+				return false;
 			},
 			SemType:Named: local Function of Boolean([String] is path, [SemType] is params){
-				if { path:length() == 1 && params:length() == 0 && curClassTypeParams:has(key: path:get(index: 0)) } then {
+				if { path:length() == 1 && params:length() == 0 && (path:get(index: 0) == 'Any' || curClassTypeParams:has(key: path:get(index: 0))) } then {
 					return false;
 				}
 				return true;
@@ -350,18 +356,10 @@ Class is IrBuilder{
 			return true;
 		}
 		local String is specType: t:name;
-		if { specType == '' || curClassTypeParams:has(key: specType) } then {
+		if { specType == '' || specType == 'Any' || curClassTypeParams:has(key: specType) } then {
 			return false;
 		}
-		return match(on: Primitive:of(specType), when: [
-			[
-				Primitive:VOID, Primitive:ANY, Primitive:INT, Primitive:INT8, Primitive:INT16,
-				Primitive:INT32, Primitive:INT128, Primitive:ISIZE, Primitive:FLOAT, Primitive:FLOAT32,
-				Primitive:BOOLEAN, Primitive:BYTE, Primitive:UINT8, Primitive:UINT16, Primitive:UINT32,
-				Primitive:UINT64, Primitive:UINT128, Primitive:USIZE, Primitive:RUNE, Primitive:RAWPTR
-			]: { false },
-			else: { true }
-		]);
+		return Primitive:of(specType) == Primitive:NONE;
 	}
 
 	## Bit-preserving conversion from a scalar IR value to `i64` (for atomic cells and scalar queues).
@@ -766,6 +764,7 @@ Class is IrBuilder{
 	## 0 String/Any (value-hashed), 1 integer/Boolean (raw bits), 2 Float/Float32,
 	## 3 object identity.
 	Function of Int is mapKeyKindFor(String is specType){
+		if { specType == 'String' || specType == 'Str' || specType == 'Any' } then { return 0; }
 		return match(on: Primitive:of(specType), when: [
 			[
 				Primitive:INT, Primitive:INT8, Primitive:INT16, Primitive:INT32, Primitive:ISIZE,
@@ -773,7 +772,6 @@ Class is IrBuilder{
 				Primitive:USIZE, Primitive:RUNE, Primitive:BOOLEAN
 			]: { 1 },
 			[Primitive:FLOAT, Primitive:FLOAT32]: { 2 },
-			[Primitive:STRING, Primitive:ANY]: { 0 },
 			else: { 3 }
 		]);
 	}
@@ -1252,8 +1250,8 @@ Class is IrBuilder{
 		}
 		local Boolean is ehDispatch: ehKinded || ehCount > 1;
 		local Boolean is isCachedLibPkg: useLibCache && libCacheCompilerId != '' && libTierForClass(cls: cls) >= 0 && !cls:isSpecializedGeneric;
-		local Boolean is isLibCacheSpec: useLibCache && libCacheCompilerId != '' && (cls:isSpecializedGeneric || cls:hasGenericMethods);
-		local Boolean is classIsLive: entryClass == '' || isSysCls || isCachedLibPkg || isLibCacheSpec
+		local Boolean is isCacheableSpecPkg: useLibCache && libCacheCompilerId != '' && libTierForClass(cls: cls) >= 0 && cls:isSpecializedGeneric;
+		local Boolean is classIsLive: entryClass == '' || isSysCls || isCachedLibPkg || isCacheableSpecPkg
 			|| reachableClassMethods:has(key: "{{sname}}:__live__") || reachableClassMethods:has(key: "{{sname}}:init");
 		local Map of Int is mCounts2: Map();
 		times cls:members:length() { (Int is mi)
@@ -1277,12 +1275,8 @@ Class is IrBuilder{
 				mCounts2:set(key: m:name, value: ovIdx + 1);
 				local String is fnName: if({ ovIdx > 0 }, { "{{sname}}_{{m:name}}_{{ovIdx + 1}}" }, { "{{sname}}_{{m:name}}" });
 				if { m:name == ContractMethod:ERROR_HANDLER:value() && ehDispatch } then { fnName: "{{sname}}_{{m:name}}_{{ovIdx + 1}}"; }
-				local Int is dunderIdx: m:name:indexOf(search: '__', default: -1);
-				local Boolean is isSpecGenMethod: m:isSpecializedGeneric && (
-					(useLibCache && libCacheCompilerId != '')
-					|| (dunderIdx > 0 && reachableClassMethods:has(key: "{{sname}}:{{m:name:substring(start: 0, end: dunderIdx)}}"))
-				);
-				local Boolean is isKeepMethod: entryClass == '' || isSysCls || isCachedLibPkg || isLibCacheSpec
+				local Boolean is isSpecGenMethod: m:isSpecializedGeneric && (isCachedLibPkg || isCacheableSpecPkg);
+				local Boolean is isKeepMethod: entryClass == '' || isSysCls || isCachedLibPkg || isCacheableSpecPkg
 					|| isSpecGenMethod || reachableClassMethods:has(key: "{{sname}}:{{m:name}}");
 				local Boolean is skipSysAbiDecl: cls:isSysAbi() && m:hasModifier(kw: Keyword:HELD)
 					&& (m:isAbstract || (cls:sysAbiTargetOs() != '' && cls:sysAbiTargetOs() != effectiveTargetOs()));
@@ -1338,6 +1332,24 @@ Class is IrBuilder{
 		return LibCachePolicy:classKeyName(cls: cls);
 	}
 
+	local Function is runGenericSpecializer(ProgramNode is program, [ClassInfo] is allClasses){
+		local GenericSpecializer is specializer: ();
+		if { useLibCache && libCacheCompilerId != '' } then {
+			specializer:useLibCache: true;
+			specializer:libCacheCompilerId: libCacheCompilerId;
+			specializer:libCacheFlags: libCacheFlags;
+			specializer:libTierPrefixes: libTierPrefixes;
+			specializer:merkleHasher: merkleHasher;
+			specializer:colSuffix: libColSuffix;
+			specializer:precomputedLibKeys: precomputedLibKeys;
+			specializer:preloadedMetaBySlice: preloadedMetaBySlice;
+		}
+		specializer:specialize(program: program, allClasses: allClasses);
+		specBaseMap: specializer:specBaseMap;
+		specClassArgsMap: specializer:specClassArgsMap;
+		bareTemplateUsed: specializer:bareTemplateUsed;
+	}
+
 	Function of IrModule is buildProgram(ProgramNode is program, String is entryClass){
 		if { callLowerers:length() == 0 } then {
 			callLowerers: CallLowererRegistry():loadAll();
@@ -1357,13 +1369,9 @@ Class is IrBuilder{
 				collectAllClasses(cls: pc0, out: allClasses);
 			}
 		}
-		local GenericSpecializer is specializer: ();
-		specializer:specialize(program: program, allClasses: allClasses);
-		specBaseMap: specializer:specBaseMap;
-		specClassArgsMap: specializer:specClassArgsMap;
-		bareTemplateUsed: specializer:bareTemplateUsed;
-
 		hLibCache:initLibTiers();
+		runGenericSpecializer(program: program, allClasses: allClasses);
+
 		allClasses: filterEmittableClasses(allClasses: allClasses);
 		if { useLibCache } then {
 			allClasses: hLibCache:sortClassesByLibTier(allClasses: allClasses);
@@ -1376,11 +1384,13 @@ Class is IrBuilder{
 			registerClassStruct(cls: allClasses:get(index: ci), seenStructs: seenStructs);
 			ci++;
 		}
+		local Map of Boolean is seenItables: Map();
 		ci: 0;
 		while { ci < allClasses:length() } {
 			local ClassInfo is itCls: allClasses:get(index: ci);
 			local IrStruct is itSt: mod:findStruct(name: irStructNameForClass(cls: itCls));
-			if { itSt:name != '' } then {
+			if { itSt:name != '' && !seenItables:has(key: itSt:name) } then {
+				seenItables:set(key: itSt:name, value: true);
 				buildItables(st: itSt, cls: itCls, clsMap: clsMap);
 			}
 			ci++;
@@ -1444,7 +1454,7 @@ Class is IrBuilder{
 			}
 		}
 
-		nullUnemittedStructFns(seenFns: seenFns);
+		nullUnemittedStructFns(seenFns: seenFns, reachableClassMethods: reachableClassMethods, entryClass: entryClass);
 
 		buildHeldResolvers(seenFns: seenFns);
 		buildRttiHelpers(allClasses: allClasses);
@@ -1452,14 +1462,27 @@ Class is IrBuilder{
 		return mod;
 	}
 
-	local Function is nullUnemittedStructFns(Map of Boolean is seenFns){
+	local Function is nullUnemittedStructFns(Map of Boolean is seenFns, Map of Boolean is reachableClassMethods, String is entryClass){
+		local Boolean is pruneCached: useLibCache && entryClass != '' && !clsMap:has(key: 'Reflect') && !clsMap:has(key: 'Introspection');
+		local Map of Boolean is liveStructNames: Map();
+		if { pruneCached } then {
+			each reachableClassMethods:keys() { (String is rcmKey)
+				local Int is rColon: rcmKey:indexOf(search: ':', default: -1);
+				if { rColon > 0 } then {
+					liveStructNames:set(key: rcmKey:substring(start: 0, end: rColon), value: true);
+				}
+			}
+		}
 		local Int is rsti: 0;
 		while { rsti < mod:structs:length() } {
 			local IrStruct is rstM: mod:structs:get(index: rsti);
+			local Boolean is deadStruct: pruneCached && !liveStructNames:has(key: rstM:name);
 			local Int is rmi: 0;
 			while { rmi < rstM:metaMethodFns:length() } {
 				local String is rfn: rstM:metaMethodFns:get(index: rmi);
-				if { rfn != 'null' && !seenFns:has(key: rfn) } then {
+				local Boolean is pruneMeta: pruneCached && rmi < rstM:metaMethodNames:length()
+					&& !reachableClassMethods:has(key: "{{rstM:name}}:{{rstM:metaMethodNames:get(index: rmi)}}");
+				if { rfn != 'null' && (!seenFns:has(key: rfn) || pruneMeta || deadStruct) } then {
 					rstM:metaMethodFns:set(index: rmi, item: 'null');
 				}
 				rmi++;
@@ -1467,7 +1490,7 @@ Class is IrBuilder{
 			local Int is rvi: 0;
 			while { rvi < rstM:vtableFns:length() } {
 				local String is vfn: rstM:vtableFns:get(index: rvi);
-				if { vfn != 'null' && !seenFns:has(key: vfn) } then {
+				if { vfn != 'null' && (!seenFns:has(key: vfn) || deadStruct) } then {
 					rstM:vtableFns:set(index: rvi, item: 'null');
 				}
 				rvi++;
@@ -1478,7 +1501,7 @@ Class is IrBuilder{
 				local Int is rji: 0;
 				while { rji < itRow:length() } {
 					local String is ifn: itRow:get(index: rji);
-					if { ifn != 'null' && !ifn:startsWith(prefix: '__field__:') && !seenFns:has(key: ifn) } then {
+					if { ifn != 'null' && !ifn:startsWith(prefix: '__field__:') && (!seenFns:has(key: ifn) || deadStruct) } then {
 						itRow:set(index: rji, item: 'null');
 					}
 					rji++;
@@ -1488,14 +1511,14 @@ Class is IrBuilder{
 			local Int is rhi: 0;
 			while { rhi < rstM:heldGetters:length() } {
 				local String is hfn: rstM:heldGetters:get(index: rhi);
-				if { hfn != 'null' && !seenFns:has(key: hfn) } then {
+				if { hfn != 'null' && (!seenFns:has(key: hfn) || deadStruct) } then {
 					rstM:heldGetters:set(index: rhi, item: 'null');
 				}
 				rhi++;
 			}
-			if { rstM:constructFn != 'null' && !seenFns:has(key: rstM:constructFn) } then { rstM:constructFn: 'null'; }
-			if { rstM:destroyFn != 'null' && !seenFns:has(key: rstM:destroyFn) } then { rstM:destroyFn: 'null'; }
-			if { rstM:visitFn != 'null' && !seenFns:has(key: rstM:visitFn) } then { rstM:visitFn: 'null'; }
+			if { rstM:constructFn != 'null' && (!seenFns:has(key: rstM:constructFn) || deadStruct) } then { rstM:constructFn: 'null'; }
+			if { rstM:destroyFn != 'null' && (!seenFns:has(key: rstM:destroyFn) || deadStruct) } then { rstM:destroyFn: 'null'; }
+			if { rstM:visitFn != 'null' && (!seenFns:has(key: rstM:visitFn) || deadStruct) } then { rstM:visitFn: 'null'; }
 			rsti++;
 		}
 	}
@@ -1548,6 +1571,260 @@ Class is IrBuilder{
 			return '@' . st:destroyFn;
 		}
 		return 'null';
+	}
+
+	## True when [sub] equals [base] or inherits from [base] in [clsMap].
+	Function of Boolean is isSubtypeByName(String is sub, String is base){
+		if { sub == '' || base == '' } then { return false; }
+		if { sub == base } then { return true; }
+		if { !clsMap:has(key: sub) } then { return false; }
+		local [String] is queue: [sub];
+		local Map of Boolean is seen: Map();
+		seen:set(key: sub, value: true);
+		local Int is qi: 0;
+		while { qi < queue:length() } {
+			local String is cur: queue:get(index: qi);
+			qi++;
+			local ClassInfo is c: clsMap:get(key: cur, default: ClassInfo(name: '', baseClass: '', members: []));
+			each c:baseClasses { (String is bc)
+				if { bc == base } then { return true; }
+				if { !seen:has(key: bc) && clsMap:has(key: bc) } then {
+					seen:set(key: bc, value: true);
+					queue:push(item: bc);
+				}
+			}
+		}
+		return false;
+	}
+
+	## True when [st] (or an ancestor) declares a `castable` map entry targeting [targetName].
+	Function of Boolean is hasCastableEntry(SemType is st, String is targetName){
+		local SemType is u: st:unwrapReadOnly();
+		if { u:isEmpty() || u:isAny() || u:isPrimitive() } then { return false; }
+		local String is bn: u:baseName();
+		local String is startKey: if({ clsMap:has(key: bn) }, { bn }, { u:rootName() });
+		if { !clsMap:has(key: startKey) } then { return false; }
+		local [String] is queue: [startKey];
+		local Map of Boolean is seen: Map();
+		seen:set(key: startKey, value: true);
+		local Int is qi: 0;
+		while { qi < queue:length() } {
+			local String is cur: queue:get(index: qi);
+			qi++;
+			local ClassInfo is c: clsMap:get(key: cur, default: ClassInfo(name: '', baseClass: '', members: []));
+			each c:members { (Member is m)
+				if { m:kind == MemberKind:FIELD && m:name == 'castable' && m:hasInit } then {
+					local Boolean is hit: match(on: m:initExpr, when: [
+						Expression:MapLit: local Function of Boolean([Expression] is ks, [Expression] is _vs){
+							local Boolean is f: false;
+							each ks { (Expression is ke)
+								match ke when [
+									Expression:Ident: local Function(String is id){
+										if { id == targetName } then { f: true; }
+									}
+								] default {}
+							}
+							return f;
+						},
+						else: { false }
+					]);
+					if { hit } then { return true; }
+				}
+			}
+			each c:baseClasses { (String is bc)
+				if { !seen:has(key: bc) && clsMap:has(key: bc) } then {
+					seen:set(key: bc, value: true);
+					queue:push(item: bc);
+				}
+			}
+		}
+		return false;
+	}
+
+	## True when [st] is a class implementing the structural core contract [ifaceName]
+	## (e.g. `Equatable`, `Comparable`, `Stringable`), matching generic specializations too.
+	Function of Boolean is implementsCoreInterface(SemType is st, String is ifaceName){
+		local SemType is u: st:unwrapReadOnly();
+		if { u:isEmpty() || u:isAny() || u:isPrimitive() } then { return false; }
+		local String is bn: u:baseName();
+		if { bn == '' } then { return false; }
+		if { bn == ifaceName } then { return true; }
+		local String is startKey: if({ clsMap:has(key: bn) }, { bn }, { u:rootName() });
+		if { !clsMap:has(key: startKey) } then { return false; }
+		local [String] is queue: [startKey];
+		local Map of Boolean is seen: Map();
+		seen:set(key: startKey, value: true);
+		local Int is qi: 0;
+		while { qi < queue:length() } {
+			local String is cur: queue:get(index: qi);
+			qi++;
+			local ClassInfo is c: clsMap:get(key: cur, default: ClassInfo(name: '', baseClass: '', members: []));
+			each c:baseClasses { (String is bc)
+				local String is bcRoot: if({ bc:contains(needle: '__') }, {
+					bc:substring(start: 0, end: bc:indexOf(search: '__', default: bc:length()))
+				}, { bc });
+				if { bc == ifaceName || bcRoot == ifaceName } then { return true; }
+				if { !seen:has(key: bc) && clsMap:has(key: bc) } then {
+					seen:set(key: bc, value: true);
+					queue:push(item: bc);
+				}
+			}
+		}
+		return false;
+	}
+
+	## Resolves the concrete defining IR function symbol for [methodName] on [st] when [st]
+	## implements [ifaceName], or returns `''` if [st] does not implement [ifaceName].
+	Function of String is resolveCoreContractCallee(SemType is st, String is ifaceName, String is methodName){
+		if { !implementsCoreInterface(st: st, ifaceName: ifaceName) } then { return ''; }
+		local SemType is u: st:unwrapReadOnly();
+		local String is bn: u:baseName();
+		local String is curKey: if({ clsMap:has(key: bn) }, { bn }, { u:rootName() });
+		local [String] is queue: [curKey];
+		local Map of Boolean is seen: Map();
+		seen:set(key: curKey, value: true);
+		local Int is qi: 0;
+		while { qi < queue:length() } {
+			local String is cur: queue:get(index: qi);
+			qi++;
+			local ClassInfo is c: clsMap:get(key: cur, default: ClassInfo(name: '', baseClass: '', members: []));
+			local Int is ovIdx: 0;
+			each c:members { (Member is m)
+				if { m:kind == MemberKind:METHOD && m:name == methodName && !m:isAbstract } then {
+					if { m:params:length() == 1 } then {
+						local String is ovSuf: if({ ovIdx > 0 }, { "_{{(ovIdx + 1)}}" }, { '' });
+						return "{{irStructNameForClass(cls: c)}}_{{methodName}}{{ovSuf}}";
+					}
+					ovIdx++;
+				}
+			}
+			each c:baseClasses { (String is bc)
+				if { !seen:has(key: bc) && clsMap:has(key: bc) } then {
+					seen:set(key: bc, value: true);
+					queue:push(item: bc);
+				}
+			}
+		}
+		return '';
+	}
+
+	## Emits a null-safe structural equality check dispatching [callee] (`equals(self, other)`).
+	Function of String is emitEquatableCompare(String is callee, String is l, String is r, String is dst, Boolean is invert){
+		local String is resSlot: nextTmp();
+		emit(inst: IrInst:Alloca(slot: resSlot, ty: IrType:I1));
+		local String is samePtr: nextTmp();
+		emit(inst: IrInst:Cmp(dst: samePtr, op: '==', lhs: l, rhs: r, ty: IrType:Ptr));
+		local String is sameLbl: nextLabel(prefix: 'eq_same');
+		local String is chkNullLbl: nextLabel(prefix: 'eq_null');
+		local String is callLbl: nextLabel(prefix: 'eq_call');
+		local String is doneLbl: nextLabel(prefix: 'eq_done');
+		local IrBlock is sameBlk: curFn:addBlock(label: sameLbl);
+		local IrBlock is chkNullBlk: curFn:addBlock(label: chkNullLbl);
+		local IrBlock is callBlk: curFn:addBlock(label: callLbl);
+		local IrBlock is doneBlk: curFn:addBlock(label: doneLbl);
+		terminate(inst: IrInst:CondBr(cond: samePtr, thenLabel: sameLbl, elseLabel: chkNullLbl));
+
+		switchBlock(blk: sameBlk);
+		local String is tSame: nextTmp();
+		emit(inst: IrInst:ConstBool(dst: tSame, value: true));
+		emit(inst: IrInst:Store(slot: resSlot, val: tSame, ty: IrType:I1));
+		terminate(inst: IrInst:Br(target: doneLbl));
+
+		switchBlock(blk: chkNullBlk);
+		local String is lNn: nextTmp();
+		emit(inst: IrInst:Cmp(dst: lNn, op: '!=', lhs: l, rhs: 'null', ty: IrType:Ptr));
+		local String is rNn: nextTmp();
+		emit(inst: IrInst:Cmp(dst: rNn, op: '!=', lhs: r, rhs: 'null', ty: IrType:Ptr));
+		local String is bothNn: nextTmp();
+		emit(inst: IrInst:BinOp(dst: bothNn, op: '&', lhs: lNn, rhs: rNn, ty: IrType:I1));
+		local String is fNull: nextTmp();
+		emit(inst: IrInst:ConstBool(dst: fNull, value: false));
+		emit(inst: IrInst:Store(slot: resSlot, val: fNull, ty: IrType:I1));
+		terminate(inst: IrInst:CondBr(cond: bothNn, thenLabel: callLbl, elseLabel: doneLbl));
+
+		switchBlock(blk: callBlk);
+		local String is eqRes: nextTmp();
+		emit(inst: IrInst:IrCall(
+			dst: eqRes, hasDst: true, retType: IrType:I1,
+			callee: callee, argTypes: [IrType:Ptr, IrType:Ptr], args: [l, r]
+		));
+		emit(inst: IrInst:Store(slot: resSlot, val: eqRes, ty: IrType:I1));
+		terminate(inst: IrInst:Br(target: doneLbl));
+
+		switchBlock(blk: doneBlk);
+		local String is outVal: nextTmp();
+		emit(inst: IrInst:Load(dst: outVal, slot: resSlot, ty: IrType:I1));
+		if { invert } then {
+			emit(inst: IrInst:UnaryOp(dst: dst, op: '!', operand: outVal, ty: IrType:I1));
+			return dst;
+		}
+		return outVal;
+	}
+
+	## True when [structName] corresponds to a plugin-declared value type.
+	Function of Boolean is isFormStruct(String is structName){
+		if { structName == '' } then { return false; }
+		if { clsMap:has(key: structName) } then {
+			return clsMap:get(key: structName, default: ClassInfo(name: '', baseClass: '', members: [])):isValueType;
+		}
+		if { structToQName:has(key: structName) } then {
+			local String is qn: structToQName:get(key: structName, default: '');
+			if { clsMap:has(key: qn) } then {
+				return clsMap:get(key: qn, default: ClassInfo(name: '', baseClass: '', members: [])):isValueType;
+			}
+		}
+		return false;
+	}
+
+	## Emits a null-safe value-copy clone of Form instance [src] of struct [sname],
+	## copying all payload fields (`fi >= 2`) and retaining nested ARC Form fields so
+	## value assignments never alias the source and never double-free under ARC.
+	Function of String is emitCloneFormValue(String is src, String is sname){
+		if { src == '' || src == 'null' } then { return src; }
+		local IrStruct is st: mod:findStruct(name: sname);
+		if { st:name == '' } then { return src; }
+		local String is resSlot: nextTmp();
+		emit(inst: IrInst:Alloca(slot: resSlot, ty: IrType:Ptr));
+		emit(inst: IrInst:Store(slot: resSlot, val: 'null', ty: IrType:Ptr));
+		local String is isNonNull: nextTmp();
+		emit(inst: IrInst:Cmp(dst: isNonNull, op: '!=', lhs: src, rhs: 'null', ty: IrType:Ptr));
+		local String is copyLbl: nextLabel(prefix: 'form_clone');
+		local String is doneLbl: nextLabel(prefix: 'form_clone_done');
+		local IrBlock is copyBlk: curFn:addBlock(label: copyLbl);
+		local IrBlock is doneBlk: curFn:addBlock(label: doneLbl);
+		terminate(inst: IrInst:CondBr(cond: isNonNull, thenLabel: copyLbl, elseLabel: doneLbl));
+		switchBlock(blk: copyBlk);
+		local String is dst: nextTmp();
+		emit(inst: IrInst:AllocObj(dst: dst, structName: sname, destroyFn: destroyFnFor(structName: sname)));
+		range 2 st:fieldTypes:length() { (Int is fi)
+			local IrType is fty: st:fieldTypes:get(index: fi);
+			local String is srcPtr: nextTmp();
+			emit(inst: IrInst:FieldPtr(dst: srcPtr, objPtr: src, structName: sname, fieldIndex: fi));
+			local String is fval: nextTmp();
+			emit(inst: IrInst:Load(dst: fval, slot: srcPtr, ty: fty));
+			local String is fnm: st:fieldNames:get(index: fi);
+			local String is fKey: "{{sname}}:{{fnm}}";
+			if { fty == IrType:Ptr && fieldSemTypes:has(key: fKey) } then {
+				local SemType is fSem: fieldSemTypes:get(key: fKey, default: SemTypes:EMPTY);
+				local String is fStruct: cStructName(qname: fSem:baseName());
+				if { isFormStruct(structName: fStruct) } then {
+					fval: emitCloneFormValue(src: fval, sname: fStruct);
+				}
+			}
+			if { st:fieldIsArc:get(index: fi) && fval != '' && fval != 'null' } then {
+				emit(inst: IrInst:Retain(val: fval));
+			}
+			local String is dstPtr: nextTmp();
+			emit(inst: IrInst:FieldPtr(dst: dstPtr, objPtr: dst, structName: sname, fieldIndex: fi));
+			emit(inst: IrInst:Store(slot: dstPtr, val: fval, ty: fty));
+		}
+		emitClaimPool(val: dst);
+		emit(inst: IrInst:Store(slot: resSlot, val: dst, ty: IrType:Ptr));
+		terminate(inst: IrInst:Br(target: doneLbl));
+		switchBlock(blk: doneBlk);
+		local String is out: nextTmp();
+		emit(inst: IrInst:Load(dst: out, slot: resSlot, ty: IrType:Ptr));
+		return out;
 	}
 
 	Function of Type is methodReturnTypeNode(Type is mt){

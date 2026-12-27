@@ -50,7 +50,7 @@ Class is StmtAndFlowChecker{
 	## @param target: Cast target name.
 	## @return: true when the conversion is declared.
 	Function of Boolean is isCastable(String is src, String is target){
-		if { src == target || src == Primitive:ANY:value() } then {
+		if { src == target || src == tc:names:anyName() } then {
 			return true;
 		}
 		if { target == Primitive:RAWPTR:value() } then {
@@ -238,9 +238,7 @@ Class is StmtAndFlowChecker{
 
 				tc:localVars:set(key: varName, value: varSem);
 				tc:localVarLoopDepth:set(key: varName, value: tc:loopDepth);
-				if { tc:movedVars:has(key: varName) } then {
-					tc:movedVars:remove(key: varName);
-				}
+				tc:clearMovedVar(name: varName);
 				if { tc:aliasedVars:has(key: varName) } then {
 					tc:aliasedVars:remove(key: varName);
 				}
@@ -348,9 +346,7 @@ Class is StmtAndFlowChecker{
 				}
 				local SemType is valSem: tc:inferExpressionType(expr: assignValue, expected: targetSem);
 				if { assignLocalName != '' } then {
-					if { tc:movedVars:has(key: assignLocalName) } then {
-						tc:movedVars:remove(key: assignLocalName);
-					}
+					tc:clearMovedVar(name: assignLocalName);
 					if { tc:aliasedVars:has(key: assignLocalName) } then {
 						tc:aliasedVars:remove(key: assignLocalName);
 					}
@@ -363,7 +359,10 @@ Class is StmtAndFlowChecker{
 				if { !targetWasUnassignedField } then {
 					match assignTarget when [
 						Expression:Ident: local Function(String is aName){
-							if { targetSem:isReadOnly() } then {
+							if { tc:currentClassDef:isValueType && tc:currentMethodName != 'init'
+								&& tc:fieldTypes:has(key: aName) && !tc:localVars:has(key: aName) } then {
+								tc:addError(line: stmt:line, msg: "Cannot mutate field '{{aName}}' inside Form method '{{tc:currentMethodName}}'; Form methods are read-only.");
+							} else if { targetSem:isReadOnly() } then {
 								tc:addError(line: stmt:line, msg: "Cannot reassign read-only variable '{{aName}}' of type '{{targetSem:toDisplayString()}}'.");
 							} else {
 								if { targetSem:isAtomic() && !valSem:isAtomic() } then {
@@ -378,8 +377,30 @@ Class is StmtAndFlowChecker{
 							local ClassInfo is faTgtCls: if({ !faTgtSem:isEmpty() && !faTgtSem:isAny() && !faTgtSem:isPrimitive() }, {
 								tc:findClass(name: faTgtSem:baseName())
 							}, { ClassInfo(name: '', baseClass: '', members: []) });
+							local Boolean is isFormTemp: false;
+							if { faTgtCls:name != '' && faTgtCls:isValueType } then {
+								local Expression is chainRoot: faTgt;
+								local Boolean is walking: true;
+								while { walking } {
+									walking: false;
+									match chainRoot when [
+										Expression:FieldAccess: local Function(Expression is innerTgt, String is _f){
+											chainRoot: innerTgt;
+											walking: true;
+										}
+									] default {}
+								}
+								isFormTemp: match(on: chainRoot, when: [
+									Expression:Ident: { false },
+									Expression:Path: { false },
+									Expression:Index: { false },
+									else: { true }
+								]);
+							}
 							if { faTgtCls:name != '' && faTgtCls:declKind == 'Interface' } then {
 								tc:addError(line: stmt:line, msg: "Cannot assign to read-only interface field '{{faFld}}' on '{{faTgtCls:name}}'.");
+							} else if { isFormTemp } then {
+								tc:addError(line: stmt:line, msg: "Cannot mutate field '{{faFld}}' on temporary Form value '{{faTgtCls:name}}'; assign to a local variable first.");
 							} else if { faTgtSem:isReadOnly() } then {
 								tc:addError(line: stmt:line, msg: "Cannot mutate field '{{faFld}}' on read-only type '{{faTgtSem:toDisplayString()}}'.");
 							} else {
@@ -393,6 +414,9 @@ Class is StmtAndFlowChecker{
 						Expression:Path: local Function([String] is pSegs){
 							if { pSegs:length() >= 2 } then {
 								local String is pRoot: pSegs:get(index: 0);
+								if { pRoot == tc:names:selfIdent() && tc:currentClassDef:isValueType && tc:currentMethodName != 'init' } then {
+									tc:addError(line: stmt:line, msg: "Cannot mutate field '{{pSegs:get(index: 1)}}' inside Form method '{{tc:currentMethodName}}'; Form methods are read-only.");
+								}
 								local SemType is pRootSem: if({ tc:localVars:has(key: pRoot) }, {
 									tc:localVars:get(key: pRoot, default: SemTypes:EMPTY)
 								}, {
@@ -797,7 +821,7 @@ Class is StmtAndFlowChecker{
 		}
 		tc:localVars: Map();
 		tc:narrowedVars: Map();
-		tc:movedVars: Map();
+		tc:resetMovedVars();
 		tc:aliasedVars: Map();
 		tc:closureMutatedLocals: Map();
 		tc:localVarLoopDepth: Map();

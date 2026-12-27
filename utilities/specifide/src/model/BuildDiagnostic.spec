@@ -2,7 +2,7 @@
 #! Structured compiler or orchestrator diagnostic displayed in the `Build` tab.
 
 ## Clickable diagnostic entry parsed from a headless NDJSON `diagnostic` event.
-Class is BuildDiagnostic{
+Form is BuildDiagnostic{
 	replace [String] is namespace: ['specifide', 'model'];
 
 	String is severity: 'error';

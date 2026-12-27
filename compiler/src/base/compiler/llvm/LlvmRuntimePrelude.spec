@@ -81,28 +81,46 @@ done:
 }
 define internal ptr @spec_rt_retain(ptr %obj) alwaysinline {
   %isnull = icmp eq ptr %obj, null
-  br i1 %isnull, label %done, label %chk_mt
-chk_mt:
+  br i1 %isnull, label %done, label %chk_uaf
+chk_uaf:
   %h = getelementptr inbounds %struct.SpecHeader, ptr %obj, i64 -1
   %dfp = getelementptr inbounds i8, ptr %h, i64 8
   %df = load i64, ptr %dfp, align 8
   %is_freed = icmp eq i64 %df, 73083690742142
-  br i1 %is_freed, label %slow, label %chk_mt_ok
-chk_mt_ok:
-  %mt = load atomic i32, ptr @g_spec_active_threads monotonic, align 4
-  %is_mt = icmp sgt i32 %mt, 0
-  br i1 %is_mt, label %slow, label %fast_path
-fast_path:
-  %hdr = load i64, ptr %h, align 8
+  br i1 %is_freed, label %slow, label %chk_imm
+chk_imm:
+  %hdr = load atomic i64, ptr %h monotonic, align 8
   %sf64 = lshr i64 %hdr, 32
   %sf = trunc i64 %sf64 to i32
   %imm = and i32 %sf, 1
   %is_imm = icmp ne i32 %imm, 0
-  br i1 %is_imm, label %done, label %fast_inc
+  br i1 %is_imm, label %done, label %chk_mt
+chk_mt:
+  %mt = load atomic i32, ptr @g_spec_active_threads acquire, align 4
+  %is_mt = icmp sgt i32 %mt, 0
+  br i1 %is_mt, label %mt_chk_acyc, label %fast_inc
 fast_inc:
   %rc = trunc i64 %hdr to i32
   %rc1 = add i32 %rc, 1
   store i32 %rc1, ptr %h, align 4
+  br label %done
+mt_chk_acyc:
+  %acyc = and i32 %sf, 16
+  %is_acyc = icmp ne i32 %acyc, 0
+  br i1 %is_acyc, label %mt_acyc_inc, label %mt_cyc_inc
+mt_acyc_inc:
+  %unused_a = atomicrmw add ptr %h, i32 1 monotonic, align 4
+  br label %done
+mt_cyc_inc:
+  %unused_c = atomicrmw add ptr %h, i32 1 seq_cst, align 4
+  %pa_ptr = getelementptr inbounds [8 x i64], ptr @_spec_arc_prune_state, i64 0, i64 7
+  %pa = load atomic i64, ptr %pa_ptr monotonic, align 8
+  %is_pa = icmp ne i64 %pa, 0
+  br i1 %is_pa, label %mt_rescue, label %done
+mt_rescue:
+  %st_i = ptrtoint ptr @_spec_arc_prune_state to i64
+  %obj_i = ptrtoint ptr %obj to i64
+  call void @Arc_recordPruneRescue(ptr null, i64 %st_i, i64 %obj_i)
   br label %done
 slow:
   %sr = tail call ptr @__spec_rt_retain_slow(ptr %obj)
@@ -249,24 +267,24 @@ done:
 	local Function of String is emitArcReleaseFastAndPool(){
 		return '''define internal void @spec_rt_release(ptr %obj) alwaysinline {
   %isnull = icmp eq ptr %obj, null
-  br i1 %isnull, label %done, label %chk_mt
-chk_mt:
+  br i1 %isnull, label %done, label %chk_uaf
+chk_uaf:
   %h = getelementptr inbounds %struct.SpecHeader, ptr %obj, i64 -1
   %dfp = getelementptr inbounds i8, ptr %h, i64 8
   %df = load i64, ptr %dfp, align 8
   %is_freed = icmp eq i64 %df, 73083690742142
-  br i1 %is_freed, label %slow, label %chk_mt_ok
-chk_mt_ok:
-  %mt = load atomic i32, ptr @g_spec_active_threads monotonic, align 4
-  %is_mt = icmp sgt i32 %mt, 0
-  br i1 %is_mt, label %slow, label %fast_path
-fast_path:
-  %hdr = load i64, ptr %h, align 8
+  br i1 %is_freed, label %slow, label %chk_imm
+chk_imm:
+  %hdr = load atomic i64, ptr %h monotonic, align 8
   %sf64 = lshr i64 %hdr, 32
   %sf = trunc i64 %sf64 to i32
   %imm = and i32 %sf, 1
   %is_imm = icmp ne i32 %imm, 0
-  br i1 %is_imm, label %done, label %fast_chk
+  br i1 %is_imm, label %done, label %chk_mt
+chk_mt:
+  %mt = load atomic i32, ptr @g_spec_active_threads acquire, align 4
+  %is_mt = icmp sgt i32 %mt, 0
+  br i1 %is_mt, label %mt_chk, label %fast_chk
 fast_chk:
   %rc = trunc i64 %hdr to i32
   %need_slow = icmp ule i32 %rc, 1
@@ -278,6 +296,22 @@ fast_dec:
 fast_store:
   %rc1 = sub i32 %rc, 1
   store i32 %rc1, ptr %h, align 4
+  br label %done
+mt_chk:
+  %mrc = trunc i64 %hdr to i32
+  %m_is0 = icmp eq i32 %mrc, 0
+  br i1 %m_is0, label %slow, label %mt_chk_acyc
+mt_chk_acyc:
+  %m_acyc = and i32 %sf, 16
+  %m_is_acyc = icmp ne i32 %m_acyc, 0
+  br i1 %m_is_acyc, label %mt_dec_acyc, label %slow
+mt_dec_acyc:
+  %m_old = atomicrmw sub ptr %h, i32 1 acq_rel, align 4
+  %m_is1 = icmp eq i32 %m_old, 1
+  br i1 %m_is1, label %mt_destroy, label %done
+mt_destroy:
+  %m_oa = ptrtoint ptr %obj to i64
+  call void @Arc_destroyObj(ptr null, i64 %m_oa)
   br label %done
 slow:
   tail call void @__spec_rt_release_slow(ptr %obj)

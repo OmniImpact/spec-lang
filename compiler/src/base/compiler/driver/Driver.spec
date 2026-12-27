@@ -18,7 +18,7 @@ Class is Driver{
 		['base', 'sys', ProcessPipe],
 		['base', 'sys', as Dir()],
 		['base', 'compiler', Error],
-		['base', 'compiler', 'ast', [AstBinaryCodec, ProgramNode, ClassInfo, Member, MemberKind, Parameter]],
+		['base', 'compiler', 'ast', [AstBinaryCodec, ProgramNode, ClassInfo, Member, MemberKind, Parameter, Type, Expression, CallData, NamedArg]],
 		['base', 'compiler', 'checker', [TypeChecker, TypeError]],
 		['base', 'compiler', 'loader', Loader],
 		['base', 'compiler', 'plugin', PluginRegistry],
@@ -26,7 +26,7 @@ Class is Driver{
 		['base', 'compiler', 'driver', [BuildResult, CompilationReport, OsLinkFlags]],
 		['base', 'compiler', 'ir', [
 			ClassAbiHash, IrModule, LibCachePolicy, LibCacheProbeJob, LibCacheProbeResult,
-			LibCacheSlice, LibCacheVerifier, as IrBinaryCodec(), as PackageCacheKey()
+			LibCacheSlice, LibCacheVerifier, NamespaceMerkleHasher, as IrBinaryCodec(), as PackageCacheKey()
 		]],
 		['base', 'compiler', 'opt', OptimizerPipeline],
 		['base', 'compiler', 'llvm', [IrBuilder, LlvmEmitter, LlvmLinuxRuntime, LlvmMacOsRuntime, LlvmWindowsRuntime]],
@@ -199,9 +199,9 @@ Class is Driver{
 				severity: 'error',
 				source: 'ir',
 				code: ie:getCode():value(),
-				file: ie:getLocation():getFile(),
-				lineNum: ie:getLocation():getLine(),
-				col: ie:getLocation():getCol(),
+				file: ie:getLocation():file,
+				lineNum: ie:getLocation():line,
+				col: ie:getLocation():col,
 				message: ie:getMessage(),
 				formatted: ie:format(color: useColor)
 			);
@@ -248,7 +248,7 @@ Class is Driver{
 		if { !useSharedLoader } then {
 			configureLoader(
 				loader: loader, libDirs: libDirs, sourceDirs: sourceDirs,
-				useLibCache: useLibCache, compFp: compFp, libCacheFlags: libCacheFlags
+				useLibCache: useLibCache, compFp: compFp, astFlags: astFlagsForOs(targetOs: targetOs)
 			);
 		}
 		local ProgramNode is program: loader:loadProgramScoped(rootPath: inputPath, scope: scope, threads: threadCount);
@@ -330,9 +330,14 @@ Class is Driver{
 			program: program, inputPath: inputPath, loader: loader, useSharedLoader: useSharedLoader,
 			useLibCache: useLibCache, libDirs: libDirs, libCacheFlags: libCacheFlags, compFp: compFp,
 			targetOs: targetOs, emitOsShardsDir: emitOsShardsDir, debugMode: debugMode,
-			br: br, report: report
+			threadCount: threadCount, br: br, report: report
 		);
 		return br;
+	}
+
+	local Function of String is astFlagsForOs(String is targetOs){
+		local String is effOs: if({ targetOs != '' }, { targetOs }, { Process:osName() });
+		return "ast|os={{effOs}}";
 	}
 
 	local Function is configureLoader(
@@ -341,14 +346,14 @@ Class is Driver{
 		Array of String is sourceDirs,
 		Boolean is useLibCache,
 		String is compFp,
-		String is libCacheFlags
+		String is astFlags
 	){
 		loader:setPlugins(plugins: plugins);
 		loader:setLibDirs(dirs: libDirs);
 		if { useLibCache && compFp != '' } then {
 			loader:astCacheDir: PackageCacheKey:astCacheDir();
 			loader:astCacheCompilerId: compFp;
-			loader:astCacheFlags: libCacheFlags;
+			loader:astCacheFlags: astFlags;
 		}
 		sourceDirs:each(action: local Function(String is d){
 			loader:addSourceDir(dir: d);
@@ -389,6 +394,7 @@ Class is Driver{
 		String is targetOs,
 		String is emitOsShardsDir,
 		Boolean is debugMode,
+		Int is threadCount,
 		BuildResult is br,
 		CompilationReport is report
 	){
@@ -403,6 +409,7 @@ Class is Driver{
 		local IrBuilder is irb: ();
 		irb:targetOs: targetOs;
 		irb:debugMode: debugMode;
+		irb:threads: threadCount;
 		irb:entryInitOwner: entryInitOwner;
 		irb:entryInitOverloadIndex: entryInitOverloadIndex;
 		irb:entryInitTakesMap: entryInitTakesMap;
@@ -413,6 +420,8 @@ Class is Driver{
 			irb:libCacheCompilerId: compFp;
 			irb:precomputedLibKeys: br:precomputedLibKeys;
 			irb:preloadedMetaBySlice: br:preloadedMeta;
+			irb:merkleHasher: br:merkleHasher;
+			irb:libColSuffix: br:libColSuffix;
 		}
 		local IrModule is irMod: irb:buildProgram(program: program, entryClass: entryName);
 		if { emitOsShardsDir != '' } then {
@@ -672,6 +681,37 @@ Class is Driver{
 		}
 	}
 
+	local Function of String is ensureConsolidatedLibArchive([String] is objPaths, String is tmpTok){
+		if { objPaths:length() < 8 || Process:osName() == 'windows' } then { return ''; }
+		local Array of String is sorted: Array();
+		local Map of Boolean is seen: Map();
+		each objPaths { (String is op)
+			if { op != '' && !seen:has(key: op) } then {
+				seen:set(key: op, value: true);
+				sorted:add(item: op);
+			}
+		}
+		if { sorted:length() < 8 } then { return ''; }
+		Sort:sortStrings(values: sorted);
+		local String is manifest: sorted:join(separator: "\n");
+		local String is aKey: PackageCacheKey:fileAstCacheKey(
+			compilerId: 'archive', flagsKey: 'v1', filePath: 'libbundle', source: manifest
+		);
+		local String is irDir: PackageCacheKey:irCacheDir();
+		local String is dstA: "{{irDir}}/libbundle_{{aKey}}.a";
+		if { fileExists(path: dstA) } then { return dstA; }
+		local String is tmpA: "{{dstA}}.tmp.{{tmpTok}}.a";
+		local Array of String is arArgs: Array(['rcs', tmpA]);
+		sorted:each(action: local Function(String is op){ arArgs:add(item: op); });
+		local Int is rc: Process:execute(command: 'ar', args: arArgs);
+		if { rc == 0 && fileExists(path: tmpA) } then {
+			if { replaceFileAtomically(src: tmpA, dst: dstA) } then { return dstA; }
+			if { fileExists(path: dstA) } then { return dstA; }
+		}
+		fileRemove(path: tmpA);
+		return '';
+	}
+
 	local Function of String is writeLinkResponseFile(Array of String is objPaths, String is tag){
 		local Array of String is lines: Array();
 		each objPaths { (String is rawP)
@@ -786,12 +826,13 @@ Class is Driver{
 		if { llStat == 0 && debugMode && Process:osName() == 'macos' } then {
 			Process:execute(command: 'dsymutil', args: Array([outputPath]));
 		}
-		if { llStat == 0 && br:pendingLibSlices:length() > 0 } then {
+		if { llStat == 0 && (br:pendingLibSlices:length() > 0 || br:pendingSpeciPaths:keys():length() > 0) } then {
 			Dir:makeDirAll(path: PackageCacheKey:irCacheDir());
 			local String is tmpTag: "{{Process:getPid()}}_{{Process:clockMs()}}";
 			each br:pendingLibSlices { (LibCacheSlice is sl)
 				saveLibCacheSlice(sl: sl, tmpTag: tmpTag, br: br);
 			}
+			flushPendingSpeciBlobs(tmpTag: tmpTag, br: br);
 		}
 		shardObjPaths:each(action: local Function(String is op){
 			fileRemove(path: op);
@@ -858,6 +899,24 @@ Class is Driver{
 		}
 	}
 
+	local Function is flushPendingSpeciBlobs(String is tmpTag, BuildResult is br){
+		local Array of String is paths: br:pendingSpeciPaths:keys();
+		if { paths:length() == 0 } then { return; }
+		Dir:makeDirAll(path: PackageCacheKey:astCacheDir());
+		each paths { (String is sp)
+			local String is spDst: br:pendingSpeciPaths:get(key: sp, default: '');
+			local String is spBlob: br:pendingSpeciBlobs:get(key: sp, default: '');
+			if { spDst != '' && spBlob != '' && !fileExists(path: spDst) } then {
+				local String is tmpSp: "{{spDst}}.tmp.{{tmpTag}}";
+				if { fileWrite(path: tmpSp, content: spBlob) } then {
+					replaceFileAtomically(src: tmpSp, dst: spDst);
+				} else {
+					fileRemove(path: tmpSp);
+				}
+			}
+		}
+	}
+
 	local Function is writeSliceCacheMarkers(LibCacheSlice is sl, String is tmpTag, BuildResult is br){
 		each sl:sourcePaths { (String is sp)
 			if { br:pendingSpeciPaths:has(key: sp) } then {
@@ -869,6 +928,206 @@ Class is Driver{
 						replaceFileAtomically(src: tmpSp, dst: spDst);
 					} else {
 						fileRemove(path: tmpSp);
+					}
+				}
+			}
+		}
+	}
+
+	local Function is addTypeSurfaceDeps(Type is ty, Map of Boolean is seen, [String] is out){
+		if { ty:name != '' && !seen:has(key: ty:name) } then {
+			seen:set(key: ty:name, value: true);
+			out:push(item: ty:name);
+		}
+		each ty:params { (Type is pt) addTypeSurfaceDeps(ty: pt, seen: seen, out: out); }
+		each ty:fnParams { (Type is fp) addTypeSurfaceDeps(ty: fp, seen: seen, out: out); }
+	}
+
+	local Function is addExprSurfaceDeps(Expression is expr, Map of Boolean is seen, [String] is out){
+		match expr when [
+			Expression:Ident: local Function(String is nm){
+				if { nm != '' && !seen:has(key: nm) } then {
+					seen:set(key: nm, value: true);
+					out:push(item: nm);
+				}
+			},
+			Expression:UsingAs: local Function(String is clsName, [NamedArg] is args){
+				if { clsName != '' && !seen:has(key: clsName) } then {
+					seen:set(key: clsName, value: true);
+					out:push(item: clsName);
+				}
+				each args { (NamedArg is na) addExprSurfaceDeps(expr: na:value, seen: seen, out: out); }
+			},
+			Expression:FieldAccess: local Function(Expression is obj, String is _f){
+				addExprSurfaceDeps(expr: obj, seen: seen, out: out);
+			},
+			Expression:Call: local Function(CallData is cd){
+				addExprSurfaceDeps(expr: cd:target, seen: seen, out: out);
+				each cd:args { (NamedArg is na) addExprSurfaceDeps(expr: na:value, seen: seen, out: out); }
+			},
+			Expression:ArrayLit: local Function([Expression] is items){
+				each items { (Expression is it) addExprSurfaceDeps(expr: it, seen: seen, out: out); }
+			},
+			Expression:Binary: local Function(String is _op, Expression is lhs, Expression is rhs){
+				addExprSurfaceDeps(expr: lhs, seen: seen, out: out);
+				addExprSurfaceDeps(expr: rhs, seen: seen, out: out);
+			},
+			Expression:Unary: local Function(String is _op, Expression is operand){
+				addExprSurfaceDeps(expr: operand, seen: seen, out: out);
+			},
+			Expression:Path: local Function([String] is segs){
+				if { segs:length() > 0 } then {
+					local String is rootSeg: segs:get(index: 0);
+					if { rootSeg != '' && !seen:has(key: rootSeg) } then {
+						seen:set(key: rootSeg, value: true);
+						out:push(item: rootSeg);
+					}
+				}
+			},
+			Expression:MapLit: local Function([Expression] is keys, [Expression] is vals){
+				each keys { (Expression is k) addExprSurfaceDeps(expr: k, seen: seen, out: out); }
+				each vals { (Expression is v) addExprSurfaceDeps(expr: v, seen: seen, out: out); }
+			},
+			Expression:Index: local Function(Expression is tgt, Expression is idx){
+				addExprSurfaceDeps(expr: tgt, seen: seen, out: out);
+				addExprSurfaceDeps(expr: idx, seen: seen, out: out);
+			},
+			Expression:AnonFn: local Function(Type is retTy, [Parameter] is params, [Statement] is _body){
+				addTypeSurfaceDeps(ty: retTy, seen: seen, out: out);
+				each params { (Parameter is ap)
+					addTypeSurfaceDeps(ty: ap:paramType, seen: seen, out: out);
+					if { ap:hasDefault } then { addExprSurfaceDeps(expr: ap:defaultExpr, seen: seen, out: out); }
+				}
+			},
+			Expression:AnonClass: local Function(ClassInfo is acls, [NamedArg] is inArgs){
+				collectClassSurfaceDeps(cls: acls, seen: seen, out: out);
+				each inArgs { (NamedArg is ia) addExprSurfaceDeps(expr: ia:value, seen: seen, out: out); }
+			},
+			Expression:Cast: local Function(Expression is val, String is targetType, [Expression] is castArgs){
+				addExprSurfaceDeps(expr: val, seen: seen, out: out);
+				if { targetType != '' && !seen:has(key: targetType) } then {
+					seen:set(key: targetType, value: true);
+					out:push(item: targetType);
+				}
+				each castArgs { (Expression is ca) addExprSurfaceDeps(expr: ca, seen: seen, out: out); }
+			},
+			else: {}
+		]
+	}
+
+	local Function is collectClassSurfaceDeps(ClassInfo is cls, Map of Boolean is seen, [String] is out){
+		if { cls:baseClass != '' && !seen:has(key: cls:baseClass) } then {
+			seen:set(key: cls:baseClass, value: true);
+			out:push(item: cls:baseClass);
+		}
+		each cls:baseClasses { (String is bc)
+			if { bc != '' && !seen:has(key: bc) } then {
+				seen:set(key: bc, value: true);
+				out:push(item: bc);
+			}
+		}
+		each cls:baseTypeNodes { (Type is bt) addTypeSurfaceDeps(ty: bt, seen: seen, out: out); }
+		each cls:members { (Member is m)
+			if { m:kind == MemberKind:CLASS || m:kind == MemberKind:ENUM } then {
+				collectClassSurfaceDeps(cls: m:nestedClass, seen: seen, out: out);
+			} else if { m:kind == MemberKind:FIELD } then {
+				if { m:name == 'using' && m:hasInit } then {
+					addUsingAsSurfaceDeps(expr: m:initExpr, seen: seen, out: out);
+				} else if { m:name != 'namespace' } then {
+					addTypeSurfaceDeps(ty: m:memberType, seen: seen, out: out);
+					if { m:hasInit } then { addExprSurfaceDeps(expr: m:initExpr, seen: seen, out: out); }
+				}
+			} else if { m:kind == MemberKind:METHOD } then {
+				addTypeSurfaceDeps(ty: m:memberType, seen: seen, out: out);
+				each m:params { (Parameter is p)
+					addTypeSurfaceDeps(ty: p:paramType, seen: seen, out: out);
+					if { p:hasDefault } then { addExprSurfaceDeps(expr: p:defaultExpr, seen: seen, out: out); }
+				}
+			}
+		}
+	}
+
+	local Function is addUsingAsSurfaceDeps(Expression is expr, Map of Boolean is seen, [String] is out){
+		match expr when [
+			Expression:UsingAs: local Function(String is clsName, [NamedArg] is args){
+				if { clsName != '' && !seen:has(key: clsName) } then {
+					seen:set(key: clsName, value: true);
+					out:push(item: clsName);
+				}
+				each args { (NamedArg is na) addExprSurfaceDeps(expr: na:value, seen: seen, out: out); }
+			},
+			Expression:ArrayLit: local Function([Expression] is items){
+				each items { (Expression is it) addUsingAsSurfaceDeps(expr: it, seen: seen, out: out); }
+			},
+			else: {}
+		]
+	}
+
+	local Function is collectUsingIdents(Expression is expr, [String] is out){
+		match expr when [
+			Expression:Ident: local Function(String is nm){
+				if { nm != '' } then { out:push(item: nm); }
+			},
+			Expression:UsingAs: local Function(String is clsName, [NamedArg] is _args){
+				if { clsName != '' } then { out:push(item: clsName); }
+			},
+			Expression:Cast: local Function(Expression is inner, String is target, [Expression] is _args){
+				collectUsingIdents(expr: inner, out: out);
+				if { target != '' } then { out:push(item: target); }
+			},
+			Expression:ArrayLit: local Function([Expression] is items){
+				each items { (Expression is sub) collectUsingIdents(expr: sub, out: out); }
+			},
+			else: {}
+		]
+	}
+
+	local Function of Map of Boolean is computeUncachedNonGenDeps(ProgramNode is program, [String] is libPrefixes){
+		local Map of Boolean is uncached: Map();
+		local Map of [String] is importsByCls: Map();
+		each program:classes { (ClassInfo is c0)
+			if { !c0:isSpecializedGeneric && !c0:isAnonymous } then {
+				local Boolean is isSysInt: c0:namespaceJoined() == 'base:sysinternal';
+				local Boolean is nonLib: !isSysInt && c0:sourceFile != '' && !LibCachePolicy:isLibraryPath(rawPath: c0:sourceFile, libDirPrefixes: libPrefixes);
+				if { (c0:typeParams:length() == 0 && LibCachePolicy:hasGenericMethod(cls: c0)) || nonLib } then {
+					uncached:set(key: c0:name, value: true);
+				}
+				local [String] is imps: [];
+				each c0:members { (Member is m)
+					if { m:kind == MemberKind:FIELD && m:name == 'using' && m:hasInit } then {
+						collectUsingIdents(expr: m:initExpr, out: imps);
+					}
+				}
+				importsByCls:set(key: c0:name, value: imps);
+			}
+		}
+		local Boolean is changed: true;
+		while { changed } {
+			changed: false;
+			each program:classes { (ClassInfo is c1)
+				if { !c1:isSpecializedGeneric && !c1:isAnonymous && !uncached:has(key: c1:name) } then {
+					local [String] is imps1: importsByCls:get(key: c1:name, default: []);
+					each imps1 { (String is depNm)
+						if { !uncached:has(key: c1:name) && uncached:has(key: depNm) } then {
+							uncached:set(key: c1:name, value: true);
+							changed: true;
+						}
+					}
+				}
+			}
+		}
+		return uncached;
+	}
+
+	local Function is addUncachedUsingSurfaceDeps(ClassInfo is cls, Map of Boolean is uncachedDeps, Map of Boolean is seen, [String] is out){
+		each cls:members { (Member is m)
+			if { m:kind == MemberKind:FIELD && m:name == 'using' && m:hasInit } then {
+				local [String] is imps: [];
+				collectUsingIdents(expr: m:initExpr, out: imps);
+				each imps { (String is nm)
+					if { uncachedDeps:has(key: nm) && !seen:has(key: nm) } then {
+						seen:set(key: nm, value: true);
+						out:push(item: nm);
 					}
 				}
 			}
@@ -906,6 +1165,7 @@ Class is Driver{
 		if { files:length() == 0 } then { return; }
 		Sort:sortStrings(values: files);
 		tc:cacheMethodPurities(program: program, fileKeys: eligibleKeys);
+		local Map of Boolean is uncachedNonGenDeps: computeUncachedNonGenDeps(program: program, libPrefixes: libPrefixes);
 		local AstBinaryCodec is codec: ();
 		each files { (String is fp)
 			local String is fKey: eligibleKeys:get(key: fp, default: '');
@@ -913,11 +1173,55 @@ Class is Driver{
 			if { !fileExists(path: dst) } then {
 				local [ClassInfo] is fClasses: byFile:get(key: fp, default: []);
 				if { fClasses:length() > 0 } then {
+					each fClasses { (ClassInfo is fc)
+						local Map of Boolean is sSeen: Map();
+						local [String] is sDeps: [];
+						collectClassSurfaceDeps(cls: fc, seen: sSeen, out: sDeps);
+						addUncachedUsingSurfaceDeps(cls: fc, uncachedDeps: uncachedNonGenDeps, seen: sSeen, out: sDeps);
+						fc:hasSurfaceDeps: true;
+						fc:surfaceDeps: sDeps;
+					}
 					br:pendingSpeciPaths:set(key: fp, value: dst);
 					br:pendingSpeciBlobs:set(key: fp, value: codec:encodeClasses(classes: fClasses, includeMethodBodies: false));
 				}
 			}
 		}
+	}
+
+	local Function of [String] is collectMerkleRoots([String] is libDirs, Loader is loader){
+		local [String] is roots: [];
+		local Map of Boolean is seen: Map();
+		local Function is addRoot: local Function(String is r){
+			if { r != '' && Dir:isDir(path: r) } then {
+				local String is nr: LibCachePolicy:normPath(rawPath: r);
+				if { !seen:has(key: nr) } then {
+					seen:set(key: nr, value: true);
+					roots:push(item: r);
+				}
+			}
+		};
+		local String is stdlibDir: ToolchainConfig:resolveStdlibDir(projectDir: '.');
+		addRoot(r: stdlibDir);
+		if { Dir:isDir(path: 'stdlib/src') } then {
+			addRoot(r: 'stdlib/src');
+		}
+		local String is compDir: ToolchainConfig:resolveCompilerDir(projectDir: '.');
+		if { compDir != '' } then {
+			addRoot(r: "{{compDir}}/base/sysinternal");
+		}
+		if { Dir:isDir(path: 'compiler/src/base/sysinternal') } then {
+			addRoot(r: 'compiler/src/base/sysinternal');
+		}
+		each loader:getExtraSourceDirs() { (String is sd)
+			if { ToolchainConfig:isStdlibDir(dir: sd) } then {
+				addRoot(r: sd);
+			}
+			if { Dir:isDir(path: "{{sd}}/base/sysinternal") } then {
+				addRoot(r: "{{sd}}/base/sysinternal");
+			}
+		}
+		each libDirs { (String is ld) addRoot(r: ld); }
+		return roots;
 	}
 
 	local Function of Int is prepareLibTypecheckCache(
@@ -942,8 +1246,11 @@ Class is Driver{
 		local Map of [String] is omittedByPkg: Map();
 		local Map of Map of Boolean is seenByPkg: Map();
 		local Array of String is pkgNames: Array();
+		local NamespaceMerkleHasher is merkleHasher: ();
+		merkleHasher:prepareScoped(roots: collectMerkleRoots(libDirs: libDirs, loader: loader), scope: scope, threads: threads);
+		br:merkleHasher: merkleHasher;
 		local ClassAbiHash is abiHasher: ();
-		abiHasher:prepare(classes: program:classes);
+		local Boolean is abiPrepared: false;
 		each program:classes { (ClassInfo is cls)
 			if { cls:sourceFile != '' && !cls:isSpecializedGeneric && !cls:isAnonymous } then {
 				local Boolean is hasGenM: LibCachePolicy:hasGenericMethod(cls: cls);
@@ -985,14 +1292,28 @@ Class is Driver{
 			}
 		}
 		Sort:sortStrings(values: pkgNames);
+		local String is colSuffix: LibCachePolicy:collidingSuffix(classes: program:classes);
+		br:libColSuffix: colSuffix;
 		local [LibCacheProbeJob] is jobs: [];
 		each pkgNames { (String is cName)
 			local [ClassInfo] is abiClasses: abiClassesByPkg:get(key: cName, default: []);
 			local [String] is tPaths: pathsByPkg:get(key: cName, default: []);
 			if { tPaths:length() > 0 && abiClasses:length() > 0 } then {
+				local String is ns: abiClasses:get(index: 0):namespaceJoined();
+				local String is mHash: merkleHasher:hashForNamespace(ns: ns);
+				local String is layout: '';
+				if { mHash != '' } then {
+					layout: "nsm:{{mHash}}{{colSuffix}}";
+				} else {
+					if { !abiPrepared } then {
+						abiHasher:prepare(classes: program:classes);
+						abiPrepared: true;
+					}
+					layout: abiHasher:hashClassGroup(clsName: cName, clsGroup: abiClasses);
+				}
 				jobs:push(item: LibCacheProbeJob(
 					name: cName,
-					layout: abiHasher:hashClassGroup(clsName: cName, clsGroup: abiClasses),
+					layout: layout,
 					paths: tPaths
 				));
 			}
@@ -1022,8 +1343,39 @@ Class is Driver{
 		}
 		if { reparsePaths:length() > 0 } then {
 			loader:reparseOmittedFiles(program: program, paths: reparsePaths, scope: scope, threads: threads);
+			if { handleReparseCollisionDrift(program: program, loader: loader, oldCol: colSuffix, scope: scope, threads: threads, br: br) } then {
+				skipped: 0;
+			}
 		}
 		return skipped;
+	}
+
+	local Function of Boolean is handleReparseCollisionDrift(
+		ProgramNode is program,
+		Loader is loader,
+		String is oldCol,
+		ThreadScope is scope,
+		Int is threads,
+		BuildResult is br
+	){
+		local String is afterCol: LibCachePolicy:collidingSuffix(classes: program:classes);
+		if { afterCol == oldCol } then { return false; }
+		br:libColSuffix: afterCol;
+		br:precomputedLibKeys: Map();
+		br:preloadedMeta: Map();
+		local [String] is remOmitted: [];
+		local Map of Boolean is seenRem: Map();
+		each program:classes { (ClassInfo is rc)
+			if { rc:bodiesOmitted && rc:sourceFile != '' && !seenRem:has(key: rc:sourceFile) } then {
+				seenRem:set(key: rc:sourceFile, value: true);
+				remOmitted:push(item: rc:sourceFile);
+			}
+			rc:skipBodyCheck: false;
+		}
+		if { remOmitted:length() > 0 } then {
+			loader:reparseOmittedFiles(program: program, paths: remOmitted, scope: scope, threads: threads);
+		}
+		return true;
 	}
 
 	local Function is probeLibCacheKeys(
@@ -1046,10 +1398,11 @@ Class is Driver{
 		local PackageCacheKey is pk: ();
 		local IrBinaryCodec is bc: ();
 		local Map of String is shaCache: Map();
+		local Map of Boolean is verifiedDeps: Map();
 		each jobs { (LibCacheProbeJob is job)
 			local LibCacheProbeResult is res: LibCacheVerifier:probeJob(
 				job: job, compFp: compFp, libCacheFlags: libCacheFlags,
-				irDir: irDir, pk: pk, bc: bc, shaCache: shaCache
+				irDir: irDir, pk: pk, bc: bc, shaCache: shaCache, verifiedDeps: verifiedDeps
 			);
 			br:precomputedLibKeys:set(key: res:name, value: res:key);
 			hitByPkg:set(key: res:name, value: res:hit);
@@ -1082,6 +1435,7 @@ Class is Driver{
 				local PackageCacheKey is pk: ();
 				local IrBinaryCodec is bc: ();
 				local Map of String is shaCache: Map();
+				local Map of Boolean is verifiedDeps: Map();
 				local Boolean is running: true;
 				while { running } {
 					local LibCacheProbeJob is job: ();
@@ -1091,7 +1445,7 @@ Class is Driver{
 					} else {
 						resQ:push(item: LibCacheVerifier:probeJob(
 							job: job, compFp: compFp, libCacheFlags: libCacheFlags,
-							irDir: irDir, pk: pk, bc: bc, shaCache: shaCache
+							irDir: irDir, pk: pk, bc: bc, shaCache: shaCache, verifiedDeps: verifiedDeps
 						));
 					}
 				}
@@ -1209,6 +1563,7 @@ Class is Driver{
 		addRaw(raw: cli:getString(name: 'lib-dir'), alsoLib: true);
 		if { !ToolchainConfig:hasStdlibDir(sourceDirs: sourceDirs) } then {
 			local String is stdlibDir: ToolchainConfig:resolveStdlibDir(projectDir: '.');
+			if { stdlibDir == '' && Dir:isDir(path: 'stdlib/src') } then { stdlibDir: 'stdlib/src'; }
 			if { stdlibDir != '' } then { sourceDirs:add(item: stdlibDir); }
 		}
 		local Boolean is hasComp: false;
@@ -1217,6 +1572,9 @@ Class is Driver{
 		}
 		if { !hasComp } then {
 			local String is compDir: ToolchainConfig:resolveCompilerDir(projectDir: '.');
+			if { compDir == '' && Dir:isDir(path: 'compiler/src/base/sysinternal') } then {
+				compDir: 'compiler/src/base/sysinternal';
+			}
 			if { compDir != '' } then { sourceDirs:add(item: compDir); }
 		}
 	}
@@ -1263,9 +1621,9 @@ Class is Driver{
 					severity: 'error',
 					source: 'loader',
 					code: err:getCode():value(),
-					file: err:getLocation():getFile(),
-					lineNum: err:getLocation():getLine(),
-					col: err:getLocation():getCol(),
+					file: err:getLocation():file,
+					lineNum: err:getLocation():line,
+					col: err:getLocation():col,
 					message: err:getMessage(),
 					formatted: err:format(color: useColor)
 				);
@@ -1516,7 +1874,7 @@ Class is Driver{
 		if { useDiskCache && compFp != '' } then {
 			loader:astCacheDir: PackageCacheKey:astCacheDir();
 			loader:astCacheCompilerId: compFp;
-			loader:astCacheFlags: libFlagsKey;
+			loader:astCacheFlags: astFlagsForOs(targetOs: cli:getString(name: 'target-os'));
 		}
 		sourceDirs:each(action: local Function(String is d){
 			loader:addSourceDir(dir: d);
@@ -1562,7 +1920,7 @@ Class is Driver{
 		if { useDiskCache && compFp != '' } then {
 			loader:astCacheDir: PackageCacheKey:astCacheDir();
 			loader:astCacheCompilerId: compFp;
-			loader:astCacheFlags: libFlagsKey;
+			loader:astCacheFlags: astFlagsForOs(targetOs: cli:getString(name: 'target-os'));
 		}
 		sourceDirs:each(action: local Function(String is d){
 			loader:addSourceDir(dir: d);
@@ -1633,17 +1991,13 @@ Class is Driver{
 		local Boolean is useLibCache: !debugMode && !cli:getBool(name: 'no-cache') && !isReleaseOpt;
 		local String is targetOs: args:getString(key: 'target-os');
 		local String is compFp: if({ useLibCache }, { PackageCacheKey:compilerFingerprint(exePath: Dir:exePath()) }, { '' });
-		local String is libFlagsKey: LibCachePolicy:formatLibFlagsKey(
-			optFlag: optFlag, useThinLto: useThinLto, debugMode: debugMode,
-			noOpt: cli:getBool(name: 'no-opt'), nativeCpu: nativeCpu, targetOs: targetOs
-		);
 		local Loader is loader: ();
 		loader:setPlugins(plugins: plugins);
 		loader:setLibDirs(dirs: libDirs);
 		if { useLibCache && compFp != '' } then {
 			loader:astCacheDir: PackageCacheKey:astCacheDir();
 			loader:astCacheCompilerId: compFp;
-			loader:astCacheFlags: libFlagsKey;
+			loader:astCacheFlags: astFlagsForOs(targetOs: targetOs);
 		}
 		sourceDirs:each(action: local Function(String is d){
 			loader:addSourceDir(dir: d);
@@ -1858,23 +2212,27 @@ Class is Driver{
 		each br:pendingLibSlices { (LibCacheSlice is sl0)
 			sliceFnSets:push(item: sl0:fnNames);
 		}
-		local [String] is sliceTexts: emitter:emitSlicesBatchScoped(
-			mod: br:irMod, sliceFnSets: sliceFnSets, scope: scope, ownedBySlices: br:pendingLibFnNames
+		local [Int] is sliceCounts: [];
+		times br:pendingLibSlices:length() { (Int is _si) sliceCounts:push(item: 0); }
+		emitter:emitSlicesStreamScoped(
+			mod: br:irMod, sliceFnSets: sliceFnSets, scope: scope, threads: threadCount, ownedBySlices: br:pendingLibFnNames,
+			onSlice: local Function(Int is sli, String is stText){
+				if { stText != '' } then {
+					local LibCacheSlice is sl: br:pendingLibSlices:get(index: sli);
+					sliceCounts:set(index: sli, item: 1);
+					llLines: llLines + stText:countByte(byteVal: 10);
+					local String is sLlPath: "{{Uri:systemTempDir()}}/_spec_lib_{{sl:name}}_{{tmpTok}}_0.ll";
+					local String is sObjPath: "{{irDir}}/{{sl:name}}_{{sl:cacheKey}}_0.o";
+					fileWrite(path: sLlPath, content: stText);
+					shardLlPaths:add(item: sLlPath);
+					sl:saveLls:push(item: sLlPath);
+					sl:saveObjs:push(item: sObjPath);
+				}
+			}
 		);
 		range 0 br:pendingLibSlices:length() { (Int is sli)
 			local LibCacheSlice is sl: br:pendingLibSlices:get(index: sli);
-			local String is stText: sliceTexts:get(index: sli);
-			local Int is sCount: 0;
-			if { stText != '' } then {
-				sCount: 1;
-				llLines: llLines + stText:countByte(byteVal: 10);
-				local String is sLlPath: "{{Uri:systemTempDir()}}/_spec_lib_{{sl:name}}_{{tmpTok}}_0.ll";
-				local String is sObjPath: "{{irDir}}/{{sl:name}}_{{sl:cacheKey}}_0.o";
-				fileWrite(path: sLlPath, content: stText);
-				shardLlPaths:add(item: sLlPath);
-				sl:saveLls:push(item: sLlPath);
-				sl:saveObjs:push(item: sObjPath);
-			}
+			local Int is sCount: sliceCounts:get(index: sli);
 			sl:saveMetaPath: "{{irDir}}/{{sl:name}}_{{sl:cacheKey}}.meta";
 			sl:saveMetaData: IrBinaryCodec:encodeStdlibMeta(
 				mod: br:irMod,
@@ -1891,8 +2249,10 @@ Class is Driver{
 				fns: sl:fnsList,
 				shardCount: sCount,
 				unwindCallees: sl:unwindCallees,
+				unwindSummaries: sl:unwindSummaries,
 				nonEscParams: sl:nonEscParams,
 				extraStructs: sl:extraStructs,
+				extraGlobalIndices: sl:extraGlobalIndices,
 				specDeps: sl:specDeps,
 				extCallees: sl:extCallees,
 				linkLibs: sl:linkLibs,
@@ -2123,10 +2483,18 @@ Class is Driver{
 		local Array of String is llOsFlags: buildLinkFlags(irMod: br:irMod);
 		local Int is llCcT0: Process:clockMs();
 		if { br:cachedLibObjPaths:length() > 0 } then {
-			each br:cachedLibObjPaths { (String is op)
-				extraLinkObjs:add(item: op);
+			local String is archivePath: ensureConsolidatedLibArchive(
+				objPaths: br:cachedLibObjPaths, tmpTok: "{{Process:getPid()}}_{{Process:clockMs()}}"
+			);
+			if { archivePath != '' } then {
+				extraLinkObjs:add(item: archivePath);
+				report:substep(label: "library archive hit ({{br:cachedLibObjPaths:length()}} shards -> .a)", detail: 'cached');
+			} else {
+				each br:cachedLibObjPaths { (String is op)
+					extraLinkObjs:add(item: op);
+				}
+				report:substep(label: "library cache hit ({{br:cachedLibObjPaths:length()}} shards)", detail: 'cached');
 			}
-			report:substep(label: "library cache hit ({{br:cachedLibObjPaths:length()}} shards)", detail: 'cached');
 		}
 		local Int is llStat: if({ useShards }, {
 			compileShardsWithClang(

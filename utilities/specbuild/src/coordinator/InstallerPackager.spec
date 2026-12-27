@@ -8,6 +8,7 @@ Class is InstallerPackager{
 	replace [String] is namespace: ['specbuild', 'coordinator'];
 
 	merge [[String]] is using: [
+		['base', 'compress', Gzip],
 		['base', 'data', JsonMapper],
 		['base', 'struct', Array],
 		['base', 'sys', [Bundle, DateTime, as Dir(), as File(), as Process()]],
@@ -42,7 +43,29 @@ Class is InstallerPackager{
 		return found;
 	}
 
-	local Function is collectLibs(String is libsDir, Array of String is dests, Array of String is payloads){
+	local Function is addCompressedEntry(
+		String is destBase,
+		String is raw,
+		Array of String is dests,
+		Array of String is payloads,
+		IBuildReporter is reporter
+	){
+		if { raw == '' } then { return; }
+		local Int is rawLen: raw:byteLength();
+		local Gzip is gz: ();
+		local String is packed: gz:compressBytes(input: raw);
+		local Int is gzLen: packed:byteLength();
+		if { gzLen > 0 && gzLen < rawLen } then {
+			dests:add(item: "{{destBase}}.gz");
+			payloads:add(item: packed);
+			reporter:substep(label: "Compressed {{destBase}} ({{rawLen / 1024}} KB -> {{gzLen / 1024}} KB)", detail: 'GZIP');
+			return;
+		}
+		dests:add(item: destBase);
+		payloads:add(item: raw);
+	}
+
+	local Function is collectLibs(String is libsDir, Array of String is dests, Array of String is payloads, IBuildReporter is reporter){
 		if { libsDir == '' || !Dir:isDir(path: libsDir) } then { return; }
 		local Array of String is entries: Dir:dirList(path: libsDir);
 		times entries:length() { (Int is i)
@@ -50,8 +73,13 @@ Class is InstallerPackager{
 			if { name != '' && name != '.' && name != '..' && !name:startsWith(prefix: '.') } then {
 				local String is full: "{{libsDir}}/{{name}}";
 				if { File:fileExists(path: full) && !Dir:isDir(path: full) } then {
-					dests:add(item: "payload/libs/{{name}}");
-					payloads:add(item: File:fileReadResult(path: full):unwrapOr(default: ''));
+					addCompressedEntry(
+						destBase: "payload/libs/{{name}}",
+						raw: File:fileReadResult(path: full):unwrapOr(default: ''),
+						dests: dests,
+						payloads: payloads,
+						reporter: reporter
+					);
 				}
 			}
 		}
@@ -108,25 +136,24 @@ Class is InstallerPackager{
 			fileExtensions: manifest:fileExtensions,
 			defaultExtensions: manifest:defaultExtensions
 		);
-		local Array of String is dests: Array([
-			'installer/meta.json',
-			'payload/app',
-			'payload/helper'
-		]);
-		local Array of String is payloads: Array([
-			JsonMapper():serialize(source: meta),
-			File:fileReadResult(path: cleanExe):unwrapOr(default: ''),
-			File:fileReadResult(path: helperBin):unwrapOr(default: '')
-		]);
+		local Array of String is dests: Array(['installer/meta.json']);
+		local Array of String is payloads: Array([JsonMapper():serialize(source: meta)]);
+		addCompressedEntry(
+			destBase: 'payload/app', raw: File:fileReadResult(path: cleanExe):unwrapOr(default: ''),
+			dests: dests, payloads: payloads, reporter: reporter
+		);
+		addCompressedEntry(
+			destBase: 'payload/helper', raw: File:fileReadResult(path: helperBin):unwrapOr(default: ''),
+			dests: dests, payloads: payloads, reporter: reporter
+		);
 		if { bundleBlob != '' } then {
-			dests:add(item: 'payload/spec.bundle');
-			payloads:add(item: bundleBlob);
+			addCompressedEntry(destBase: 'payload/spec.bundle', raw: bundleBlob, dests: dests, payloads: payloads, reporter: reporter);
 		}
 		if { resolvedIcon != '' && File:fileExists(path: resolvedIcon) } then {
 			dests:add(item: "payload/app-icon{{iconExt}}");
 			payloads:add(item: File:fileReadResult(path: resolvedIcon):unwrapOr(default: ''));
 		}
-		collectLibs(libsDir: libsDir, dests: dests, payloads: payloads);
+		collectLibs(libsDir: libsDir, dests: dests, payloads: payloads, reporter: reporter);
 		local String is instBlob: Bundle(autoLoad: false):pack(destPaths: dests, payloads: payloads);
 
 		if { Process:isMacOs } then {

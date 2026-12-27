@@ -6,7 +6,7 @@ Class of ICompilerPlugin is SpecObjPlugin{
 	replace [String] is namespace: ['base', 'plugin', 'specobj'];
 
 	merge [[String]] is using: [
-		['base', 'compiler', 'ast', [ClassInfo, Member, MemberKind]],
+		['base', 'compiler', 'ast', [ClassInfo, Member, MemberKind, Type]],
 		['base', 'compiler', 'lexer', Keyword],
 		['base', 'compiler', 'plugin', [ICompilerPlugin, PluginCheckContext]],
 		['base', 'plugin', 'specobj', EnumDesugar],
@@ -18,11 +18,15 @@ Class of ICompilerPlugin is SpecObjPlugin{
 	}
 
 	replace Function of [String] is declarationHeaders(){
-		return ['Any', 'Object', 'Class', 'Partial', 'Interface'];
+		return ['Any', 'Object', 'Class', 'Partial', 'Interface', 'Form'];
 	}
 
 	replace Function of [String] is enumHeaders(){
 		return ['Enum'];
+	}
+
+	replace Function of [String] is valueTypeHeaders(){
+		return ['Form'];
 	}
 
 	replace Function of ClassInfo is onDesugarEnum(ClassInfo is cls, String is backingType){
@@ -43,10 +47,101 @@ Class of ICompilerPlugin is SpecObjPlugin{
 	replace Function is onCheckClass(ClassInfo is cls, PluginCheckContext is ctx){
 		if { cls:declKind == 'Interface' } then {
 			checkInterfaceDecl(cls: cls, ctx: ctx);
+		} else if { cls:declKind == 'Form' } then {
+			checkFormDecl(cls: cls, ctx: ctx);
 		} else {
 			if { cls:declKind == 'Class' && !ctx:isImplicitRoot(name: cls:name) && !isSysInternalClass(cls: cls) } then {
 				checkConcreteClassNoAbstracts(cls: cls, ctx: ctx);
 				checkConcreteClassImplementsAbstracts(cls: cls, ctx: ctx);
+			}
+		}
+	}
+
+	local Function of Boolean is isSimpleValueEnum(ClassInfo is ecls){
+		if { ecls:name == '' || ecls:declKind != 'Enum' } then { return false; }
+		local Boolean is simple: true;
+		times ecls:members:length() { (Int is mi)
+			local Member is em: ecls:members:get(index: mi);
+			if { em:kind == MemberKind:CLASS } then {
+				simple: false;
+			}
+		}
+		return simple;
+	}
+
+	local Function of String is unwrappedFieldTypeName(Type is ft){
+		if { ft:isReadOnly() && ft:params:length() > 0 } then {
+			return ft:params:get(index: 0):name;
+		}
+		return ft:name;
+	}
+
+	local Function of Boolean is hasFormCycle(String is curName, String is targetName, PluginCheckContext is ctx, Map of Boolean is visited){
+		if { curName == targetName } then { return true; }
+		if { visited:has(key: curName) } then { return false; }
+		visited:set(key: curName, value: true);
+		local ClassInfo is c: ctx:findClass(name: curName);
+		if { c:name == '' || c:declKind != 'Form' } then { return false; }
+		local Boolean is found: false;
+		times c:members:length() { (Int is mi)
+			local Member is m: c:members:get(index: mi);
+			local String is fn: if({ m:kind == MemberKind:FIELD && !m:hasModifier(kw: Keyword:HELD) }, { unwrappedFieldTypeName(ft: m:memberType) }, { '' });
+			if { !found && fn != '' && fn != 'namespace' && fn != 'using' && fn != 'castable' } then {
+				local ClassInfo is fc: ctx:findClass(name: fn);
+				if { fc:name != '' && fc:declKind == 'Form' && hasFormCycle(curName: fc:name, targetName: targetName, ctx: ctx, visited: visited) } then {
+					found: true;
+				}
+			}
+		}
+		return found;
+	}
+
+	local Function is checkFormFieldMember(ClassInfo is cls, Member is m, PluginCheckContext is ctx){
+		local Boolean is isMeta: m:name == 'namespace' || m:name == 'using' || m:name == 'castable';
+		if { isMeta } then { return; }
+		if { m:memberType:isScalarPrimitive() } then { return; }
+		local String is ftn: unwrappedFieldTypeName(ft: m:memberType);
+		if { ftn != '' } then {
+			local ClassInfo is fcls: ctx:findClass(name: ftn);
+			if { fcls:name != '' && fcls:declKind == 'Form' } then {
+				if { hasFormCycle(curName: fcls:name, targetName: cls:name, ctx: ctx, visited: Map()) } then {
+					ctx:addError(
+						line: m:line,
+						msg: "Form '{{cls:name}}' field '{{m:name}}' creates a recursive value cycle via '{{fcls:name}}'."
+					);
+				}
+				return;
+			}
+			if { m:memberType:isReadOnly() } then { return; }
+			if { isSimpleValueEnum(ecls: fcls) || ctx:isImmutableClass(name: ftn) } then { return; }
+		} else if { m:memberType:isReadOnly() } then {
+			return;
+		}
+		ctx:addError(
+			line: m:line,
+			msg: "Form '{{cls:name}}' field '{{m:name}}' has mutable or unsupported type '{{ftn}}'; Form fields must be scalar primitives, simple value Enums, Forms, read-only '<<T>>', or structurally immutable classes."
+		);
+	}
+
+	local Function is checkFormDecl(ClassInfo is cls, PluginCheckContext is ctx){
+		times cls:baseClasses:length() { (Int is bi)
+			local String is bn: cls:baseClasses:get(index: bi);
+			if { bn != '' && !ctx:isImplicitRoot(name: bn) } then {
+				ctx:addError(
+					line: cls:line,
+					msg: "Form '{{cls:name}}' cannot extend '{{bn}}'; forms are flat value types and do not support inheritance."
+				);
+			}
+		}
+		times cls:members:length() { (Int is mi)
+			local Member is m: cls:members:get(index: mi);
+			if { m:kind == MemberKind:METHOD && !m:hasModifier(kw: Keyword:HELD) && ctx:isAbstractMethod(m: m) } then {
+				ctx:addError(
+					line: m:line,
+					msg: "Form '{{cls:name}}' cannot declare abstract method '{{m:name}}'."
+				);
+			} else if { m:kind == MemberKind:FIELD && !m:hasModifier(kw: Keyword:HELD) } then {
+				checkFormFieldMember(cls: cls, m: m, ctx: ctx);
 			}
 		}
 	}

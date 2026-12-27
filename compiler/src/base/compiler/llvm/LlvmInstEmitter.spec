@@ -14,6 +14,8 @@ Class is LlvmInstEmitter{
 	Boolean is debugMode: false;
 	Boolean is useComdatWeakOdr: false;
 	Map of Boolean is acyclicStructs: Map();
+	Map of Boolean is headerStructs: Map();
+	Map of Boolean is invariantLoadSlots: Map();
 	[String] is dbgNodes: [];
 	Map of Int is dbgFileIds: Map();
 	Map of Int is dbgLocIds: Map();
@@ -461,6 +463,7 @@ Class is LlvmInstEmitter{
 		local String is comdatDecl: if({ emitComdat }, { "${{fn:name}} = comdat any\n" }, { '' });
 		local String is comdatAttr: if({ emitComdat }, { ' comdat' }, { '' });
 		local Array of String is out: Array(["{{comdatDecl}}define {{linkage}}{{retStr}} @{{fn:name}}({{paramsStr}}){{inlineAttr}}{{comdatAttr}}{{spAttr}} {\n"]);
+		collectInvariantLoadSlots(fn: fn);
 		times fn:blocks:length() { (Int is bi)
 			local IrBlock is blk: fn:blocks:get(index: bi);
 			out:add(item: "{{blk:label}}:\n");
@@ -490,7 +493,51 @@ Class is LlvmInstEmitter{
 			}
 		}
 		out:add(item: "}\n");
+		invariantLoadSlots: Map();
 		return out:join(separator: '');
+	}
+
+	## Identifies pointer slots targeting constant @.vtable.* function entries
+	## (PtrElem off a loaded object vtable pointer) so LLVM can attach
+	## !invariant.load to those globally immutable read-only loads.
+	local Function is collectInvariantLoadSlots(IrFunction is fn){
+		invariantLoadSlots: Map();
+		if { headerStructs:length() == 0 } then { return; }
+		local Map of Boolean is storedSlots: Map();
+		local Map of Boolean is vtFieldPtrs: Map();
+		local Map of Boolean is vtRegs: Map();
+		local Map of Boolean is vtSlotPtrs: Map();
+		times fn:blocks:length() { (Int is bi)
+			local IrBlock is blk: fn:blocks:get(index: bi);
+			times blk:insts:length() { (Int is ii)
+				match blk:insts:get(index: ii) when [
+					IrInst:Store: local Function(String is slot, String is val, IrType is ty){
+						storedSlots:set(key: slot, value: true);
+					},
+					IrInst:FieldPtr: local Function(String is dst, String is objPtr, String is structName, Int is fieldIndex){
+						if { fieldIndex == 1 && headerStructs:get(key: structName, default: false) } then {
+							vtFieldPtrs:set(key: dst, value: true);
+						}
+					},
+					IrInst:Load: local Function(String is dst, String is slot, IrType is ty){
+						if { ty == IrType:Ptr && vtFieldPtrs:has(key: slot) } then {
+							vtRegs:set(key: dst, value: true);
+						}
+					},
+					IrInst:PtrElem: local Function(String is dst, String is basePtr, Int is index){
+						if { vtRegs:has(key: basePtr) } then {
+							vtSlotPtrs:set(key: dst, value: true);
+						}
+					},
+					else: { }
+				]
+			}
+		}
+		each vtSlotPtrs:keys() { (String is slot)
+			if { !storedSlots:has(key: slot) } then {
+				invariantLoadSlots:set(key: slot, value: true);
+			}
+		}
 	}
 
 	local Function of String is formatCallArgs([IrType] is argTypes, [String] is args){
@@ -743,9 +790,16 @@ Class is LlvmInstEmitter{
 	## closure-bearing, and polymorphic cyclic hierarchies stay conservatively cyclic.
 	Function is initAcyclicStructs([IrStruct] is structs){
 		acyclicStructs: Map();
+		headerStructs: Map();
 		local Map of String is nameByKey: Map();
 		local Map[String, [String]] is children: Map();
 		each structs { (IrStruct is st)
+			local Boolean is hasHeader: st:fieldNames:length() >= 2 && st:fieldTypes:length() >= 2;
+			if { hasHeader && st:fieldNames:get(index: 0) == 'type_name' && st:fieldNames:get(index: 1) == 'vtable' } then {
+				if { st:fieldTypes:get(index: 0) == IrType:Ptr && st:fieldTypes:get(index: 1) == IrType:Ptr } then {
+					headerStructs:set(key: st:name, value: true);
+				}
+			}
 			nameByKey:set(key: st:name, value: st:name);
 			if { st:qualifiedName != '' && st:qualifiedName != st:name } then {
 				if { nameByKey:has(key: st:qualifiedName) } then {
@@ -799,6 +853,22 @@ Class is LlvmInstEmitter{
 			"{{szPtr}} = getelementptr %struct.{{structName}}, ptr null, i32 1",
 			"  {{szVal}} = ptrtoint ptr {{szPtr}} to i64",
 			"  {{dst}} = call ptr {{allocFn}}(i64 {{szVal}}, ptr {{destroyFn}})",
+			"  {{tnPtr}} = getelementptr inbounds %struct.{{structName}}, ptr {{dst}}, i32 0, i32 {{tnIdx}}",
+			"  store ptr @.typename.{{structName}}, ptr {{tnPtr}}",
+			"  {{vtPtr}} = getelementptr inbounds %struct.{{structName}}, ptr {{dst}}, i32 0, i32 {{vtIdx}}",
+			"  store ptr @.vtable.{{structName}}, ptr {{vtPtr}}"
+		]);
+		return lines:join(separator: "\n");
+	}
+
+	local Function of String is emitInitStackObjInst(String is dst, String is structName){
+		local LlvmStructLayout is hdr: LlvmStructLayout:objHeader();
+		local Int is tnIdx: hdr:fieldIndex(name: 'type_name');
+		local Int is vtIdx: hdr:fieldIndex(name: 'vtable');
+		local String is tnPtr: "{{dst}}_tnp";
+		local String is vtPtr: "{{dst}}_vtp";
+		local Array of String is lines: Array([
+			"store %struct.{{structName}} zeroinitializer, ptr {{dst}}",
 			"  {{tnPtr}} = getelementptr inbounds %struct.{{structName}}, ptr {{dst}}, i32 0, i32 {{tnIdx}}",
 			"  store ptr @.typename.{{structName}}, ptr {{tnPtr}}",
 			"  {{vtPtr}} = getelementptr inbounds %struct.{{structName}}, ptr {{dst}}, i32 0, i32 {{vtIdx}}",
@@ -912,6 +982,9 @@ Class is LlvmInstEmitter{
 				return "{{slot}} = alloca {{llvmType(ty: ty)}}";
 			},
 			IrInst:Load: local Function of String(String is dst, String is slot, IrType is ty){
+				if { ty == IrType:Ptr && invariantLoadSlots:has(key: slot) } then {
+					return "{{dst}} = load ptr, ptr {{slot}}, !invariant.load !{}";
+				}
 				return "{{dst}} = load {{llvmType(ty: ty)}}, ptr {{slot}}";
 			},
 			IrInst:Store: local Function of String(String is slot, String is val, IrType is ty){
@@ -982,6 +1055,12 @@ Class is LlvmInstEmitter{
 			},
 			IrInst:AllocObj: local Function of String(String is dst, String is structName, String is destroyFn){
 				return emitAllocObjInst(dst: dst, structName: structName, destroyFn: destroyFn);
+			},
+			IrInst:AllocaStruct: local Function of String(String is slot, String is structName){
+				return "{{slot}} = alloca %struct.{{structName}}, align 8";
+			},
+			IrInst:InitStackObj: local Function of String(String is dst, String is structName){
+				return emitInitStackObjInst(dst: dst, structName: structName);
 			},
 			IrInst:FieldPtr: local Function of String(String is dst, String is objPtr, String is structName, Int is fieldIndex){
 				return "{{dst}} = getelementptr inbounds %struct.{{structName}}, ptr {{objPtr}}, i32 0, i32 {{fieldIndex}}";

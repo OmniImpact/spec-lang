@@ -69,7 +69,7 @@ Class is Error{
 	## @param line: One-based line of the observation.
 	## @param col: One-based column of the observation.
 	Function is addTraceAt(String is className, String is methodName, Int is line, Int is col){
-		local SourceLocation is loc: (file: location:getFile(), line: line, col: col);
+		local SourceLocation is loc: (file: location:file, line: line, col: col);
 		trace:add(item: StackFrame(location: loc, className: className, methodName: methodName));
 	}
 
