@@ -7,7 +7,7 @@ Class is GenericSpecializer{
 
 	merge [[String]] is using: [
 		['base', 'compiler', 'llvm', GenericAstTransformer],
-		['base', 'compiler', 'ast', [ProgramNode, ClassInfo, Member, MemberKind, Parameter, Type, TypeKind, SemType, ClassBindings]],
+		['base', 'compiler', 'ast', [ProgramNode, ClassInfo, Member, MemberKind, Parameter, Type, SemType, ClassBindings]],
 		['base', 'compiler', 'checker', as SemTypes()],
 		['base', 'compiler', 'ir', [IrBinaryCodec, LibCachePolicy, LibCacheVerifier, LibMetaSummary, NamespaceMerkleHasher, PackageCacheKey]],
 		['base', 'struct', [Array, Map]],
@@ -451,9 +451,6 @@ Class is GenericSpecializer{
 			} else if { tName != '' && !ty:isPrimitive() && tName != 'Str' && tName != 'StrView' && tName != 'Function' && tName != 'Any' && tName != 'Void' && tName != '|' } then {
 				return '';
 			} else {
-				if { ty:kind == TypeKind:NORMAL && tName != '' && !ty:isPrimitive() && tName != 'Str' && tName != 'StrView' && tName != 'Function' } then {
-					return '';
-				}
 				parts:add(item: "prim:{{tName}}:{{ty:params:length()}}:{{ty:fnParams:length()}}");
 			}
 			each ty:params { (Type is pt) queue:push(item: pt); }
@@ -467,7 +464,9 @@ Class is GenericSpecializer{
 		if { tpl:sourceFile == '' || tpl:isAnonymous || LibCachePolicy:hasGenericMethod(cls: tpl) } then { return false; }
 		if { mangledName:contains(needle: 'AnonClass') || mangledName:contains(needle: '__anon') } then { return false; }
 		if { LibCachePolicy:pathTierIndex(rawPath: tpl:sourceFile, libDirPrefixes: libTierPrefixes) < 0 } then { return false; }
-		local String is sName: "cls_spec_{{mangledName}}";
+		local String is tplNs: tpl:namespaceJoined();
+		local String is fullSpec: if({ tplNs != '' }, { "{{tplNs}}:{{mangledName}}" }, { mangledName });
+		local String is sName: "cls_spec_{{LibCachePolicy:sanitizeKey(raw: fullSpec)}}";
 		local String is sLayout: probeSpecMerkleLayout(sName: sName, tpl: tpl, tArgs: tArgs);
 		if { sLayout == '' } then { return false; }
 		local String is sKey: pk:computePackageKey(

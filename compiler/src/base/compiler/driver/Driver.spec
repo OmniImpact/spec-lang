@@ -1067,6 +1067,13 @@ Class is Driver{
 			Expression:Ident: local Function(String is nm){
 				if { nm != '' } then { out:push(item: nm); }
 			},
+			Expression:UsingAs: local Function(String is clsName, [NamedArg] is _args){
+				if { clsName != '' } then { out:push(item: clsName); }
+			},
+			Expression:Cast: local Function(Expression is inner, String is target, [Expression] is _args){
+				collectUsingIdents(expr: inner, out: out);
+				if { target != '' } then { out:push(item: target); }
+			},
 			Expression:ArrayLit: local Function([Expression] is items){
 				each items { (Expression is sub) collectUsingIdents(expr: sub, out: out); }
 			},
@@ -1074,12 +1081,13 @@ Class is Driver{
 		]
 	}
 
-	local Function of Map of Boolean is computeUncachedNonGenDeps(ProgramNode is program){
+	local Function of Map of Boolean is computeUncachedNonGenDeps(ProgramNode is program, [String] is libPrefixes){
 		local Map of Boolean is uncached: Map();
 		local Map of [String] is importsByCls: Map();
 		each program:classes { (ClassInfo is c0)
 			if { !c0:isSpecializedGeneric && !c0:isAnonymous } then {
-				if { c0:typeParams:length() == 0 && LibCachePolicy:hasGenericMethod(cls: c0) } then {
+				local Boolean is nonLib: c0:sourceFile != '' && !LibCachePolicy:isLibraryPath(rawPath: c0:sourceFile, libDirPrefixes: libPrefixes);
+				if { (c0:typeParams:length() == 0 && LibCachePolicy:hasGenericMethod(cls: c0)) || nonLib } then {
 					uncached:set(key: c0:name, value: true);
 				}
 				local [String] is imps: [];
@@ -1155,7 +1163,7 @@ Class is Driver{
 		if { files:length() == 0 } then { return; }
 		Sort:sortStrings(values: files);
 		tc:cacheMethodPurities(program: program, fileKeys: eligibleKeys);
-		local Map of Boolean is uncachedNonGenDeps: computeUncachedNonGenDeps(program: program);
+		local Map of Boolean is uncachedNonGenDeps: computeUncachedNonGenDeps(program: program, libPrefixes: libPrefixes);
 		local AstBinaryCodec is codec: ();
 		each files { (String is fp)
 			local String is fKey: eligibleKeys:get(key: fp, default: '');
