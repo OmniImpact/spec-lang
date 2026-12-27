@@ -166,7 +166,7 @@ Class is PackageCacheKey{
 		return dir;
 	}
 
-	## Removes cached library `.o`, `.meta`, `tc_ok_*.ok`, and `ast/*.speci` artifacts from [irCacheDir].
+	## Removes cached library `.o`, `.a`, `.meta`, `tc_ok_*.ok`, and `ast/*.speci` artifacts from [irCacheDir].
 	Function is clearIrCache(){
 		local String is dir: irCacheDir();
 		if { !Dir:isDir(path: dir) } then { return; }
@@ -174,8 +174,8 @@ Class is PackageCacheKey{
 		each entries { (String is name)
 			local Boolean is isLibArtifact: name:startsWith(prefix: 'cls_') || name:startsWith(prefix: 'stdlib_')
 				|| name:startsWith(prefix: 'lib') || name:startsWith(prefix: 'tc_ok_');
-			local Boolean is isCacheFile: name:endsWith(suffix: '.o') || name:endsWith(suffix: '.meta')
-				|| name:endsWith(suffix: '.ok') || name:contains(needle: '.tmp.');
+			local Boolean is isCacheFile: name:endsWith(suffix: '.o') || name:endsWith(suffix: '.a')
+				|| name:endsWith(suffix: '.meta') || name:endsWith(suffix: '.ok') || name:contains(needle: '.tmp.');
 			if { isLibArtifact && isCacheFile } then {
 				File:fileRemove(path: "{{dir}}/{{name}}");
 			}

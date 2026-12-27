@@ -67,15 +67,13 @@ Class is SpeciWaveDecoder{
 					item:hit: true;
 					item:memHit: true;
 					item:classes: memClasses;
-					out:push(item: item);
 				} else {
 					populateFromDisk(item: item, inp: inp, codec: codec);
-					out:push(item: item);
 				}
 			} else {
 				populateFromDisk(item: item, inp: inp, codec: codec);
-				out:push(item: item);
 			}
+			out:push(item: item);
 		}
 		return out;
 	}
