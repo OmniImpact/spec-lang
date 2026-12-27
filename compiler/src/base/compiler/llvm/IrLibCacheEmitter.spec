@@ -157,12 +157,21 @@ Class is IrLibCacheEmitter{
 		local String is depId: rec:depId();
 		if { loadedSpecSliceIds:has(key: depId) || inProgressSpecSliceIds:has(key: depId) } then { return true; }
 		if { rec:tplPath != '' && fileShaCached(path: rec:tplPath) != rec:tplSha } then { return false; }
-		local String is metaPath: LibCachePolicy:metaPath(irDir: dir, sliceName: rec:depName, cacheKey: rec:depKey);
-		if { !File:fileExists(path: metaPath) } then { return false; }
-		local String is metaRaw: File:fileReadResult(path: metaPath):unwrapOr(default: '');
+		local String is metaRaw: '';
 		local [String] is subDeps: [];
-		local Int is nShards: if({ metaRaw != '' }, { IrBinaryCodec:peekStdlibMetaHeader(data: metaRaw, specDepsOut: subDeps) }, { 0 });
-		if { nShards < 1 } then { return false; }
+		local Int is nShards: 0;
+		if { b:preloadedMetaBySlice:has(key: rec:depName) && b:precomputedLibKeys:get(key: rec:depName, default: '') == rec:depKey } then {
+			local LibMetaSummary is sum: b:preloadedMetaBySlice:get(key: rec:depName, default: LibMetaSummary());
+			metaRaw: sum:metaRaw;
+			subDeps: sum:specDeps;
+			nShards: sum:shardCount;
+		} else {
+			local String is metaPath: LibCachePolicy:metaPath(irDir: dir, sliceName: rec:depName, cacheKey: rec:depKey);
+			if { !File:fileExists(path: metaPath) } then { return false; }
+			metaRaw: File:fileReadResult(path: metaPath):unwrapOr(default: '');
+			nShards: if({ metaRaw != '' }, { IrBinaryCodec:peekStdlibMetaHeader(data: metaRaw, specDepsOut: subDeps) }, { 0 });
+		}
+		if { nShards < 1 || metaRaw == '' } then { return false; }
 		local [String] is objPaths: [];
 		local Boolean is allObjsOk: true;
 		range 0 nShards { (Int is si)
@@ -679,8 +688,11 @@ Class is IrLibCacheEmitter{
 					compilerId: b:libCacheCompilerId, flagsKey: b:libCacheFlags,
 					pkgName: sName, sourcePaths: sPaths, layoutHash: sLayout
 				);
+				local Boolean is merkleSpecKeyed: sLayout:startsWith(prefix: 'nsm-spec:');
 				local String is depRec: SpecDepRecord(
-					depName: sName, depKey: sKey, tplPath: cleanTplPath, tplSha: fileShaCached(path: cleanTplPath)
+					depName: sName, depKey: sKey,
+					tplPath: if({ merkleSpecKeyed }, { '' }, { cleanTplPath }),
+					tplSha: if({ merkleSpecKeyed }, { '' }, { fileShaCached(path: cleanTplPath) })
 				):encode();
 				local Boolean is alreadyActive: activeSpecSliceKey:has(key: sName) && activeSpecSliceKey:get(key: sName, default: '') == sKey;
 				if { !alreadyActive } then {

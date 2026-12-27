@@ -1260,10 +1260,11 @@ Class is Driver{
 		local PackageCacheKey is pk: ();
 		local IrBinaryCodec is bc: ();
 		local Map of String is shaCache: Map();
+		local Map of Boolean is verifiedDeps: Map();
 		each jobs { (LibCacheProbeJob is job)
 			local LibCacheProbeResult is res: LibCacheVerifier:probeJob(
 				job: job, compFp: compFp, libCacheFlags: libCacheFlags,
-				irDir: irDir, pk: pk, bc: bc, shaCache: shaCache
+				irDir: irDir, pk: pk, bc: bc, shaCache: shaCache, verifiedDeps: verifiedDeps
 			);
 			br:precomputedLibKeys:set(key: res:name, value: res:key);
 			hitByPkg:set(key: res:name, value: res:hit);
@@ -1296,6 +1297,7 @@ Class is Driver{
 				local PackageCacheKey is pk: ();
 				local IrBinaryCodec is bc: ();
 				local Map of String is shaCache: Map();
+				local Map of Boolean is verifiedDeps: Map();
 				local Boolean is running: true;
 				while { running } {
 					local LibCacheProbeJob is job: ();
@@ -1305,7 +1307,7 @@ Class is Driver{
 					} else {
 						resQ:push(item: LibCacheVerifier:probeJob(
 							job: job, compFp: compFp, libCacheFlags: libCacheFlags,
-							irDir: irDir, pk: pk, bc: bc, shaCache: shaCache
+							irDir: irDir, pk: pk, bc: bc, shaCache: shaCache, verifiedDeps: verifiedDeps
 						));
 					}
 				}

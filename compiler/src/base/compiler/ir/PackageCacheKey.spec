@@ -75,8 +75,30 @@ Class is PackageCacheKey{
 		return sha256Hex(data: content);
 	}
 
-	## Computes a deterministic SHA-256 cache key for package [pkgName] from
+	local Function of String is merklePackageKey(
+		String is compilerId,
+		String is flagsKey,
+		String is pkgName,
+		String is layoutHash
+	){
+		local Int is h1: -3750763034362895579;
+		local Int is h2: 7809847782465536322;
+		local Int is p1: 1099511628211;
+		local Int is p2: 1099511628221;
+		local String is payload: "{{formatVersion}}|{{compilerId}}|{{flagsKey}}|{{pkgName}}|{{layoutHash}}";
+		local Int is pn: payload:length();
+		times pn { (Int is pi)
+			local Int is b: payload:byteAt(index: pi);
+			h1: (h1 ^ b) * p1;
+			h2: (h2 ^ (b + 31)) * p2;
+		}
+		return "{{hex64(v: h1)}}{{hex64(v: h2)}}";
+	}
+
+	## Computes a deterministic cache key for package [pkgName] from
 	## [compilerId], [flagsKey], [sourcePaths], and [layoutHash].
+	## When [layoutHash] is already a per-namespace Merkle hash (`nsm:` or `nsm-spec:`),
+	## hashes the tuple directly without re-reading source files from disk.
 	Function of String is computePackageKey(
 		String is compilerId,
 		String is flagsKey,
@@ -84,6 +106,11 @@ Class is PackageCacheKey{
 		[String] is sourcePaths,
 		String is layoutHash
 	){
+		if { layoutHash:startsWith(prefix: 'nsm:') || layoutHash:startsWith(prefix: 'nsm-spec:') } then {
+			return merklePackageKey(
+				compilerId: compilerId, flagsKey: flagsKey, pkgName: pkgName, layoutHash: layoutHash
+			);
+		}
 		local BinaryWriter is w: (initialCapacity: 2048);
 		w:writeString(s: formatVersion);
 		w:writeString(s: compilerId);

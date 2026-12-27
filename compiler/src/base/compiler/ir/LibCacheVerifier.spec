@@ -11,20 +11,23 @@ Class is LibCacheVerifier{
 		['base', 'iterator']
 	];
 
-	## Verifies a list of [specDeps] recursively against [irDir], caching template SHAs in [shaCache].
+	## Verifies a list of [specDeps] recursively against [irDir], caching template SHAs in [shaCache]
+	## and memoizing verified dependency IDs in [verifiedDeps].
 	held Function of Boolean is verifySpecDeps(
 		[String] is specDeps,
 		String is irDir,
 		PackageCacheKey is pk,
 		IrBinaryCodec is bc,
 		Map of String is shaCache,
-		Map of Boolean is visited: Map()
+		Map of Boolean is visited: Map(),
+		Map of Boolean is verifiedDeps: Map()
 	){
 		local Boolean is ok: true;
 		each specDeps { (String is rawDep)
 			if { ok } then {
 				ok: LibCacheVerifier:verifyOneSpecDep(
-					rawDep: rawDep, irDir: irDir, pk: pk, bc: bc, shaCache: shaCache, visited: visited
+					rawDep: rawDep, irDir: irDir, pk: pk, bc: bc, shaCache: shaCache,
+					visited: visited, verifiedDeps: verifiedDeps
 				);
 			}
 		}
@@ -37,11 +40,15 @@ Class is LibCacheVerifier{
 		PackageCacheKey is pk,
 		IrBinaryCodec is bc,
 		Map of String is shaCache,
-		Map of Boolean is visited
+		Map of Boolean is visited,
+		Map of Boolean is verifiedDeps
 	){
 		local SpecDepRecord is rec: SpecDepRecord:decode(raw: rawDep);
 		if { !rec:valid } then { return false; }
 		local String is depId: rec:depId();
+		if { verifiedDeps:has(key: depId) } then {
+			return verifiedDeps:get(key: depId, default: false);
+		}
 		if { visited:has(key: depId) } then { return true; }
 		visited:set(key: depId, value: true);
 		if { rec:tplPath != '' } then {
@@ -52,25 +59,42 @@ Class is LibCacheVerifier{
 				curSha: pk:fileSha256(path: rec:tplPath);
 				shaCache:set(key: rec:tplPath, value: curSha);
 			}
-			if { curSha == '' || curSha != rec:tplSha } then { return false; }
+			if { curSha == '' || curSha != rec:tplSha } then {
+				verifiedDeps:set(key: depId, value: false);
+				return false;
+			}
 		}
 		local String is mPath: LibCachePolicy:metaPath(irDir: irDir, sliceName: rec:depName, cacheKey: rec:depKey);
-		if { !File:fileExists(path: mPath) } then { return false; }
+		if { !File:fileExists(path: mPath) } then {
+			verifiedDeps:set(key: depId, value: false);
+			return false;
+		}
 		local String is raw: File:fileRead(path: mPath, default: '');
 		local [String] is subDeps: [];
 		local Int is nSh: if({ raw != '' }, { bc:peekStdlibMetaHeader(data: raw, specDepsOut: subDeps) }, { 0 });
-		if { nSh < 1 } then { return false; }
+		if { nSh < 1 } then {
+			verifiedDeps:set(key: depId, value: false);
+			return false;
+		}
 		local Boolean is objsOk: true;
 		range 0 nSh { (Int is si)
 			if { !File:fileExists(path: LibCachePolicy:objPath(irDir: irDir, sliceName: rec:depName, cacheKey: rec:depKey, shardIndex: si)) } then {
 				objsOk: false;
 			}
 		}
-		if { !objsOk } then { return false; }
-		if { subDeps:length() > 0 } then {
-			return LibCacheVerifier:verifySpecDeps(specDeps: subDeps, irDir: irDir, pk: pk, bc: bc, shaCache: shaCache, visited: visited);
+		if { !objsOk } then {
+			verifiedDeps:set(key: depId, value: false);
+			return false;
 		}
-		return true;
+		local Boolean is subOk: true;
+		if { subDeps:length() > 0 } then {
+			subOk: LibCacheVerifier:verifySpecDeps(
+				specDeps: subDeps, irDir: irDir, pk: pk, bc: bc, shaCache: shaCache,
+				visited: visited, verifiedDeps: verifiedDeps
+			);
+		}
+		verifiedDeps:set(key: depId, value: subOk);
+		return subOk;
 	}
 
 	## Probes [job] against [irDir], returning a typed [LibCacheProbeResult] carrying the
@@ -82,7 +106,8 @@ Class is LibCacheVerifier{
 		String is irDir,
 		PackageCacheKey is pk,
 		IrBinaryCodec is bc,
-		Map of String is shaCache
+		Map of String is shaCache,
+		Map of Boolean is verifiedDeps: Map()
 	){
 		local String is jKey: pk:computePackageKey(
 			compilerId: compFp, flagsKey: libCacheFlags,
@@ -110,11 +135,15 @@ Class is LibCacheVerifier{
 			}
 		}
 		if { ok && sDeps:length() > 0 } then {
-			ok: LibCacheVerifier:verifySpecDeps(specDeps: sDeps, irDir: irDir, pk: pk, bc: bc, shaCache: shaCache);
+			ok: LibCacheVerifier:verifySpecDeps(
+				specDeps: sDeps, irDir: irDir, pk: pk, bc: bc, shaCache: shaCache,
+				visited: Map(), verifiedDeps: verifiedDeps
+			);
 		}
 		if { !ok } then {
 			return LibCacheProbeResult(name: job:name, key: jKey, hit: false);
 		}
+		verifiedDeps:set(key: "{{job:name}}_{{jKey}}", value: true);
 		local LibMetaSummary is sum: ();
 		sum:shardCount: nSh;
 		sum:metaRaw: raw;
