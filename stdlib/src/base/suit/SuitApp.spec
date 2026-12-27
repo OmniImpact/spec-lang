@@ -244,10 +244,18 @@ Class is SuitApp{
 		}
 		if { !hasActiveWin || Thread:currentId() == windowThreadId } then {
 			dialogLock:lock();
-			Defer:push(action: { dialogLock:unlock(); });
 			dialogs:each(action: local Function(ISuitDialog is dlg){
 				dlg:applyTheme(theme: theme);
 			});
+			dialogLock:unlock();
+			secondaryLock:lock();
+			secondaryWindows:each(action: local Function(SuitSecondaryWindow is sec){
+				sec:applyTheme(theme: theme);
+			});
+			pendingOpenSecondary:each(action: local Function(SuitSecondaryWindow is sec){
+				sec:applyTheme(theme: theme);
+			});
+			secondaryLock:unlock();
 		} else {
 			dialogLock:lock();
 			hasPendingDialogTheme: true;
@@ -341,6 +349,7 @@ Class is SuitApp{
 		local Int is oi: 0;
 		while { oi < toOpen:length() } {
 			local SuitSecondaryWindow is oSec: toOpen:get(index: oi);
+			if { hasTheme } then { oSec:applyTheme(theme: activeTheme); }
 			oSec:open();
 			secondaryLock:lock();
 			secondaryWindows:add(item: oSec);
@@ -694,6 +703,16 @@ Class is SuitApp{
 			dlg:syncScaleIfOpening(scaleFactor: curWinSc);
 			dlg:tick(nowMs: nowMs);
 			dlg:poll();
+		}
+		if { applyDlgTheme } then {
+			secondaryLock:lock();
+			Defer:push(action: { secondaryLock:unlock(); });
+			secondaryWindows:each(action: local Function(SuitSecondaryWindow is sec){
+				sec:applyTheme(theme: nextDlgTheme);
+			});
+			pendingOpenSecondary:each(action: local Function(SuitSecondaryWindow is sec){
+				sec:applyTheme(theme: nextDlgTheme);
+			});
 		}
 		clipboard:pumpOnWindowThread(win: win);
 	}

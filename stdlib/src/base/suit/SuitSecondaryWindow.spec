@@ -103,6 +103,14 @@ Class is SuitSecondaryWindow{
 		}
 	}
 
+	## Applies [theme] to this secondary window's background and root widget tree, scheduling a repaint.
+	Function is applyTheme(Theme is theme){
+		activeTheme: theme;
+		hasTheme: true;
+		rootNode:applyTheme(theme: theme);
+		dirtyFlag: true;
+	}
+
 	## Polls window events and repaints if dirty.
 	Function is pump(){
 		if { !openFlag } then { return; }
