@@ -83,6 +83,11 @@ Class is ClassInfo{
 	## True when this class declares scope-specialized template methods (`:`, `:variants()`, `:fields()`).
 	Boolean is hasScopeTemplate: false;
 
+	## In-memory preserved template methods so repeated `--compile-batch` runs
+	## reusing cached stdlib [ClassInfo] instances can still specialize subclasses
+	## after [ScopeSpecializer] finalizes [members].
+	[Member] is scopeTemplates: [];
+
 	## Backing type name for value enums (e.g. `'Int'`, `'String'`), or `''` for non-value enums/classes.
 	String is enumBackingType: '';
 

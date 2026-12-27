@@ -13,7 +13,7 @@ Class is AstBinaryCodec{
 	];
 
 	String is magic: 'SPAC';
-	Int is version: 10;
+	Int is version: 12;
 	local Boolean is streamTruncated: false;
 
 	local Function of Int is readCount(BinaryReader is r){
@@ -769,6 +769,28 @@ Class is AstBinaryCodec{
 		return m;
 	}
 
+	local Function of Boolean is typeUsesScope(Type is ty){
+		if { ty:isSelfType() || ty:name == 'BackingType' } then { return true; }
+		local Boolean is hit: false;
+		each ty:params { (Type is p)
+			if { !hit && typeUsesScope(ty: p) } then { hit: true; }
+		}
+		return hit;
+	}
+
+	local Function of Boolean is classHasScopeTemplateSignature(ClassInfo is cls){
+		local Boolean is hit: false;
+		each cls:members { (Member is m)
+			if { !hit && m:kind == MemberKind:METHOD && m:body:length() > 0 } then {
+				if { typeUsesScope(ty: m:memberType) } then { hit: true; }
+				each m:params { (Parameter is p)
+					if { !hit && typeUsesScope(ty: p:paramType) } then { hit: true; }
+				}
+			}
+		}
+		return hit;
+	}
+
 	local Function is writeClass(BinaryWriter is w, ClassInfo is cls, Boolean is includeBodies, [String] is atoms, Map of Int is atomIds){
 		writeAtom(w: w, s: cls:name, atoms: atoms, atomIds: atomIds);
 		writeAtom(w: w, s: cls:declKind, atoms: atoms, atomIds: atomIds);
@@ -799,7 +821,8 @@ Class is AstBinaryCodec{
 		}
 		local Boolean is isInlineCtrl: cls:name == 'Loops' || cls:name == 'Conditional'
 			|| cls:name == 'Iterator' || cls:name == 'Control';
-		local Boolean is keepBodies: includeBodies || cls:typeParams:length() > 0 || isInlineCtrl || cls:hasScopeTemplate;
+		local Boolean is keepBodies: includeBodies || cls:typeParams:length() > 0 || isInlineCtrl
+			|| cls:hasScopeTemplate || cls:declKind == 'Object' || classHasScopeTemplateSignature(cls: cls);
 		w:writeBool(v: !keepBodies);
 		if { !keepBodies } then {
 			w:writeBool(v: cls:hasSurfaceDeps);
@@ -808,8 +831,14 @@ Class is AstBinaryCodec{
 			}
 		}
 		local [Member] is persistMembers: [];
+		local Map of Boolean is tplNames: Map();
+		each cls:scopeTemplates { (Member is tm)
+			tplNames:set(key: tm:name, value: true);
+			persistMembers:push(item: tm);
+		}
 		each cls:members { (Member is m)
-			if { !(m:kind == MemberKind:FIELD && m:name:startsWith(prefix: '_import_')) } then {
+			if { !(m:kind == MemberKind:FIELD && m:name:startsWith(prefix: '_import_'))
+				&& !(m:kind == MemberKind:METHOD && tplNames:has(key: m:name)) } then {
 				persistMembers:push(item: m);
 			}
 		}

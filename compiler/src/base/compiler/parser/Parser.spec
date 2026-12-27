@@ -881,6 +881,9 @@ Class is Parser{
 		c:setTypeParams(params: enumTypeParams);
 		c:setTypeParamDefaults(defaults: enumTypeParamDefaults);
 		c:withBaseClasses(name: name, baseClasses: [names:enumHeader()], members: members);
+		c:enumBackingType: desugared:enumBackingType;
+		c:enumVariantNames: desugared:enumVariantNames;
+		c:enumVariantTags: desugared:enumVariantTags;
 		return c;
 	}
 

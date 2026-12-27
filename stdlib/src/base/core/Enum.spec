@@ -1,47 +1,84 @@
 #! Package base:core
 #! The enum root: every `Enum of <type> is Name` declaration inherits
-#! the Loadable machinery through this root, and the reflective half of
-#! the enum contract — the identity scan — is implemented HERE, once,
-#! over the Introspection metadata floor.
+#! the Loadable machinery through this root. The full enum contract
+#! (`name`, `ordinal`, `value`, `toString`, `values`, `of`) is written
+#! directly here in Spec and specialized per value enum at compile time
+#! via `:` scope types and `each :variants()`.
 
-## Root of enum DECLARATIONS. The identity contract (name, ordinal)
-## lives on this root as real methods: a desugared enum's variants are
-## HELD singletons in declaration order, so asking the metadata floor
-## which held slot is the receiver answers both name and ordinal for
-## every enum at once. The per-enum remainder (value, of, values, the
-## toString render) is synthesized by the compiler's EnumDesugar
-## (spec/base/compiler/parser/EnumDesugar.spec) from the variant
-## list — it needs the variant types and the backing field, which only
-## the desugared class has. Tagged enums (payload variants) override
-## name/ordinal with their field readers, also synthesized.
+## Root of enum DECLARATIONS.
+##
+## Value enums (payload-less variants) have zero synthesized fields: each
+## variant is a `held` singleton instance, and [ScopeSpecializer] unrolls
+## `each :variants()` onto each concrete value enum at compile time into
+## direct pointer/value comparisons with zero reflection overhead.
+## Tagged enums (payload variants) desugar to nested subclasses with
+## constant-returning `name()` and `ordinal()` overrides.
 
 Object is Enum{
 	replace [String] is namespace: ['base', 'core'];
 
 	replace [[String]] is using: [
-		['base', 'sys', as Introspection()],
-		['base', 'sys', as Conditional()]
+		['base', 'sys', as Conditional()],
+		['base', 'sys', as Loops()]
 	];
 
-	## The variant name of the receiver — the reflective identity scan
-	## over the class's held members (the desugared variants are the
-	## held fields, declaration order). The scan runs the held
-	## once-guards, so first touch constructs every variant singleton.
+	## The variant name of the receiver.
 	##
 	## @return: The variant name; '' when the receiver is not a variant.
 	Function of String is name(){
-		local Int is idx: Introspection:heldIndexOf(obj: :);
-		if { idx >= 0 } then {
-			return Introspection:heldName(obj: :, index: idx);
+		each :variants() { (Any is v)
+			if { : == v:ref() } then { return v:name; }
 		}
 		return '';
 	}
 
-	## The declaration-order index of the receiver — the same scan
-	## name() runs (the held table preserves declaration order).
+	## The declaration-order index of the receiver.
 	##
 	## @return: The ordinal; -1 when the receiver is not a variant.
 	Function of Int is ordinal(){
-		return Introspection:heldIndexOf(obj: :);
+		each :variants() { (Any is v)
+			if { : == v:ref() } then { return v:index; }
+		}
+		return -1;
+	}
+
+	## The backing value associated with the receiver.
+	##
+	## @return: The variant's backing value.
+	Function of BackingType is value(){
+		each :variants() { (Any is v)
+			if { : == v:ref() } then { return v:tag(); }
+		}
+		return :firstVariant():tag();
+	}
+
+	## Renders the variant's declared name.
+	##
+	## @return: The variant name.
+	replace Function of String is toString(){
+		return name();
+	}
+
+	## Returns all variant singletons in declaration order.
+	##
+	## @return: A list of every variant instance.
+	held Function of [:] is values(){
+		local [:] is all: [];
+		each :variants() { (Any is v)
+			all:push(item: v:ref());
+		}
+		return all;
+	}
+
+	## Reverse lookup from backing value to variant instance; returns the
+	## first variant when [value] does not match any variant.
+	##
+	## @param value: The backing value to look up.
+	## @return: The matching variant, or the first variant on miss.
+	held Function of : is of(BackingType is value){
+		each :variants() { (Any is v)
+			if { value == v:tag() } then { return v:ref(); }
+		}
+		return :firstVariant();
 	}
 }

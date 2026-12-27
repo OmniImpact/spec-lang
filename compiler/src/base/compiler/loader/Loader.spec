@@ -1148,6 +1148,7 @@ Class is Loader{
 		:synthesizeInstanceImports();
 		:hoistAnonymousClassesFor(classes: toParse);
 		:appendImplicitClass();
+		ScopeSpecializer():specializeClasses(classes: loadedClasses);
 		program:classes: loadedClasses;
 	}
 

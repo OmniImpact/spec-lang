@@ -24,7 +24,9 @@ Class is ScopeSpecializer{
 			}
 		}
 
-		# 1. Identify scope-template methods on base/declaring classes.
+		# 1. Identify scope-template methods on base/declaring classes and
+		# preserve them in `cls:scopeTemplates` so repeated `--compile-batch`
+		# invocations reusing cached stdlib ClassInfo objects remain idempotent.
 		each classes { (ClassInfo is cls)
 			each cls:members { (Member is m)
 				if { m:kind == MemberKind:METHOD && !m:isAbstract && m:body:length() > 0 } then {
@@ -33,10 +35,12 @@ Class is ScopeSpecializer{
 					if { hasMeta } then {
 						cls:hasScopeTemplate: true;
 						m:isScopeTemplate: true;
+						cls:scopeTemplates:push(item: m);
 					} else if { hasSelf } then {
 						if { cls:name == 'Enum' || cls:declKind == 'Partial' || cls:declKind == 'Interface' } then {
 							cls:hasScopeTemplate: true;
 							m:isScopeTemplate: true;
+							cls:scopeTemplates:push(item: m);
 						} else {
 							# Concrete class using `:` directly in its own method: substitute in place.
 							substituteMemberTypesInPlace(m: m, selfName: cls:name, backingType: cls:enumBackingType);
@@ -46,9 +50,11 @@ Class is ScopeSpecializer{
 			}
 		}
 
-		# 2. Specialize inherited scope-template methods onto each concrete class.
+		# 2. Specialize inherited scope-template methods onto each concrete class
+		# (including cached library classes whose own bodies were omitted, since
+		# they still expose specialized methods like Enum's value/values/of).
 		each classes { (ClassInfo is cls)
-			if { !cls:bodiesOmitted && cls:declKind != 'Interface' && cls:declKind != 'Partial' && cls:name != 'Enum' } then {
+			if { cls:declKind != 'Interface' && cls:declKind != 'Partial' && cls:name != 'Enum' } then {
 				specializeForClass(cls: cls, byName: byName);
 			}
 		}
@@ -62,6 +68,20 @@ Class is ScopeSpecializer{
 		}
 	}
 
+	local Function of Member is cloneStubMember(Member is m, Boolean is makeAbstract, [Statement] is stubBody){
+		local Member is out: (kind: MemberKind:METHOD);
+		out:line: m:line;
+		out:sourceFile: m:sourceFile;
+		out:modifiers: m:modifiers;
+		out:memberType: m:memberType;
+		out:name: m:name;
+		out:params: m:params;
+		out:isAbstract: makeAbstract;
+		out:isScopeTemplate: false;
+		out:body: stubBody;
+		return out;
+	}
+
 	local Function is finalizeTemplateDeclarer(ClassInfo is cls){
 		local [Member] is fields: collectInstanceFields(cls: cls);
 		local [Member] is kept: [];
@@ -70,14 +90,9 @@ Class is ScopeSpecializer{
 				kept:push(item: m);
 			} else if { !signatureHasSelfOrBacking(m: m) } then {
 				if { cls:declKind == 'Interface' || cls:declKind == 'Partial' } then {
-					m:isAbstract: true;
-					m:body: [];
-					m:isScopeTemplate: false;
-					kept:push(item: m);
+					kept:push(item: cloneStubMember(m: m, makeAbstract: true, stubBody: []));
 				} else if { cls:name == 'Enum' } then {
-					m:body: defaultStubBody(retType: m:memberType);
-					m:isScopeTemplate: false;
-					kept:push(item: m);
+					kept:push(item: cloneStubMember(m: m, makeAbstract: false, stubBody: defaultStubBody(retType: m:memberType)));
 				} else {
 					local Member is spec: specializeMethod(tpl: m, cls: cls, fields: fields, addReplace: false);
 					kept:push(item: spec);
@@ -89,6 +104,9 @@ Class is ScopeSpecializer{
 
 	local Function of [Statement] is defaultStubBody(Type is retType){
 		local String is rn: retType:name;
+		if { rn == 'Function' && retType:params:length() > 0 } then {
+			rn: retType:params:get(index: 0):name;
+		}
 		if { rn == 'String' || rn == 'Str' } then {
 			return [Statement:Return(returnExpr: Expression:StringLit(value: ''), hasReturnExpr: true)];
 		}
@@ -148,6 +166,12 @@ Class is ScopeSpecializer{
 	local Function is collectTemplateMethods(ClassInfo is cls, Map of ClassInfo is byName, [Member] is out, Map of Boolean is seen, Map of Boolean is visited){
 		if { cls:name == '' || visited:has(key: cls:name) } then { return; }
 		visited:set(key: cls:name, value: true);
+		each cls:scopeTemplates { (Member is m)
+			if { !seen:has(key: m:name) } then {
+				seen:set(key: m:name, value: true);
+				out:push(item: m);
+			}
+		}
 		each cls:members { (Member is m)
 			if { m:kind == MemberKind:METHOD && m:isScopeTemplate && !seen:has(key: m:name) } then {
 				seen:set(key: m:name, value: true);
@@ -600,7 +624,7 @@ Class is ScopeSpecializer{
 					if { fn == 'index' } then { return Expression:NumberLit(value: itemIdx, text: '' . itemIdx); }
 					if { fn == 'typeName' && itemKind == 'field' } then { return Expression:StringLit(value: itemType); }
 				}
-				return e;
+				return Expression:Path(segments: segs);
 			},
 			Expression:Call: local Function of Expression(CallData is cd){
 				# :firstVariant() / :firstVariant():ref() / :firstVariant():tag()
@@ -614,7 +638,7 @@ Class is ScopeSpecializer{
 					else: { false }
 				]);
 				if { fvTarget && cls:enumVariantNames:length() > 0 } then {
-					if { cd:name == 'tag' } then { return cls:enumVariantTags:get(index: 0); }
+					if { cd:name == 'tag' } then { return cloneLeafExpr(e: cls:enumVariantTags:get(index: 0)); }
 					if { cd:name == 'ref' } then { return Expression:Path(segments: [cls:name, cls:enumVariantNames:get(index: 0)]); }
 				}
 				# v:ref() / v:tag() / f:get(obj: ...)
@@ -624,7 +648,7 @@ Class is ScopeSpecializer{
 				]);
 				if { hitVar && itemKind == 'variant' } then {
 					if { cd:name == 'ref' } then { return Expression:Path(segments: [cls:name, itemName]); }
-					if { cd:name == 'tag' } then { return itemTag; }
+					if { cd:name == 'tag' } then { return cloneLeafExpr(e: itemTag); }
 				}
 				if { hitVar && itemKind == 'field' && cd:name == 'get' && cd:args:length() >= 1 } then {
 					local Expression is objE: rewriteExpr(
@@ -697,6 +721,21 @@ Class is ScopeSpecializer{
 					));
 				}
 				return Expression:ArrayLit(items: ni);
+			},
+			else: { cloneLeafExpr(e: e) }
+		]);
+	}
+
+	local Function of Expression is cloneLeafExpr(Expression is e){
+		return match(on: e, when: [
+			Expression:Ident: local Function of Expression(String is nm){ return Expression:Ident(name: nm); },
+			Expression:StringLit: local Function of Expression(String is v){ return Expression:StringLit(value: v); },
+			Expression:NumberLit: local Function of Expression(Int is v, String is t){ return Expression:NumberLit(value: v, text: t); },
+			Expression:FloatLit: local Function of Expression(String is t){ return Expression:FloatLit(text: t); },
+			Expression:BoolLit: local Function of Expression(Boolean is b){ return Expression:BoolLit(value: b); },
+			Expression:Path: local Function of Expression([String] is segs){ return Expression:Path(segments: segs); },
+			Expression:Unary: local Function of Expression(String is op, Expression is opd){
+				return Expression:Unary(op: op, operand: cloneLeafExpr(e: opd));
 			},
 			else: { e }
 		]);
