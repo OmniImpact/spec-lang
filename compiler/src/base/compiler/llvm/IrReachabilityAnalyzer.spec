@@ -1011,12 +1011,13 @@ Class is IrReachabilityAnalyzer{
 				times inputArgs:length() { (Int is ai)
 					collectRefsInExpr(expr: inputArgs:get(index: ai):value, curSname: curSname);
 				}
-				markClassMethodHierarchy(sname: anonCls:name, mname: 'init');
-				markClassMethodHierarchy(sname: anonCls:name, mname: 'destroy');
+				local String is anonSn: b:irStructNameForClass(cls: anonCls);
+				markClassMethodHierarchy(sname: anonSn, mname: 'init');
+				markClassMethodHierarchy(sname: anonSn, mname: 'destroy');
 				times anonCls:members:length() { (Int is mi)
 					local Member is am: anonCls:members:get(index: mi);
 					if { am:kind == MemberKind:METHOD } then {
-						markClassMethodHierarchy(sname: anonCls:name, mname: am:name);
+						markClassMethodHierarchy(sname: anonSn, mname: am:name);
 					}
 				}
 			},

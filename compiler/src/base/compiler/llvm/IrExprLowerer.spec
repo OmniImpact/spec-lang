@@ -500,7 +500,7 @@ Class is IrExprLowerer{
 	}
 
 	local Function of String is lowerAnonClassExpr(ClassInfo is anonCls, [NamedArg] is inputArgs){
-		local String is clsName: anonCls:name;
+		local String is clsName: b:irStructNameForClass(cls: anonCls);
 		local String is obj: b:nextTmp();
 		b:emit(inst: IrInst:AllocObj(dst: obj, structName: clsName, destroyFn: b:destroyFnFor(structName: clsName)));
 		local [IrType] is aTypes: [IrType:Ptr];
