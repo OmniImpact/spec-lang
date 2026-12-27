@@ -51,7 +51,7 @@ Class of SpecUnitTest is TestWebSocketPro{
 				});
 				scope:spawn(task: local Function(){
 					local WebSocket is cli: ();
-					local Map of String is hdrs: ['Authorization': 'Bearer spec-jwt'];
+					local Map of String is hdrs: (table: ['Authorization': 'Bearer spec-jwt']);
 					if { cli:connectUrl(url: "ws://127.0.0.1:{{port}}/chat?room=dev", headers: hdrs, timeoutMs: 5000) } then {
 						cli:sendPing(payload: 'hb');
 						cli:sendText(text: 'hello-ws');
@@ -153,8 +153,8 @@ Class of SpecUnitTest is TestWebSocketPro{
 				scope:spawn(task: local Function(){
 					local WebSocket is c1: ();
 					local WebSocket is c2: ();
-					local Map of String is h1: ['X-Client-Id': 'c1'];
-					local Map of String is h2: ['X-Client-Id': 'c2'];
+					local Map of String is h1: (table: ['X-Client-Id': 'c1']);
+					local Map of String is h2: (table: ['X-Client-Id': 'c2']);
 					if { c2:connectUrl(url: "ws://127.0.0.1:{{port}}/room", headers: h2, timeoutMs: 5000) } then {
 						if { c1:connectUrl(url: "ws://127.0.0.1:{{port}}/room", headers: h1, timeoutMs: 5000) } then {
 							c2Got:push(item: c2:receiveText());

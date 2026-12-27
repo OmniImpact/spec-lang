@@ -45,7 +45,7 @@ Class of SpecUnitTest is TestPhaseAFeatures {
 	## Verifies A3: parameterized types in `as` casts (`Map of String`, `[String]`, `Array of Int`).
 	Function is testParameterizedAsCasts(){
 		local Map of Any is bag: Map();
-		local Map of String is inner: ['k': 'val'];
+		local Map of String is inner: (table: ['k': 'val']);
 		local [String] is names: ['a', 'b', 'c'];
 		local Array of Int is nums: Array([10, 20, 30]);
 		bag:set(key: 'm', value: inner);

@@ -124,7 +124,7 @@ Class is CodeSample{
 }''';
 		local DocFileEntry is codeFe: parser:parseSpecFile(filePath: 'demo/core/CodeSample.spec', content: codeDocSrc);
 		local DocMarkdownRenderer is renderer: ();
-		local Map of String is symPaths: ['String': 'String.spec'];
+		local Map of String is symPaths: (table: ['String': 'String.spec']);
 		local String is rendered: renderer:renderSpecFile(
 			rootDir: '',
 			filePath: 'demo/core/CodeSample.spec',

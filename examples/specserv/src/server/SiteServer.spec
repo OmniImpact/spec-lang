@@ -112,12 +112,12 @@ Class is SiteServer{
 		httpServer:use(middleware: mw:gzip(minBytes: 512));
 
 		httpServer:get(path: '/_specserv/status', handler: local Function of HttpResponse(HttpRequest is _req){
-			local Map of Any is info: [
+			local Map of Any is info: (table: [
 				'site': site:name,
 				'directory': site:directory,
 				'port': Json:number(n: site:port),
 				'wsClients': Json:number(n: logHub:clientCount())
-			];
+			]);
 			return HttpResponse:json(value: info):setHeader(name: 'Server', value: 'SpecServ/0.2');
 		});
 

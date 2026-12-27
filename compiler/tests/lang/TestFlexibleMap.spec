@@ -15,7 +15,7 @@ Class of SpecUnitTest is TestFlexibleMap{
 	replace TestScope is testScope: TestScope:BEHAVIOR;
 
 	Function is testIntKeysAndGrowth(){
-		local Map[Int, String] is m: [1: 'one', 2: 'two'];
+		local Map[Int, String] is m: (table: [1: 'one', 2: 'two']);
 		Assert:areEqualInt(2, m:length());
 		Assert:areEqualString('one', m:get(key: 1, default: ''));
 		Assert:areEqualString('two', m[2]);
@@ -48,7 +48,7 @@ Class of SpecUnitTest is TestFlexibleMap{
 	}
 
 	Function is testBooleanKeys(){
-		local Map[Boolean, Int] is m: [true: 100, false: 200];
+		local Map[Boolean, Int] is m: (table: [true: 100, false: 200]);
 		Assert:areEqualInt(2, m:length());
 		Assert:areEqualInt(100, m:get(key: true, default: 0));
 		Assert:areEqualInt(200, m[false]);
@@ -71,7 +71,7 @@ Class of SpecUnitTest is TestFlexibleMap{
 	}
 
 	Function is testFloatKeys(){
-		local Map[Float, String] is m: [1.5: 'one-half', -0.0: 'zero'];
+		local Map[Float, String] is m: (table: [1.5: 'one-half', -0.0: 'zero']);
 		Assert:areEqualInt(2, m:length());
 		Assert:areEqualString('one-half', m:get(key: 1.5, default: ''));
 		Assert:areEqualString('zero', m:get(key: 0.0, default: ''));
@@ -91,10 +91,10 @@ Class of SpecUnitTest is TestFlexibleMap{
 	}
 
 	Function is testEnumKeys(){
-		local Map[Color, String] is names: [
+		local Map[Color, String] is names: (table: [
 			Color:Red: 'crimson',
 			Color:Green: 'emerald'
-		];
+		]);
 		Assert:areEqualInt(2, names:length());
 		Assert:areEqualString('crimson', names:get(key: Color:Red, default: ''));
 		Assert:areEqualString('emerald', names[Color:Green]);

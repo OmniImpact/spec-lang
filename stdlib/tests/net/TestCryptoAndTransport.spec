@@ -142,7 +142,7 @@ Class of SpecUnitTest is TestCryptoAndTransport{
 
 	## Verifies JWT HS256 and EdDSA signing, verification, and exp/nbf checks.
 	Function is testJwt(){
-		local Map of Any is claims: ['sub': 'user-42', 'role': 'admin', 'exp': Json:number(n: 2000), 'nbf': Json:number(n: 1000)];
+		local Map of Any is claims: (table: ['sub': 'user-42', 'role': 'admin', 'exp': Json:number(n: 2000), 'nbf': Json:number(n: 1000)]);
 		local String is tok: Jwt:signHs256(claims: claims, secret: 'super-secret');
 
 		local Result[Map of Any, CryptoError] is okRes: Jwt:verifyHs256(token: tok, secret: 'super-secret', nowEpochSec: 1500);

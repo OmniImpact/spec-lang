@@ -106,7 +106,7 @@ Class is HttpResponse{
 	}
 
 	local Function of HttpResponse is errorJsonImpl(Int is status, String is message){
-		local Map of Any is payload: ['error': message];
+		local Map of Any is payload: (table: ['error': message]);
 		local HttpResponse is r: (status: status, body: Json:stringify(value: payload));
 		r:headers:set(key: 'Content-Type', value: 'application/json; charset=utf-8');
 		return r;

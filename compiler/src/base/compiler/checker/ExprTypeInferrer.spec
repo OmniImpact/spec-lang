@@ -790,14 +790,14 @@ Class is ExprTypeInferrer{
 
 	Function of SemType is inferMapLitExpr([Expression] is keys, [Expression] is values, SemType is expSem){
 		local SemType is unExp: expSem:unwrapReadOnly();
-		if { unExp:isMap() || unExp:isTable() } then {
-			local SemType is keySem: if({ unExp:isMap() }, { unExp:mapKeyType() }, { unExp:tableKeyType() });
-			local SemType is valSem: if({ unExp:isMap() }, { unExp:mapValType() }, { unExp:tableValType() });
+		if { unExp:isTable() } then {
+			local SemType is keySem: unExp:tableKeyType();
+			local SemType is valSem: unExp:tableValType();
 			times keys:length() { (Int is ki)
 				local SemType is kSem: inferExpressionType(expr: keys:get(index: ki), expected: keySem);
 				if { !keySem:isEmpty() && !kSem:isEmpty() && !kSem:isAny() && !tc:isAssignableSem(targetSem: keySem, sourceSem: kSem) } then {
 					local SemType is kDispSem: if({ !keySem:isEmpty() }, { keySem }, { SemTypes:STRING });
-					tc:addError(line: tc:currentLine, msg: "Cannot assign '{{kSem:toDisplayString()}}' key to '{{SemTypes:mapOf(key: kDispSem, val: valSem):toDisplayString()}}'.");
+					tc:addError(line: tc:currentLine, msg: "Cannot assign '{{kSem:toDisplayString()}}' key to '{{SemTypes:tableOf(key: kDispSem, val: valSem):toDisplayString()}}'.");
 				}
 			}
 			times values:length() { (Int is vi)
@@ -813,7 +813,7 @@ Class is ExprTypeInferrer{
 				]
 				if { !valSem:isEmpty() && !vSem:isEmpty() && !vSem:isAny() && !tc:isAssignableSem(targetSem: valSem, sourceSem: vSem) } then {
 					local SemType is kDispSem: if({ !keySem:isEmpty() }, { keySem }, { SemTypes:STRING });
-					tc:addError(line: tc:currentLine, msg: "Cannot assign '{{SemTypes:mapOf(key: kDispSem, val: vSem):toDisplayString()}}' to '{{SemTypes:mapOf(key: kDispSem, val: valSem):toDisplayString()}}'.");
+					tc:addError(line: tc:currentLine, msg: "Cannot assign '{{SemTypes:tableOf(key: kDispSem, val: vSem):toDisplayString()}}' to '{{SemTypes:tableOf(key: kDispSem, val: valSem):toDisplayString()}}'.");
 				}
 			}
 			return expSem;
@@ -832,7 +832,7 @@ Class is ExprTypeInferrer{
 				firstValSem: vSem;
 			}
 		}
-		return SemTypes:mapOf(key: firstKeySem, val: firstValSem);
+		return SemTypes:tableOf(key: firstKeySem, val: firstValSem);
 	}
 
 	## Checks whether a candidate method/constructor signature satisfies an expected typed [Function] signature.

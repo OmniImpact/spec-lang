@@ -39,6 +39,7 @@ Class is SemTypes{
 	held SemType is BARE_ARRAY: SemType:ArrayOf(elem: SemType:Empty);
 	held SemType is BARE_LIST: SemType:ListOf(elem: SemType:Empty);
 	held SemType is BARE_MAP: SemType:MapOf(key: SemType:Empty, val: SemType:Empty);
+	held SemType is BARE_TABLE: SemType:Named(path: ['Table'], params: []);
 	held SemType is BARE_FN: SemType:FnOf(ret: SemType:Empty, fnParams: [], hasFnParams: false);
 
 	## Returns the cached singleton [SemType] for [kind].
@@ -83,6 +84,12 @@ Class is SemTypes{
 	Function of SemType is mapOf(SemType is key, SemType is val){
 		if { key:isEmpty() || val:isEmpty() } then { return SemTypes:BARE_MAP; }
 		return SemType:MapOf(key: key, val: val);
+	}
+
+	## Constructs a [SemType:Table], reusing [BARE_TABLE] when [key] or [val] is empty.
+	Function of SemType is tableOf(SemType is key, SemType is val){
+		if { key:isEmpty() || val:isEmpty() } then { return SemTypes:BARE_TABLE; }
+		return SemType:Named(path: ['Table'], params: [key, val]);
 	}
 
 	## Constructs a [SemType:Fn], reusing [BARE_FN] when [ret] is empty or Void.

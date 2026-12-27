@@ -29,16 +29,16 @@ Class of SpecUnitTest is TestHttpApi{
 		local HttpServer is srv: (timeoutMs: 5000);
 		srv:group(prefix: '/api/v1', build: local Function(HttpRouter is r){
 			r:get(pattern: '/users/:id', handler: local Function of HttpResponse(HttpRequest is req){
-				local Map of Any is body: [
+				local Map of Any is body: (table: [
 					'id': req:param(name: 'id'),
 					'tab': req:query(name: 'tab', default: 'profile'),
 					'sid': req:cookie(name: 'sid')
-				];
+				]);
 				return HttpResponse:json(value: body):setCookie(name: 'seen', value: 'yes', maxAge: 3600);
 			});
 			r:post(pattern: '/echo', handler: local Function of HttpResponse(HttpRequest is req){
 				local Map of Any is data: req:jsonMap():unwrapOr(default: Map());
-				return HttpResponse:json(value: ['got': Json:getString(obj: data, key: 'msg')], status: 201);
+				return HttpResponse:json(value: Map(table: ['got': Json:getString(obj: data, key: 'msg')]), status: 201);
 			});
 		});
 		srv:get(path: '/files/*', handler: local Function of HttpResponse(HttpRequest is req){
@@ -67,7 +67,7 @@ Class of SpecUnitTest is TestHttpApi{
 			body: local Function(ThreadScope is scope){
 				scope:spawn(task: local Function(){
 					local Http is cli: ();
-					local Map of String is hdrs: ['Cookie': 'sid=abc123; theme=dark'];
+					local Map of String is hdrs: (table: ['Cookie': 'sid=abc123; theme=dark']);
 					local Result[HttpResponse, HttpError] is r1: cli:getResult(
 						url: "http://127.0.0.1:{{port}}/api/v1/users/42?tab=settings",
 						headers: hdrs,
@@ -160,7 +160,7 @@ Class of SpecUnitTest is TestHttpApi{
 					);
 					unauthErrQ:push(item: rNoAuth:isErr());
 
-					local Map of String is authHdrs: ['Authorization': "Bearer {{tok}}"];
+					local Map of String is authHdrs: (table: ['Authorization': "Bearer {{tok}}"]);
 					local Result[HttpResponse, HttpError] is rOk: cli:getResult(
 						url: "http://127.0.0.1:{{port}}/secret",
 						headers: authHdrs,

@@ -738,11 +738,11 @@ Class is InheritanceChecker{
 					}
 				}
 				if { m:name == MetadataField:CASTABLE:value() } then {
-					local Boolean is okCast: mt:name == 'Map' && mt:params:length() == 2
+					local Boolean is okCast: (mt:name == 'Table' || mt:name == 'Map') && mt:params:length() == 2
 						&& mt:params:get(index: 0):name == tc:names:anyName()
 						&& mt:params:get(index: 1):name == 'Function';
 					if { !okCast } then {
-						tc:addError(line: m:line, msg: "Metadata field 'castable' in class '{{classDef:name}}' must have type 'Map[Any, Function]'.");
+						tc:addError(line: m:line, msg: "Metadata field 'castable' in class '{{classDef:name}}' must have type '[Any: Function]'.");
 					}
 				}
 			}
