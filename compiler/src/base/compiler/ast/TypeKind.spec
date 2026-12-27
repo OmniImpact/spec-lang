@@ -8,5 +8,6 @@ Enum is TypeKind {
 	READ_ONLY,
 	QUEUE,
 	ATOMIC,
-	LOCKED
+	LOCKED,
+	SELF
 }

@@ -956,6 +956,7 @@ Class is InheritanceChecker{
 	}
 
 	local Function is checkClassMethodMember(ClassInfo is classDef, Member is m){
+		if { m:isScopeTemplate } then { return; }
 		tc:unassignedFields: Map();
 		if { m:name == ContractMethod:INIT:value() } then {
 			times classDef:members:length() { (Int is fmi)

@@ -1138,6 +1138,10 @@ Class is Parser{
 		if { checkPunct(p: Punctuation:BRACKET_OPEN) } then {
 			return parseBracketType();
 		}
+		if { checkPunct(p: Punctuation:ACCESSOR) } then {
+			advance();
+			return Type:selfType();
+		}
 		local Token is baseTok: advance();
 		local Array of String is typeParts: Array([baseTok:getValue()]);
 

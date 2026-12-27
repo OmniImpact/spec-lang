@@ -19,6 +19,7 @@ Class is Loader{
 		['base', 'compiler', 'ast', [AstBinaryCodec, ProgramNode, ClassInfo, Member, MemberKind, NamedArg, Expression, Parameter, Statement, CallData, Type]],
 		['base', 'compiler', 'ir', [LibCachePolicy, as PackageCacheKey()]],
 		['base', 'compiler', 'lexer', Lexer],
+		['base', 'compiler', 'loader', ScopeSpecializer],
 		['base', 'compiler', 'parser', [Parser, InfixRegistry]],
 		['base', 'compiler', 'plugin', PluginRegistry],
 		['base', 'struct', [Array, Map]],
@@ -1021,6 +1022,7 @@ Class is Loader{
 		:synthesizeInstanceImports();
 		:hoistAnonymousClasses();
 		:appendImplicitClass();
+		ScopeSpecializer():specializeClasses(classes: loadedClasses);
 		return ProgramNode(classes: loadedClasses);
 	}
 
@@ -1067,6 +1069,7 @@ Class is Loader{
 		:synthesizeInstanceImports();
 		:hoistAnonymousClasses();
 		:appendImplicitClass();
+		ScopeSpecializer():specializeClasses(classes: loadedClasses);
 		return ProgramNode(classes: loadedClasses);
 	}
 

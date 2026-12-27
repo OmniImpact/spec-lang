@@ -542,6 +542,9 @@ Class is ExprParser{
 		if { parser:checkPunct(p: Punctuation:GROUP_OPEN) } then {
 			return wsAfter && !isParenNormalCall();
 		}
+		if { parser:checkPunct(p: Punctuation:ACCESSOR) } then {
+			return wsAfter && !parser:hasWhitespaceAfter(offset: 0);
+		}
 		if { parser:checkSymbol(value: '!') || parser:checkSymbol(value: '~') } then {
 			return true;
 		}

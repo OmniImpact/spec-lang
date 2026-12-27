@@ -215,6 +215,18 @@ Class is EnumDesugar{
 			}
 		}
 
+		# Record enum metadata for compile-time `:variants()` specialization.
+		c:enumBackingType: backingType;
+		local [String] is vNames: [];
+		local [Expression] is vTags: [];
+		times variants:length() { (Int is vi)
+			local Member is vm: variants:get(index: vi);
+			vNames:push(item: vm:name);
+			vTags:push(item: vm:initExpr);
+		}
+		c:enumVariantNames: vNames;
+		c:enumVariantTags: vTags;
+
 		# The synthesized contract methods call `Conditional:if` — the
 		# class gains the as-import (the standard Conditional grant).
 		local [Expression] is entryItems: [];

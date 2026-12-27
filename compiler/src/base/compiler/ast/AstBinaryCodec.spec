@@ -13,7 +13,7 @@ Class is AstBinaryCodec{
 	];
 
 	String is magic: 'SPAC';
-	Int is version: 9;
+	Int is version: 10;
 	local Boolean is streamTruncated: false;
 
 	local Function of Int is readCount(BinaryReader is r){
@@ -51,12 +51,12 @@ Class is AstBinaryCodec{
 
 	local Function of Int is typeKindToByte(TypeKind is k){
 		return match(on: k, when: [
-			TypeKind:NORMAL: { 0 }, TypeKind:READ_ONLY: { 1 }, TypeKind:QUEUE: { 2 }, TypeKind:ATOMIC: { 3 }, TypeKind:LOCKED: { 4 }
+			TypeKind:NORMAL: { 0 }, TypeKind:READ_ONLY: { 1 }, TypeKind:QUEUE: { 2 }, TypeKind:ATOMIC: { 3 }, TypeKind:LOCKED: { 4 }, TypeKind:SELF: { 5 }
 		]);
 	}
 
 	local Function of TypeKind is byteToTypeKind(Int is b){
-		local [TypeKind] is tbl: [TypeKind:NORMAL, TypeKind:READ_ONLY, TypeKind:QUEUE, TypeKind:ATOMIC, TypeKind:LOCKED];
+		local [TypeKind] is tbl: [TypeKind:NORMAL, TypeKind:READ_ONLY, TypeKind:QUEUE, TypeKind:ATOMIC, TypeKind:LOCKED, TypeKind:SELF];
 		if { b >= 0 && b < tbl:length() } then { return tbl:get(index: b); }
 		return TypeKind:NORMAL;
 	}
@@ -695,6 +695,7 @@ Class is AstBinaryCodec{
 	}
 
 	local Function of Boolean is methodNeedsBodyForInterface(Member is m){
+		if { m:isScopeTemplate } then { return true; }
 		if { m:explicitTypeParams:length() > 0 } then { return true; }
 		if { m:params:length() == 1 && m:params:get(index: 0):isVariadic } then { return true; }
 		local Boolean is hasFnParam: false;
@@ -715,7 +716,8 @@ Class is AstBinaryCodec{
 			writeParams(w: w, params: m:params, atoms: atoms, atomIds: atomIds);
 			writeAtomList(w: w, items: m:explicitTypeParams, atoms: atoms, atomIds: atomIds);
 			local Boolean is keepBody: includeBodies || methodNeedsBodyForInterface(m: m);
-			local Int is mf: if({ m:isAbstract }, { 1 }, { 0 }) + if({ keepBody }, { 2 }, { 0 }) + ((m:cachedPurity & 3) << 2);
+			local Int is mf: if({ m:isAbstract }, { 1 }, { 0 }) + if({ keepBody }, { 2 }, { 0 })
+				+ ((m:cachedPurity & 3) << 2) + if({ m:isScopeTemplate }, { 16 }, { 0 });
 			w:writeByte(v: mf);
 			if { keepBody } then {
 				writeStmtList(w: w, stmts: m:body, atoms: atoms, atomIds: atomIds);
@@ -748,6 +750,7 @@ Class is AstBinaryCodec{
 			local Int is mf: r:readByteOr(default: 0);
 			m:isAbstract: (mf & 1) != 0;
 			m:cachedPurity: (mf >> 2) & 3;
+			m:isScopeTemplate: (mf & 16) != 0;
 			if { (mf & 2) != 0 } then {
 				m:body: readStmtList(r: r, atoms: atoms);
 			}
@@ -782,6 +785,13 @@ Class is AstBinaryCodec{
 		w:writeBool(v: cls:isAnonymous);
 		w:writeBool(v: cls:isContained);
 		w:writeBool(v: cls:isValueType);
+		w:writeBool(v: cls:hasScopeTemplate);
+		writeAtom(w: w, s: cls:enumBackingType, atoms: atoms, atomIds: atomIds);
+		writeAtomList(w: w, items: cls:enumVariantNames, atoms: atoms, atomIds: atomIds);
+		w:writeUVarint(v: cls:enumVariantTags:length());
+		each cls:enumVariantTags { (Expression is vt)
+			writeExpr(w: w, expr: vt, atoms: atoms, atomIds: atomIds);
+		}
 		writeAtomList(w: w, items: cls:typeParams, atoms: atoms, atomIds: atomIds);
 		w:writeUVarint(v: cls:typeParamDefaults:length());
 		each cls:typeParamDefaults { (Type is td)
@@ -789,7 +799,7 @@ Class is AstBinaryCodec{
 		}
 		local Boolean is isInlineCtrl: cls:name == 'Loops' || cls:name == 'Conditional'
 			|| cls:name == 'Iterator' || cls:name == 'Control';
-		local Boolean is keepBodies: includeBodies || cls:typeParams:length() > 0 || isInlineCtrl;
+		local Boolean is keepBodies: includeBodies || cls:typeParams:length() > 0 || isInlineCtrl || cls:hasScopeTemplate;
 		w:writeBool(v: !keepBodies);
 		if { !keepBodies } then {
 			w:writeBool(v: cls:hasSurfaceDeps);
@@ -824,6 +834,12 @@ Class is AstBinaryCodec{
 		local Boolean is anon: r:readBoolOr(default: false);
 		local Boolean is cont: r:readBoolOr(default: false);
 		local Boolean is valTy: r:readBoolOr(default: false);
+		local Boolean is hasScTpl: r:readBoolOr(default: false);
+		local String is enumBt: readAtom(r: r, atoms: atoms);
+		local [String] is enumVns: readAtomList(r: r, atoms: atoms);
+		local Int is nvt: readCount(r: r);
+		local [Expression] is enumVts: [];
+		times nvt { (Int is _i) enumVts:push(item: readExpr(r: r, atoms: atoms)); }
 		local [String] is tps: readAtomList(r: r, atoms: atoms);
 		local Int is ntd: readCount(r: r);
 		local [Type] is tds: [];
@@ -851,6 +867,10 @@ Class is AstBinaryCodec{
 		cls:isAnonymous: anon;
 		cls:isContained: cont;
 		cls:isValueType: valTy;
+		cls:hasScopeTemplate: hasScTpl;
+		cls:enumBackingType: enumBt;
+		cls:enumVariantNames: enumVns;
+		cls:enumVariantTags: enumVts;
 		cls:bodiesOmitted: omitted;
 		cls:hasSurfaceDeps: hasSurf;
 		cls:surfaceDeps: surfDeps;

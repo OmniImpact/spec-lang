@@ -80,6 +80,18 @@ Class is ClassInfo{
 	## after `GenericSpecializer` strips generic method templates from `members`).
 	Boolean is hasGenericMethods: false;
 
+	## True when this class declares scope-specialized template methods (`:`, `:variants()`, `:fields()`).
+	Boolean is hasScopeTemplate: false;
+
+	## Backing type name for value enums (e.g. `'Int'`, `'String'`), or `''` for non-value enums/classes.
+	String is enumBackingType: '';
+
+	## Declaration-order variant names for value enums (used by compile-time `:variants()`).
+	[String] is enumVariantNames: [];
+
+	## Declaration-order variant tag expressions parallel to [enumVariantNames].
+	[Expression] is enumVariantTags: [];
+
 	## Generic type parameter names declared on the class (e.g. T).
 	[String] is typeParams: [];
 

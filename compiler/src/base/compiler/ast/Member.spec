@@ -51,6 +51,9 @@ Class is Member{
 	## METHOD: true when synthesized by `GenericSpecializer` for a method-level generic instantiation.
 	Boolean is isSpecializedGeneric: false;
 
+	## METHOD: true when this method is an unspecialized compile-time scope template (`:`, `:variants()`, `:fields()`).
+	Boolean is isScopeTemplate: false;
+
 	## FIELD: initializer expression and its presence flag.
 	Expression is initExpr: Expression:Unknown;
 	Boolean is hasInit: false;

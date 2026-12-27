@@ -1298,7 +1298,8 @@ Class is IrBuilder{
 					|| isSpecGenMethod || reachableClassMethods:has(key: "{{sname}}:{{m:name}}");
 				local Boolean is skipSysAbiDecl: cls:isSysAbi() && m:hasModifier(kw: Keyword:HELD)
 					&& (m:isAbstract || (cls:sysAbiTargetOs() != '' && cls:sysAbiTargetOs() != effectiveTargetOs()));
-				if { !skipSysAbiDecl && isKeepMethod && (!isSysCls || m:body:length() > 0 || (cls:bodiesOmitted && !m:isAbstract)) && !seenFns:has(key: fnName) } then {
+				local Boolean is hasBodyOrOmitted: !isSysCls || m:body:length() > 0 || (cls:bodiesOmitted && !m:isAbstract);
+				if { !m:isScopeTemplate && !skipSysAbiDecl && isKeepMethod && hasBodyOrOmitted && !seenFns:has(key: fnName) } then {
 					seenFns:set(key: fnName, value: true);
 					local Int is mFnStart: mod:functions:length();
 					buildMethod(cls: cls, m: m, fnName: fnName);
