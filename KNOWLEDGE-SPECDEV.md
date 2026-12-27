@@ -540,6 +540,10 @@ legible, and fast:
 | Lock-free Vyukov bounded `SyncQueue` (`>>T<<`, power-of-2 capacity) | LANDED: `channel_pipe` +200% / 3.00× (`3.48M` -> `10.45M msgs/s`, `2.19× C`) |
 | `!invariant.load` on constant `@.vtable.*` slot loads (`LlvmInstEmitter`) | LANDED: globally immutable read-only vtable slot metadata (object header `FieldPtr` loads intentionally excluded for `StackAllocPass` loop safety) |
 | Zero-field tagged `Enum` `name()`/`ordinal()` overrides (`EnumDesugar`) | LANDED: removes `_tag` + `_variant_name` fields (−16 B/instance, zero string intern/ARC work on enum init/destroy); `binary_trees` 1T +16.9% (`77.1M` -> `90.15M`, `0.97× C`, −24% RSS) and 8T +7.8% (`198.1M` -> `213.5M`, `0.92× C`, −25% RSS) |
+| Dev cache `.speci` flush + decoupled AST keys + reachable Stage 3 + parallel `.speci` wave decode + consolidated `.a` archive | LANDED: warm dev build `3,253 ms` -> `2,725 ms` (−16%), peak RAM `119 MB` -> `93 MB` (−22%), AST cache hits `0/121` -> `92/121`, Stage 3 IR build `1,537 ms` -> `1,102 ms` (−28%) |
+| Full-body `.speci` for generic stdlib files (serial decode) | FALSIFIED: +293 ms slower in Stage 1 (`736 ms` -> `1,029 ms`) — serial binary AST decode of large generic bodies loses to 12-thread `Pass2BodyParser` |
+| 124-shard ThinLTO bitcode library cache in release (`-O 2 --lto`) | FALSIFIED: slower link (`534 ms` -> `1,148 ms`) AND 52–57% runtime regressions (`PolyDispatch`, `ClosurePipe`) because `!mod:isLibCacheBuild` disables closed-world Spec IR passes (`DevirtPass`, `ClosureSpecPass`, `ArcBorrowPass`, `IrInlinePass`) across library boundaries |
+| `surfaceDeps` lazy loading on top of per-class `ClassAbiHash` | FALSIFIED (architectural precondition): `ClassAbiHash` hashes full transitive `using` graphs for invalidation soundness, so skipping implementation-only `using` files changes hashes between cold and warm builds; requires a per-namespace Merkle package cache first |
 
 ### The limits table
 
