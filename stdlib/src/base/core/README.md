@@ -2,7 +2,7 @@
 
 The root class lattice, string hierarchy, algebraic enum base, and error-transport primitives for the Spec language and runtime. Every user-defined and standard-library class in Spec participates in this hierarchy.
 
-> Related guides: [Language Guide](../../../language/README.md) · [Unicode (`base:unicode`)](../unicode/README.md) · [Control Flow (`base:sys`)](../sys/README.md) · [Collections (`base:struct`)](../struct/README.md) · [Symbol Guides (`DOCS.md`)](DOCS.md)
+> Related guides: [Language Guide](../../../../docs/language/README.md) · [Unicode (`base:unicode`)](../unicode/README.md) · [Control Flow (`base:sys`)](../sys/README.md) · [Collections (`base:struct`)](../struct/README.md) · [Symbol Guides (`DOCS.md`)](DOCS.md)
 
 ---
 
@@ -11,8 +11,14 @@ The root class lattice, string hierarchy, algebraic enum base, and error-transpo
 Every `Class` in Spec sits on a shared inheritance and mixin spine:
 
 - [`Any`](Any.spec) — Root of the entire object model. Provides identity, runtime type inspection (`typeName()`), and equality/hashing hooks.
+- [`Object`](Object.spec) — Base of the `specobj` type lattice carrying metadata (`namespace`, `using`, `castable`) and `Stringable`.
 - [`Stringable`](Stringable.spec) — Contract for types convertible to a human-readable `String` via `toString()`.
-- [`Class`](Class.spec) — Base class for all standard `Class is ...` definitions; automatically merges [`Conditional`](../sys/Conditional.spec) (`if`, `unless`, `try`, `match`) and [`Loops`](../sys/Loops.spec) (`while`, `each`, `range`, `repeat`, `until`).
+- [`Equatable`](Equatable.spec) — Generic value-equality contract (`isEqual(other:)`) used by `Str`/`String` and structural `Form` comparison.
+- [`Comparable`](Comparable.spec) — Generic ordering contract (`compareTo(other:)`) implemented by `Str`/`String`.
+- [`Class`](Class.spec) — Base class for standard `Class is ...` definitions; automatically merges [`Conditional`](../sys/Conditional.spec) (`if`, `unless`, `try`, `match`) and [`Loops`](../sys/Loops.spec) (`while`, `each`, `range`, `repeat`, `until`).
+- [`Partial`](Partial.spec) — Abstract base class permitting abstract `;` methods while forbidding direct instantiation.
+- [`Interface`](Interface.spec) — Pure behavioral contract forbidding instance fields and method bodies.
+- `Form` *(registered by `plugins/specobj/` via `ICompilerPlugin:valueTypeHeaders()`)* — Flat, inheritance-free inline value type with copy-by-value semantics, read-only methods, and structural `==`/`!=`.
 - [`Mergeable`](Mergeable.spec) — Contract for classes that can be instance-imported (`as Provider()`) or `merge`d into another class's lexical scope.
 - *(Note: [`Loadable`](../sys/Loadable.spec) lives in `base:sys`.)*
 

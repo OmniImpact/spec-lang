@@ -104,6 +104,7 @@ specbuild                  # Dev build (-Og)
 specbuild run              # Build and run
 specbuild --release        # Production build (-Os + ThinLTO when ld.lld is available)
 specbuild bundle --zip     # Self-contained bundle (.zip / .dmg)
+specbuild --installer      # Distributable GUI installer (via specinstaller)
 specbuild install          # Install binary + desktop icon/entry locally
 specbuild clean            # Clean build artifacts
 

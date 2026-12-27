@@ -34,8 +34,7 @@ bin/specbuild utilities/specifide/specifide.json
   bin/specbuild examples/specedit/specedit.json run      # build + run
   bin/specbuild examples/specedit/specedit.json bundle   # build platform bundle
   bin/specbuild examples/specedit/specedit.json install  # build + install desktop app
-  bin/specbuild utilities/specbind/specbind.json
-bin/specbuild utilities/specunit/specunit.json clean   # clean build artifacts
+  bin/specbuild utilities/specunit/specunit.json clean   # clean build artifacts
   ```
 
 - **`specbind/`** — Template-filling C header layout and symbol extractor (`bindings.json` + `.spec.tpl` → host-accurate `.spec` ABI files; supports `--stub` for skipped optional libs like `SPEC_SKIP_LIBS=ffmpeg`).

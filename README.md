@@ -1,42 +1,54 @@
 # Spec Programming Language
 
-**Spec** is a statically typed, class-based language that compiles to native machine code via LLVM IR. It is **100% self-hosted with zero C runtime/PAL source**: the compiler and OS layer (`base:sysabi`) are written in Spec, bootstrap from pure-LLVM IR seeds (`bootstrap/spec.ll.gz`, `bootstrap/sysabi-<os>.ll.gz`, and `bootstrap/runtime-<os>.ll.gz`), and verify their emitted LLVM IR byte-for-byte. Memory is managed with automatic reference counting (`Arc`) over thread-local claim pools (`Pool`) and 64 KiB slab cartons (`Slab`) instead of a garbage collector.
+**Spec** is a statically typed, native language that compiles directly to machine code via LLVM IR. It is **100% self-hosted with zero C runtime source**: the compiler and OS layer (`base:sysabi`) are written in Spec, bootstrap from pure-LLVM IR seeds, and reproduce their own seed byte-for-byte.
 
-> See **[README-FULL.md](README-FULL.md)** for the full language reference and **[ARCHITECTURE-SPEC.md](ARCHITECTURE-SPEC.md)** for **CIMV**, Spec's application architecture standard.
+> **[README-FULL.md](README-FULL.md)** for the complete breakdown · **[GETTING_STARTED.md](GETTING_STARTED.md)** for setup · **[ARCHITECTURE-SPEC.md](ARCHITECTURE-SPEC.md)** for **CIMV**
 
 ---
 
 ## Quick Start
 
 ```bash
-# 1. Clone and install the Spec toolchain + standard library
 git clone https://github.com/OmniImpact/spec-lang.git && cd spec-lang
 ./bootstrap.sh install
 
-# 2. Create and run a project anywhere
-specinit my_app && cd my_app      # or: specinit --gui my_gui / specinit --lib my_lib
+specinit my_app && cd my_app      # or: --gui / --lib / --agentic
 specbuild run
 specunit -t tests
 speclint .
 ```
 
-Check out **[GETTING_STARTED.md](GETTING_STARTED.md)** for platform prerequisites on Linux, macOS, and Windows, step-by-step setup commands, guidance on the built-in utilities for building, testing, linting, and debugging, and how to enable advanced multimedia support with third-party libraries such as FFmpeg.
+See **[GETTING_STARTED.md](GETTING_STARTED.md)** for Linux/macOS/Windows prerequisites, step-by-step installation, installers, and optional media libraries (`ffmpeg`, `stb_image`, `miniaudio`).
 
 ---
 
 ## Key Highlights
 
-- **Constructs Are Libraries, Not Keywords**: The grammar is frozen at **9 keywords**. Control flow (`if`, `unless`, `try`, `noneOf`, `match`, `while`, `repeat`, `until`, `times`, `range`, `each`) enters as ordinary standard-library `as Function` facility methods (`as Conditional()`, `as Loops()`) whose infix and literal-closure calls inline directly to native LLVM IR basic blocks with zero allocation.
-- **First-Class Functions & Method References**: `Function` types carry full parameter and return signatures (`Function(InputEvent)`, `Function of Boolean(String, Int)`) with covariant returns, contravariant parameters, and compile-time call checking. Instance methods (`vm:onAppInput`), self methods (`handleClick`), `held` methods (`Math:clamp`), and constructors (`Point:init`) are all first-class `Function` values with bind-time vtable resolution.
-- **Never Null**: `null` does not exist. Fallible lookups require explicit `default:` fallbacks or structured `Result` / `SpecError` handling, and member/method access on un-narrowed union types (`T | Nothing`) fails to compile.
-- **One Error Currency**: Sync expected failures return `Result[T, E]`, async/scoped operations invoke `onError(SpecError of E)`, and `try` catches unwinds inline.
-- **Thread-Safe Concurrency by Design**: Four language-level thread-safe type forms — deeply read-only `<<T>>` (compile-time purity checked), buffered FIFO queues `>>T<<`, lock-free atomic scalars `|Scalar|`, and mutex-guarded shared mutable objects `||T||` (value-returning, compile-time escape-checked `with(action:)`, and `set(value:)`) — paired with isolated anonymous classes (`Class of TaskWorker of R { (<<Config>> is cfg: cfg) ... }`) and structured `base:sys:thread` lifetimes (`ThreadScope`, `Task`, `ThreadPool`, `ServiceWorker`, `Mutex`).
-- **Full-Stack Standard Library**: Pure-Spec networking & TLS 1.3 (`base:net`), cryptography (`base:math:crypto`), JSON (`base:data`), regex & compression (`base:regex`, `base:compress`), text editing & diffs (`base:text`), structured concurrency (`base:sys:thread`), reactive signals (`base:signal`), audio & opt-in media decoding (`base:audio`, `base:media`), pure-Spec TrueType/emoji fonts (`base:sys:font`), TUI & CLI (`base:theo`, `base:cli:cleo`), and a retained GPU/software-composited desktop GUI stack (`base:fiber`, `base:loom`, `base:fabric`, `base:fabric:svg`, `base:suit`, `base:scrap`, `base:stitch`, `base:wardrobe`, `base:mold`).
-- **Batteries-Included Tooling & IDE**: Self-hosted `specbuild`, `specbind`, `specinit`, `specunit` (pipelined multi-scope test runner), `speclint` (auto-fixing linter), `specdbg` (DAP debugger), `speclsp` (LSP server), `spectoolkit` (docs/lint/test GUI), and **`specifide`** — Spec's native desktop IDE.
+- **9-keyword grammar** — `local`, `contained`, `replace`, `merge`, `held`, `is`, `as`, `of`, `return`.
+- **Library-defined control flow** — `if`, `unless`, `try`, `match`, `while`, `repeat`, `times`, `range`, and `each` inline to zero-allocation LLVM IR.
+- **Inline value `Form`s** — Flat copy-by-value aggregates with read-only methods and structural `==`/`!=`.
+- **Never null** — No `null` exists; fallible reads require `default:` or `Result[T, E]`.
+- **One error currency** — Sync `Result[T, E]`, async `onError(SpecError of E)`, and inline `try { ... } guard { ... }`.
+- **Plugin-based OOP** — `Object`, `Class`, `Partial`, `Interface`, `Enum`, and `Form` live in `plugins/specobj/`.
+- **First-class functions & method refs** — Typed `Function of R(A, B)` signatures with bind-time vtable dispatch (`vm:onClick`, `Point:init`).
+- **Four thread-safe types** — Deep read-only `<<T>>`, FIFO queues `>>T<<`, lock-free atomics `|Scalar|`, and mutex-guarded `||T||`.
+- **Isolated anonymous workers** — Self-contained `Class of TaskWorker of R` dispatched straight to `ThreadScope:spawn`.
+- **Single-transfer move checking** — Transfer unaliased locals into `spawn` or `q:transfer(...)` with compile-time use-after-move errors.
+- **ARC + escape-analyzed stack alloc** — No GC: pure-Spec `Arc` (with cycle pruning), `Pool`, 64 KiB `Slab` cartons, and `StackAllocPass`.
+- **Zero-C self-hosted compiler** — Pure-Spec OS ABI (`base:sysabi`) with Merkle-cached `.a` library archives and byte-identical bootstrap.
+- **Networking & TLS 1.3** — `Socket`, `UdpSocket`, `Http`/`HttpServer`, `WebSocket`, `Ftp`, and pure-Spec `TlsClient`/`TlsServer`.
+- **Pure-Spec cryptography** — `Sha256`, `Sha512`, `Ed25519`, `X25519`, `P256`, `Aes128Gcm`/`Aes256Gcm`, `ChaCha20Poly1305`, `Jwt`, `X509`.
+- **Data, regex & compression** — `Json` (+ `JsonMapper`), `Csv`, `Xml`, binary codecs, `Arex` regex, streaming `Gzip`/`Deflate`/`Crc32`.
+- **Desktop GUI & 3D stack** — Pure-Spec SIMD rasterizers (`fiber`, `loom`), SVG, TrueType/emoji fonts, `suit`, `scrap`, `stitch`, `wardrobe`, `chart`, `mold` (Vulkan).
+- **Terminal & CLI UI** — Full-screen reactive TUIs (`base:theo`) and themed concurrent CLI dashboards (`base:cli:cleo`).
+- **Audio & media codecs** — Raw PCM playback (`base:audio` + effects) and opt-in `base:media` (`stb_image`, `miniaudio`, `ffmpeg`).
+- **Batteries-included toolchain** — `specbuild` (`--installer`), `specbind`, `specinit`, `specunit`, `speclint` (auto-fix), `specdbg` (DAP), `speclsp`, `spectoolkit`, `specifide`.
+
+*Details, semantics, and language comparisons live in **[README-FULL.md](README-FULL.md)**.*
 
 ---
 
-## Hello World & Taste of Spec
+## Taste of Spec
 
 ```spec
 Class is HelloWorld{
@@ -46,34 +58,28 @@ Class is HelloWorld{
 	];
 
 	replace Function is init(Map[String, String] is args){
-		local String is name: args:getString(key: 'name', default: 'User');
-		line("Hello, {{name}}");
+		local String is name: args:getString(key: 'name', default: 'World');
+		line("Hello, {{name}}!");
 	}
 }
 ```
 
-### Control Flow, Enums, and Collections
+### Value `Form`s, Enums, Matching & Loops
 
 ```spec
-merge [[String]] is using: [
-	['base', 'sys', as Output()],
-	['base', 'struct', Array]
-];
+# Flat value aggregate: copy-by-value, read-only methods, structural == / !=
+Form is Point{
+	Int is x: 0;
+	Int is y: 0;
 
-# Subclasses of Class inherit `as Conditional()` and `as Loops()` automatically:
-local String is grade: if { score >= 90 } then { 'A' } else if { score >= 70 } then { 'B' } else { 'C' };
+	replace Function of String is toString(){ "({{x}}, {{y}})" }
+}
 
-# Target-typed shorthand initializers omit redundant constructor names
-local Array of Int is numbers: ();
+local Point is a: Point(x: 3, y: 4);
+local Point is b: a;
+b:x: 10;                                    # mutates copy 'b'; 'a' stays (3, 4)
 
-# Predicate table matching (replaces nested if/else pyramids)
-match [
-	{ score >= 90 }: { line('Excellent'); },
-	{ score >= 70 }: { line('Good'); },
-	else:            { line('Needs work'); }
-]
-
-# Algebraic tagged-union enums with exhaustiveness-checked match
+# Exhaustiveness-checked tagged-union enum + match
 Enum is Outcome {
 	Ok(String is data),
 	Err(Int is code, String is msg),
@@ -86,28 +92,19 @@ match res when [
 	Outcome:Pending: { line('Pending...'); }
 ]
 
-# Zero-allocation inlined loops
-local Int is i: 0;
-while { i < 5 } {
-	line("count: {{i}}");
-	i++;
-}
-
-repeat 3 {
-	line('hello!');
-}
-
-# Collection combinators with block-parameter shorthand
+# Value-yielding conditional, Array combinators, and zero-alloc loops
+local String is grade: if { score >= 90 } then { 'A' } else { 'B' };
+local Array of Int is numbers: Array([1, 2, 3]);
 local Array of Int is doubled: numbers:map(transform: { (Int is n) of Int return n * 2; });
+repeat 3 { line('tick'); }
 ```
 
-### Thread-Safe Concurrency & Isolated Anonymous Classes
+### Thread-Safe Concurrency
 
 ```spec
-local <<Config>> is cfg: Config(label: 'compile', factor: 6);
+local <<Config>> is cfg: Config(label: 'build', factor: 6);
 local >>String<< is logs: ();
 local |Int| is hits: 0;
-local ||Map[String, Int]|| is totals: Map();
 
 ThreadScope:open(
 	onError: local Function of Boolean(SpecError is err){ return false; },
@@ -128,82 +125,50 @@ ThreadScope:open(
 );
 ```
 
-See [stdlib/src/base/sys/thread/README.md](stdlib/src/base/sys/thread/README.md) for pools, background services, parallel mappers, and signal-queue bridges.
-
-### The 9 Keywords
-
-| Keyword | Role |
-|---|---|
-| `local` | Private to the declaring class |
-| `contained` | On members: protected and final (visible to subclasses, cannot be overridden). On types (`contained Class`/`Partial`/`Interface`/`Enum`): package-private to the declaring namespace |
-| `replace` | Override an ancestor member (mandatory on public overrides) |
-| `merge` | Compose with an ancestor member (concatenate `Array`/`List` fields or delegate via `(args...)`) |
-| `held` | Class-scoped singleton member (`ClassName:member`) |
-| `is` | Bind a name to a declaration/value; equality check in comparisons |
-| `as` | Type cast, numeric/base cast (`Hex`/`Bin`/`Oct`), instance import (`as Output()`), infix callable modifier (`as Function`), or scoped region desugaring (`as: call;`) |
-| `of` | Parent class list (before name) or single generic type / function return parameter (`Box of T`, `Function of Int`) |
-| `return` | Return from a method (optional for a single trailing expression before `}`) |
-
-`Any`, `Object`, `Class`, `Partial`, `Interface`, and `Enum` are declaration types (provided by the default statically linked `specobj` compiler plugin in `plugins/specobj/`), not keywords. Multi-argument generics use square brackets (`Map[K, V]`, `Result[T, E]`, `Pair[A, B]`).
+See **[docs/language/README.md](docs/language/README.md)** for full syntax and **[stdlib/src/base/sys/thread/README.md](stdlib/src/base/sys/thread/README.md)** for pools, services, and `transfer`.
 
 ---
 
 ## Application Architecture (CIMV)
 
-Spec applications follow **CIMV (Coordinator–Interface–Model–View)** across desktop GUI (`base:suit`/`base:stitch`), TUI (`base:theo`), CLI (`base:cli`/`base:cli:cleo`), and network services (`base:net`):
+Spec apps follow **CIMV (Coordinator–Interface–Model–View)** across GUI, TUI, CLI, and services:
 
-- **Model (`model/`)** — Pure domain state and business rules with zero UI, transport, or I/O dependencies.
-- **Interface (`coordinator/interfaces/`)** — Cohesive `Interface` capability contracts grouping reactive `Emitter`s and intent methods (e.g., `IFindReplaceCoordinator`), plus narrow outbound host/I/O ports.
-- **Coordinator (`coordinator/`)** — Owns application state, `base:signal` emitters, intent handlers, and I/O orchestration.
-- **View (`view/`)** — Pure declarative boundary with zero business logic, state branching, or domain I/O; binds directly to Interfaces via reactive `Emitter`s and first-class method references (`coord:onSave`, `coord:findNext`).
+- **Model** (`model/`) — Pure domain state and `Form` value records; zero UI or I/O.
+- **Interface** (`coordinator/interfaces/`) — Cohesive capability contracts (`Emitter`s + intents) and outbound ports.
+- **Coordinator** (`coordinator/`) — State, signals, intent handlers, and I/O orchestration.
+- **View** (`view/`) — Pure declarative boundary wired to Interfaces via method references (`coord:onSave`).
 
-Unidirectional ownership (**View → Interface (Coordinator) → Model**) keeps applications cycle-free under Spec's ARC and avoids prop-drilling by hoisting cohesive **Interfaces** instead of loose field/callback lists. See **[ARCHITECTURE-SPEC.md](ARCHITECTURE-SPEC.md)** for the full specification, pure-view rules, and application profiles.
+Unidirectional ownership (**View → Interface → Model**) keeps apps cycle-free under ARC. See **[ARCHITECTURE-SPEC.md](ARCHITECTURE-SPEC.md)**.
 
 ---
 
-## Building, Testing & Debugging
+## Common Commands
 
 ```bash
-# Run the repo test suite and linter
-bin/specunit -t .
-bin/speclint .
-
-# Build & run Specifide (native Spec IDE)
-bin/specbuild utilities/specifide/specifide.json
-
-# Build examples
-bin/spec -i examples/helloworld/src/HelloWorld.spec -s examples/helloworld/src -o bin/helloworld
-./bin/helloworld --name Daniel
-bin/specbuild examples/specedit/specedit.json
-bin/specbuild examples/suitshowcase/suitshowcase.json
-bin/specbuild examples/cleoweather/cleoweather.json
-
-# Debug with specdbg
-bin/spec --debug -i examples/helloworld/src/HelloWorld.spec -s examples/helloworld/src -o helloworld_dbg
-bin/specdbg --break examples/helloworld/src/HelloWorld.spec:15 ./helloworld_dbg
+bin/specunit -t .                                  # Run full test suite
+bin/speclint .                                     # Lint repository
+bin/specbuild examples/specedit/specedit.json      # Build SpecEdit
+bin/specbuild utilities/specifide/specifide.json   # Build Specifide IDE
+bin/specdbg --break src/Main.spec:15 ./app_dbg     # Debug with DAP CLI
 ```
 
-See [SPEC-DEBUGGING.md](SPEC-DEBUGGING.md) for batch, JSON, and tracepoint modes in `specdbg`, cross-thread inspection, and `support/spec-gdb.py`.
+See **[SPEC-DEBUGGING.md](SPEC-DEBUGGING.md)** for batch, JSON, and tracepoint debugging.
 
 ---
 
 ## Documentation
 
-- **[GETTING_STARTED.md](GETTING_STARTED.md)**: Platform prerequisites, toolchain installation, starting projects with `specinit`, guidance on built-in utilities for building, testing, linting, and debugging, and third-party media library support.
-- **[README-FULL.md](README-FULL.md)**: Detailed design philosophies, full feature list, module resolution, and language comparison.
-- **[ARCHITECTURE-SPEC.md](ARCHITECTURE-SPEC.md)**: Official **CIMV** (Coordinator-Interface-Model-View) application architecture standard for Spec applications (GUI, TUI, CLI, and services).
-- **[Documentation Portal](docs/README.md)**: Central index for language, standard library, tooling, and style docs:
-  - **[Language Guide](docs/language/README.md)**
-  - **[Standard Library Reference](docs/packages/README.md)**
-  - **[Tooling & Compiler Guide](docs/tooling/README.md)**
-  - **[Code Style & SpecDoc Guide](docs/STYLE-GUIDE.md)**
-- **[Utilities](utilities/README.md)**: `specbuild`, `specbind`, `specinit`, `specunit`, `speclint`, `specdbg`, `speclsp`, `spechook`, `spectoolkit`, and `specifide`.
-- **[Examples](examples/README.md)**: 18 CLI, TUI, HTTP, audio, Vulkan 3D, vector/SVG, media, and desktop GUI apps.
-- **[README-PERFORMANCE.md](README-PERFORMANCE.md)**: Cross-language benchmarks (`support/run_benchmarks.sh`).
+- **[GETTING_STARTED.md](GETTING_STARTED.md)** — Prerequisites, install, `specinit`, `specbuild`, media libs
+- **[README-FULL.md](README-FULL.md)** — Design philosophy, full feature breakdown, bootstrapping, comparison table
+- **[ARCHITECTURE-SPEC.md](ARCHITECTURE-SPEC.md)** — CIMV standard, pure-view rules, library/utility patterns
+- **[SPEC-AGENTS.md](SPEC-AGENTS.md)** — Agentic workflow setup (`specinit --agentic`, `AGENTS.md`, hooks)
+- **[Documentation Portal](docs/README.md)** — [Language Guide](docs/language/README.md) · [Standard Library](docs/packages/README.md) · [Tooling](docs/tooling/README.md) · [Style & SpecDoc](docs/STYLE-GUIDE.md)
+- **[Utilities](utilities/README.md)** — `specbuild`, `specbind`, `specinit`, `specinstaller`, `specunit`, `speclint`, `specdbg`, `speclsp`, `spechook`, `spectoolkit`, `specifide`
+- **[Examples](examples/README.md)** — 18 CLI, TUI, HTTP, audio, Vulkan 3D, SVG, media, and desktop GUI apps
+- **[README-PERFORMANCE.md](README-PERFORMANCE.md)** — Cross-language benchmarks (`support/run_benchmarks.sh`)
 
 ---
 
 ## License
 
-Licensed under the Apache License 2.0
-See [LICENSE](LICENSE) for details.
+Licensed under the Apache License 2.0. See [LICENSE](LICENSE).

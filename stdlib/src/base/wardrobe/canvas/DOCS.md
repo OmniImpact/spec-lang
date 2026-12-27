@@ -6,6 +6,7 @@
 ```spec
 merge [[String]] is using: [
 	['base', 'signal', IntEmitter],
+	['base', 'struct', Array],
 	['base', 'wardrobe', 'canvas', [CanvasBackground, CanvasLayer, CanvasOverlay, CanvasView]]
 ];
 
@@ -88,4 +89,28 @@ CanvasOverlayPrimitives:paintHandle(
 	kind: OverlayHandleKind:CORNER_TL, theme: theme, scale: 1.0, radius: 4
 );
 ```
+<!-- @end -->
+
+<!-- @before base:wardrobe:canvas:ICanvasBackground -->
+Implement `ICanvasBackground` to replace `CanvasBackground` with a custom document background (e.g. rulers, dot grid, or bleed margins). `CanvasView` invokes it before all layers and overlays.
+<!-- @end -->
+
+<!-- @before base:wardrobe:canvas:ICanvasLayer -->
+Implement `ICanvasLayer` for custom document layers that participate in `CanvasView`'s z-ordered stack and optional off-thread `CanvasSurfaceSlot` rasterization.
+<!-- @end -->
+
+<!-- @before base:wardrobe:canvas:ICanvasOverlay -->
+Implement `ICanvasOverlay` for interactive tools (selection, path editing, marquee zoom, measurement). Overlays paint in screen space and receive document-space pointer events in reverse order (topmost first) until one returns `true`.
+<!-- @end -->
+
+<!-- @before base:wardrobe:canvas:CanvasSurfaceSlot -->
+Internal double-buffered off-thread `PixelCanvas` slot used by `CanvasView` when `threadedBackground`, `threadedLayers`, or `threadedOverlay` is enabled. Keeps presenting the last completed buffer while `stablePainting` is `true` to prevent flicker during pan/zoom.
+<!-- @end -->
+
+<!-- @before base:wardrobe:canvas:CanvasView:originX -->
+Returns the screen-space X coordinate of document pixel `0`, accounting for `padPx` and `panX`. Pair with `originY()` when converting external overlays or cursor readouts.
+<!-- @end -->
+
+<!-- @before base:wardrobe:canvas:CanvasView:originY -->
+Returns the screen-space Y coordinate of document pixel `0`, accounting for `padPx` and `panY`. Pair with `originX()` when converting external overlays or cursor readouts.
 <!-- @end -->

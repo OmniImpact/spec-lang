@@ -24,19 +24,32 @@ Reusable interactive 2D canvas `Node` composed of a background stage, ordered do
 2. **Layers (`Array of ICanvasLayer`)**: Paints each visible layer in order, optionally clipped to the document bounds (`clipLayers: true`).
 3. **Overlays (`Array of ICanvasOverlay`)**: Paints top-to-bottom in screen space at `(ox, oy)` with `zoom`, keeping selection boxes, grids, and handles sharp at any zoom level.
 
+### `CanvasView` Key Properties & Defaults
+
+| Property | Default | Purpose |
+|---|---|---|
+| `docWidth` / `docHeight` | `800` / `600` | Logical document size in pixels at `zoom: 1.0` |
+| `zoom` | `1.0` | Scale factor (clamped to `1.0` in `init` when `<= 0.05`) |
+| `panX` / `panY` | `0` / `0` | Pan offset applied when computing `originX()` / `originY()` |
+| `quality` | `RenderQuality:MEDIUM` | Sampling/blitting quality for cached/scaled surfaces |
+| `active` | `true` | Enables/disables active rendering and interaction |
+| `padPx` | `32` | Viewport margin around the document frame (room for drop shadow) |
+| `clipLayers` | `true` | Clips document layers to `[0..docWidth, 0..docHeight]` |
+| `enableLayerCache` | `false` | Caches flattened layers across frames until `docRev`, size, `zoom`, or `quality` changes |
+| `threadedBackground` | `false` | Rasterizes background off-thread into a `CanvasSurfaceSlot` |
+| `threadedLayers` | `true` | Rasterizes each layer off-thread into its own `CanvasSurfaceSlot` |
+| `threadedOverlay` | `false` | Rasterizes overlays off-thread into a `CanvasSurfaceSlot` |
+| `applyLayerZoomVisual` | `true` | Scales cached `1.0x` layers by `zoom` (`false` = redraw crisp vectors at live `zoom`) |
+| `stablePainting` | `true` | Keeps displaying the previous completed async buffer while the next renders |
+| `docRev` | `0` | Bump to invalidate `enableLayerCache` |
+
 ### Threading, Caching & Vector Zooming
 
 `CanvasView` supports both synchronous and off-thread double-buffered rendering (`CanvasSurfaceSlot`):
 
-- `threadedBackground` (default `false`): Rasterizes the background on a background thread.
-- `threadedLayers` (default `true`): Rasterizes each layer into its own `CanvasSurfaceSlot` off-thread.
-- `threadedOverlay` (default `false`): Rasterizes overlays off-thread.
-- `stablePainting` (default `true`): Keeps presenting the previous completed async surface while a new frame renders, avoiding flicker during continuous pan/zoom.
-- `applyLayerZoomVisual` (default `true`):
-  - When `true`, layers paint at `1.0x` document coordinates and `CanvasView` scales/blits the cached `PixelCanvas` visually by `zoom` (fast for raster/cached artwork).
-  - When `false`, layers paint directly at screen coordinates using the live `zoom` (ideal for crisp vector rendering at arbitrary zoom levels without pixelation).
 - `onLockRenderState` / `onUnlockRenderState`: Optional mutex hooks invoked around off-thread stage callbacks when reading shared document state.
-- `revision` (`IntEmitter`) & `docRev`: Incrementing `revision` triggers relayout and repaint; updating `docRev` invalidates `enableLayerCache`.
+- `revision` (`IntEmitter`): Emitting a new value triggers relayout and repaint.
+- `originX()` / `originY()`: Public helpers returning the document's screen-space origin after padding and pan offset.
 
 ---
 
@@ -64,6 +77,7 @@ Reusable interactive 2D canvas `Node` composed of a background stage, ordered do
   - `SQUARE` and `CORNER_TL/TR/BL/BR/T/B/L/R` share uniform `bevel`-inset thickness (`outerR = r + bevel - 1`, `sqSz = outerR * 2 + 1`) and `3`-pass rounded bevels.
   - `CIRCLE` uses `outerR = r + bevel` for visual weight parity with `SQUARE`.
   - `CURVE_*`, `SPIKE`, and `TRIANGLE_*` scale their stroke/polygon bevel offsets with `handleBevelPx(scale)`.
+- **Convenience Shortcuts**: `CanvasOverlay:paintSelectionBox(...)` and `CanvasOverlay:paintHandle(...)` forward directly to `CanvasOverlayPrimitives`.
 
 ---
 
@@ -76,6 +90,7 @@ merge [[String]] is using: [
 	['base', 'signal', IntEmitter],
 	['base', 'fabric', DrawContext],
 	['base', 'suit', Theme],
+	['base', 'struct', Array],
 	['base', 'wardrobe', 'canvas', [
 		CanvasBackground, CanvasLayer, CanvasOverlay,
 		CanvasOverlayPrimitives, CanvasView, OverlayHandleKind

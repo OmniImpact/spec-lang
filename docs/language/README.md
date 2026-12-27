@@ -9,6 +9,7 @@
 ## Table of Contents
 1. [Language Syntax & Structure](#language-syntax--structure)
    - [Classes & Entry Point](#classes--entry-point)
+   - [Inline Value Types (`Form`)](#inline-value-types-form)
    - [User-Defined Generic Classes](#user-defined-generic-classes)
    - [Variables & Declarations](#variables--declarations)
    - [Functions & Methods](#functions--methods)
@@ -144,8 +145,31 @@ multiple paths counts once (diamond sharing is not a conflict).
 - `raiseError()` and `SpecErrorHandler` support
 - the `using` and `namespace` declaration slots (inherited via `Stringable -> Loadable`)
 
-`typeName()` on any instance reports its runtime class. Any-typed references
-dispatch root-contract methods (like `toString`) through the receiver's vtable.
+`typeName()` on any instance reports its runtime class. Any-typed references dispatch root-contract methods (like `toString`) through the receiver's vtable. The full declaration-type lattice registered by `plugins/specobj/` is `Any → Object → {Class, Partial, Interface, Enum, Form}`.
+
+### Inline Value Types (`Form`)
+`Form` declares a flat, inheritance-free value aggregate (registered by `plugins/specobj/` via `ICompilerPlugin:valueTypeHeaders()`):
+
+```spec
+Form is Point{
+	Int is x: 0;
+	Int is y: 0;
+
+	replace Function of String is toString(){ "({{x}}, {{y}})" }
+}
+
+local Point is a: Point(x: 3, y: 4);
+local Point is b: a;             # copy-by-value
+b:x: 10;                         # mutates copy 'b'; 'a' stays (3, 4)
+local Boolean is same: a == b;   # structural == / != (false)
+```
+
+Key guarantees:
+- **Copy-by-value**: assignment and parameter binding copy the value instead of aliasing a heap object.
+- **Read-only methods**: methods on a `Form` cannot mutate its fields outside `init`.
+- **Option 2 lvalue mutability**: mutating fields on a local variable (`b:x: 10;`) is allowed; mutating temporaries or `<<T>>` references is a compile error.
+- **Structural equality**: `==` and `!=` recurse into nested `Form`s and dispatch `Equatable:isEqual` on `Equatable` fields (such as `Str` and `String`).
+- **Structural field validation**: fields may hold scalar primitives, simple value `Enum`s, acyclic `Form`s, `<<T>>`, or structurally immutable classes (`TypeChecker:isImmutableClass`, e.g. `Str`/`String`). Prefer public fields without trivial getters or boilerplate field-assigning `init`s.
 
 ### Member Visibility
 Members are **public by default** — overridable and callable from anywhere.
@@ -551,12 +575,10 @@ Rules enforced by the compiler:
 
 ## Types & Literals
 
-### Primitives
-- **`Int`**: 64-bit signed integer (`42`, `-10`).
-- **`Byte` / `UInt8` / `UInt16` / `UInt32` / `UInt64` / `ISize` / `USize`**: Fixed-width and pointer-sized integers.
-- **`Float` / `Float32`**: 64-bit / 32-bit IEEE floating-point (`3.14`, `-0.01`).
-- **`Boolean`**: Boolean value (`true`, `false`).
-- **`Rune` / `RawPtr` / `Str` / `String`**: Unicode scalar, raw pointer, lightweight byte string, and full Unicode UTF-8 string.
+### Primitives & Reference Types
+- **Scalar primitives (unboxed)**: `Int` (64-bit signed), `Int8`/`Int16`/`Int32`/`Int128`, `ISize`, `Byte`/`UInt8`, `UInt16`/`UInt32`/`UInt64`/`UInt128`, `USize`, `Float` (64-bit IEEE), `Float32`, `Boolean`, `Rune`, `RawPtr`, `Void`.
+- **Core reference types**: `Str` and `String` (both implement `Equatable of Str` and `Comparable of Str`), `Function`, `Any`, `[T]` (`List of T`), classes, interfaces, and enums.
+- **Value aggregates**: `Form` (copy-by-value, structural `==`/`!=`).
 
 ### String Literals
 - **Double-Quoted (`"..."`)**: Interprets escape sequences:
@@ -1044,9 +1066,12 @@ Surrounding a type with `>>...<<` declares a thread-safe buffered FIFO message q
 ```spec
 local >>String<< is events: ();
 events:push(item: 'started');
+events:transfer(item: msg); # moves unaliased mutable local; later use is a compile error
 local String is first: events:pop(default: '');
 events:close();
 ```
+
+When configured with an exact power-of-2 `setCapacity(limit:)` on an empty queue, `SyncQueue` uses a lock-free Vyukov atomic sequence-slot ring buffer; otherwise it uses a resizable mutex+condvar ring buffer. Unaliased mutable locals can also be single-transfer moved directly into `ThreadScope:spawn` / `spawnTyped` — later reads in the outer scope fail to compile until reassigned.
 
 ### Lock-Free Atomic Scalars (`|Scalar|`)
 Surrounding a scalar type (`Int`, `Float`, `Boolean`, `Byte`, fixed-width integers) with `|...|` declares a lock-free atomic cell backed by inline LLVM atomic instructions:
