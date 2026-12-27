@@ -172,6 +172,10 @@ Class is NamespaceMerkleHasher{
 		local Map of Boolean is visited: Map();
 		local [String] is queue: [ns];
 		visited:set(key: ns, value: true);
+		if { ns != 'base:core' && ownHashByNs:has(key: 'base:core') } then {
+			visited:set(key: 'base:core', value: true);
+			queue:push(item: 'base:core');
+		}
 		local Array of String is reachable: Array();
 		local Int is qi: 0;
 		while { qi < queue:length() } {
@@ -282,6 +286,16 @@ Class is NamespaceMerkleHasher{
 
 	local Function of Int is skipQuoted(String is src, Int is pos, Int is n){
 		local Int is q: src:byteAt(index: pos);
+		if { q == 39 && pos + 2 < n && src:byteAt(index: pos + 1) == 39 && src:byteAt(index: pos + 2) == 39 } then {
+			local Int is ti: pos + 3;
+			while { ti + 2 < n } {
+				if { src:byteAt(index: ti) == 39 && src:byteAt(index: ti + 1) == 39 && src:byteAt(index: ti + 2) == 39 } then {
+					return ti + 3;
+				}
+				ti++;
+			}
+			return n;
+		}
 		local Int is i: pos + 1;
 		while { i < n } {
 			local Int is c: src:byteAt(index: i);
@@ -331,6 +345,7 @@ Class is NamespaceMerkleHasher{
 	local Function of Int is readStringArraySegments(String is src, Int is pos, Int is n, [String] is outSegs){
 		local Int is i: pos;
 		local Int is depth: 1;
+		local Int is parenDepth: 0;
 		while { i < n && depth > 0 } {
 			local Int is b: src:byteAt(index: i);
 			if { b == 35 } then {
@@ -341,7 +356,13 @@ Class is NamespaceMerkleHasher{
 			} else if { b == 93 } then {
 				depth--;
 				i++;
-			} else if { (b == 39 || b == 34) && depth == 1 } then {
+			} else if { b == 40 } then {
+				parenDepth++;
+				i++;
+			} else if { b == 41 } then {
+				if { parenDepth > 0 } then { parenDepth--; }
+				i++;
+			} else if { (b == 39 || b == 34) && depth == 1 && parenDepth == 0 } then {
 				local Int is endQ: skipQuoted(src: src, pos: i, n: n);
 				if { endQ > i + 1 } then {
 					local String is seg: src:substring(start: i + 1, end: endQ - 1);

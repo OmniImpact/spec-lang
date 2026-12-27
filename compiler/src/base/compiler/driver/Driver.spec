@@ -972,12 +972,41 @@ Class is Driver{
 			Expression:Unary: local Function(String is _op, Expression is operand){
 				addExprSurfaceDeps(expr: operand, seen: seen, out: out);
 			},
-			Expression:Cast: local Function(Expression is val, String is targetType){
+			Expression:Path: local Function([String] is segs){
+				if { segs:length() > 0 } then {
+					local String is rootSeg: segs:get(index: 0);
+					if { rootSeg != '' && !seen:has(key: rootSeg) } then {
+						seen:set(key: rootSeg, value: true);
+						out:push(item: rootSeg);
+					}
+				}
+			},
+			Expression:MapLit: local Function([Expression] is keys, [Expression] is vals){
+				each keys { (Expression is k) addExprSurfaceDeps(expr: k, seen: seen, out: out); }
+				each vals { (Expression is v) addExprSurfaceDeps(expr: v, seen: seen, out: out); }
+			},
+			Expression:Index: local Function(Expression is tgt, Expression is idx){
+				addExprSurfaceDeps(expr: tgt, seen: seen, out: out);
+				addExprSurfaceDeps(expr: idx, seen: seen, out: out);
+			},
+			Expression:AnonFn: local Function(Type is retTy, [Parameter] is params, [Statement] is _body){
+				addTypeSurfaceDeps(ty: retTy, seen: seen, out: out);
+				each params { (Parameter is ap)
+					addTypeSurfaceDeps(ty: ap:paramType, seen: seen, out: out);
+					if { ap:hasDefault } then { addExprSurfaceDeps(expr: ap:defaultExpr, seen: seen, out: out); }
+				}
+			},
+			Expression:AnonClass: local Function(ClassInfo is acls, [NamedArg] is inArgs){
+				collectClassSurfaceDeps(cls: acls, seen: seen, out: out);
+				each inArgs { (NamedArg is ia) addExprSurfaceDeps(expr: ia:value, seen: seen, out: out); }
+			},
+			Expression:Cast: local Function(Expression is val, String is targetType, [Expression] is castArgs){
 				addExprSurfaceDeps(expr: val, seen: seen, out: out);
 				if { targetType != '' && !seen:has(key: targetType) } then {
 					seen:set(key: targetType, value: true);
 					out:push(item: targetType);
 				}
+				each castArgs { (Expression is ca) addExprSurfaceDeps(expr: ca, seen: seen, out: out); }
 			},
 			else: {}
 		]
@@ -1031,6 +1060,68 @@ Class is Driver{
 		]
 	}
 
+	local Function is collectUsingIdents(Expression is expr, [String] is out){
+		match expr when [
+			Expression:Ident: local Function(String is nm){
+				if { nm != '' } then { out:push(item: nm); }
+			},
+			Expression:ArrayLit: local Function([Expression] is items){
+				each items { (Expression is sub) collectUsingIdents(expr: sub, out: out); }
+			},
+			else: {}
+		]
+	}
+
+	local Function of Map of Boolean is computeUncachedNonGenDeps(ProgramNode is program){
+		local Map of Boolean is uncached: Map();
+		local Map of [String] is importsByCls: Map();
+		each program:classes { (ClassInfo is c0)
+			if { !c0:isSpecializedGeneric && !c0:isAnonymous } then {
+				if { c0:typeParams:length() == 0 && LibCachePolicy:hasGenericMethod(cls: c0) } then {
+					uncached:set(key: c0:name, value: true);
+				}
+				local [String] is imps: [];
+				each c0:members { (Member is m)
+					if { m:kind == MemberKind:FIELD && m:name == 'using' && m:hasInit } then {
+						collectUsingIdents(expr: m:initExpr, out: imps);
+					}
+				}
+				importsByCls:set(key: c0:name, value: imps);
+			}
+		}
+		local Boolean is changed: true;
+		while { changed } {
+			changed: false;
+			each program:classes { (ClassInfo is c1)
+				if { !c1:isSpecializedGeneric && !c1:isAnonymous && !uncached:has(key: c1:name) } then {
+					local [String] is imps1: importsByCls:get(key: c1:name, default: []);
+					each imps1 { (String is depNm)
+						if { !uncached:has(key: c1:name) && uncached:has(key: depNm) } then {
+							uncached:set(key: c1:name, value: true);
+							changed: true;
+						}
+					}
+				}
+			}
+		}
+		return uncached;
+	}
+
+	local Function is addUncachedUsingSurfaceDeps(ClassInfo is cls, Map of Boolean is uncachedDeps, Map of Boolean is seen, [String] is out){
+		each cls:members { (Member is m)
+			if { m:kind == MemberKind:FIELD && m:name == 'using' && m:hasInit } then {
+				local [String] is imps: [];
+				collectUsingIdents(expr: m:initExpr, out: imps);
+				each imps { (String is nm)
+					if { uncachedDeps:has(key: nm) && !seen:has(key: nm) } then {
+						seen:set(key: nm, value: true);
+						out:push(item: nm);
+					}
+				}
+			}
+		}
+	}
+
 	local Function is captureLibrarySpeciBlobs(
 		ProgramNode is program,
 		TypeChecker is tc,
@@ -1062,6 +1153,7 @@ Class is Driver{
 		if { files:length() == 0 } then { return; }
 		Sort:sortStrings(values: files);
 		tc:cacheMethodPurities(program: program, fileKeys: eligibleKeys);
+		local Map of Boolean is uncachedNonGenDeps: computeUncachedNonGenDeps(program: program);
 		local AstBinaryCodec is codec: ();
 		each files { (String is fp)
 			local String is fKey: eligibleKeys:get(key: fp, default: '');
@@ -1073,6 +1165,7 @@ Class is Driver{
 						local Map of Boolean is sSeen: Map();
 						local [String] is sDeps: [];
 						collectClassSurfaceDeps(cls: fc, seen: sSeen, out: sDeps);
+						addUncachedUsingSurfaceDeps(cls: fc, uncachedDeps: uncachedNonGenDeps, seen: sSeen, out: sDeps);
 						fc:hasSurfaceDeps: true;
 						fc:surfaceDeps: sDeps;
 					}

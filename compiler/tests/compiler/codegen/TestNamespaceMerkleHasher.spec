@@ -93,4 +93,39 @@ Class of SpecUnitTest is TestNamespaceMerkleHasher{
 		File:fileRemove(path: "{{root}}/core/A.spec");
 		File:fileRemove(path: "{{root}}/sys/B.spec");
 	}
+
+	Function is testImplicitBaseCoreAndScannerEdgeCases(){
+		local String is root: makeTempRoot(tag: 'edge');
+		Dir:makeDirAll(path: "{{root}}/core");
+		Dir:makeDirAll(path: "{{root}}/cfg");
+		Dir:makeDirAll(path: "{{root}}/app");
+
+		File:fileWrite(path: "{{root}}/core/Core.spec", content: "Class is Core{\n\treplace [String] is namespace: ['base', 'core'];\n\tInt is x: 1;\n}\n");
+		File:fileWrite(path: "{{root}}/cfg/Cfg.spec", content: "Class is Cfg{\n\treplace [String] is namespace: ['demo', 'cfg'];\n\tInt is y: 2;\n}\n");
+		File:fileWrite(path: "{{root}}/app/App.spec", content: "Class is App{\n\treplace [String] is namespace: ['demo', 'app'];\n\tmerge [[String]] is using: [['demo', 'cfg', as Cfg('arg')]];\n\tString is doc: '''namespace: ['fake', 'ns']''';\n}\n");
+
+		local NamespaceMerkleHasher is h1: ();
+		h1:prepare(roots: [root]);
+		Assert:areEqualString('', h1:hashForNamespace(ns: 'fake:ns'));
+		local String is appH1: h1:hashForNamespace(ns: 'demo:app');
+		Assert:isTrue(appH1 != '');
+
+		# Editing demo:cfg must propagate through `as Cfg('arg')` to demo:app.
+		File:fileWrite(path: "{{root}}/cfg/Cfg.spec", content: "Class is Cfg{\n\treplace [String] is namespace: ['demo', 'cfg'];\n\tInt is y: 3;\n}\n");
+		local NamespaceMerkleHasher is h2: ();
+		h2:prepare(roots: [root]);
+		local String is appH2: h2:hashForNamespace(ns: 'demo:app');
+		Assert:isTrue(appH1 != appH2);
+
+		# Editing base:core must implicitly invalidate demo:app even without explicit using.
+		File:fileWrite(path: "{{root}}/core/Core.spec", content: "Class is Core{\n\treplace [String] is namespace: ['base', 'core'];\n\tInt is x: 2;\n}\n");
+		local NamespaceMerkleHasher is h3: ();
+		h3:prepare(roots: [root]);
+		local String is appH3: h3:hashForNamespace(ns: 'demo:app');
+		Assert:isTrue(appH2 != appH3);
+
+		File:fileRemove(path: "{{root}}/core/Core.spec");
+		File:fileRemove(path: "{{root}}/cfg/Cfg.spec");
+		File:fileRemove(path: "{{root}}/app/App.spec");
+	}
 }

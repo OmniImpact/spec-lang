@@ -419,6 +419,9 @@ Class is Loader{
 				Expression:UsingAs: local Function(String is _cn, [NamedArg] is _a){
 					matched: true;
 				},
+				Expression:Cast: local Function(Expression is _ci, String is _ct, [Expression] is _ca){
+					matched: true;
+				},
 				Expression:ArrayLit: local Function([Expression] is grp){
 					hasExplicitTarget: true;
 					each grp { (Expression is g)
@@ -427,6 +430,9 @@ Class is Loader{
 								if { surfSet:has(key: gnm) } then { matched: true; }
 							},
 							Expression:UsingAs: local Function(String is _gcn, [NamedArg] is _ga){
+								matched: true;
+							},
+							Expression:Cast: local Function(Expression is _gci, String is _gct, [Expression] is _gca){
 								matched: true;
 							},
 							else: {}
@@ -643,7 +649,7 @@ Class is Loader{
 	## Recursively collects .spec files under [dir] into the scan map.
 	## Descends only into directories that list entries (the floor's
 	## dirList returns empty for files, pruning them naturally), skips
-	## dot-directories, and stops at [depth] 6.
+	## dot-directories, and stops at [depth] 32.
 	##
 	## @param dir: Directory to scan.
 	## @param depth: Current recursion depth.

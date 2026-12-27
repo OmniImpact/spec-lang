@@ -92,7 +92,7 @@ Class is PackageCacheKey{
 			h1: (h1 ^ b) * p1;
 			h2: (h2 ^ (b + 31)) * p2;
 		}
-		return "{{hex64(v: h1)}}{{hex64(v: h2)}}";
+		return "{{hex64(v: h1)}}{{hex64(v: h2)}}_{{pn}}";
 	}
 
 	## Computes a deterministic cache key for package [pkgName] from

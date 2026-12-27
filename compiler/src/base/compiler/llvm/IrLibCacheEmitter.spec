@@ -631,6 +631,8 @@ Class is IrLibCacheEmitter{
 				local String is aHash: b:merkleHasher:hashForNamespace(ns: aNs);
 				if { aHash == '' } then { return ''; }
 				parts:add(item: "{{tName}}@{{aNs}}={{aHash}}");
+			} else if { tName != '' && !ty:isPrimitive() && tName != 'Str' && tName != 'StrView' && tName != 'Function' && tName != 'Any' && tName != 'Void' && tName != '|' } then {
+				return '';
 			} else {
 				parts:add(item: "prim:{{tName}}:{{ty:params:length()}}:{{ty:fnParams:length()}}");
 			}
