@@ -20,7 +20,7 @@ Class of Buf, Equatable of Str, Comparable of Str is Str{
 	];
 
 	## Declared casts: a Str produces an Int through its parser.
-	replace Map[Any, Function] is castable: [
+	replace [Any: Function] is castable: [
 		Int: parseInt
 	];
 

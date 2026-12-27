@@ -950,11 +950,11 @@ Class is ExprParser{
 			return Expression:ArrayLit(items: emptyItems);
 		}
 		if { parser:checkPunct(p: Punctuation:PAIR) && parser:peekAhead(offset: 1):getValue() == Punctuation:BRACKET_CLOSE:value() } then {
+			local Token is colonTok: parser:peek();
+			parser:addError(tok: colonTok, message: "Empty map literal '[:]' has been removed; use 'Table()' or 'Map()' instead.");
 			parser:advance();
 			parser:matchPunct(p: Punctuation:BRACKET_CLOSE);
-			local [Expression] is emptyKeys: [];
-			local [Expression] is emptyVals: [];
-			return Expression:MapLit(keys: emptyKeys, values: emptyVals);
+			return Expression:Unknown;
 		}
 		local Expression is firstItem: parseExpression();
 		if { parser:checkPunct(p: Punctuation:PAIR) } then {

@@ -22,7 +22,7 @@ Class of Str is String{
 	];
 
 	## Declared casts: a String produces an Int through its parser.
-	replace Map[Any, Function] is castable: [
+	replace [Any: Function] is castable: [
 		Int: parseInt
 	];
 

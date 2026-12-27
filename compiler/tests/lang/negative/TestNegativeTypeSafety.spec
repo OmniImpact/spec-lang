@@ -27,6 +27,32 @@ Class is N24FunctionColonSyntax{
 ''',
 			expect: "Function type must use 'Function of <Ret>' or 'Function[<Arg>, <Ret>]', not colon syntax."
 		);
+
+		Assert:compilerRejects(
+			source: '''
+Class is RemovedEmptyMapLit{
+	replace Function is init(){
+		local Map of Int is m: [:];
+	}
+}
+''',
+			expect: "Empty map literal '[:]' has been removed; use 'Table()' or 'Map()' instead."
+		);
+
+		Assert:compilerRejects(
+			source: '''
+Enum of Int is ZeroFieldColor{
+	RED: 1,
+	BLUE: 2
+}
+Class is NoSynthesizedBackingField{
+	Function of Int is bad(){
+		return ZeroFieldColor:RED:_backing;
+	}
+}
+''',
+			expect: "Member '_backing' does not exist on 'ZeroFieldColor'"
+		);
 	}
 
 	Function is testFieldAndCollectionTypeMismatches(){
