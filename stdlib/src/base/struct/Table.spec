@@ -22,6 +22,7 @@ Class of Mergeable is Table[K: String, V]{
 	local Int is nbuckets: 0;
 	local Int is len: 0;
 	local Int is used: 0;
+	local Int is modCount: 0;
 	local Int is keyKind: 0;
 	local Int is valKind: 0;
 	local Boolean is frozen: false;
@@ -160,6 +161,7 @@ Class of Mergeable is Table[K: String, V]{
 	}
 
 	local Function is growBuckets(){
+		modCount: modCount + 1;
 		local Int is newNb: if({ len * 2 < nbuckets }, { nbuckets }, { nbuckets * 2 });
 		local Int is newMask: newNb - 1;
 		local Int is grownRaw: Mem:alloc(bytes: 8 + newNb * 32);
@@ -352,6 +354,7 @@ Class of Mergeable is Table[K: String, V]{
 		if { keyKind == 0 && keyBits == 0 } then { return default; }
 		local Int is h: :computeHash(keyBits: keyBits);
 		local Int is slot: :findSlot(keyBits: keyBits, h: h);
+		local Int is savedMod: modCount;
 		local Boolean is prevIsArc: false;
 		local V is curVal: default;
 		if { slot != 0 } then {
@@ -365,8 +368,25 @@ Class of Mergeable is Table[K: String, V]{
 			curVal: Mem:scalarToAny(val: oldBits);
 		}
 		local V is nextVal: fn(value: curVal);
-		# Re-probe via setEntry after fn() returns so mutations to this table
-		# inside fn() (including growBuckets) never write through stale pointers.
+		# Fast path: single-probe in-place store when fn() did not structurally
+		# mutate this table (no growBuckets/remove/clear and not frozen).
+		if { !frozen && slot != 0 && modCount == savedMod } then {
+			local Int is newBits: Mem:objToAddr(obj: nextVal);
+			local Boolean is retainVal: prevIsArc || (valKind == 1);
+			local Int is arcByte: if({ retainVal }, { 1 }, { 0 });
+			if { retainVal && newBits != 0 } then {
+				Mem:retainAddr(objAddr: newBits);
+			}
+			local Int is curOldBits: Mem:loadI64(ptr: slot, byteOffset: 8);
+			local Int is curOldArc: Mem:loadByte(ptr: slot, byteOffset: 25);
+			Mem:storeI64(ptr: slot, byteOffset: 8, val: newBits);
+			Mem:storeByte(ptr: slot, byteOffset: 25, val: arcByte);
+			if { (curOldArc != 0 || valKind == 1) && curOldBits != 0 } then {
+				Mem:releaseAddr(objAddr: curOldBits);
+			}
+			return nextVal;
+		}
+		# Slow path (absent key or re-entrant structural mutation): re-probe via setEntry.
 		:setEntry(key: key, value: nextVal, valIsArc: prevIsArc);
 		return nextVal;
 	}
@@ -404,6 +424,7 @@ Class of Mergeable is Table[K: String, V]{
 			Mem:storeByte(ptr: slot, byteOffset: 24, val: 2);
 			Mem:storeByte(ptr: slot, byteOffset: 25, val: 0);
 			len: len - 1;
+			modCount: modCount + 1;
 			if { keyKind == 0 && cKey != 0 } then {
 				Mem:releaseAddr(objAddr: cKey);
 			}

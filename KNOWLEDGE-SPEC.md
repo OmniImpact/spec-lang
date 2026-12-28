@@ -48,7 +48,7 @@ Strictly typed, class-based, never-null, tab-indented, self-hosted (`compiler/sr
   - **Typed loader metadata** (use `[[String]]`, not `Array of Array of String`):
     - `replace [String] is namespace: ['pkg', 'sub'];`
     - `replace [[String]] is using: [...];` or `merge [[String]] is using: [...];` (subclasses of `Class` inherit `as Conditional()` + `as Loops()` via `merge`)
-    - `replace Map[Any, Function] is castable: [Target: method];`
+    - `replace [Any: Function] is castable: [Target: method];`
 - **Operators**: `++ --`; `+ - * / %`; `& | ^ << >> ~`; `.` (concat); `== != < <= > >= is`; `&& || !`; `as`.
   - `x is ClassName`: runtime `instanceof` check against a class/interface/subclass with flow-sensitive type narrowing in `if`/`unless`/`&&`/early-return guards (invalidated on reassignment).
   - `expr as TargetType`: supports parameterized container targets (e.g., `val as Map[String, String]`, `val as [Int]`, `val as Array of String`).

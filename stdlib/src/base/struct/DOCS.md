@@ -75,7 +75,7 @@ merge [[String]] is using: [
 	['base', 'struct', Map]
 ];
 
-local Map[String, Any] is cfg: ['host': 'localhost', 'port': 8080];
+local Map[String, Any] is cfg: (table: ['host': 'localhost', 'port': 8080]);
 local String is host: cfg:getString(key: 'host', default: '127.0.0.1');
 local Int is port: cfg:getInt(key: 'port', default: 80);
 ```
@@ -89,7 +89,7 @@ merge [[String]] is using: [
 	['base', 'sys', as Output()]
 ];
 
-local Map[String, Int] is scores: ['alice': 10, 'bob': 15];
+local Map[String, Int] is scores: (table: ['alice': 10, 'bob': 15]);
 scores:each(action: { (String is k, Int is v)
 	line("{{k}}: {{v}}");
 });

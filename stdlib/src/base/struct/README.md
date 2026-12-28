@@ -35,6 +35,7 @@ local Array of Int is nums: Array([1, 2, 3, 4, 5, 6]);
 local Array of Int is evens: nums:filter(predicate: { (Int is n) of Boolean n % 2 == 0 });
 local Int is sum: evens:fold(initial: 0, accumulate: { (Int is acc, Int is n) of Int acc + n });
 
-local Map[String, Int] is counts: ['apples': 2, 'oranges': 5];
-local Int is apples: counts:getInt(key: 'apples', default: 0);
+local [String: Int] is counts: ['apples': 2, 'oranges': 5];
+local Map[String, Int] is richCounts: (table: counts);
+local Int is apples: richCounts:getInt(key: 'apples', default: 0);
 ```

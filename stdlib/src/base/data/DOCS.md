@@ -63,7 +63,7 @@ merge [[String]] is using: [
 ];
 
 local AppConfig is cfg: AppConfig(appName: 'myapp', fileName: 'settings.json');
-cfg:saveMap(obj: ['theme': 'dark', 'fontSize': 14]);
+cfg:saveMap(obj: Map(table: ['theme': 'dark', 'fontSize': 14]));
 local Map of String to Any is loaded: cfg:loadMap();
 ```
 <!-- @end -->
@@ -194,6 +194,6 @@ local Array of Array of String is rows: Csv():parse(text: 'a,b\n1,2');
 ```spec
 local AppConfig is cfg: AppConfig(appName: 'myapp', fileName: 'settings.json');
 local Map of String to Any is data: cfg:loadMap();
-cfg:saveMap(obj: ['theme': 'dark']);
+cfg:saveMap(obj: Map(table: ['theme': 'dark']));
 ```
 <!-- @end -->

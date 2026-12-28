@@ -539,7 +539,7 @@ legible, and fast:
 | Non-escaping closure by-value capture (`IrStaticAnalysis`) | LANDED: `closure_pipe` +7.2% (`111.1M` -> `119.1M items/s`, ahead of Kotlin) |
 | Lock-free Vyukov bounded `SyncQueue` (`>>T<<`, power-of-2 capacity) | LANDED: `channel_pipe` +200% / 3.00× (`3.48M` -> `10.45M msgs/s`, `2.19× C`) |
 | `!invariant.load` on constant `@.vtable.*` slot loads (`LlvmInstEmitter`) | LANDED: globally immutable read-only vtable slot metadata (object header `FieldPtr` loads intentionally excluded for `StackAllocPass` loop safety) |
-| Zero-field tagged `Enum` `name()`/`ordinal()` overrides (`EnumDesugar`) | LANDED: removes `_tag` + `_variant_name` fields (−16 B/instance, zero string intern/ARC work on enum init/destroy); `binary_trees` 1T +16.9% (`77.1M` -> `90.15M`, `0.97× C`, −24% RSS) and 8T +7.8% (`198.1M` -> `213.5M`, `0.92× C`, −25% RSS) |
+| Zero-field `Enum` via `:` compile-time specialization (`ScopeSpecializer` + `Enum.spec`) | LANDED: value-enum contract methods (`values`, `of`, `name`, `value`, `toString`) live in `Enum.spec` via `:` / `[:]` / `each :variants()` / `:firstVariant()` with zero synthesized `_backing` fields; tagged `Enum` `name()`/`ordinal()` overrides remain zero-field (−16 B/instance, `binary_trees` 1T +16.9%, 8T +7.8%) |
 | Dev cache `.speci` flush + decoupled AST keys + reachable Stage 3 + parallel `.speci` wave decode + consolidated `.a` archive | LANDED: warm dev build `3,253 ms` -> `2,725 ms` (−16%), peak RAM `119 MB` -> `93 MB` (−22%), AST cache hits `0/121` -> `92/121`, Stage 3 IR build `1,537 ms` -> `1,102 ms` (−28%) |
 | Full-body `.speci` for generic stdlib files (serial decode) | FALSIFIED: +293 ms slower in Stage 1 (`736 ms` -> `1,029 ms`) — serial binary AST decode of large generic bodies loses to 12-thread `Pass2BodyParser` |
 | 124-shard ThinLTO bitcode library cache in release (`-O 2 --lto`) | FALSIFIED: slower link (`534 ms` -> `1,148 ms`) AND 52–57% runtime regressions (`PolyDispatch`, `ClosurePipe`) because `!mod:isLibCacheBuild` disables closed-world Spec IR passes (`DevirtPass`, `ClosureSpecPass`, `ArcBorrowPass`, `IrInlinePass`) across library boundaries |
@@ -645,7 +645,7 @@ jurisdictions, chosen by **failure expectation**, never by API accident:
 - **Never Null defaults are sugar.** A `default:`-parameter getter
   unwraps the raising core and returns the default on failure — the
   raising core stays reachable for callers that need the currency.
-- **Mixed-value collections are per-entry.** A map literal whose values
+- **Mixed-value collections are per-entry.** A table literal (`['k': v]`) whose values
   are not uniformly ARC-marked tracks ownership per entry (val_kind=0,
   per-entry is_arc); val_kind=1 (retain everything) only when every
   literal value is ARC-marked. Raw primitive bits must never be

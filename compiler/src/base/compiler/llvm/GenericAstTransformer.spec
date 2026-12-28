@@ -912,6 +912,7 @@ Class is GenericAstTransformer{
 			}
 			if { selfSpecName != '' } then {
 				nsub:setOuter(name: selfSpecName);
+				nsub:isSpecializedGeneric: true;
 			} else {
 				nsub:setOuter(name: sub:outerName);
 			}

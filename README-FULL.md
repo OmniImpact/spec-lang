@@ -30,8 +30,8 @@ compares to the languages it draws on.
 
 ### 1. Minimal Core & Maximum Standard Library
 Spec is architected with a strict philosophy: **keep the compiler minimal, and build the language in the standard library**.
-- **Lean Core Compiler**: The entire language grammar has only nine keywords (`local`, `contained`, `replace`, `merge`, `held`, `is`, `as`, `of`, `return`), along with built-in scalar types (integers, floats, `Boolean`, `Rune`, `RawPtr`, `Void`) and core reference types (`Str`, `String`, `Function`, `Any`). `[T]` is shorthand for `List of T`, and metadata fields like `using` and `namespace` are regular typed fields recognized during loading rather than extra keywords.
-- **Library-First Design**: Most features developers expect from a modern language live in the standard library written in Spec itself — collections (`Array`, `Map`, `List`), files (`File`), processes (`Process`), conditionals (`if`, `unless`, `try`, `noneOf`, `match`), loops (`Loops`, `Loop`), and concurrency (`Parallel`, `ThreadScope`, `ThreadPool`, `ServiceWorker`).
+- **Lean Core Compiler**: The entire language grammar has only nine keywords (`local`, `contained`, `replace`, `merge`, `held`, `is`, `as`, `of`, `return`), along with built-in scalar types (integers, floats, `Boolean`, `Rune`, `RawPtr`, `Void`) and core reference types (`Str`, `String`, `Function`, `Any`). `[T]` is shorthand for `List of T`, `[K: V]` is shorthand for `Table[K, V]` (both wired through `ICompilerPlugin`), and metadata fields like `using` and `namespace` are regular typed fields recognized during loading rather than extra keywords.
+- **Library-First Design**: Most features developers expect from a modern language live in the standard library written in Spec itself — lean collections (`List`, `Table`) and full-featured collections (`Array`, `Map`), files (`File`), processes (`Process`), conditionals (`if`, `unless`, `try`, `noneOf`, `match`), loops (`Loops`, `Loop`), and concurrency (`Parallel`, `ThreadScope`, `ThreadPool`, `ServiceWorker`).
 - **Pluggable Object & Value Model**: Even Spec's object-oriented and value-type rules are not hardcoded into the compiler core. The core compiler provides `Any`, inheritance, and plugin hooks; the default `specobj` plugin (`plugins/specobj/`) supplies `Object`, `Class`, `Partial`, `Interface`, `Enum`, and `Form` — enforcing interface purity, abstract methods, copy-by-value rules, and enum behavior. Projects can extend or swap these rules via `"plugins"` in `specbuild` manifests.
 - **No Hidden Magic**: Language features aren't special compiler tricks; you can inspect, extend, or replace them using ordinary Spec code.
 
@@ -76,7 +76,7 @@ In Spec, `Class`, `Form`, and `Function` are **types**, not keywords. This estab
 In Spec, `null` does not exist as a runtime value, pointer, or type:
 - **No Null Keywords or Types**: Functions returning nothing are declared simply as `Function is action()` (no `of null` needed).
 - **Concrete Values Required**: Variables and fields cannot be null. If something would be null, the program will not compile. Union types carrying `Nothing` (e.g., `MyService | Nothing`) cannot have fields or methods accessed until narrowed.
-- **Empty Collections**: Collections like `Array` and `Map` can be empty (`[]`, length 0).
+- **Empty Collections**: `List` has the empty literal `[]`, while empty tables, maps, and arrays are constructed explicitly with `Table()`, `Map()`, and `Array()`.
 - **Deferred Initialization**: Class fields may be declared without inline values provided they are assigned in `init(...)` before use.
 - **Default Fallbacks**: Any operation reading from a source that could be empty requires an explicit default fallback argument (e.g., `getString(key, default)`, `pop(default)`, `charAt(index, default)`).
 
@@ -218,6 +218,18 @@ replace [[String]] is using: [
   );
   ```
 
+- **Self-Scope Types (`:`) & Bounded Compile-Time Metaprogramming**: In type position, `:` refers to the enclosing (or concrete specialized) type (`Function of : is clone()`, `Function of [:] is values()`, `Function of Boolean is isEqual(: is other)`). Base classes and `Object` roots can use `each :variants()`, `each :fields()`, `:firstVariant()`, and `BackingType` to write reusable structural logic directly in readable Spec — the compiler specializes those methods onto each concrete subclass at compile time with full type checking, zero synthesized fields, and zero runtime reflection overhead. Spec's own `Enum` root (`stdlib/src/base/core/Enum.spec`) uses this to implement `values()`, `of(value:)`, `name()`, `value()`, and `toString()` without compiler-synthesized fields:
+  ```spec
+  # In Enum.spec — specialized directly onto every concrete value Enum at compile time:
+  held Function of [:] is values(){
+  	local [:] is out: [];
+  	each :variants() { (v)
+  		out:push(item: v);
+  	}
+  	return out;
+  }
+  ```
+
 - **Tagged Enums**: Enums can carry data inside each variant as well as simple named values, letting you model states and outcomes clearly without extra class boilerplate:
   ```spec
   Enum is Result {
@@ -255,11 +267,15 @@ replace [[String]] is using: [
   local Int is sock: connect(timeout: 10, host: "localhost");
   ```
 
-- **Map Literals & Index Assignment**: First-class map literals, bracket indexing, and index assignment:
+- **Table Literals (`[K: V]`), `Map`, & Index Assignment**: Inline key-value literals (`['k': v]`) produce Spec's lean open-addressing `Table[K, V]` (`[K: V]`), which also backs `match` branch tables and `castable` (`[Any: Function]`). Wrap a `Table` in `Map(table: ...)` when you want full-featured collection helpers (`sortedKeys`, `eachSorted`, `mapValues`, `getOrPut`, `filter`, `any`, `count`, typed getters). Both support bracket indexing and assignment:
   ```spec
-  local Map[String, Int] is scores: ["alice": 95, "bob": 88];
-  scores["charlie"]: 100;
-  local Int is top: scores["alice"];
+  local [String: Int] is scores: ['alice': 95, 'bob': 88];
+  scores['charlie']: 100;
+  local Int is top: scores['alice'];
+
+  # Upgrade to full-featured Map when you need sorting or combinators:
+  local Map[String, Int] is rich: Map(table: scores);
+  local Array of String is ordered: rich:sortedKeys();
   ```
 
 - **Functional Collection Combinators**: Transform and reduce collections fluently using higher-order combinators:
@@ -494,8 +510,8 @@ code and is 100% self-hosted with no C runtime source. Here is how it compares t
 | **OOP & value model** | Classes, copy-by-value `Form`s (field-wise `==`/`!=`, read-only methods), multiple inheritance with **ambiguity errors**, interfaces, partials, four-tier visibility (public / `local` / `contained` / `held`) | Structs and function pointers | Single inheritance + interfaces + records | Structs + traits + composition |
 | **Dispatch** | Dynamic method dispatch (most-derived override wins); `Any` values require explicit casts for subclass methods; class-level methods and enum constructors (`of`/`values`) dispatch through the class name | Whatever you build — switches or hand-made vtables | All methods virtual by default | Static by default; `dyn` trait objects |
 | **Override safety** | `replace` mandatory on overrides; `merge` for data/behavior composition; non-public members cannot be shadowed | None — nothing to override | `@Override` optional (advisory) | No override concept (no inheritance) |
-| **Enums & matching** | Tagged enums carrying data; `match` enforces handling every case, supports `default:` and nested early returns | Plain `int` constants, no namespacing or checking | Enums + pattern `switch` (recent) | Enums + `match`, exhaustiveness enforced |
-| **Generics** | `Class is Name of T` or `Class is Name[T1, T2: Default]`, specialized per concrete type for fast native code | None — macro and `_Generic` tricks | Erasure with bounds | Monomorphized, bounds-checked |
+| **Enums & matching** | Tagged and value enums (zero-field value-enum contracts via `:` compile-time specialization); `match` takes a `[Any: Any]` table, enforces handling every case, and supports `default:` and nested early returns | Plain `int` constants, no namespacing or checking | Enums + pattern `switch` (recent) | Enums + `match`, exhaustiveness enforced |
+| **Generics & metaprogramming** | `Class is Name of T` or `Class is Name[T1, T2: Default]` specialized per concrete type, plus `:` self-scope types and compile-time `each :variants()` / `each :fields()` specialization | None — macro and `_Generic` tricks | Erasure with bounds | Monomorphized generics + proc macros |
 | **Error handling** | Required defaults, callback pairs, `Result[T, E]`, `SpecError` / `SpecErrorHandler` | Return codes and `errno`, trivially ignored | Checked / unchecked exceptions | `Result<T, E>` + `?` propagation |
 | **Iteration & scopes** | Library-provided loops (`while`, `repeat`, `until`, `times`, `range`, `downto`, `rangeStep`, `each`, `forever`) that compile to tight native loops; scoped `as` flattens nested callbacks | Primitive `while`/`for`/`break`; callbacks drift rightward | Primitive loops; `try-with-resources` | Primitive loops; `Drop` RAII |
 | **Conditionals** | Library-provided `if`/`else`/`unless`/`try`/`match` compiled to native branches; flat condition tables replace nested `else if` chains | Primitive `if`/`else` | Primitive `if`/`else` | Primitive `if`/`else`, expression-form |

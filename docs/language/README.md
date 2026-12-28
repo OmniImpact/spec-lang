@@ -21,7 +21,7 @@
 2. [Types & Literals](#types--literals)
    - [Primitives](#primitives)
    - [String Literals](#string-literals)
-   - [Generic Collections & Map Literals](#generic-collections)
+   - [Generic Collections, Table Literals, & Self-Scope Types (`:`)](#generic-collections)
    - [The `Function` Type](#the-function-type)
    - [The `Enum` Type](#the-enum-type)
    - [The `Any` Type](#the-any-type)
@@ -757,19 +757,19 @@ local Float is r: Math:round(value: 3.7);
 Spec provides bracket indexing syntax for both `Array` and `Map` collections:
 - **R-Value Indexing (`collection[index]`)**:
   - `array[index]`: Zero-based element access (e.g. `fruits[0]`).
-  - `map[key]`: Hash map key lookup (e.g. `scores["alice"]`, `config["host"]`).
+  - `table[key]` / `map[key]`: Hash table or map key lookup (e.g. `scores["alice"]`, `config["host"]`).
 - **L-Value Index Assignment (`collection[index]: value;`)**:
   - `array[index]: val;`: Replaces element at position `index`.
-  - `map[key]: val;`: Sets or updates the entry for `key`.
+  - `table[key]: val;` / `map[key]: val;`: Sets or updates the entry for `key`.
 
 ```spec
-# Map indexing and assignment
-local Map[String, Int] is scores: ["alice": 95, "bob": 88];
+# Table indexing and assignment
+local [String: Int] is scores: ["alice": 95, "bob": 88];
 local Int is aScore: scores["alice"]; # 95
 scores["charlie"]: 100; # Insert new key
 scores["alice"]: 98;   # Update existing key
 
-# Array indexing and assignment
+# List indexing and assignment
 local [String] is languages: ["C", "Java", "Spec"];
 local String is first: languages[0]; # "C"
 languages[1]: "Spec C11"; # Replaces "Java"
@@ -828,7 +828,7 @@ local String is grade: if { score >= 90 } then { 'A' } else { 'B' };
 ```
 
 #### Matching with `match`
-`match` is the pattern matching construct — a member of the `Conditional` provider (`base:sys`), served bare through the as-import (`['base', 'sys', as Conditional()]`). The arm table is a **map literal whose keys are held-member references and whose values are closures**. There is no fallthrough; the compiler inlines the table into a comparison chain with zero closure allocation. That lowering is the fast path — and the only path that can bind payload arms and match identity/array keys. A table that is NOT a literal (a Map built with `set()`) flows to the runtime dispatch — the wrapper's held scan: string keys against String subjects, `else` as the fallback arm, first match wins.
+`match` is the pattern matching construct — a member of the `Conditional` provider (`base:sys`), served bare through the as-import (`['base', 'sys', as Conditional()]`). The arm table is a **table literal (`[Any: Any]`) whose keys are held-member references and whose values are closures**. There is no fallthrough; the compiler inlines the table into a comparison chain with zero closure allocation. That lowering is the fast path — and the only path that can bind payload arms and match identity/array keys. A table that is NOT a literal (a `Table` built with `set()`) flows to the runtime dispatch — the wrapper's held scan: string keys against String subjects, `else` as the fallback arm, first match wins.
 
 ##### The Predicate Table (`match [ ... ]`)
 Omitting the subject turns the keys into **closures** — a self-contained predicate per arm, the first that holds runs its arm. This is the else-if ladder without the pyramid, sharing the arm-table contract (first match wins, `else` is the fallback, the value form's yields unify):
