@@ -64,6 +64,8 @@ Class of SpecUnitTest is TestSpecChecker{
 			'stdlib/src/base/unicode/Unicode.spec',
 			'stdlib/src/base/core/String.spec',
 			'stdlib/src/base/struct/List.spec',
+			'stdlib/src/base/struct/Table.spec',
+			'stdlib/src/base/struct/Sort.spec',
 			'stdlib/src/base/struct/Array.spec',
 			'stdlib/src/base/struct/Map.spec'
 		]);
@@ -235,7 +237,7 @@ Class is Q{ replace Function is init(Map of String is args){
 
 		local Array of String is eCast: :checkOf(src: "Class is BadCast{ replace [[Any]] is castable: []; }");
 		Assert:isTrue(eCast:length() >= 1);
-		Assert:isTrue(eCast:get(index: 0):contains(needle: "must have type 'Map[Any, Function]'"));
+		Assert:isTrue(eCast:get(index: 0):contains(needle: "must have type '[Any: Function]'"));
 
 		local Array of String is eShort: :checkOf(src: "Class is ShortNs{ namespace: ['a']; }");
 		Assert:isTrue(eShort:length() >= 1);

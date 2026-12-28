@@ -294,18 +294,20 @@ local Array of Int is primes: Array([2, 3, 5, 7]);
 
 ---
 
-### `base:struct:Map`
-A dynamically growing key-value hash map supporting `String`, `Int`, `Float`, `Boolean`, and object keys and values (`stdlib/src/base/struct/Map.spec`). Fast and lock-free on its owning thread — wrap in `||Map[K, V]||` whenever sharing mutable maps across threads.
+### `base:struct:Table` & `base:struct:Map`
+`Table[K, V]` (shorthand `[K: V]`) is Spec's lean open-addressing hash table backing inline `['k': v]` literals (`stdlib/src/base/struct/Table.spec`). `Map[K: String, V]` (`stdlib/src/base/struct/Map.spec`) composes `Table[K, V]` and adds rich collection helpers (`sortedKeys`, `eachSorted`, `mapValues`, `getOrPut`, `filter`, `any`, `count`, `values`, typed getters). Both are fast and lock-free on their owning thread — wrap in `||[K: V]||` or `||Map[K, V]||` for cross-thread mutable sharing.
 
 #### Literal Initialization & Bracket Syntax
-Maps can be initialized with inline map literals and accessed via bracket notation:
+`Table` uses inline `['k': v]` literals and `[K: V]` shorthand; `Map` constructs via `Map()` or `Map(table: ['k': v])`. Both support bracket notation:
 
 ```spec
-# Map literal
-local Map of Int is scores: ["alice": 95, "bob": 88];
+# Lean Table literal ([K: V] shorthand)
+local [String: Int] is scores: ["alice": 95, "bob": 88];
+local [String: String] is emptyTbl: ();
 
-# Empty map literal
-local Map of String is cache: [:];
+# Full-featured Map
+local Map of String is cache: Map();
+local Map of Int is richScores: (table: ["alice": 95, "bob": 88]);
 
 # Bracket indexing (R-value)
 local Int is aScore: scores["alice"];

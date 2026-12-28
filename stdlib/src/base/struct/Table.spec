@@ -350,55 +350,25 @@ Class of Mergeable is Table[K: String, V]{
 		}
 		local Int is keyBits: :normKeyBits(keyBits: Mem:objToAddr(obj: key));
 		if { keyKind == 0 && keyBits == 0 } then { return default; }
-		local Int is arcByte: if({ valKind == 1 }, { 1 }, { 0 });
-		if { (used + 1) * 10 >= nbuckets * 7 } then {
-			:growBuckets();
-		}
 		local Int is h: :computeHash(keyBits: keyBits);
-		local Int is mask: nbuckets - 1;
-		local Int is idx: h & mask;
-		local Int is firstTomb: 0;
-		while { true } {
-			local Int is slot: buckets + (idx * 32);
-			local Int is st: Mem:loadByte(ptr: slot, byteOffset: 24);
-			if { st == 0 } then {
-				local Int is target: if({ firstTomb != 0 }, { firstTomb }, { slot });
-				local V is nextVal: fn(value: default);
-				local Int is nextBits: Mem:objToAddr(obj: nextVal);
-				if { valKind == 1 && nextBits != 0 } then { Mem:retainAddr(objAddr: nextBits); }
-				if { keyKind == 0 && keyBits != 0 } then { Mem:retainAddr(objAddr: keyBits); }
-				Mem:storeI64(ptr: target, byteOffset: 0, val: keyBits);
-				Mem:storeI64(ptr: target, byteOffset: 8, val: nextBits);
-				Mem:storeI64(ptr: target, byteOffset: 16, val: h);
-				Mem:storeByte(ptr: target, byteOffset: 25, val: arcByte);
-				Mem:storeByte(ptr: target, byteOffset: 24, val: 1);
-				len: len + 1;
-				if { firstTomb == 0 } then { used: used + 1; }
-				return nextVal;
+		local Int is slot: :findSlot(keyBits: keyBits, h: h);
+		local Boolean is prevIsArc: false;
+		local V is curVal: default;
+		if { slot != 0 } then {
+			local Int is oldBits: Mem:loadI64(ptr: slot, byteOffset: 8);
+			local Int is oldIsArc: Mem:loadByte(ptr: slot, byteOffset: 25);
+			prevIsArc: oldIsArc != 0;
+			if { (prevIsArc || valKind == 1) && oldBits != 0 } then {
+				Mem:retainAddr(objAddr: oldBits);
+				Mem:claimPoolAddr(objAddr: oldBits);
 			}
-			if { st == 2 } then {
-				if { firstTomb == 0 } then { firstTomb: slot; }
-			} else {
-				if { :slotMatches(slot: slot, keyBits: keyBits, h: h) } then {
-					local Int is oldBits: Mem:loadI64(ptr: slot, byteOffset: 8);
-					local Int is oldIsArc: Mem:loadByte(ptr: slot, byteOffset: 25);
-					if { (oldIsArc != 0 || valKind == 1) && oldBits != 0 } then {
-						Mem:retainAddr(objAddr: oldBits);
-						Mem:claimPoolAddr(objAddr: oldBits);
-					}
-					local V is curVal: Mem:scalarToAny(val: oldBits);
-					local V is nextVal: fn(value: curVal);
-					local Int is nextBits: Mem:objToAddr(obj: nextVal);
-					if { valKind == 1 && nextBits != 0 } then { Mem:retainAddr(objAddr: nextBits); }
-					Mem:storeI64(ptr: slot, byteOffset: 8, val: nextBits);
-					Mem:storeByte(ptr: slot, byteOffset: 25, val: arcByte);
-					if { (oldIsArc != 0 || valKind == 1) && oldBits != 0 } then { Mem:releaseAddr(objAddr: oldBits); }
-					return nextVal;
-				}
-			}
-			idx: (idx + 1) & mask;
+			curVal: Mem:scalarToAny(val: oldBits);
 		}
-		return default;
+		local V is nextVal: fn(value: curVal);
+		# Re-probe via setEntry after fn() returns so mutations to this table
+		# inside fn() (including growBuckets) never write through stale pointers.
+		:setEntry(key: key, value: nextVal, valIsArc: prevIsArc);
+		return nextVal;
 	}
 
 	## Determines whether an entry exists for [key].
@@ -466,9 +436,7 @@ Class of Mergeable is Table[K: String, V]{
 	##
 	## @return: Entry count.
 	Function of Int is length(){
-		if { frozen } then { return len; }
-		local Int is n: len;
-		return n;
+		return len;
 	}
 
 	## Returns whether the table contains zero entries.
@@ -483,21 +451,37 @@ Class of Mergeable is Table[K: String, V]{
 	## @param action: Function invoked with (key, value) for each entry.
 	Function is each(Function is action){
 		local [K] is ks: :keys();
-		local Int is i: 0;
-		while { i < ks:length() } {
+		times ks:length() { (Int is i)
 			local K is k: ks:get(index: i);
-			action(k, :getRaw(keyBits: Mem:objToAddr(obj: k), def: 0));
-			i: i + 1;
+			if { :has(key: k) } then {
+				action(k, :getRaw(keyBits: Mem:objToAddr(obj: k), def: 0));
+			}
 		}
 	}
 
 	## Removes all entries from the table.
 	Function is clear(){
 		local [K] is ks: :keys();
-		local Int is i: 0;
-		while { i < ks:length() } {
+		times ks:length() { (Int is i)
 			:remove(key: ks:get(index: i));
-			i: i + 1;
+		}
+	}
+
+	## Copies all entries from this table into [dst], preserving per-entry ARC flags.
+	Function is copyInto(Table[K, V] is dst){
+		if { buckets == 0 } then { return; }
+		times nbuckets { (Int is i)
+			local Int is slot: buckets + (i * 32);
+			if { Mem:loadByte(ptr: slot, byteOffset: 24) == 1 } then {
+				local Int is kBits: Mem:loadI64(ptr: slot, byteOffset: 0);
+				local Int is vBits: Mem:loadI64(ptr: slot, byteOffset: 8);
+				local Boolean is vIsArc: Mem:loadByte(ptr: slot, byteOffset: 25) != 0;
+				dst:setEntry(
+					key: Mem:scalarToAny(val: kBits),
+					value: Mem:scalarToAny(val: vBits),
+					valIsArc: vIsArc
+				);
+			}
 		}
 	}
 
@@ -505,8 +489,6 @@ Class of Mergeable is Table[K: String, V]{
 	##
 	## @param other: Source table to merge in.
 	replace Function is merge(Table[K, V] is other){
-		other:each(action: local Function(K is k, V is v){
-			:set(key: k, value: v);
-		});
+		other:copyInto(dst: :);
 	}
 }

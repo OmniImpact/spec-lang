@@ -136,6 +136,7 @@ Class is Conditional{
 	##
 	## @param on: The subject value (a String for the runtime path).
 	## @param when: The arm table.
+	## @param default: Optional fallback closure invoked when no arm matches.
 	as Function is match(Any is on, [Any: Any] is when: (), Function is default: {}){
 		local [String] is ks: when:keys();
 		local Int is len: ks:length();

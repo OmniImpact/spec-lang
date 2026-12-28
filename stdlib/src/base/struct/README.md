@@ -10,7 +10,8 @@ Generic, growable, never-null collections, trees, and sorting utilities. All con
 
 - [`List`](List.spec) (`[T]`) — Lightweight growable list (`push`, `get`, `set`, `pop`, `length`, `clear`, `each`), plus `List of Byte` binary helpers (`appendBytes`, `pushU16BE` / `pushU32BE` / `pushU32LE`, `readU16BE` / `readU32BE` / `readU32LE`).
 - [`Array`](Array.spec) — Dynamic generic array (`[a, b, c]`) with `add`, `get(index:, default:)`, `set`, `removeAt`, `slice`, `pop(default:)`, `each`, `map`, `filter`, `fold`, `count`, `any`, `all`, `none`, `find`, `take`, `drop`, `reverse`.
-- [`Map`](Map.spec) (`Map[K: String, V]`) — Growable hash map (`[:]`, `['k': v]`, `m['k']`) with typed fallbacks (`getString`, `getInt`, `getFloat`, `getBool`), `get(key:, default:)`, `set`, `has`, `remove`, `keys`, `each`, `filter`, `any`, `count`.
+- [`Table`](Table.spec) (`[K: V]`) — Lean open-addressing hash table (`['k': v]`, `Table()`, `t['k']`, `get`, `getChecked`, `set`, `update`, `has`, `remove`, `keys() -> [K]`, `each`, `merge`, `clear`, `freeze`).
+- [`Map`](Map.spec) (`Map[K: String, V]`) — Full-featured associative map composed over `Table` (`Map()`, `Map(table: ['k': v])`, `toTable()`, `m['k']`) with typed fallbacks (`getString`, `getInt`, `getFloat`, `getBool`), `getOrPut`, `sortedKeys`, `eachSorted`, `mapValues`, `values`, `filter`, `any`, `count`.
 
 ## Queues, Sets, Trees & Sorting
 

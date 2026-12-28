@@ -260,12 +260,11 @@ Class of Mergeable is Map[K: String, V]{
 	## @param action: Function invoked with (key, value) for each entry.
 	Function is eachSorted(Function of Int is compare, Function is action){
 		local Array of K is ks: :sortedKeys(compare: compare);
-		local Int is i: 0;
-		while { i < ks:length() } {
-			local K is k: ks:get(index: i);
-			action(k, table:getAny(key: k, default: 0));
-			i: i + 1;
-		}
+		ks:each(action: local Function(K is k){
+			if { table:has(key: k) } then {
+				action(k, table:getAny(key: k, default: 0));
+			}
+		});
 	}
 
 	## Returns a new map with each value transformed by [transform](value) -> V.

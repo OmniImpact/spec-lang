@@ -280,6 +280,13 @@ Class is ScopeSpecializer{
 			Statement:Assign: local Function of Boolean(Expression is t, Expression is v){
 				return exprHasMetaCall(e: t, targetKind: targetKind) || exprHasMetaCall(e: v, targetKind: targetKind);
 			},
+			Statement:Forward: local Function of Boolean([NamedArg] is fargs){
+				local Boolean is ah: false;
+				each fargs { (NamedArg is na)
+					if { !ah && exprHasMetaCall(e: na:value, targetKind: targetKind) } then { ah: true; }
+				}
+				return ah;
+			},
 			else: { false }
 		]);
 	}
@@ -310,6 +317,34 @@ Class is ScopeSpecializer{
 			},
 			Expression:FieldAccess: local Function of Boolean(Expression is t, String is _f){
 				return exprHasMetaCall(e: t, targetKind: targetKind);
+			},
+			Expression:ArrayLit: local Function of Boolean([Expression] is items){
+				local Boolean is ah: false;
+				each items { (Expression is it)
+					if { !ah && exprHasMetaCall(e: it, targetKind: targetKind) } then { ah: true; }
+				}
+				return ah;
+			},
+			Expression:MapLit: local Function of Boolean([Expression] is ks, [Expression] is vs){
+				local Boolean is ah: false;
+				each ks { (Expression is k)
+					if { !ah && exprHasMetaCall(e: k, targetKind: targetKind) } then { ah: true; }
+				}
+				each vs { (Expression is v)
+					if { !ah && exprHasMetaCall(e: v, targetKind: targetKind) } then { ah: true; }
+				}
+				return ah;
+			},
+			Expression:Cast: local Function of Boolean(Expression is inner, String is _tgt, [Expression] is args){
+				if { exprHasMetaCall(e: inner, targetKind: targetKind) } then { return true; }
+				local Boolean is ah: false;
+				each args { (Expression is a)
+					if { !ah && exprHasMetaCall(e: a, targetKind: targetKind) } then { ah: true; }
+				}
+				return ah;
+			},
+			Expression:Index: local Function of Boolean(Expression is tgt, Expression is idx){
+				return exprHasMetaCall(e: tgt, targetKind: targetKind) || exprHasMetaCall(e: idx, targetKind: targetKind);
 			},
 			else: { false }
 		]);
@@ -460,7 +495,11 @@ Class is ScopeSpecializer{
 								if { kind == 'variants' } then {
 									times cls:enumVariantNames:length() { (Int is vi)
 										local String is vn: cls:enumVariantNames:get(index: vi);
-										local Expression is vt: cls:enumVariantTags:get(index: vi);
+										local Expression is vt: if({ vi < cls:enumVariantTags:length() }, {
+											cls:enumVariantTags:get(index: vi)
+										}, {
+											Expression:NumberLit(value: vi, text: '' . vi)
+										});
 										local [Statement] is iterStmts: rewriteStmts(
 											stmts: body, cls: cls, fields: fields,
 											varName: loopVar, itemKind: 'variant', itemName: vn, itemType: '', itemIdx: vi, itemTag: vt
@@ -547,6 +586,17 @@ Class is ScopeSpecializer{
 					itemKind: itemKind, itemName: itemName, itemType: itemType, itemIdx: itemIdx, itemTag: itemTag
 				);
 				return Statement:Assign(assignTarget: nt, assignValue: nv);
+			},
+			Statement:Forward: local Function of Statement([NamedArg] is fargs){
+				local [NamedArg] is nfargs: [];
+				each fargs { (NamedArg is na)
+					local Expression is nav: rewriteExpr(
+						e: na:value, cls: cls, fields: fields, varName: varName,
+						itemKind: itemKind, itemName: itemName, itemType: itemType, itemIdx: itemIdx, itemTag: itemTag
+					);
+					nfargs:push(item: NamedArg(name: na:name, value: nav));
+				}
+				return Statement:Forward(forwardArgs: nfargs);
 			},
 			else: { st }
 		]);
@@ -638,7 +688,12 @@ Class is ScopeSpecializer{
 					else: { false }
 				]);
 				if { fvTarget && cls:enumVariantNames:length() > 0 } then {
-					if { cd:name == 'tag' } then { return cloneLeafExpr(e: cls:enumVariantTags:get(index: 0)); }
+					if { cd:name == 'tag' } then {
+						if { cls:enumVariantTags:length() > 0 } then {
+							return cloneLeafExpr(e: cls:enumVariantTags:get(index: 0));
+						}
+						return Expression:NumberLit(value: 0, text: '0');
+					}
 					if { cd:name == 'ref' } then { return Expression:Path(segments: [cls:name, cls:enumVariantNames:get(index: 0)]); }
 				}
 				# v:ref() / v:tag() / f:get(obj: ...)
@@ -721,6 +776,53 @@ Class is ScopeSpecializer{
 					));
 				}
 				return Expression:ArrayLit(items: ni);
+			},
+			Expression:MapLit: local Function of Expression([Expression] is ks, [Expression] is vs){
+				local [Expression] is nks: [];
+				local [Expression] is nvs: [];
+				each ks { (Expression is k)
+					nks:push(item: rewriteExpr(
+						e: k, cls: cls, fields: fields, varName: varName,
+						itemKind: itemKind, itemName: itemName, itemType: itemType, itemIdx: itemIdx, itemTag: itemTag
+					));
+				}
+				each vs { (Expression is v)
+					nvs:push(item: rewriteExpr(
+						e: v, cls: cls, fields: fields, varName: varName,
+						itemKind: itemKind, itemName: itemName, itemType: itemType, itemIdx: itemIdx, itemTag: itemTag
+					));
+				}
+				return Expression:MapLit(keys: nks, values: nvs);
+			},
+			Expression:Cast: local Function of Expression(Expression is inner, String is tgt, [Expression] is args){
+				local String is ntgt: if({ tgt == ':' }, { cls:name }, { if({ tgt == 'BackingType' && cls:enumBackingType != '' }, { cls:enumBackingType }, { tgt }) });
+				local [Expression] is nargs: [];
+				each args { (Expression is a)
+					nargs:push(item: rewriteExpr(
+						e: a, cls: cls, fields: fields, varName: varName,
+						itemKind: itemKind, itemName: itemName, itemType: itemType, itemIdx: itemIdx, itemTag: itemTag
+					));
+				}
+				return Expression:Cast(
+					inner: rewriteExpr(
+						e: inner, cls: cls, fields: fields, varName: varName,
+						itemKind: itemKind, itemName: itemName, itemType: itemType, itemIdx: itemIdx, itemTag: itemTag
+					),
+					target: ntgt,
+					args: nargs
+				);
+			},
+			Expression:Index: local Function of Expression(Expression is tgt, Expression is idx){
+				return Expression:Index(
+					target: rewriteExpr(
+						e: tgt, cls: cls, fields: fields, varName: varName,
+						itemKind: itemKind, itemName: itemName, itemType: itemType, itemIdx: itemIdx, itemTag: itemTag
+					),
+					index: rewriteExpr(
+						e: idx, cls: cls, fields: fields, varName: varName,
+						itemKind: itemKind, itemName: itemName, itemType: itemType, itemIdx: itemIdx, itemTag: itemTag
+					)
+				);
 			},
 			else: { cloneLeafExpr(e: e) }
 		]);

@@ -617,26 +617,32 @@ local String is hex: 65516:toBase(base: 16);
 local Int is port: "1F90":parseInt(base: 16, default: 0);
 ```
 
-### Generic Collections & Map Literals
-Spec provides dynamic array collections and hash map collections with first-class literal initializers:
-- `Array of <ElementType>` (or `[<ElementType>]`): Initialized via `[elem1, elem2, ...]`. Empty array: `[]`.
-- `Map[<KeyType>, <ValueType>]` (or `Map of <ValueType>` when `KeyType` defaults to `String`): Initialized via `["key1": val1, "key2": val2, ...]`. Empty map: `[:]`.
+### Generic Collections & Table Literals
+Spec separates lean, literal-backed data structures (`List` and `Table`) from full-featured collection classes (`Array` and `Map`):
+- `[<ElementType>]` (`List of <ElementType>`): Lean growable list initialized via `[elem1, elem2, ...]` or `[]`.
+- `Array of <ElementType>`: Full-featured array constructed via `Array()` or `Array([elem1, elem2, ...])`.
+- `[<KeyType>: <ValueType>]` (`Table[<KeyType>, <ValueType>]`): Lean hash table initialized via `["key1": val1, "key2": val2, ...]` or `Table()` (shorthand `()`).
+- `Map[<KeyType>, <ValueType>]` (or `Map of <ValueType>` when `KeyType` defaults to `String`): Full-featured hash map constructed via `Map()` or `Map(table: ["key1": val1, ...])`.
 
 ```spec
-# Array literal
+# List and Array
 local [String] is fruits: ["Apple", "Banana", "Cherry"];
 local [Int] is emptyList: [];
+local Array of String is fruitArr: Array(items: fruits);
 
-# Map literal
-local Map[String, Int] is scores: ["alice": 95, "bob": 88];
-local Map[String, String] is config: [
+# Table ([K: V]) and Map
+local [String: Int] is scores: ["alice": 95, "bob": 88];
+local [String: String] is config: [
 	"host": "localhost",
 	"port": "8080"
 ];
-
-# Empty map literal
-local Map[String, Int] is emptyMap: [:];
+local [String: Int] is emptyTable: ();
+local Map[String, Int] is emptyMap: Map();
+local Map[String, Int] is richScores: (table: scores);
 ```
+
+### Self Scope Type (`:`)
+In type position, `:` refers to the enclosing (or concrete specialized) type — for example `Function of : is clone()`, `Function of [:] is values()`, or `Function of Boolean is isEqual(: is other)`. Base classes and `Object` roots (such as `Enum`) can also use `each :variants()` and `each :fields()` for bounded compile-time specialization onto concrete subclasses with zero runtime reflection.
 
 ### The `Function` Type
 `Function` is a first-class type in Spec. It is used both for declaring method signatures and for storing and passing callables, event handlers, and callbacks as parameters or variables:

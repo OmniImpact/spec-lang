@@ -1258,12 +1258,56 @@ Class is IrReachabilityAnalyzer{
 		markClassMethodHierarchy(sname: ownerSn, mname: mname);
 	}
 
+	local Function is markNonOmittedDownLive(String is sname, String is mname, Map of Boolean is vis){
+		if { !childrenOf:has(key: sname) } then { return; }
+		local [String] is chs: childrenOf:get(key: sname, default: []);
+		each chs { (String is ch)
+			if { !vis:has(key: ch) } then {
+				vis:set(key: ch, value: true);
+				local ClassInfo is chCls: classByStruct:get(key: ch, default: ClassInfo:EMPTY);
+				if { !chCls:bodiesOmitted && liveClasses:has(key: ch) && headByKey:has(key: "{{ch}}:{{mname}}") } then {
+					enqueueReachKey(cmKey: "{{ch}}:{{mname}}");
+				}
+				markNonOmittedDownLive(sname: ch, mname: mname, vis: vis);
+			}
+		}
+	}
+
+	local Function is seedOmittedStructVirtuals(String is osn){
+		if { !classByStruct:has(key: osn) } then { return; }
+		local ClassInfo is ocls: classByStruct:get(key: osn, default: ClassInfo:EMPTY);
+		each ocls:members { (Member is om)
+			if { om:kind == MemberKind:METHOD && !om:hasModifier(kw: Keyword:LOCAL) } then {
+				local [String] is ms: calledOnStruct:get(key: osn, default: []);
+				local Boolean is already: false;
+				each ms { (String is ex)
+					if { ex == om:name } then { already: true; }
+				}
+				if { !already } then {
+					ms:push(item: om:name);
+					calledOnStruct:set(key: osn, value: ms);
+				}
+				markNonOmittedDownLive(sname: osn, mname: om:name, vis: Map());
+			}
+		}
+	}
+
 	local Function of Boolean is loadOmittedSliceCallees(String is sName){
 		if { !b:preloadedMetaBySlice:has(key: sName) } then { return false; }
 		local LibMetaSummary is sum: b:preloadedMetaBySlice:get(key: sName, default: LibMetaSummary());
 		if { sum:shardCount < 1 } then { return false; }
 		each sum:extCallees { (String is sym)
 			seedExternalCalleeSymbol(sym: sym);
+		}
+		# Cached library methods may virtually dispatch to non-local methods on
+		# their own classes implemented by downstream non-omitted subclasses
+		# (e.g. Partial/Interface hooks like OsDispatch:linux/macos/windows).
+		# Never enqueue bodiesOmitted classes themselves (they live in .a slices).
+		if { omittedStructsBySlice:has(key: sName) } then {
+			local [String] is sliceStructs: omittedStructsBySlice:get(key: sName, default: []);
+			each sliceStructs { (String is osn)
+				seedOmittedStructVirtuals(osn: osn);
+			}
 		}
 		return true;
 	}

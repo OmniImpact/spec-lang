@@ -221,24 +221,24 @@ Class is EnumDesugar{
 	}
 
 	## Builds `Name:init()` — the zero-field singleton initializer.
-	Function of Expression is zeroArgCtorCall(String is enumName){
+	local Function of Expression is zeroArgCtorCall(String is enumName){
 		local [NamedArg] is args: [];
 		return Expression:Call(call: CallData(target: ident(name: enumName), name: 'init', args: args));
 	}
 
-	Function of Expression is ident(String is name){
+	local Function of Expression is ident(String is name){
 		return Expression:Ident(name: name);
 	}
 
-	Function of Expression is selfPath(String is member){
+	local Function of Expression is selfPath(String is member){
 		return Expression:Path(segments: [':', member]);
 	}
 
-	Function of Expression is strLit(String is text){
+	local Function of Expression is strLit(String is text){
 		return Expression:StringLit(value: text);
 	}
 
-	Function of Statement is tailReturn(Expression is expr){
+	local Function of Statement is tailReturn(Expression is expr){
 		local Statement is r: Statement:Return(returnExpr: expr, hasReturnExpr: true);
 		return r;
 	}

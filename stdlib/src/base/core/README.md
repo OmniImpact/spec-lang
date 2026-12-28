@@ -15,7 +15,8 @@ Every `Class` in Spec inherits from a small, shared foundation:
 - [`Stringable`](Stringable.spec) — Contract for types convertible to a readable `String` via `toString()`.
 - [`Equatable`](Equatable.spec) — Value-equality contract (`isEqual(other:)`) used by `Str`/`String` and `Form` comparisons.
 - [`Comparable`](Comparable.spec) — Ordering contract (`compareTo(other:)`) implemented by `Str`/`String`.
-- [`Class`](Class.spec) — Base class for `Class is ...` definitions; automatically brings in [`Conditional`](../sys/Conditional.spec) (`if`, `unless`, `try`, `match`) and [`Loops`](../sys/Loops.spec) (`while`, `each`, `range`, `repeat`, `until`).
+- [`Class`](Class.spec) — Base class for `Class is ...` definitions; automatically brings in [`List`](../struct/List.spec) (`[T]`), [`Table`](../struct/Table.spec) (`[K: V]`), [`Conditional`](../sys/Conditional.spec) (`if`, `unless`, `try`, `match`), and [`Loops`](../sys/Loops.spec) (`while`, `each`, `range`, `repeat`, `until`).
+- [`Enum`](Enum.spec) — Root of `Enum` declarations; implements `name()`, `ordinal()`, `value()`, `toString()`, `values() -> [:]`, and `of(value:) -> :` directly in Spec via `:` scope types and compile-time `each :variants()` specialization (zero synthesized fields on value enums).
 - [`Partial`](Partial.spec) — Abstract base class allowing unimplemented `;` methods while preventing direct instantiation.
 - [`Interface`](Interface.spec) — Pure contract forbidding instance fields and method bodies.
 - `Form` *(provided by the default `specobj` plugin)* — Flat copy-by-value data type with read-only methods and field-wise `==`/`!=`.

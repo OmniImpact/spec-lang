@@ -162,15 +162,15 @@ local Int is first: xs:get(index: 0);
 ```
 
 <!-- @before base:struct:Map -->
-`Map[K: String, V]` is Spec's hash table mapping keys to values in amortized O(1) time (`set`, `get`, `has`, `remove`, `keys`). Literal syntax is `['key': value]` (or `[:]` for an empty map).
+`Map[K: String, V]` is Spec's full-featured associative map built over [`Table`](Table.spec) (`[K: V]`), mapping keys to values in amortized O(1) time with rich collection helpers (`sortedKeys`, `eachSorted`, `mapValues`, `getOrPut`, `filter`, `any`, `count`, `values`, typed getters). Construct via `Map()` or `Map(table: ['key': value])`.
 
-Use `Map` for fast lookups, caches, and JSON objects; if you need keys in sorted order, use [TreeMap].
+Use `[K: V]` (`Table`) for lightweight key-value literals and hot lookups, `Map` for rich transformations/sorted iteration, or [TreeMap] when keys must stay continuously ordered.
 <!-- @after base:struct:Map -->
 ```spec
-local Map[String, Int] is ages: ['alice': 30, 'bob': 25];
+local Map[String, Int] is ages: (table: ['alice': 30, 'bob': 25]);
 ages:set(key: 'carol', value: 28);
 if { ages:has(key: 'alice') } then {
-	local Int is a: ages:getInt(key: 'alice', default: 0);
+	local Int is a: ages:get(key: 'alice', default: 0);
 }
 ```
 

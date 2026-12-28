@@ -38,7 +38,8 @@ Class of SpecUnitTest is TestHttpApi{
 			});
 			r:post(pattern: '/echo', handler: local Function of HttpResponse(HttpRequest is req){
 				local Map of Any is data: req:jsonMap():unwrapOr(default: Map());
-				return HttpResponse:json(value: Map(table: ['got': Json:getString(obj: data, key: 'msg')]), status: 201);
+				local Map of Any is echoPayload: (table: ['got': Json:getString(obj: data, key: 'msg')]);
+				return HttpResponse:json(value: echoPayload, status: 201);
 			});
 		});
 		srv:get(path: '/files/*', handler: local Function of HttpResponse(HttpRequest is req){
@@ -138,7 +139,8 @@ Class of SpecUnitTest is TestHttpApi{
 		Assert:isTrue(srv:listen(host: '127.0.0.1', port: 0));
 		local Int is port: srv:localPort();
 
-		local String is tok: Jwt:signHs256(claims: ['sub': 'alice'], secret: 'api-secret');
+		local Map of Any is jwtClaims: (table: ['sub': 'alice']);
+		local String is tok: Jwt:signHs256(claims: jwtClaims, secret: 'api-secret');
 
 		local >>Boolean<< is unauthErrQ: ();
 		local >>String<< is authedBodyQ: ();

@@ -329,6 +329,7 @@ Class is Http{
 	local Function of String is encodeJsonPayload(Any is payload){
 		local String is tName: Introspection:typeIdentity(obj: payload);
 		local Boolean is rawJson: tName == '' || tName == 'Map' || tName == 'base:struct:Map' ||
+			tName == 'Table' || tName == 'base:struct:Table' || tName:startsWith(prefix: 'Table__') ||
 			tName == 'Array' || tName == 'base:struct:Array' ||
 			tName == 'String' || tName == 'Int' || tName == 'Float' || tName == 'Boolean';
 		return if({ rawJson }, { Json:stringify(value: payload) }, { JsonMapper:serialize(source: payload) });
