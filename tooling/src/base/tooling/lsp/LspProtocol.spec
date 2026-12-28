@@ -5,7 +5,7 @@
 ## ```spec
 ## local LspProtocol is proto: LspProtocol();
 ## local String is body: proto:readMessage();
-## proto:sendResponse(reqId: 1, result: [:]);
+## proto:sendResponse(reqId: 1, result: Map());
 ## ```
 
 Class is LspProtocol{
@@ -62,7 +62,7 @@ Class is LspProtocol{
 
 	## Sends a JSON-RPC success response for [reqId] carrying [result].
 	Function is sendResponse(Any is reqId, Any is result){
-		local Map of Any is resp: [:];
+		local Map of Any is resp: Map();
 		resp['jsonrpc']: '2.0';
 		resp['id']: reqId;
 		resp['result']: result;
@@ -71,10 +71,10 @@ Class is LspProtocol{
 
 	## Sends a JSON-RPC error response for [reqId] with [code] and [message].
 	Function is sendError(Any is reqId, Int is code, String is message){
-		local Map of Any is errObj: [:];
+		local Map of Any is errObj: Map();
 		errObj['code']: jInt(n: code);
 		errObj['message']: message;
-		local Map of Any is resp: [:];
+		local Map of Any is resp: Map();
 		resp['jsonrpc']: '2.0';
 		resp['id']: reqId;
 		resp['error']: errObj;

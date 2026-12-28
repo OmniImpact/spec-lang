@@ -350,7 +350,7 @@ Class is GenericSpecializer{
 			'Int', 'Int8', 'Int16', 'Int32', 'Int128', 'ISize',
 			'Float', 'Float32', 'Boolean', 'String', 'Str', 'Byte',
 			'UInt8', 'UInt16', 'UInt32', 'UInt64', 'UInt128', 'USize', 'Rune',
-			'RawPtr', 'Void', 'Any', 'Function', 'Array', 'List', 'Map',
+			'RawPtr', 'Void', 'Any', 'Function', 'Array', 'List', 'Map', 'Table',
 			'Class', 'Object', 'Partial', 'Interface', 'Enum', 'Stringable', 'Loadable'
 		];
 		times builtins:length() { (Int is bi)

@@ -8,7 +8,7 @@ Class is BinaryCodecRegistry{
 		['base', 'struct', Map]
 	];
 
-	held Map of Function is decoders: [:];
+	held Map of Function is decoders: Map();
 
 	## Registers a [decoder] closure (`Function of Any(BinaryReader is r)`) for [typeName].
 	##

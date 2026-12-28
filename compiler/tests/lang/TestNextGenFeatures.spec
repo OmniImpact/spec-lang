@@ -63,7 +63,7 @@ Class of SpecUnitTest is TestNextGenFeatures{
 		});
 		Assert:areEqualInt(120, product);
 		# 4. Map:each iterating key-value entries
-		local Map of Int is inventory: ['apples': 50, 'bananas': 120, 'oranges': 75];
+		local Map of Int is inventory: (table: ['apples': 50, 'bananas': 120, 'oranges': 75]);
 		Assert:areEqualInt(3, inventory:length());
 		local Array of String is visited: Array();
 		inventory:each(action: local Function(String is item, Int is qty){
@@ -94,7 +94,7 @@ Class of SpecUnitTest is TestNextGenFeatures{
 	## Verifies Feature 4: Map Literals and Index Assignment.
 	Function is testMapLiteralsAndIndexAssignment(){
 		# Initial map literal
-		local Map of Int is scores: ['alice': 95, 'bob': 88];
+		local Map of Int is scores: (table: ['alice': 95, 'bob': 88]);
 		Assert:areEqualInt(2, scores:length());
 		Assert:areEqualInt(95, scores['alice']);
 		Assert:areEqualInt(88, scores['bob']);
@@ -105,7 +105,7 @@ Class of SpecUnitTest is TestNextGenFeatures{
 		Assert:areEqualInt(100, scores['charlie']);
 		Assert:areEqualInt(98, scores['alice']);
 		# Empty map literal
-		local Map of String is emptyMap: [:];
+		local Map of String is emptyMap: Map();
 		Assert:areEqualInt(0, emptyMap:length());
 		emptyMap['framework']: 'Spec Standard Library';
 		Assert:areEqualInt(1, emptyMap:length());

@@ -19,6 +19,7 @@ Class is Loader{
 		['base', 'compiler', 'ast', [AstBinaryCodec, ProgramNode, ClassInfo, Member, MemberKind, NamedArg, Expression, Parameter, Statement, CallData, Type]],
 		['base', 'compiler', 'ir', [LibCachePolicy, as PackageCacheKey()]],
 		['base', 'compiler', 'lexer', Lexer],
+		['base', 'compiler', 'loader', ScopeSpecializer],
 		['base', 'compiler', 'parser', [Parser, InfixRegistry]],
 		['base', 'compiler', 'plugin', PluginRegistry],
 		['base', 'struct', [Array, Map]],
@@ -973,11 +974,13 @@ Class is Loader{
 			'Interface',
 			'Enum',
 			'SpecError',
+			'Result',
 			'Byte',
 			'Str',
 			'String',
 			'Array',
 			'Map',
+			'Table',
 			'Buf',
 			'CliArgs',
 			'Arc',
@@ -1019,6 +1022,7 @@ Class is Loader{
 		:synthesizeInstanceImports();
 		:hoistAnonymousClasses();
 		:appendImplicitClass();
+		ScopeSpecializer():specializeClasses(classes: loadedClasses);
 		return ProgramNode(classes: loadedClasses);
 	}
 
@@ -1032,8 +1036,8 @@ Class is Loader{
 		if { !indexBuilt } then { :buildScanIndex(); }
 		local Array of String is preloads: Array([
 			'Any', 'Loadable', 'Stringable', 'Object', 'Mergeable', 'Class',
-			'Partial', 'Interface', 'Enum', 'SpecError', 'Byte', 'Str',
-			'String', 'Array', 'Map', 'Buf', 'CliArgs', 'Arc',
+			'Partial', 'Interface', 'Enum', 'SpecError', 'Result', 'Byte', 'Str',
+			'String', 'Array', 'Map', 'Table', 'Buf', 'CliArgs', 'Arc',
 			'Slab', 'Heap', 'Pool', 'Intern', 'Cleanup', 'SyncQueue', 'Locked'
 		]);
 		local [String] is seedPaths: [];
@@ -1065,6 +1069,7 @@ Class is Loader{
 		:synthesizeInstanceImports();
 		:hoistAnonymousClasses();
 		:appendImplicitClass();
+		ScopeSpecializer():specializeClasses(classes: loadedClasses);
 		return ProgramNode(classes: loadedClasses);
 	}
 
@@ -1143,6 +1148,7 @@ Class is Loader{
 		:synthesizeInstanceImports();
 		:hoistAnonymousClassesFor(classes: toParse);
 		:appendImplicitClass();
+		ScopeSpecializer():specializeClasses(classes: loadedClasses);
 		program:classes: loadedClasses;
 	}
 

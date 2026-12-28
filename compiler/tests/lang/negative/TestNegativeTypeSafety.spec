@@ -27,6 +27,32 @@ Class is N24FunctionColonSyntax{
 ''',
 			expect: "Function type must use 'Function of <Ret>' or 'Function[<Arg>, <Ret>]', not colon syntax."
 		);
+
+		Assert:compilerRejects(
+			source: '''
+Class is RemovedEmptyMapLit{
+	replace Function is init(){
+		local Map of Int is m: [:];
+	}
+}
+''',
+			expect: "Empty map literal '[:]' has been removed; use 'Table()' or 'Map()' instead."
+		);
+
+		Assert:compilerRejects(
+			source: '''
+Enum of Int is ZeroFieldColor{
+	RED: 1,
+	BLUE: 2
+}
+Class is NoSynthesizedBackingField{
+	Function of Int is bad(){
+		return ZeroFieldColor:RED:_backing;
+	}
+}
+''',
+			expect: "Member '_backing' does not exist on 'ZeroFieldColor'"
+		);
 	}
 
 	Function is testFieldAndCollectionTypeMismatches(){
@@ -42,7 +68,7 @@ Class is StrictListNotArray{
 	local Array of Int is nums: [1, 2, 3];
 }
 Class is MapValueMismatch{
-	local Map of Int is ages: ['ana': 'ten'];
+	local [String: Int] is ages: ['ana': 'ten'];
 }
 Class is IncompatibleArrayElements{
 	replace Function is init(Map of String is args){
@@ -68,7 +94,7 @@ Class is MapDefaultMismatch{
 		['base', 'struct', Map]
 	];
 	replace Function is init(){
-		local Map of Int is ages: ['a': 1];
+		local Map of Int is ages: (table: ['a': 1]);
 		local Int is v: ages:get(key: 'a', default: 'bad');
 	}
 }
@@ -77,7 +103,7 @@ Class is MapDefaultMismatch{
 				"cannot assign 'Float' to 'Int'",
 				"Cannot assign 'List of String' to 'List of Int'",
 				"cannot assign 'List of Int' to 'Array of Int'",
-				"Cannot assign 'Map[String, String]' to 'Map[String, Int]'",
+				"Cannot assign 'Table[String, String]' to 'Table[String, Int]'",
 				'Incompatible array element types',
 				'Bare List type requires',
 				"Argument 'default' in 'Array:get' expects 'Int', got 'String'",
@@ -325,10 +351,10 @@ Class of MergeNonMergeableBase is MergeNonMergeableChild{
 	merge Int is count: 2;
 }
 Class is MergeTypeMismatchBase{
-	Map of Int is scores: ['a': 1];
+	Map of Int is scores: Map(table: ['a': 1]);
 }
 Class of MergeTypeMismatchBase is MergeTypeMismatchChild{
-	merge Map of String is scores: ['a': 'one'];
+	merge Map of String is scores: Map(table: ['a': 'one']);
 }
 ''',
 			expects: Array([

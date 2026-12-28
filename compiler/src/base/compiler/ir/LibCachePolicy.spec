@@ -109,7 +109,7 @@ Class is LibCachePolicy{
 
 	## Returns the cache slice name (`cls_spec_<key>`) for a specialized generic class [cls].
 	held Function of String is specSliceNameForClass(ClassInfo is cls){
-		return "cls_spec_{{LibCachePolicy:sanitizeKey(raw: cls:fullQualifiedName())}}";
+		return "cls_spec_{{LibCachePolicy:classKeyName(cls: cls)}}";
 	}
 
 	## Returns true when [ty] references a single-uppercase generic type variable (e.g. `T`, `K`, `V`).

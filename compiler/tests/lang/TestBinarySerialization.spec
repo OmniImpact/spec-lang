@@ -62,7 +62,7 @@ Class of SpecUnitTest is TestBinarySerialization{
 		local BinaryWriter is w: ();
 		local Array of Int is nums: Array([10, -20, 300000, 0]);
 		local Array of String is strs: Array(['alpha', 'beta', 'gamma']);
-		local Map of Int is counts: ['a': 1, 'b': -50, 'c': 99999];
+		local Map of Int is counts: (table: ['a': 1, 'b': -50, 'c': 99999]);
 
 		w:writeArray(arr: nums);
 		w:writeArray(arr: strs);

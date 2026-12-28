@@ -77,6 +77,18 @@ Class is Type{
 		return t;
 	}
 
+	## Produces the current-scope self type (`:` in type position).
+	held Function of Type is selfType(){
+		local Type is t: (name: ':');
+		t:kind: TypeKind:SELF;
+		return t;
+	}
+
+	## True when this type represents the current scope's concrete type (`:`).
+	Function of Boolean is isSelfType(){
+		return kind == TypeKind:SELF || name == ':';
+	}
+
 	## Structural equality over the [Type] tree (`:kind`, `:name`, `:params`, and `:fnParams`).
 	Function of Boolean is equals(Type is other){
 		if { kind != other:kind || name != other:name || params:length() != other:params:length()

@@ -90,7 +90,7 @@ Class of SpecUnitTest is TestLlvmIrAndOptDeep{
 			. "\t\tlocal Array of Int is nums: Array([10, 20]);\n"
 			. "\t\tnums:add(item: 30);\n"
 			. "\t\tlocal Int is total: nums[0] + nums:get(index: 1) + nums[2];\n"
-			. "\t\tlocal Map of String is mp: ['lang': 'spec'];\n"
+			. "\t\tlocal [String: String] is mp: ['lang': 'spec'];\n"
 			. "\t\tmp:set(key: 'mode', value: 'llvm');\n"
 			. "\t\tlocal String is mode: mp:get(key: 'mode', default: '');\n"
 			. "\t\tlocal Function of Int is addTen: local Function of Int(Int is x){\n"

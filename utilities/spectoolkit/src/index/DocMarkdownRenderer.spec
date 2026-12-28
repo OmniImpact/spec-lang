@@ -171,8 +171,8 @@ Class is DocMarkdownRenderer{
 			out: out . lf . lf . resolveSpecDocCrossRefs(specPathBySymbol: specPathBySymbol, docText: fe:summary, paramNames: Array(), sigTag: '');
 		}
 
-		local Map of String is bef: [:];
-		local Map of String is aft: [:];
+		local Map of String is bef: Map();
+		local Map of String is aft: Map();
 		local String is docsPath: '';
 		if { fe:packageName != '' && packagesByName:has(key: fe:packageName) } then {
 			local DocPackage is pkg: packagesByName:get(key: fe:packageName, default: DocPackage());
@@ -191,8 +191,8 @@ Class is DocMarkdownRenderer{
 		}
 
 		# Collect qualified anchors from any other indexed DOCS.md (e.g. project-root DOCS.md)
-		local Map of String is globalBef: [:];
-		local Map of String is globalAft: [:];
+		local Map of String is globalBef: Map();
+		local Map of String is globalAft: Map();
 		local Array of String is fileKeys: filesByPath:keys();
 		local Int is fi: 0;
 		while { fi < fileKeys:length() } {

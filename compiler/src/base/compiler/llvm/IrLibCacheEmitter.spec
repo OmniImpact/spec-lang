@@ -143,7 +143,8 @@ Class is IrLibCacheEmitter{
 	local Function of Boolean is isCacheableSpecClass(ClassInfo is cls){
 		if { !cls:isSpecializedGeneric || cls:isAnonymous || cls:sourceFile == '' } then { return false; }
 		if { cls:name:contains(needle: 'AnonClass') || cls:name:contains(needle: '__anon') } then { return false; }
-		local [Type] is tArgs: b:specClassArgsMap:get(key: cls:name, default: []);
+		local String is lookupName: if({ b:specClassArgsMap:has(key: cls:name) }, { cls:name }, { cls:outerName });
+		local [Type] is tArgs: b:specClassArgsMap:get(key: lookupName, default: []);
 		local Boolean is hasAnon: false;
 		each tArgs { (Type is ta)
 			if { !hasAnon && typeContainsAnon(ty: ta) } then { hasAnon: true; }
@@ -696,8 +697,12 @@ Class is IrLibCacheEmitter{
 			local [ClassInfo] is sGroup: specGroupsByName:get(key: sName, default: []);
 			if { sGroup:length() > 0 } then {
 				local ClassInfo is headCls: sGroup:get(index: 0);
-				local String is baseTpl: b:specBaseMap:get(key: headCls:name, default: '');
-				local [Type] is tArgs: b:specClassArgsMap:get(key: headCls:name, default: []);
+				each sGroup { (ClassInfo is cand)
+					if { cand:outerName == '' } then { headCls: cand; }
+				}
+				local String is lookupName: if({ b:specClassArgsMap:has(key: headCls:name) }, { headCls:name }, { headCls:outerName });
+				local String is baseTpl: b:specBaseMap:get(key: lookupName, default: '');
+				local [Type] is tArgs: b:specClassArgsMap:get(key: lookupName, default: []);
 				local String is sLayout: merkleSpecLayoutHash(sName: sName, headCls: headCls, tArgs: tArgs);
 				if { sLayout != '' && colSuffix != '' } then {
 					sLayout: "{{sLayout}}{{colSuffix}}";

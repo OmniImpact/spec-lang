@@ -138,9 +138,45 @@ Enum is SemType {
 		]);
 	}
 
-	## True when this type is a builtin container (Array, List, or Map).
+	## True when this type is Table (bare or parameterized).
+	Function of Boolean is isTable(){
+		return match(on: :, when: [
+			SemType:Named: local Function of Boolean([String] is path, [SemType] is _params){
+				return path:length() > 0 && path:get(index: path:length() - 1) == 'Table';
+			},
+			else: { false }
+		]);
+	}
+
+	## Returns the key type of a Table, or [SemType:Empty] if bare/not a Table.
+	Function of SemType is tableKeyType(){
+		return match(on: :, when: [
+			SemType:Named: local Function of SemType([String] is path, [SemType] is params){
+				if { path:length() > 0 && path:get(index: path:length() - 1) == 'Table' && params:length() >= 1 } then {
+					return params:get(index: 0);
+				}
+				return SemType:Empty;
+			},
+			else: { SemType:Empty }
+		]);
+	}
+
+	## Returns the value type of a Table, or [SemType:Empty] if bare/not a Table.
+	Function of SemType is tableValType(){
+		return match(on: :, when: [
+			SemType:Named: local Function of SemType([String] is path, [SemType] is params){
+				if { path:length() > 0 && path:get(index: path:length() - 1) == 'Table' && params:length() >= 2 } then {
+					return params:get(index: 1);
+				}
+				return SemType:Empty;
+			},
+			else: { SemType:Empty }
+		]);
+	}
+
+	## True when this type is a builtin container (Array, List, Map, or Table).
 	Function of Boolean is isContainer(){
-		return :isArray() || :isList() || :isMap();
+		return :isArray() || :isList() || :isMap() || :isTable();
 	}
 
 	## True when this type is a Function type (bare, with return type, or with param signature).

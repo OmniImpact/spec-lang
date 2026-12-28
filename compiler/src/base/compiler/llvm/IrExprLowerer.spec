@@ -1149,9 +1149,12 @@ Class is IrExprLowerer{
 			mapVk: b:resolveMapValKind(resSem: resSem);
 		}
 		local String is mapStruct: b:cStructName(qname: resName);
-		if { !((b:specBaseMap:get(key: resName, default: '') == 'Map' || resSem:isMap()) && b:mod:findStruct(name: mapStruct):name != '') } then {
-			mapStruct: 'Map';
+		local String is resBase: b:specBaseMap:get(key: resName, default: '');
+		local Boolean is isTbl: resBase == 'Table' || resSem:isTable() || resName == 'Table';
+		if { !((resBase == 'Map' || resSem:isMap() || isTbl) && b:mod:findStruct(name: mapStruct):name != '') } then {
+			mapStruct: if({ isTbl }, { 'Table' }, { 'Map' });
 		}
+		local String is setEntryCallee: if({ isTbl }, { 'Table_setEntry' }, { 'Map_setEntry' });
 		b:emit(inst: IrInst:AllocObj(dst: mp, structName: mapStruct, destroyFn: b:destroyFnFor(structName: mapStruct)));
 		local String is mkkV: b:nextTmp();
 		b:emit(inst: IrInst:ConstInt(dst: mkkV, value: mapKk));
@@ -1174,7 +1177,7 @@ Class is IrExprLowerer{
 			b:emit(inst: IrInst:ConstBool(dst: isArcV, value: b:isArcTypeSem(st: ve:getSemType())));
 			b:emit(inst: IrInst:IrCall(
 				dst: '', hasDst: false, retType: IrType:Void,
-				callee: 'Map_setEntry', argTypes: [IrType:Ptr, IrType:Ptr, IrType:Ptr, IrType:I1], args: [mp, kv, vp, isArcV]
+				callee: setEntryCallee, argTypes: [IrType:Ptr, IrType:Ptr, IrType:Ptr, IrType:I1], args: [mp, kv, vp, isArcV]
 			));
 		}
 		b:emitClaimPool(val: mp);
@@ -1188,12 +1191,14 @@ Class is IrExprLowerer{
 		local SemType is tSem: target:getSemType();
 		local String is tType: tSem:baseName();
 		local SemType is eSem: expr:getSemType();
-		if { tSem:isMap() || b:isMapRecvType(specType: tType) } then {
+		if { tSem:isMap() || b:isMapRecvType(specType: tType) || tSem:isTable() || b:isTableRecvType(specType: tType) } then {
+			local Boolean is isTbl: tSem:isTable() || b:isTableRecvType(specType: tType);
+			local String is prefix: if({ isTbl }, { 'Table' }, { 'Map' });
 			local String is kp: b:castIfNeeded(val: iv, fromTy: b:irTypeForSem(st: index:getSemType()), toTy: IrType:Ptr);
 			if { !eSem:isEmpty() && !b:isSubtypeByName(sub: eSem:baseName(), base: 'Str') && b:isArcTypeSem(st: eSem) } then {
 				b:emit(inst: IrInst:IrCall(
 					dst: raw, hasDst: true, retType: IrType:Ptr,
-					callee: 'Map_getChecked', argTypes: [IrType:Ptr, IrType:Ptr], args: [tv, kp]
+					callee: "{{prefix}}_getChecked", argTypes: [IrType:Ptr, IrType:Ptr], args: [tv, kp]
 				));
 			} else {
 				local String is mDef: 'null';
@@ -1204,7 +1209,7 @@ Class is IrExprLowerer{
 				}
 				b:emit(inst: IrInst:IrCall(
 					dst: raw, hasDst: true, retType: IrType:Ptr,
-					callee: 'Map_get', argTypes: [IrType:Ptr, IrType:Ptr, IrType:Ptr], args: [tv, kp, mDef]
+					callee: "{{prefix}}_get", argTypes: [IrType:Ptr, IrType:Ptr, IrType:Ptr], args: [tv, kp, mDef]
 				));
 			}
 		} else {

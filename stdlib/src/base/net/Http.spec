@@ -318,7 +318,7 @@ Class is Http{
 	## Performs a synchronous HTTP/HTTPS `GET` request returning `Result[HttpResponse, HttpError]`.
 	Function of Result[HttpResponse, HttpError] is getResult(
 		String is url,
-		Map of String is headers: [:],
+		Map of String is headers: Map(),
 		Int is timeoutMs: 15000
 	){
 		local HttpRequest is req: (method: 'GET', url: url, timeoutMs: timeoutMs);
@@ -329,6 +329,7 @@ Class is Http{
 	local Function of String is encodeJsonPayload(Any is payload){
 		local String is tName: Introspection:typeIdentity(obj: payload);
 		local Boolean is rawJson: tName == '' || tName == 'Map' || tName == 'base:struct:Map' ||
+			tName == 'Table' || tName == 'base:struct:Table' || tName:startsWith(prefix: 'Table__') ||
 			tName == 'Array' || tName == 'base:struct:Array' ||
 			tName == 'String' || tName == 'Int' || tName == 'Float' || tName == 'Boolean';
 		return if({ rawJson }, { Json:stringify(value: payload) }, { JsonMapper:serialize(source: payload) });
@@ -338,7 +339,7 @@ Class is Http{
 	Function of Result[HttpResponse, HttpError] is postJsonResult(
 		String is url,
 		Any is payload,
-		Map of String is headers: [:],
+		Map of String is headers: Map(),
 		Int is timeoutMs: 15000
 	){
 		local HttpRequest is req: (method: 'POST', url: url, timeoutMs: timeoutMs);
@@ -351,7 +352,7 @@ Class is Http{
 	Function of Result[HttpResponse, HttpError] is putJsonResult(
 		String is url,
 		Any is payload,
-		Map of String is headers: [:],
+		Map of String is headers: Map(),
 		Int is timeoutMs: 15000
 	){
 		local HttpRequest is req: (method: 'PUT', url: url, timeoutMs: timeoutMs);
@@ -363,7 +364,7 @@ Class is Http{
 	## Performs a synchronous HTTP/HTTPS `DELETE` request returning `Result[HttpResponse, HttpError]`.
 	Function of Result[HttpResponse, HttpError] is deleteResult(
 		String is url,
-		Map of String is headers: [:],
+		Map of String is headers: Map(),
 		Int is timeoutMs: 15000
 	){
 		local HttpRequest is req: (method: 'DELETE', url: url, timeoutMs: timeoutMs);

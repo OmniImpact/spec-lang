@@ -142,7 +142,7 @@ Class is ProjectTemplateGenerator{
 	held Function of String is buildManifestJson(WizardConfig is cfg){
 		local String is name: cfg:projectName:trim();
 		local String is pkgName: ProjectTemplateGenerator:sanitizeIdent(raw: name, isPascal: false);
-		local Map of Any is m: [:];
+		local Map of Any is m: Map();
 		m['name']: name;
 		m['version']: cfg:version:trim();
 		if { cfg:description:trim() != '' } then { m['description']: cfg:description:trim(); }
@@ -186,14 +186,14 @@ Class is ProjectTemplateGenerator{
 
 		if { ProjectTemplateGenerator:usesGui(tmpl: cfg:template) } then {
 			m['icon']: 'resources/icons/app-icon.svg';
-			local Map of Any is b: [:];
+			local Map of Any is b: Map();
 			b['src']: 'resources';
 			b['dest']: 'resources';
 			m['bundled']: Array([b]);
 		}
 
 		if { cfg:template != ProjectTemplate:EMPTY } then {
-			local Map of Any is tests: [:];
+			local Map of Any is tests: Map();
 			tests['dirs']: Array(['tests']);
 			tests['runner']: 'specunit';
 			m['tests']: tests;
@@ -203,12 +203,12 @@ Class is ProjectTemplateGenerator{
 
 	## Builds the `cli.json` option schema text for [name] and [version].
 	held local Function of String is buildCliJson(String is name, String is version){
-		local Map of Any is helpOpt: [:];
+		local Map of Any is helpOpt: Map();
 		helpOpt['short']: 'h';
 		helpOpt['long']: 'help';
 		helpOpt['type']: 'bool';
 		helpOpt['description']: 'Show this help message';
-		local Map of Any is cliMap: [:];
+		local Map of Any is cliMap: Map();
 		cliMap['name']: name;
 		cliMap['version']: version;
 		cliMap['usage']: "{{name}} [options]";

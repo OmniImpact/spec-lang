@@ -6,6 +6,7 @@ Class is Conditional{
 	replace [String] is namespace: ['base', 'sys'];
 
 	replace [[String]] is using: [
+		['base', 'struct', Table],
 		['base', 'sysinternal', [Conditional, Loops]]
 	];
 
@@ -135,15 +136,16 @@ Class is Conditional{
 	##
 	## @param on: The subject value (a String for the runtime path).
 	## @param when: The arm table.
-	as Function is match(Any is on, Map[Any, Any] is when: [:], Function is default: {}){
-		local Array of String is ks: when:keys();
+	## @param default: Optional fallback closure invoked when no arm matches.
+	as Function is match(Any is on, [Any: Any] is when: (), Function is default: {}){
+		local [String] is ks: when:keys();
 		local Int is len: ks:length();
 		local Int is idx: 0;
 		local Boolean is matched: false;
 		base:sysinternal:Loops:while(
 			evaluate: { return !matched && idx < len; },
 			iterate: {
-				local String is k: ks:get(index: idx, default: '');
+				local String is k: ks:get(index: idx);
 				base:sysinternal:Conditional:branch(
 					check: { return k != 'else' && k == on; },
 					then: {

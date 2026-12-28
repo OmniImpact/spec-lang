@@ -29,16 +29,17 @@ Class of SpecUnitTest is TestHttpApi{
 		local HttpServer is srv: (timeoutMs: 5000);
 		srv:group(prefix: '/api/v1', build: local Function(HttpRouter is r){
 			r:get(pattern: '/users/:id', handler: local Function of HttpResponse(HttpRequest is req){
-				local Map of Any is body: [
+				local Map of Any is body: (table: [
 					'id': req:param(name: 'id'),
 					'tab': req:query(name: 'tab', default: 'profile'),
 					'sid': req:cookie(name: 'sid')
-				];
+				]);
 				return HttpResponse:json(value: body):setCookie(name: 'seen', value: 'yes', maxAge: 3600);
 			});
 			r:post(pattern: '/echo', handler: local Function of HttpResponse(HttpRequest is req){
-				local Map of Any is data: req:jsonMap():unwrapOr(default: [:]);
-				return HttpResponse:json(value: ['got': Json:getString(obj: data, key: 'msg')], status: 201);
+				local Map of Any is data: req:jsonMap():unwrapOr(default: Map());
+				local Map of Any is echoPayload: (table: ['got': Json:getString(obj: data, key: 'msg')]);
+				return HttpResponse:json(value: echoPayload, status: 201);
 			});
 		});
 		srv:get(path: '/files/*', handler: local Function of HttpResponse(HttpRequest is req){
@@ -67,7 +68,7 @@ Class of SpecUnitTest is TestHttpApi{
 			body: local Function(ThreadScope is scope){
 				scope:spawn(task: local Function(){
 					local Http is cli: ();
-					local Map of String is hdrs: ['Cookie': 'sid=abc123; theme=dark'];
+					local Map of String is hdrs: (table: ['Cookie': 'sid=abc123; theme=dark']);
 					local Result[HttpResponse, HttpError] is r1: cli:getResult(
 						url: "http://127.0.0.1:{{port}}/api/v1/users/42?tab=settings",
 						headers: hdrs,
@@ -130,7 +131,7 @@ Class of SpecUnitTest is TestHttpApi{
 		srv:use(middleware: mw:bearerJwtHs256(secret: 'api-secret'));
 
 		srv:get(path: '/secret', handler: local Function of HttpResponse(HttpRequest is req){
-			local Map of Any is claims: req:locals:get(key: 'claims', default: [:]) as Map;
+			local Map of Any is claims: req:locals:get(key: 'claims', default: Map()) as Map;
 			local String is sub: Json:getString(obj: claims, key: 'sub');
 			return HttpResponse:ok(body: "welcome {{sub}} - this response body is long enough to trigger gzip compression cleanly!");
 		});
@@ -138,7 +139,8 @@ Class of SpecUnitTest is TestHttpApi{
 		Assert:isTrue(srv:listen(host: '127.0.0.1', port: 0));
 		local Int is port: srv:localPort();
 
-		local String is tok: Jwt:signHs256(claims: ['sub': 'alice'], secret: 'api-secret');
+		local Map of Any is jwtClaims: (table: ['sub': 'alice']);
+		local String is tok: Jwt:signHs256(claims: jwtClaims, secret: 'api-secret');
 
 		local >>Boolean<< is unauthErrQ: ();
 		local >>String<< is authedBodyQ: ();
@@ -160,7 +162,7 @@ Class of SpecUnitTest is TestHttpApi{
 					);
 					unauthErrQ:push(item: rNoAuth:isErr());
 
-					local Map of String is authHdrs: ['Authorization': "Bearer {{tok}}"];
+					local Map of String is authHdrs: (table: ['Authorization': "Bearer {{tok}}"]);
 					local Result[HttpResponse, HttpError] is rOk: cli:getResult(
 						url: "http://127.0.0.1:{{port}}/secret",
 						headers: authHdrs,

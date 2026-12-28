@@ -107,9 +107,10 @@ Class of SpecUnitTest is TestSpecServ{
 				local String is etag: rHtml:header(name: 'etag');
 				Assert:isTrue(etag != '');
 
+				local Map of String is reqHdrs: (table: ['If-None-Match': etag]);
 				local HttpResponse is r304: cli:getResult(
 					url: "http://127.0.0.1:{{port}}/index.html",
-					headers: ['If-None-Match': etag],
+					headers: reqHdrs,
 					timeoutMs: 5000
 				):unwrapOr(default: HttpResponse());
 				Assert:areEqualInt(304, r304:status);

@@ -11,14 +11,14 @@ Class is WsHub{
 	];
 
 	local SpinLock is lock: ();
-	local Map of WebSocket is clients: [:];
-	local Map of Map of Boolean is rooms: [:];
+	local Map of WebSocket is clients: Map();
+	local Map of Map of Boolean is rooms: Map();
 
 	## Initializes a new empty [WsHub].
 	replace Function is init(){
 		lock: SpinLock();
-		clients: [:];
-		rooms: [:];
+		clients: Map();
+		rooms: Map();
 	}
 
 	## Registers a [ws] connection under unique [clientId].
@@ -36,7 +36,7 @@ Class is WsHub{
 		local Int is i: 0;
 		while { i < rNames:length() } {
 			local String is r: rNames:get(index: i, default: '');
-			local Map of Boolean is members: rooms:get(key: r, default: [:]);
+			local Map of Boolean is members: rooms:get(key: r, default: Map());
 			members:remove(key: clientId);
 			i: i + 1;
 		}
@@ -47,10 +47,10 @@ Class is WsHub{
 	Function is join(String is clientId, String is room){
 		lock:lock();
 		if { !rooms:has(key: room) } then {
-			local Map of Boolean is emptyRoom: [:];
+			local Map of Boolean is emptyRoom: Map();
 			rooms:set(key: room, value: emptyRoom);
 		}
-		local Map of Boolean is members: rooms:get(key: room, default: [:]);
+		local Map of Boolean is members: rooms:get(key: room, default: Map());
 		members:set(key: clientId, value: true);
 		lock:unlock();
 	}
@@ -59,7 +59,7 @@ Class is WsHub{
 	Function is leave(String is clientId, String is room){
 		lock:lock();
 		if { rooms:has(key: room) } then {
-			local Map of Boolean is members: rooms:get(key: room, default: [:]);
+			local Map of Boolean is members: rooms:get(key: room, default: Map());
 			members:remove(key: clientId);
 		}
 		lock:unlock();
@@ -78,7 +78,7 @@ Class is WsHub{
 		lock:lock();
 		local Int is n: 0;
 		if { rooms:has(key: room) } then {
-			n: rooms:get(key: room, default: [:]):keys():length();
+			n: rooms:get(key: room, default: Map()):keys():length();
 		}
 		lock:unlock();
 		return n;
@@ -114,7 +114,7 @@ Class is WsHub{
 		local Array of WebSocket is targets: Array();
 		lock:lock();
 		if { rooms:has(key: room) } then {
-			local Map of Boolean is members: rooms:get(key: room, default: [:]);
+			local Map of Boolean is members: rooms:get(key: room, default: Map());
 			local Array of String is ids: members:keys();
 			local Int is i: 0;
 			while { i < ids:length() } {

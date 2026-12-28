@@ -344,6 +344,7 @@ Class of LintRule is UnnecessarySelfColonRule{
 			},
 			Expression:Call: local Function(CallData is cd){
 				if { !classHasAsScope && !cd:isBareCall && isSelfIdent(expr: cd:target) && cd:name != '' && !isKeywordCall(name: cd:name) &&
+					cd:name != 'fields' && cd:name != 'variants' && cd:name != 'firstVariant' &&
 					!localNames:has(key: cd:name) } then {
 					issues:push(item: LintIssue(
 						line: issueLine,

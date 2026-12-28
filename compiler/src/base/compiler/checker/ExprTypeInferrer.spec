@@ -92,9 +92,9 @@ Class is ExprTypeInferrer{
 				}
 			}
 		} else {
-			if { targetSem:isMap() } then {
-				local SemType is keySem: targetSem:mapKeyType();
-				local SemType is valSem: targetSem:mapValType();
+			if { targetSem:isMap() || targetSem:isTable() } then {
+				local SemType is keySem: if({ targetSem:isMap() }, { targetSem:mapKeyType() }, { targetSem:tableKeyType() });
+				local SemType is valSem: if({ targetSem:isMap() }, { targetSem:mapValType() }, { targetSem:tableValType() });
 				local Type is keyNode: if({ !keySem:isEmpty() }, { keySem:toAstType() }, { Type(name: 'String') });
 				local Type is valNode: if({ !valSem:isEmpty() }, { valSem:toAstType() }, { Type(name: tc:names:stringName()) });
 				times cd:args:length() { (Int is ai)
@@ -302,7 +302,7 @@ Class is ExprTypeInferrer{
 						local Member is resolver: tc:findHeldMethod(className: root, methodName: ContractMethod:RESOLVE_HELD:value());
 						local Boolean is declaredInstance: !tc:lookupFieldSemType(recvSem: SemTypes:named(name: root), fieldName: seg1):isEmpty()
 							|| tc:lookupAnyMember(className: root, methodName: seg1):kind == MemberKind:METHOD;
-						local Boolean is builtinRoot: tc:isPrimitive(t: root) || root == 'Array' || root == 'Map' || root == 'List'
+						local Boolean is builtinRoot: tc:isPrimitive(t: root) || root == 'Array' || root == 'Map' || root == 'Table' || root == 'List'
 							|| root == 'Str' || root == 'String' || root == 'SpecError' || root == 'Function' || root == 'LoopControl';
 						if { !chainResolved && !tc:isSimpleEnumName(name: root) && !builtinRoot && (resolver:name == '' || declaredInstance) } then {
 							tc:addError(line: tc:currentLine, msg: "Fields are not reachable through the class-name prefix '{{root}}'; only held members are (§2.3).");
@@ -667,7 +667,7 @@ Class is ExprTypeInferrer{
 			}
 			return targetSem;
 		}
-		local Boolean is isCompoundCast: targetSem:isList() || targetSem:isMap() || targetSem:isArray()
+		local Boolean is isCompoundCast: targetSem:isList() || targetSem:isMap() || targetSem:isTable() || targetSem:isArray()
 			|| targetSem:isFunction() || targetSem:isReadOnly() || targetSem:isQueue() || targetSem:isAtomic() || targetSem:isLocked();
 		if { isCompoundCast } then {
 			local String is targetRoot: targetSem:baseName();
@@ -790,14 +790,14 @@ Class is ExprTypeInferrer{
 
 	Function of SemType is inferMapLitExpr([Expression] is keys, [Expression] is values, SemType is expSem){
 		local SemType is unExp: expSem:unwrapReadOnly();
-		if { unExp:isMap() } then {
-			local SemType is keySem: unExp:mapKeyType();
-			local SemType is valSem: unExp:mapValType();
+		if { unExp:isTable() } then {
+			local SemType is keySem: unExp:tableKeyType();
+			local SemType is valSem: unExp:tableValType();
 			times keys:length() { (Int is ki)
 				local SemType is kSem: inferExpressionType(expr: keys:get(index: ki), expected: keySem);
 				if { !keySem:isEmpty() && !kSem:isEmpty() && !kSem:isAny() && !tc:isAssignableSem(targetSem: keySem, sourceSem: kSem) } then {
 					local SemType is kDispSem: if({ !keySem:isEmpty() }, { keySem }, { SemTypes:STRING });
-					tc:addError(line: tc:currentLine, msg: "Cannot assign '{{kSem:toDisplayString()}}' key to '{{SemTypes:mapOf(key: kDispSem, val: valSem):toDisplayString()}}'.");
+					tc:addError(line: tc:currentLine, msg: "Cannot assign '{{kSem:toDisplayString()}}' key to '{{SemTypes:tableOf(key: kDispSem, val: valSem):toDisplayString()}}'.");
 				}
 			}
 			times values:length() { (Int is vi)
@@ -813,7 +813,7 @@ Class is ExprTypeInferrer{
 				]
 				if { !valSem:isEmpty() && !vSem:isEmpty() && !vSem:isAny() && !tc:isAssignableSem(targetSem: valSem, sourceSem: vSem) } then {
 					local SemType is kDispSem: if({ !keySem:isEmpty() }, { keySem }, { SemTypes:STRING });
-					tc:addError(line: tc:currentLine, msg: "Cannot assign '{{SemTypes:mapOf(key: kDispSem, val: vSem):toDisplayString()}}' to '{{SemTypes:mapOf(key: kDispSem, val: valSem):toDisplayString()}}'.");
+					tc:addError(line: tc:currentLine, msg: "Cannot assign '{{SemTypes:tableOf(key: kDispSem, val: vSem):toDisplayString()}}' to '{{SemTypes:tableOf(key: kDispSem, val: valSem):toDisplayString()}}'.");
 				}
 			}
 			return expSem;
@@ -832,7 +832,7 @@ Class is ExprTypeInferrer{
 				firstValSem: vSem;
 			}
 		}
-		return SemTypes:mapOf(key: firstKeySem, val: firstValSem);
+		return SemTypes:tableOf(key: firstKeySem, val: firstValSem);
 	}
 
 	## Checks whether a candidate method/constructor signature satisfies an expected typed [Function] signature.
@@ -1114,8 +1114,8 @@ Class is ExprTypeInferrer{
 			local SemType is el: leftSem:elemType();
 			return if({ wasRO }, { tc:deepReadOnlySem(st: el) }, { el });
 		}
-		if { leftSem:isMap() } then {
-			local SemType is mvSem: leftSem:mapValType();
+		if { leftSem:isMap() || leftSem:isTable() } then {
+			local SemType is mvSem: if({ leftSem:isMap() }, { leftSem:mapValType() }, { leftSem:tableValType() });
 			local SemType is outM: if({ !mvSem:isEmpty() }, { mvSem }, { SemTypes:STRING });
 			return if({ wasRO }, { tc:deepReadOnlySem(st: outM) }, { outM });
 		}

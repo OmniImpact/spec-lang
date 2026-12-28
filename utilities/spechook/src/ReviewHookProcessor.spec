@@ -30,7 +30,7 @@ Class is ReviewHookProcessor{
 		if { !parsed:isOk() } then {
 			return '{}';
 		}
-		local Map of Any is emptyMap: [:];
+		local Map of Any is emptyMap: Map();
 		local Map of Any is root: parsed:unwrapOr(default: emptyMap);
 		local HookEvent is ev: parseEvent(name: Json:getString(obj: root, key: 'hookEventName'));
 		local String is convId: sanitizeId(raw: Json:getString(obj: root, key: 'conversationId', default: 'default'));

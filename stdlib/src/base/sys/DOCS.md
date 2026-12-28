@@ -117,7 +117,7 @@ unless { cached } then {
 ```
 
 <!-- @before base:sys:Conditional:match -->
-Pattern-matches `on` against a map of `when` branches (supports enum variants with payload destructuring).
+Pattern-matches `on` against a table of `when` branches (supports enum variants with payload destructuring).
 <!-- @after base:sys:Conditional:match -->
 ```spec
 Enum is Status { OK, RETRY, FAIL }

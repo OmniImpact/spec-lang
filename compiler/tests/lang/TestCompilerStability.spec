@@ -52,7 +52,7 @@ Class is BadScopeArray {
 			source: '''
 Class is BadScopeMap {
 	merge [[String]] is using: [['base', 'struct', Map], ['base', 'sys', 'thread', ThreadScope]];
-	local Map of ThreadScope is scopes: [:];
+	local Map of ThreadScope is scopes: Map();
 }
 ''',
 			expect: 'ThreadScope'

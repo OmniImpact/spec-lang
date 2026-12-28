@@ -105,7 +105,7 @@ Class is MergeBase{
 
 	List of String is tags: ['core'];
 	Array of String is items: Array(['a', 'b']);
-	Map of Int is scores: ['a': 1, 'b': 2];
+	Map of Int is scores: Map(table: ['a': 1, 'b': 2]);
 	MergeableConfig is cfg: (host: 'prod.example.com', timeout: 30);
 
 	Function of Int is baseValue(){
@@ -121,7 +121,7 @@ Class of MergeBase is MergeChild{
 	## Merges onto ["core"]: result is ["core", "extended"].
 	merge List of String is tags: ['extended'];
 	merge Array of String is items: Array(['c']);
-	merge Map of Int is scores: ['b': 20, 'c': 3];
+	merge Map of Int is scores: Map(table: ['b': 20, 'c': 3]);
 	merge MergeableConfig is cfg: (timeout: 60);
 
 	replace Function of Int is baseValue(){
@@ -132,7 +132,7 @@ Class of MergeBase is MergeChild{
 Class of MergeChild is MergeGrandChild{
 	merge List of String is tags: ['leaf'];
 	merge Array of String is items: Array(['d']);
-	merge Map of Int is scores: ['b': 99];
+	merge Map of Int is scores: Map(table: ['b': 99]);
 	merge MergeableConfig is cfg: (host: 'leaf.example.com');
 }
 

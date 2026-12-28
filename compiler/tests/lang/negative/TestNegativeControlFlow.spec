@@ -205,7 +205,7 @@ Class is App{
 		['base', 'sys', as Conditional()]
 	];
 	replace Function is init(Map of String is args){
-		local Map[Any, Any] is table: [:];
+		local Map[Any, Any] is table: Map();
 		match(when: table);
 	}
 }

@@ -120,7 +120,7 @@ Class of SpecUnitTest is TestCoreAndStruct{
 		Assert:isTrue(cond:noneOf(checks: Array([false, false, false])));
 		Assert:isFalse(cond:noneOf(checks: Array([false, true, false])));
 
-		local Map[Any, Any] is arms: Map();
+		local [Any: Any] is arms: ();
 		local Int is hit: 0;
 		arms:set(key: 'a', value: local Function(){ hit: 1; });
 		arms:set(key: 'b', value: local Function(){ hit: 2; });

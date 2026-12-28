@@ -29,6 +29,14 @@ Class of ICompilerPlugin is SpecObjPlugin{
 		return ['Form'];
 	}
 
+	replace Function of String is listType(){
+		return 'List';
+	}
+
+	replace Function of String is tableType(){
+		return 'Table';
+	}
+
 	replace Function of ClassInfo is onDesugarEnum(ClassInfo is cls, String is backingType){
 		if { cls:declKind != 'Enum' } then {
 			return cls;
@@ -229,7 +237,7 @@ Class of ICompilerPlugin is SpecObjPlugin{
 	local Function of [ClassInfo] is collectAncestors(ClassInfo is cls, PluginCheckContext is ctx){
 		local [ClassInfo] is out: [];
 		local [String] is queue: [];
-		local Map of Boolean is queued: [:];
+		local Map of Boolean is queued: Map();
 		if { cls:name != '' } then { queued[cls:name]: true; }
 		times cls:baseClasses:length() { (Int is bi)
 			local String is bn: cls:baseClasses:get(index: bi);
@@ -260,8 +268,8 @@ Class of ICompilerPlugin is SpecObjPlugin{
 	## implements every abstract method and interface field declared on any transitive ancestor.
 	local Function is checkConcreteClassImplementsAbstracts(ClassInfo is cls, PluginCheckContext is ctx){
 		local [ClassInfo] is ancestors: collectAncestors(cls: cls, ctx: ctx);
-		local Map of Boolean is reported: [:];
-		local Map of Boolean is reportedFields: [:];
+		local Map of Boolean is reported: Map();
+		local Map of Boolean is reportedFields: Map();
 		times ancestors:length() { (Int is ai)
 			local ClassInfo is anc: ancestors:get(index: ai);
 			if { anc:declKind == 'Interface' || anc:declKind == 'Partial' } then {

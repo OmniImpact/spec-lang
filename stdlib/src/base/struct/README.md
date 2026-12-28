@@ -10,7 +10,8 @@ Generic, growable, never-null collections, trees, and sorting utilities. All con
 
 - [`List`](List.spec) (`[T]`) — Lightweight growable list (`push`, `get`, `set`, `pop`, `length`, `clear`, `each`), plus `List of Byte` binary helpers (`appendBytes`, `pushU16BE` / `pushU32BE` / `pushU32LE`, `readU16BE` / `readU32BE` / `readU32LE`).
 - [`Array`](Array.spec) — Dynamic generic array (`[a, b, c]`) with `add`, `get(index:, default:)`, `set`, `removeAt`, `slice`, `pop(default:)`, `each`, `map`, `filter`, `fold`, `count`, `any`, `all`, `none`, `find`, `take`, `drop`, `reverse`.
-- [`Map`](Map.spec) (`Map[K: String, V]`) — Growable hash map (`[:]`, `['k': v]`, `m['k']`) with typed fallbacks (`getString`, `getInt`, `getFloat`, `getBool`), `get(key:, default:)`, `set`, `has`, `remove`, `keys`, `each`, `filter`, `any`, `count`.
+- [`Table`](Table.spec) (`[K: V]`) — Lean open-addressing hash table (`['k': v]`, `Table()`, `t['k']`, `get`, `getChecked`, `set`, `update`, `has`, `remove`, `keys() -> [K]`, `each`, `merge`, `clear`, `freeze`).
+- [`Map`](Map.spec) (`Map[K: String, V]`) — Full-featured associative map composed over `Table` (`Map()`, `Map(table: ['k': v])`, `toTable()`, `m['k']`) with typed fallbacks (`getString`, `getInt`, `getFloat`, `getBool`), `getOrPut`, `sortedKeys`, `eachSorted`, `mapValues`, `values`, `filter`, `any`, `count`.
 
 ## Queues, Sets, Trees & Sorting
 
@@ -34,6 +35,7 @@ local Array of Int is nums: Array([1, 2, 3, 4, 5, 6]);
 local Array of Int is evens: nums:filter(predicate: { (Int is n) of Boolean n % 2 == 0 });
 local Int is sum: evens:fold(initial: 0, accumulate: { (Int is acc, Int is n) of Int acc + n });
 
-local Map[String, Int] is counts: ['apples': 2, 'oranges': 5];
-local Int is apples: counts:getInt(key: 'apples', default: 0);
+local [String: Int] is counts: ['apples': 2, 'oranges': 5];
+local Map[String, Int] is richCounts: (table: counts);
+local Int is apples: richCounts:getInt(key: 'apples', default: 0);
 ```

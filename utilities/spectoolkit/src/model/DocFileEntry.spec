@@ -19,7 +19,7 @@ Class is DocFileEntry{
 	String is searchTextLower: '';
 	Array of String is headings: Array();
 	Array of DocSymbol is symbols: Array();
-	Map of String is beforeAnchors: [:];
-	Map of String is afterAnchors: [:];
+	Map of String is beforeAnchors: Map();
+	Map of String is afterAnchors: Map();
 	Array of String is links: Array();
 }

@@ -172,10 +172,10 @@ Class of SpecUnitTest is TestCompilerUtilities{
 	Function is testEnumDesugarEmptyEnumSafe(){
 		local ClassInfo is emptyEnum: (name: 'EmptyKind', baseClass: 'Enum', members: []);
 		local EnumDesugar is desugar: ();
-		local Member is ofMethod: desugar:synthOf(name: 'EmptyKind', backingType: 'Int', variants: []);
-		Assert:areEqualString('of', ofMethod:name);
-		Assert:areEqualInt(0, ofMethod:body:length());
-		Assert:areEqualString('EmptyKind', emptyEnum:name);
+		local ClassInfo is res: desugar:desugarValue(c: emptyEnum, backingType: 'Int');
+		Assert:areEqualString('EmptyKind', res:name);
+		Assert:areEqualString('Int', res:enumBackingType);
+		Assert:areEqualInt(0, res:enumVariantNames:length());
 	}
 
 	## Verifies InlineScopeSnapshot preserves IrBuilder:localSemTypes across clear/restore.

@@ -27,6 +27,8 @@ See **[GETTING_STARTED.md](GETTING_STARTED.md)** for platform prerequisites, ins
 - **Only 9 keywords** — `local`, `contained`, `replace`, `merge`, `held`, `is`, `as`, `of`, `return`.
 - **Control flow as libraries** — `if`, `unless`, `try`, `match`, `while`, `repeat`, `times`, `range`, and `each` are ordinary functions that still run at native speed.
 - **Copy-by-value data (`Form`)** — Simple data records that copy cleanly, keep methods read-only, and compare by value.
+- **Compile-time metaprogramming (`:`)** — Write reusable base methods with `:` self-scope types, `each :variants()`, and `each :fields()` that specialize directly onto subclasses at compile time — no synthesized fields, no runtime reflection.
+- **Lean & full-featured collections** — Fast shorthand `[T]` (`List`) and `[K: V]` (`Table`) for everyday data and `['k': v]` literals, plus full-featured `Array` and `Map` with rich combinators and sorting.
 - **No `null`** — Missing values must be handled with defaults or explicit results, eliminating null-pointer crashes.
 - **Consistent error handling** — One error model works across both normal and background code, with `Result`, `try { ... } guard { ... }`, and error callbacks.
 - **Pluggable object system** — Classes, interfaces, mixins (partials), enums, and value types come from a plugin instead of being locked into the core syntax.
@@ -92,8 +94,9 @@ match res when [
 	Outcome:Pending: { line('Pending...'); }
 ]
 
-# Conditional expressions, array transforms, and simple loops
+# Conditional expressions, tables, array transforms, and simple loops
 local String is grade: if { score >= 90 } then { 'A' } else { 'B' };
+local [String: Int] is scores: ['alice': 95, 'bob': 88];
 local Array of Int is numbers: Array([1, 2, 3]);
 local Array of Int is doubled: numbers:map(transform: { (Int is n) of Int return n * 2; });
 repeat 3 { line('tick'); }

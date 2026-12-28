@@ -64,6 +64,8 @@ Class of SpecUnitTest is TestSpecChecker{
 			'stdlib/src/base/unicode/Unicode.spec',
 			'stdlib/src/base/core/String.spec',
 			'stdlib/src/base/struct/List.spec',
+			'stdlib/src/base/struct/Table.spec',
+			'stdlib/src/base/struct/Sort.spec',
 			'stdlib/src/base/struct/Array.spec',
 			'stdlib/src/base/struct/Map.spec'
 		]);
@@ -120,7 +122,7 @@ Class of SpecUnitTest is TestSpecChecker{
 	}
 
 	Function is testBidirectionalEmptyContainers(){
-		local Array of String is e2: :checkOf(src: "Class is B{ replace Function is init(Map of String is args){ local Array of String is xs: Array(); local Map of Int is m: [:]; } }");
+		local Array of String is e2: :checkOf(src: "Class is B{ replace Function is init(Map of String is args){ local Array of String is xs: Array(); local Map of Int is m: Map(); } }");
 		Assert:areEqualInt(0, e2:length());
 	}
 
@@ -235,7 +237,7 @@ Class is Q{ replace Function is init(Map of String is args){
 
 		local Array of String is eCast: :checkOf(src: "Class is BadCast{ replace [[Any]] is castable: []; }");
 		Assert:isTrue(eCast:length() >= 1);
-		Assert:isTrue(eCast:get(index: 0):contains(needle: "must have type 'Map[Any, Function]'"));
+		Assert:isTrue(eCast:get(index: 0):contains(needle: "must have type '[Any: Function]'"));
 
 		local Array of String is eShort: :checkOf(src: "Class is ShortNs{ namespace: ['a']; }");
 		Assert:isTrue(eShort:length() >= 1);

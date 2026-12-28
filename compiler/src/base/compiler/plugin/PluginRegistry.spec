@@ -14,8 +14,10 @@ Class is PluginRegistry{
 	local Map of Boolean is declHeaderMap: Map();
 	local Map of Boolean is enumHeaderMap: Map();
 	local Map of Boolean is valueTypeHeaderMap: Map();
+	local String is configuredListType: '';
+	local String is configuredTableType: '';
 
-	## Registers [plugin] and indexes its declaration, enum, and value-type header tokens.
+	## Registers [plugin] and indexes its declaration, enum, value-type, and collection shorthand hooks.
 	Function is register(ICompilerPlugin is plugin){
 		plugins:push(item: plugin);
 		local [String] is dhs: plugin:declarationHeaders();
@@ -29,6 +31,14 @@ Class is PluginRegistry{
 		local [String] is vhs: plugin:valueTypeHeaders();
 		times vhs:length() { (Int is vi)
 			valueTypeHeaderMap:set(key: vhs:get(index: vi), value: true);
+		}
+		local String is lt: plugin:listType();
+		if { lt != '' } then {
+			configuredListType: lt;
+		}
+		local String is tt: plugin:tableType();
+		if { tt != '' } then {
+			configuredTableType: tt;
 		}
 	}
 
@@ -63,6 +73,22 @@ Class is PluginRegistry{
 	## True when [tok] is a registered value-type declaration header.
 	Function of Boolean is isValueTypeHeader(String is tok){
 		return valueTypeHeaderMap:has(key: tok);
+	}
+
+	## Returns the configured `[T]` list backing type name (defaults to `'List'`).
+	Function of String is listType(){
+		if { configuredListType != '' } then {
+			return configuredListType;
+		}
+		return 'List';
+	}
+
+	## Returns the configured `[K: V]` table backing type name (defaults to `'Table'`).
+	Function of String is tableType(){
+		if { configuredTableType != '' } then {
+			return configuredTableType;
+		}
+		return 'Table';
 	}
 
 	## Runs registered plugins' enum desugaring hooks on [cls].

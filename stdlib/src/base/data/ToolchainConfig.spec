@@ -124,7 +124,7 @@ Class is ToolchainConfig{
 
 	## Persists this configuration to `toolchain.json`.
 	Function is save(){
-		local Map of Any is obj: [:];
+		local Map of Any is obj: Map();
 		obj['binDir']: binDir;
 		obj['stdlibDir']: stdlibDir;
 		obj['specunitDir']: specunitDir;

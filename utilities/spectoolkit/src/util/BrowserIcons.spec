@@ -47,12 +47,13 @@ Class is BrowserIcons{
 
 	## Returns a kind-keyed map of monochrome SVG icons for [MarkdownView] headings.
 	Function of Map of String is headingIconMap(){
-		return [
+		local Map of String is out: (table: [
 			'class': classPkg,
 			'package': classPkg,
 			'method': fnIcon,
 			'field': fnIcon,
 			'doc': docIcon
-		];
+		]);
+		return out;
 	}
 }

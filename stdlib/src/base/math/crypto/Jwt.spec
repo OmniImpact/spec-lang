@@ -46,7 +46,7 @@ Class is Jwt{
 
 	local Function of Result[Map of Any, CryptoError] is parseJsonSegment(String is b64Part){
 		local String is jsonStr: Base64Url:decodeString(text: b64Part);
-		local Map of Any is parsed: [:];
+		local Map of Any is parsed: Map();
 		local String is errMsg: '';
 		match Json:parseMapResult(text: jsonStr) when [
 			Result:Ok: local Function(Map of Any is m){ parsed: m; },
@@ -60,7 +60,7 @@ Class is Jwt{
 
 	## Signs [claims] as an HS256 (HMAC-SHA256) JWT using [secret].
 	Function of String is signHs256(Map of Any is claims, String is secret){
-		local Map of Any is hdr: ['alg': 'HS256', 'typ': 'JWT'];
+		local Map of Any is hdr: (table: ['alg': 'HS256', 'typ': 'JWT']);
 		local String is hdrB64: Base64Url:encodeString(text: Json:stringify(value: hdr));
 		local String is payB64: Base64Url:encodeString(text: Json:stringify(value: claims));
 		local String is signingInput: "{{hdrB64}}.{{payB64}}";
@@ -98,7 +98,7 @@ Class is Jwt{
 
 	## Signs [claims] as an EdDSA (Ed25519) JWT using a 32-byte [ed25519Seed].
 	Function of String is signEdDsa(Map of Any is claims, Array of Int is ed25519Seed){
-		local Map of Any is hdr: ['alg': 'EdDSA', 'typ': 'JWT'];
+		local Map of Any is hdr: (table: ['alg': 'EdDSA', 'typ': 'JWT']);
 		local String is hdrB64: Base64Url:encodeString(text: Json:stringify(value: hdr));
 		local String is payB64: Base64Url:encodeString(text: Json:stringify(value: claims));
 		local String is signingInput: "{{hdrB64}}.{{payB64}}";

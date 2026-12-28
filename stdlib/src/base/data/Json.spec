@@ -19,7 +19,7 @@ Class of SpecLintOverrides is Json{
 
 	## The empty JSON object every fallback returns.
 	local Function of Map of Any is isEmptyMap(){
-		local Map of Any is out: [:];
+		local Map of Any is out: Map();
 		return out;
 	}
 
@@ -577,7 +577,7 @@ Class of SpecLintOverrides is Json{
 
 	## Parses a JSON object at the current position.
 	Function of Map of Any is parseObject(String is text){
-		local Map of Any is obj: [:];
+		local Map of Any is obj: Map();
 		parsePos: parsePos + 1;
 		skipWhitespace(text: text);
 
@@ -805,6 +805,18 @@ Class of SpecLintOverrides is Json{
 			local String is body: parts:join(separator: ',');
 			return "{{openB}}{{body}}{{closeB}}";
 		}
+		if { t == 'Table' || t:startsWith(prefix: 'Table__') } then {
+			local [String: Any] is tbl: value;
+			local [String] is keys: tbl:keys();
+			local Array of String is parts: Array();
+			each keys { (String is k)
+				parts:add(item: "\"{{escapeString(str: k)}}\":{{stringify(value: tbl:getAny(key: k, default: ''))}}");
+			}
+			local String is openB: '{';
+			local String is closeB: '}';
+			local String is body: parts:join(separator: ',');
+			return "{{openB}}{{body}}{{closeB}}";
+		}
 		if { t == '' } then {
 			return 'null';
 		}
@@ -862,6 +874,24 @@ Class of SpecLintOverrides is Json{
 				local String is fmtV: formatInner(value: m:get(key: k, default: ''), level: level + 1, indent: indent);
 				parts:add(item: "{{itemPad}}\"{{escK}}\": {{fmtV}}");
 				ki: ki + 1;
+			}
+			local String is sep: ",\n";
+			local String is joined: parts:join(separator: sep);
+			local String is pad: indentSpaces(level: level, indentStep: indent);
+			return "{\n{{joined}}\n{{pad}}}";
+		}
+		if { t == 'Table' || t:startsWith(prefix: 'Table__') } then {
+			local [String: Any] is tbl: value;
+			local [String] is keys: tbl:keys();
+			if { keys:length() == 0 } then {
+				return '{}';
+			}
+			local Array of String is parts: Array();
+			each keys { (String is k)
+				local String is itemPad: indentSpaces(level: level + 1, indentStep: indent);
+				local String is escK: escapeString(str: k);
+				local String is fmtV: formatInner(value: tbl:getAny(key: k, default: ''), level: level + 1, indent: indent);
+				parts:add(item: "{{itemPad}}\"{{escK}}\": {{fmtV}}");
 			}
 			local String is sep: ",\n";
 			local String is joined: parts:join(separator: sep);

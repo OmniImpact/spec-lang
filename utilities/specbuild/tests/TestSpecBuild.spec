@@ -90,7 +90,7 @@ Class of SpecUnitTest is TestSpecBuild{
 	Function is testSpecBuildConfigParsing(){
 		local String is manifest: '{"name": "test_app", "version": "1.2.3", "source": "src/Main.spec", "sourceDirs": ["src", "lib"], "output": "bin/test_app"}';
 		local Result[Map of Any, JsonError] is r: Json:parseMapResult(text: manifest);
-		local Map of Any is cfg: [:];
+		local Map of Any is cfg: Map();
 		match r when [
 			Result:Ok: local Function of Void(Map of Any is v){
 				cfg: v;
@@ -204,6 +204,8 @@ Class of ICompilerPlugin is RecordPlugin{
 	replace Function of [String] is declarationHeaders(){ return ['Record']; }
 	replace Function of [String] is enumHeaders(){ return []; }
 	replace Function of [String] is valueTypeHeaders(){ return []; }
+	replace Function of String is listType(){ return ''; }
+	replace Function of String is tableType(){ return ''; }
 	replace Function of ClassInfo is onDesugarEnum(ClassInfo is cls, String is backingType){ return cls; }
 
 	replace Function is onCheckClass(ClassInfo is cls, PluginCheckContext is ctx){

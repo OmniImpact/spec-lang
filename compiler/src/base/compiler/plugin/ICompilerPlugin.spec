@@ -24,6 +24,14 @@ Interface is ICompilerPlugin{
 	## (copy-by-value, read-only methods, structural equality; e.g. `['Form']`).
 	Function of [String] is valueTypeHeaders();
 
+	## Returns the class name backing `[T]` list type shorthand (e.g. `'List'`),
+	## or `''` if this plugin does not configure it.
+	Function of String is listType();
+
+	## Returns the class name backing `[K: V]` table type shorthand (e.g. `'Table'`),
+	## or `''` if this plugin does not configure it.
+	Function of String is tableType();
+
 	## Desugars an enum-form declaration into its lowered class members.
 	## Return [cls] unchanged if this plugin does not handle [cls:declKind].
 	Function of ClassInfo is onDesugarEnum(ClassInfo is cls, String is backingType);

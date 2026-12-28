@@ -9,7 +9,7 @@ Welcome to the **Spec** language documentation portal. Use the links below to ex
 ### 1. [Language Guide](language/README.md)
 Comprehensive reference for the Spec language syntax, typing rules, and execution semantics:
 - **[Syntax & Structure](language/README.md#language-syntax--structure)**: Classes, copy-by-value `Form`s, entry points, variables, generic classes (`Class is Box of T`), default parameters, closures, and `using` imports.
-- **[Types & Literals](language/README.md#types--literals)**: Built-in scalar types, `Str`/`String`, `Any`, collections (`Array of T`, `List of T`, `Map[K, V]`), map literals (`['k': v]`), and tagged `Enum`s.
+- **[Types & Literals](language/README.md#types--literals)**: Built-in scalar types, `Str`/`String`, `Any`, collections (`[T]` `List`, `[K: V]` `Table`, `Array of T`, `Map[K, V]`), table literals (`['k': v]`), `:` self-scope metaprogramming, and tagged/value `Enum`s.
 - **[Never Null Philosophy](language/README.md#the-never-null-standard)**: Why `null` does not exist in Spec, deferred initialization, and default fallbacks.
 - **[Control Flow & Iteration](language/README.md#control-flow--branching)**: `if` branching, pattern and condition-table `match`, and library-driven loops (`Loops`).
 - **[Concurrency & Iteration](language/README.md#unblockable-concurrency--iteration-model)**: Non-blocking iterators (`Loop`, `LoopControl`) and event-driven I/O (`InputHandler`).
@@ -20,7 +20,7 @@ Comprehensive reference for the Spec language syntax, typing rules, and executio
 Reference manual for the standard library implemented in Spec (`stdlib/src/`):
 - **[`base:core`](packages/README.md#1-basecore)**: Root lattice (`Any`, `Object`, `Class`, `Partial`, `Interface`, `Enum`, `Form`), `Stringable`, `Equatable`, `Comparable`, `Str`/`String`, `Result`, and `SpecError`.
 - **[`base:math`](packages/README.md#2-basemath)** & **`base:math:crypto`**: Trigonometry, rounding, RNG, `Vector`, `Matrix`, `Stats`, plus `Sha256`/`Sha512`, `Ed25519`, `X25519`, `P256`, `ChaCha20Poly1305`, `Aes128Gcm`/`Aes256Gcm`, `Jwt`, and `X509`.
-- **[`base:struct`](packages/README.md#3-basestruct)**: Dynamic arrays (`Array`), hash tables (`Map`), typed `List`, `Deque`, `Stack`, `HashSet`, `PriorityQueue`, `Tree`/`TreeMap`/`TreeSet`, and `Sort`.
+- **[`base:struct`](packages/README.md#3-basestruct)**: Lean `List` (`[T]`) and `Table` (`[K: V]`), dynamic `Array`, full-featured `Map`, `Deque`, `Stack`, `HashSet`, `PriorityQueue`, `Tree`/`TreeMap`/`TreeSet`, and `Sort`.
 - **[`base:iterator`](packages/README.md#4-baseiterator)**: The decoupled iteration abstractions (`Loop`, `LoopControl`).
 - **[`base:data`](packages/README.md)**: Native `Json` (+ `JsonMapper`/`JsonModel`), `Csv`, `Xml`, and binary codecs (`BinaryWriter`/`BinaryReader`).
 - **[`base:cli`](packages/README.md)**, **[`base:compress`](packages/README.md)**, **[`base:regex`](packages/README.md)**, **[`base:unicode`](packages/README.md)**, **[`base:signal`](packages/README.md)**: CLI argument parsing, streaming Gzip/DEFLATE/CRC32, pure-Spec regex (`Arex`), Unicode helpers, and reactive emitters (`SignalBag`).

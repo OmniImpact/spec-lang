@@ -93,7 +93,7 @@ Class of SpecUnitTest is TestShorthandInitializer{
 		Assert:isTrue(flags:get(index: 0):flag);
 		Assert:isFalse(flags:get(index: 1):flag);
 
-		local Map[String, FlagBox] is fmap: ['on': (true), 'off': (false)];
+		local [String: FlagBox] is fmap: ['on': (true), 'off': (false)];
 		Assert:isTrue(fmap:get(key: 'on', default: FlagBox()):flag);
 		Assert:isFalse(fmap:get(key: 'off', default: FlagBox()):flag);
 	}

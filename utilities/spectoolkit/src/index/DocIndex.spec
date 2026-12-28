@@ -18,9 +18,9 @@ Class is DocIndex{
 	held String is INDEX_FILENAME: DocIndexCache:INDEX_FILENAME;
 
 	String is rootDir: '';
-	Map of DocFileEntry is filesByPath: [:];
-	Map of DocPackage is packagesByName: [:];
-	Map of String is specPathBySymbol: [:];
+	Map of DocFileEntry is filesByPath: Map();
+	Map of DocPackage is packagesByName: Map();
+	Map of String is specPathBySymbol: Map();
 	Array of String is packageOrder: Array();
 	Array of String is linkedGuides: Array();
 	FileWatcher is watcher: ();
@@ -132,8 +132,8 @@ Class is DocIndex{
 			return fe;
 		}
 
-		local Map of String is bef: [:];
-		local Map of String is aft: [:];
+		local Map of String is bef: Map();
+		local Map of String is aft: Map();
 		if { kind == 'docs' } then {
 			parser:parseDocsAnchors(content: content, beforeAnchors: bef, afterAnchors: aft);
 		}
@@ -215,7 +215,7 @@ Class is DocIndex{
 		# Map each directory to the package name declared by its .spec files
 		# so sibling README.md / DOCS.md attach to the same package even when
 		# rootDir sits above the package root (e.g. opening spec/ above spec/lib/base/sys).
-		local Map of String is dirToPkgName: [:];
+		local Map of String is dirToPkgName: Map();
 		local Array of String is keys: filesByPath:keys();
 		local Int is di: 0;
 		while { di < keys:length() } {
@@ -278,7 +278,7 @@ Class is DocIndex{
 		collectFilesRecursive(dirPath: rootDir, discovered: discovered, linkQueue: linkQueue);
 
 		# Follow links from README.md / DOCS.md (BFS with visited set)
-		local Map of Boolean is seen: [:];
+		local Map of Boolean is seen: Map();
 		local Int is di: 0;
 		while { di < discovered:length() } {
 			seen:set(key: discovered:get(index: di), value: true);
