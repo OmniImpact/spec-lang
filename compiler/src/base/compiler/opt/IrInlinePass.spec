@@ -1,11 +1,13 @@
 #! Package base:compiler:opt
 #! Structural Spec IR small-function inliner pass over IrModule.
 ##
-## Inlines small, acyclic, non-recursive, pool-free defined functions (<= 80 IR
-## instructions, no AllocObj, no spec_pool_frame/release) directly into callers
-## at the Spec IR level before downstream ARC borrow and pool-elision passes.
-## All inlined Alloca slots are hoisted to the caller's entry block so loops
-## never grow the stack.
+## Inlines small, acyclic, non-recursive, pool-free defined functions (no
+## AllocObj, no spec_pool_frame/release) one level into callers at the Spec IR
+## level before downstream ARC borrow and pool-elision passes. Call sites are
+## prioritized by loop nesting depth (innermost loops first) with a
+## caller-proportional instruction-growth budget and free size-neutral
+## single-block leaf callees. All inlined Alloca slots are hoisted to the
+## caller's entry block so loops never grow the stack.
 
 Class of SpecOptimizer is IrInlinePass{
 	replace [String] is namespace: ['base', 'compiler', 'opt'];
@@ -27,8 +29,10 @@ Class of SpecOptimizer is IrInlinePass{
 		return 'ir-inline';
 	}
 
+	local Int is maxCalleeInsts: 110;
+
 	replace Function of Int is order(){
-		return 21;
+		return 22;
 	}
 
 	replace Function is runOnFunction(IrFunction is fn){
@@ -40,10 +44,12 @@ Class of SpecOptimizer is IrInlinePass{
 		local [IrFunction] is snaps: collectSnapshotsRange(mod: mod, sIdx: 0, eIdx: nFn);
 		if { snaps:length() == 0 } then { return; }
 		local Map of IrFunction is calleeSnaps: Map();
+		local Map of Int is calleeSizes: Map();
 		each snaps { (IrFunction is sf)
 			calleeSnaps:set(key: sf:name, value: sf);
+			calleeSizes:set(key: sf:name, value: countInsts(fn: sf));
 		}
-		inlineRange(mod: mod, calleeSnaps: calleeSnaps, sIdx: 0, eIdx: nFn);
+		inlineRange(mod: mod, calleeSnaps: calleeSnaps, calleeSizes: calleeSizes, sIdx: 0, eIdx: nFn);
 	}
 
 	## Parallelizes eligibility snapshotting and call-site inlining across [threads] workers.
@@ -66,14 +72,17 @@ Class of SpecOptimizer is IrInlinePass{
 			snapTasks:push(item: spawnSnapshotWorker(scope: scope, mod: mod, sIdx: sIdx, eIdx: eIdx));
 		}
 		local Map of IrFunction is calleeSnaps: Map();
+		local Map of Int is calleeSizes: Map();
 		times snapTasks:length() { (Int is wi)
 			local [IrFunction] is part: snapTasks:get(index: wi):await();
 			each part { (IrFunction is sf)
 				calleeSnaps:set(key: sf:name, value: sf);
+				calleeSizes:set(key: sf:name, value: countInsts(fn: sf));
 			}
 		}
 		if { calleeSnaps:length() == 0 } then { return; }
 		Process:mapFreeze(m: calleeSnaps);
+		Process:mapFreeze(m: calleeSizes);
 
 		local [Task of Int] is inlTasks: [];
 		curStart: 0;
@@ -82,7 +91,9 @@ Class of SpecOptimizer is IrInlinePass{
 			local Int is sIdx: curStart;
 			local Int is eIdx: curStart + cnt;
 			curStart: eIdx;
-			inlTasks:push(item: spawnInlineWorker(scope: scope, mod: mod, calleeSnaps: calleeSnaps, sIdx: sIdx, eIdx: eIdx));
+			inlTasks:push(item: spawnInlineWorker(
+				scope: scope, mod: mod, calleeSnaps: calleeSnaps, calleeSizes: calleeSizes, sIdx: sIdx, eIdx: eIdx
+			));
 		}
 		times inlTasks:length() { (Int is wi)
 			inlTasks:get(index: wi):await();
@@ -118,11 +129,13 @@ Class of SpecOptimizer is IrInlinePass{
 		return out;
 	}
 
-	local Function is inlineRange(IrModule is mod, Map of IrFunction is calleeSnaps, Int is sIdx, Int is eIdx){
+	local Function is inlineRange(
+		IrModule is mod, Map of IrFunction is calleeSnaps, Map of Int is calleeSizes, Int is sIdx, Int is eIdx
+	){
 		range sIdx eIdx { (Int is fi)
 			local IrFunction is caller: mod:functions:get(index: fi);
 			if { !caller:isExternal && caller:blocks:length() > 0 } then {
-				inlineCallsIn(caller: caller, calleeSnaps: calleeSnaps);
+				inlineCallsIn(caller: caller, calleeSnaps: calleeSnaps, calleeSizes: calleeSizes);
 			}
 		}
 	}
@@ -141,17 +154,26 @@ Class of SpecOptimizer is IrInlinePass{
 	}
 
 	local Function of Task of Int is spawnInlineWorker(
-		ThreadScope is scope, IrModule is mod, Map of IrFunction is calleeSnaps, Int is sIdx, Int is eIdx
+		ThreadScope is scope, IrModule is mod, Map of IrFunction is calleeSnaps, Map of Int is calleeSizes,
+		Int is sIdx, Int is eIdx
 	){
 		local >>IrModule<< is modQ: ();
 		local >>Map of IrFunction<< is snapQ: ();
+		local >>Map of Int<< is sizeQ: ();
 		local >>IrInlinePass<< is passQ: ();
 		modQ:push(item: mod);
 		snapQ:push(item: calleeSnaps);
+		sizeQ:push(item: calleeSizes);
 		passQ:push(item: :);
 		return scope:spawnTyped(task: local Function of Int(){
 			local IrInlinePass is p: passQ:pop(default: IrInlinePass());
-			p:inlineRange(mod: modQ:pop(default: IrModule()), calleeSnaps: snapQ:pop(default: Map()), sIdx: sIdx, eIdx: eIdx);
+			p:inlineRange(
+				mod: modQ:pop(default: IrModule()),
+				calleeSnaps: snapQ:pop(default: Map()),
+				calleeSizes: sizeQ:pop(default: Map()),
+				sIdx: sIdx,
+				eIdx: eIdx
+			);
 			return 0;
 		});
 	}
@@ -168,7 +190,7 @@ Class of SpecOptimizer is IrInlinePass{
 		if { fn:blocks:length() == 0 } then { return false; }
 		if { fn:name == 'Pool_recordPendingFrame' } then { return false; }
 		local Int is total: countInsts(fn: fn);
-		if { total == 0 || total > 110 } then { return false; }
+		if { total == 0 || total > maxCalleeInsts } then { return false; }
 
 		local Map of Int is blkIdx: Map();
 		times fn:blocks:length() { (Int is bi)
@@ -207,40 +229,150 @@ Class of SpecOptimizer is IrInlinePass{
 		return true;
 	}
 
-	local Function is inlineCallsIn(IrFunction is caller, Map of IrFunction is calleeSnaps){
-		local Int is inlinedCount: 0;
-		local Int is bi: 0;
-		while { bi < caller:blocks:length() && inlinedCount < 24 } {
-			local IrBlock is blk: caller:blocks:get(index: bi);
-			local Int is ii: 0;
-			local Boolean is didSplit: false;
-			while { ii < blk:insts:length() && !didSplit } {
-				local String is calleeName: '';
-				local String is callDst: '';
-				local Boolean is callHasDst: false;
-				local IrType is callRetTy: IrType:Void;
-				local [String] is callArgs: [];
+	local Function of [Int] is computeLoopDepths(IrFunction is fn){
+		local Int is nBlks: fn:blocks:length();
+		local [Int] is depths: [];
+		local [Int] is maxBack: [];
+		local Map of Int is blkIdx: Map();
+		times nBlks { (Int is bi)
+			depths:push(item: 0);
+			maxBack:push(item: -1);
+			blkIdx:set(key: fn:blocks:get(index: bi):label, value: bi);
+		}
+		times nBlks { (Int is bi)
+			local IrBlock is blk: fn:blocks:get(index: bi);
+			times blk:insts:length() { (Int is ii)
 				match blk:insts:get(index: ii) when [
-					IrInst:IrCall: local Function(
-						String is dst, Boolean is hasDst, IrType is retType, String is callee, [IrType] is _at, [String] is args
-					){
-						if { callee != caller:name && calleeSnaps:has(key: callee) } then {
-							calleeName: callee;
-							callDst: dst;
-							callHasDst: hasDst;
-							callRetTy: retType;
-							callArgs: args;
+					IrInst:Br: local Function(String is target){
+						local Int is ti: blkIdx:get(key: target, default: -1);
+						if { ti >= 0 && ti <= bi && bi > maxBack:get(index: ti) } then {
+							maxBack:set(index: ti, item: bi);
+						}
+					},
+					IrInst:CondBr: local Function(String is _c, String is thenLabel, String is elseLabel){
+						local Int is ti: blkIdx:get(key: thenLabel, default: -1);
+						if { ti >= 0 && ti <= bi && bi > maxBack:get(index: ti) } then {
+							maxBack:set(index: ti, item: bi);
+						}
+						local Int is ei: blkIdx:get(key: elseLabel, default: -1);
+						if { ei >= 0 && ei <= bi && bi > maxBack:get(index: ei) } then {
+							maxBack:set(index: ei, item: bi);
 						}
 					},
 					else: { }
 				]
-				if { calleeName != '' } then {
-					local IrFunction is calleeFn: calleeSnaps:get(key: calleeName, default: caller);
-					if { calleeFn:params:length() == callArgs:length() && calleeFn:retType == callRetTy } then {
+			}
+		}
+		times nBlks { (Int is hdr)
+			local Int is tail: maxBack:get(index: hdr);
+			if { tail >= hdr } then {
+				range hdr (tail + 1) { (Int is k)
+					depths:set(index: k, item: depths:get(index: k) + 1);
+				}
+			}
+		}
+		return depths;
+	}
+
+	local Function of Boolean is isTrivialCallee(IrFunction is calleeFn, Int is calleeInsts){
+		return calleeFn:blocks:length() == 1 && calleeInsts <= calleeFn:params:length() + 8;
+	}
+
+	local Function of [Int] is spliceBlockDepths([Int] is depths, Int is blkIdx, Int is splicedCount, Int is contDepth){
+		local [Int] is out: [];
+		local Int is bi2: 0;
+		while { bi2 <= blkIdx } {
+			out:push(item: depths:get(index: bi2));
+			bi2++;
+		}
+		times splicedCount { (Int is _i)
+			out:push(item: -1);
+		}
+		out:push(item: contDepth);
+		while { bi2 < depths:length() } {
+			out:push(item: depths:get(index: bi2));
+			bi2++;
+		}
+		return out;
+	}
+
+	local Function of Int is findInlinableCall(
+		IrBlock is blk,
+		String is callerName,
+		Map of IrFunction is calleeSnaps,
+		Map of Int is calleeSizes,
+		Int is addedInsts,
+		Int is budget
+	){
+		local Int is ii: 0;
+		while { ii < blk:insts:length() } {
+			local Boolean is ok: match(on: blk:insts:get(index: ii), when: [
+				IrInst:IrCall: local Function of Boolean(
+					String is _d, Boolean is _hd, IrType is retType, String is callee, [IrType] is _at, [String] is args
+				){
+					if { callee == callerName || !calleeSnaps:has(key: callee) } then { return false; }
+					local IrFunction is calleeFn: calleeSnaps:get(key: callee, default: IrFunction());
+					if { calleeFn:params:length() != args:length() || calleeFn:retType != retType } then { return false; }
+					local Int is calleeInsts: calleeSizes:get(key: callee, default: 0);
+					return isTrivialCallee(calleeFn: calleeFn, calleeInsts: calleeInsts) || addedInsts + calleeInsts <= budget;
+				},
+				else: { return false; }
+			]);
+			if { ok } then { return ii; }
+			ii++;
+		}
+		return -1;
+	}
+
+	local Function is inlineCallsIn(IrFunction is caller, Map of IrFunction is calleeSnaps, Map of Int is calleeSizes){
+		local Int is origInsts: countInsts(fn: caller);
+		local Int is loopBudget: origInsts * 2 + maxCalleeInsts;
+		local Int is coldBudget: origInsts;
+		local [Int] is blockDepths: computeLoopDepths(fn: caller);
+		local Int is maxDepth: 0;
+		times blockDepths:length() { (Int is di)
+			local Int is dv: blockDepths:get(index: di);
+			if { dv > maxDepth } then { maxDepth: dv; }
+		}
+
+		local Int is inlinedCount: 0;
+		local Int is addedInsts: 0;
+		local Int is d: maxDepth;
+		while { d >= 0 } {
+			local Int is budget: if({ d > 0 }, { loopBudget }, { coldBudget });
+			local Int is bi: 0;
+			while { bi < caller:blocks:length() } {
+				if { blockDepths:get(index: bi) == d } then {
+					local IrBlock is blk: caller:blocks:get(index: bi);
+					local Int is callIdx: findInlinableCall(
+						blk: blk, callerName: caller:name, calleeSnaps: calleeSnaps,
+						calleeSizes: calleeSizes, addedInsts: addedInsts, budget: budget
+					);
+					if { callIdx >= 0 } then {
+						local String is calleeName: '';
+						local String is callDst: '';
+						local Boolean is callHasDst: false;
+						local IrType is callRetTy: IrType:Void;
+						local [String] is callArgs: [];
+						match blk:insts:get(index: callIdx) when [
+							IrInst:IrCall: local Function(
+								String is dst, Boolean is hasDst, IrType is retType, String is callee, [IrType] is _at, [String] is args
+							){
+								calleeName: callee;
+								callDst: dst;
+								callHasDst: hasDst;
+								callRetTy: retType;
+								callArgs: args;
+							},
+							else: { }
+						]
+						local IrFunction is calleeFn: calleeSnaps:get(key: calleeName, default: caller);
+						local Int is calleeInsts: calleeSizes:get(key: calleeName, default: 0);
+						local Int is splicedCount: calleeFn:blocks:length();
 						inlineSite(
 							caller: caller,
 							blkIdx: bi,
-							instIdx: ii,
+							instIdx: callIdx,
 							callDst: callDst,
 							callHasDst: callHasDst,
 							callRetTy: callRetTy,
@@ -248,13 +380,19 @@ Class of SpecOptimizer is IrInlinePass{
 							calleeFn: calleeFn,
 							seq: inlinedCount
 						);
+						blockDepths: spliceBlockDepths(
+							depths: blockDepths, blkIdx: bi, splicedCount: splicedCount, contDepth: d
+						);
+						if { !isTrivialCallee(calleeFn: calleeFn, calleeInsts: calleeInsts) } then {
+							addedInsts: addedInsts + calleeInsts;
+						}
 						inlinedCount++;
-						didSplit: true;
+						bi: bi + splicedCount;
 					}
 				}
-				ii++;
+				bi++;
 			}
-			bi++;
+			d--;
 		}
 	}
 

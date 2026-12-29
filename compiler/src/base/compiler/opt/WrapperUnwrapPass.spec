@@ -26,7 +26,7 @@ Class of SpecOptimizer is WrapperUnwrapPass{
 	}
 
 	replace Function of Int is order(){
-		return 30;
+		return 21;
 	}
 
 	replace Function is runOnFunction(IrFunction is fn){
