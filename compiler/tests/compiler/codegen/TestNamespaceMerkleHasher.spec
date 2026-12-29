@@ -6,7 +6,7 @@ Class of SpecUnitTest is TestNamespaceMerkleHasher{
 	merge [[String]] is using: [
 		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'compiler', 'ast', [AstBinaryCodec, ClassInfo, Expression, Member, MemberKind, Parameter, Statement, Type]],
-		['base', 'compiler', 'ir', [LibCachePolicy, NamespaceMerkleHasher]],
+		['base', 'compiler', 'ir', [LibCachePolicy, NamespaceMerkleHasher, as PackageCacheKey()]],
 		['base', 'sys', [as Dir(), as File(), as Process(), as Uri()]]
 	];
 
@@ -222,5 +222,21 @@ Class of SpecUnitTest is TestNamespaceMerkleHasher{
 		Assert:areEqualInt(2, outCls:members:length());
 		Assert:areEqualInt(0, outCls:members:get(index: 0):body:length());
 		Assert:areEqualInt(1, outCls:members:get(index: 1):body:length());
+	}
+
+	Function is testCompilerFingerprintStatMemoAndInvalidation(){
+		local String is tmpBin: "{{Uri:systemTempDir()}}/spec_fp_test_{{Process:getPid()}}_{{Process:clockMs()}}.bin";
+		File:fileWrite(path: tmpBin, content: 'fake-compiler-binary-v1');
+		local String is fp1: PackageCacheKey:compilerFingerprint(exePath: tmpBin);
+		local String is fp2: PackageCacheKey:compilerFingerprint(exePath: tmpBin);
+		Assert:isTrue(fp1 != '');
+		Assert:areEqualString(fp1, fp2);
+
+		File:fileWrite(path: tmpBin, content: 'fake-compiler-binary-v2-changed-size');
+		local String is fp3: PackageCacheKey:compilerFingerprint(exePath: tmpBin);
+		Assert:isTrue(fp3 != '');
+		Assert:isTrue(fp3 != fp1);
+
+		File:fileRemove(path: tmpBin);
 	}
 }

@@ -346,7 +346,7 @@ Class is Loader{
 				todo:push(item: p);
 			}
 		}
-		if { todo:length() < 4 } then { return; }
+		if { todo:length() < 8 } then { return; }
 		local [SpeciWaveItem] is items: SpeciWaveDecoder():decodeWave(
 			wave: todo, astCacheDir: astCacheDir, compId: astCacheCompilerId,
 			flags: astCacheFlags, libDirPrefixes: libDirPrefixes,
@@ -361,6 +361,9 @@ Class is Loader{
 		match expr when [
 			Expression:Ident: local Function(String is nm){ outNames:push(item: nm); },
 			Expression:UsingAs: local Function(String is clsName, [NamedArg] is _a){ outNames:push(item: clsName); },
+			Expression:Cast: local Function(Expression is inner, String is _target, [Expression] is _args){
+				collectUsingTargetNames(expr: inner, outNames: outNames);
+			},
 			Expression:ArrayLit: local Function([Expression] is items){
 				each items { (Expression is sub)
 					collectUsingTargetNames(expr: sub, outNames: outNames);
@@ -370,16 +373,46 @@ Class is Loader{
 		]
 	}
 
-	local Function is prefetchClassImports(ClassInfo is c){
-		if { waveThreads <= 1 || astCacheDir == '' || astCacheCompilerId == '' } then { return; }
-		local [String] is names: [];
+	local Function is collectPrefetchTargetNames(
+		ClassInfo is c,
+		Boolean is useSurfaceFilter,
+		Map of Boolean is surfSet,
+		[String] is outNames
+	){
 		times c:members:length() { (Int is mi)
 			local Member is m: c:members:get(index: mi);
 			if { m:name == 'using' && m:hasInit } then {
-				collectUsingTargetNames(expr: m:initExpr, outNames: names);
+				if { !useSurfaceFilter } then {
+					collectUsingTargetNames(expr: m:initExpr, outNames: outNames);
+				} else {
+					match m:initExpr when [
+						Expression:ArrayLit: local Function([Expression] is items){
+							each items { (Expression is it)
+								match it when [
+									Expression:ArrayLit: local Function([Expression] is subItems){
+										if { usingEntryMatchesSurface(subItems: subItems, surfSet: surfSet) } then {
+											local [Expression] is filt: filterSurfaceUsingEntry(subItems: subItems, surfSet: surfSet);
+											each filt { (Expression is fseg)
+												collectUsingTargetNames(expr: fseg, outNames: outNames);
+											}
+										}
+									},
+									else: {}
+								]
+							}
+						},
+						else: {}
+					]
+				}
 			}
 		}
-		if { names:length() < 4 } then { return; }
+	}
+
+	local Function is prefetchClassImports(ClassInfo is c, Boolean is useSurfaceFilter, Map of Boolean is surfSet){
+		if { waveThreads <= 1 || astCacheDir == '' || astCacheCompilerId == '' } then { return; }
+		local [String] is names: [];
+		collectPrefetchTargetNames(c: c, useSurfaceFilter: useSurfaceFilter, surfSet: surfSet, outNames: names);
+		if { names:length() < 8 } then { return; }
 		if { !indexBuilt } then { :buildScanIndex(); }
 		local [String] is candPaths: [];
 		each names { (String is nm)
@@ -394,7 +427,7 @@ Class is Loader{
 				todo:push(item: p);
 			}
 		}
-		if { todo:length() < 4 } then { return; }
+		if { todo:length() < 8 } then { return; }
 		local Int is wt: waveThreads;
 		ThreadScope:open(
 			body: local Function(ThreadScope is subScope){
@@ -489,7 +522,7 @@ Class is Loader{
 		if { useSurfaceFilter } then {
 			each c:surfaceDeps { (String is sd) surfSet:set(key: sd, value: true); }
 		}
-		if { !useSurfaceFilter } then { prefetchClassImports(c: c); }
+		prefetchClassImports(c: c, useSurfaceFilter: useSurfaceFilter, surfSet: surfSet);
 		local Int is mi: 0;
 		while { mi < c:members:length() } {
 			local Member is m: c:members:get(index: mi);
@@ -690,13 +723,14 @@ Class is Loader{
 	}
 
 	## The candidate paths recorded for [className], in scan order.
+	## Pure index lookup — callers that require fallback scanning (e.g. [resolveImport])
+	## invoke [ensureFallbackScan] explicitly on miss so speculative lookups and
+	## wildcard imports never trigger a full working-directory tree walk.
 	##
 	## @param className: The class whose file is wanted.
 	## @return: Candidate paths (first-found wins the try order).
 	Function of Array of String is candidatesFor(String is className){
-		if { !classPaths:has(key: className) && !fallbackScanned } then {
-			:ensureFallbackScan();
-		}
+		if { className == '' } then { return Array(); }
 		return classPaths:get(key: className, default: Array());
 	}
 
@@ -796,7 +830,6 @@ Class is Loader{
 		if { termClass != '' && :provides(nsJoined: nsJoined, className: termClass) } then {
 			return;
 		}
-		local Array of String is cands: :candidatesFor(className: termClass);
 		# Class form: try each candidate file; accept the first whose load
 		# declares the requested class in the requested namespace. A failed
 		# try UNLOADS its file's classes — a wrong-namespace candidate (the
@@ -805,6 +838,7 @@ Class is Loader{
 		# later resolutions.
 		local Boolean is resolved: false;
 		if { termClass != '' } then {
+			local Array of String is cands: :candidatesFor(className: termClass);
 			local Function is tryCandidates: local Function(Array of String is candList){
 				candList:each(action: local Function(String is cand){
 					if { !resolved && !loadedFiles:has(key: cand) } then {
@@ -997,6 +1031,10 @@ Class is Loader{
 				:buildScanIndex();
 			}
 			local Array of String is cands: :candidatesFor(className: cls);
+			if { cands:length() == 0 && !fallbackScanned } then {
+				:ensureFallbackScan();
+				cands: :candidatesFor(className: cls);
+			}
 			cands:each(action: local Function(String is cand){
 				if { !loadedFiles:has(key: cand) } then {
 					:loadFile(filePath: cand);
@@ -1043,6 +1081,10 @@ Class is Loader{
 		local [String] is seedPaths: [];
 		preloads:each(action: local Function(String is cls){
 			local Array of String is cands: :candidatesFor(className: cls);
+			if { cands:length() == 0 && !fallbackScanned } then {
+				:ensureFallbackScan();
+				cands: :candidatesFor(className: cls);
+			}
 			cands:each(action: local Function(String is cand){ seedPaths:push(item: cand); });
 		});
 		seedPaths:push(item: rootPath);

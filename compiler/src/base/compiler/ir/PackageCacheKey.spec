@@ -8,7 +8,7 @@ Class is PackageCacheKey{
 		['base', 'data', BinaryWriter],
 		['base', 'math', 'crypto', Sha256],
 		['base', 'struct', Array],
-		['base', 'sys', [as File(), as Dir(), as Uri()]],
+		['base', 'sys', [as File(), as Dir(), as Process(), as Uri()]],
 		['base', 'iterator']
 	];
 
@@ -31,12 +31,46 @@ Class is PackageCacheKey{
 		return out:join(separator: '');
 	}
 
-	## Computes a fast, collision-resistant content fingerprint of the compiler binary at [exePath].
-	## Hashes the full binary with 128-bit FNV-1a plus start/mid/end SHA-256 windows so any byte
-	## change anywhere in the binary invalidates cached artifacts.
-	## Returns '' if the binary cannot be read.
-	Function of String is compilerFingerprint(String is exePath){
-		if { exePath == '' } then { return ''; }
+	local Function of String is compilerFpPath(String is normExe){
+		local String is dir: irCacheDir();
+		if { dir == '' || normExe == '' } then { return ''; }
+		local Int is h: -3750763034362895579;
+		local Int is p: 1099511628211;
+		times normExe:length() { (Int is i)
+			h: (h ^ normExe:byteAt(index: i)) * p;
+		}
+		return "{{dir}}/compiler_fp_{{hex64(v: h)}}.tsv";
+	}
+
+	local Function of String is lookupCachedCompilerFp(String is normExe, String is statKey){
+		local String is idxPath: compilerFpPath(normExe: normExe);
+		if { idxPath == '' || !File:fileExists(path: idxPath) } then { return ''; }
+		local String is raw: File:fileRead(path: idxPath, default: ''):trim();
+		if { raw == '' } then { return ''; }
+		local Array of String is cols: raw:split(delimiter: "\t");
+		if { cols:length() != 4 } then { return ''; }
+		if { cols:get(index: 0, default: '') != formatVersion } then { return ''; }
+		if { cols:get(index: 1, default: '') != normExe } then { return ''; }
+		if { cols:get(index: 2, default: '') != statKey } then { return ''; }
+		return cols:get(index: 3, default: '');
+	}
+
+	local Function is saveCachedCompilerFp(String is normExe, String is statKey, String is fp){
+		local String is idxPath: compilerFpPath(normExe: normExe);
+		if { idxPath == '' || normExe == '' || statKey == '' || fp == '' } then { return; }
+		local String is line: "{{formatVersion}}\t{{normExe}}\t{{statKey}}\t{{fp}}\n";
+		local String is tmpPath: "{{idxPath}}.tmp.{{Process:getPid()}}_{{Process:clockMs()}}";
+		if { File:fileWrite(path: tmpPath, content: line) } then {
+			if { !File:fileRenameResult(src: tmpPath, dst: idxPath):isOk() } then {
+				File:fileRemove(path: idxPath);
+				if { !File:fileRenameResult(src: tmpPath, dst: idxPath):isOk() } then {
+					File:fileRemove(path: tmpPath);
+				}
+			}
+		}
+	}
+
+	local Function of String is computeCompilerFingerprintRaw(String is exePath){
 		local Int is sz: Dir:fileSize(path: exePath);
 		if { sz <= 0 } then { return ''; }
 		local String is raw: File:fileReadResult(path: exePath):unwrapOr(default: '');
@@ -66,6 +100,29 @@ Class is PackageCacheKey{
 			w:writeString(s: sha256Hex(data: raw:substring(start: n - chunk, end: n)));
 		}
 		return sha256Hex(data: w:toString());
+	}
+
+	## Computes a fast, collision-resistant content fingerprint of the compiler binary at [exePath].
+	## Memoizes the fingerprint per executable path by `(cleanPath, mtime, size)` so warm
+	## builds avoid re-reading and hashing the full compiler binary; on miss or binary change,
+	## hashes the full binary with 128-bit FNV-1a plus start/mid/end SHA-256 windows.
+	## Returns '' if the binary cannot be read.
+	Function of String is compilerFingerprint(String is exePath){
+		if { exePath == '' } then { return ''; }
+		local String is normExe: Uri:cleanPath(rawPath: exePath);
+		if { Process:osName() == 'windows' } then {
+			normExe: normExe:toLower();
+		}
+		local String is statKey: Dir:fileStatKey(path: exePath);
+		if { statKey != '' } then {
+			local String is hit: lookupCachedCompilerFp(normExe: normExe, statKey: statKey);
+			if { hit != '' } then { return hit; }
+		}
+		local String is fp: computeCompilerFingerprintRaw(exePath: exePath);
+		if { fp != '' && statKey != '' } then {
+			saveCachedCompilerFp(normExe: normExe, statKey: statKey, fp: fp);
+		}
+		return fp;
 	}
 
 	## Returns the SHA-256 hex digest of the file at [path], or '' if [path] does not exist or cannot be read.
@@ -200,9 +257,11 @@ Class is PackageCacheKey{
 		local Array of String is entries: Dir:dirList(path: dir);
 		each entries { (String is name)
 			local Boolean is isLibArtifact: name:startsWith(prefix: 'cls_') || name:startsWith(prefix: 'stdlib_')
-				|| name:startsWith(prefix: 'lib') || name:startsWith(prefix: 'tc_ok_');
+				|| name:startsWith(prefix: 'lib') || name:startsWith(prefix: 'tc_ok_')
+				|| name:startsWith(prefix: 'compiler_fp_');
 			local Boolean is isCacheFile: name:endsWith(suffix: '.o') || name:endsWith(suffix: '.a')
-				|| name:endsWith(suffix: '.meta') || name:endsWith(suffix: '.ok') || name:contains(needle: '.tmp.');
+				|| name:endsWith(suffix: '.meta') || name:endsWith(suffix: '.ok')
+				|| name:endsWith(suffix: '.tsv') || name:contains(needle: '.tmp.');
 			if { isLibArtifact && isCacheFile } then {
 				File:fileRemove(path: "{{dir}}/{{name}}");
 			}
