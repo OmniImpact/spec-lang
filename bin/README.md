@@ -32,7 +32,7 @@ bin/spec --quiet -i utilities/specbuild/src/SpecBuild.spec -s utilities/specbuil
 
 ## 3. Build Tooling Binaries via SpecBuild
 
-Now that `bin/specbuild` is available, use it with each tool's manifest to build the standard utilities (`specunit`, `speclint`, `specinit`, `speclsp`, `specdbg`, `spechook`, `spectoolkit`, and `specifide`):
+Now that `bin/specbuild` is available, use it with each tool's manifest to build the standard utilities (`specbind`, `specunit`, `speclint`, `specinit`, `speclsp`, `specdbg`, `spechook`, `specinstaller`, `specinstall-helper`, `spectoolkit`, and `specifide`):
 
 ### Build the SpecUnit Test Runner (`specunit`)
 ```bash
@@ -49,12 +49,15 @@ From zero to complete toolchain:
 ```bash
 ./bootstrap.sh && \
 bin/spec --quiet -i utilities/specbuild/src/SpecBuild.spec -s utilities/specbuild/src -s stdlib/src -s compiler/src -s tooling/src -o bin/specbuild && \
+bin/specbuild utilities/specbind/specbind.json && \
 bin/specbuild utilities/specunit/specunit.json && \
 bin/specbuild utilities/speclint/speclint.json && \
 bin/specbuild utilities/specinit/specinit.json && \
 bin/specbuild utilities/speclsp/speclsp.json && \
 bin/specbuild utilities/specdbg/specdbg.json && \
 bin/specbuild utilities/spechook/spechook.json && \
+bin/specbuild utilities/specinstaller/specinstaller.json && \
+bin/specbuild utilities/specinstall-helper/specinstall-helper.json && \
 bin/specbuild utilities/spectoolkit/spectoolkit.json && \
 bin/specbuild utilities/specifide/specifide.json
 ```

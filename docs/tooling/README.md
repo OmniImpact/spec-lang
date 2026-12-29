@@ -36,9 +36,15 @@ Building Spec requires `clang` with standard POSIX threads:
 This compiles the canonical compressed LLVM IR seeds (`bootstrap/spec.ll.gz`, `bootstrap/sysabi-<os>.ll.gz`, and `bootstrap/runtime-<os>.ll.gz`) into the `bin/spec` executable with zero C source files.
 
 The bootstrap verifies the self-hosting fixed point on every run: the freshly
-built compiler recompiles its own sources and the emitted LLVM IR must match the
-canonical seeds byte-for-byte. After modifying compiler files under
-`compiler/src/base/compiler/`, `./bootstrap.sh` automatically converges and verifies the seeds across up to 3 cycles:
+built compiler recompiles its own sources (splitting non-host `sysabi` shards
+into lightweight OS-only builds) and the emitted LLVM IR must match the
+canonical seeds byte-for-byte. When `llvm-split` and `ld.lld` are available,
+seed compilation automatically runs in parallel across up to `BS_JOBS` shards
+(default cap 16, overridable via `BS_JOBS=<N> ./bootstrap.sh`). After modifying
+compiler files under `compiler/src/base/compiler/`, `./bootstrap.sh`
+automatically converges and verifies the seeds across up to 3 cycles, printing
+step timings as it goes; run `./bootstrap.sh package` to re-compress updated
+seeds into `bootstrap/*.ll.gz`:
 
 ```bash
 ./bootstrap.sh
@@ -113,7 +119,7 @@ All resolved classes are merged into an AST with per-file source provenance befo
 2. **Loading (`loader/`)**: Finds and parses imported modules declared in `using` blocks along with the core runtime and standard library foundations.
 3. **Parsing (`parser/`, `ast/`)**: Builds the syntax tree, expands template strings and instance imports, and reports accurate `[file:line:col]` syntax errors with recovery.
 4. **Type Checking (`checker/`)**: Validates types, generics, definite field initialization, interfaces, inheritance overrides (`replace`/`merge`), and thread-safety rules.
-5. **Optimization (`ir/`, `opt/`)**: Lowers the program to an intermediate representation and runs optimization passes (constant folding, inlining, devirtualization, unused-allocation removal, stack allocation, and string-concatenation fusion).
+5. **Optimization (`ir/`, `opt/`)**: Lowers the program to an intermediate representation and runs deterministic multi-core optimization passes (constant folding, devirtualization, wrapper unwrapping, loop-aware inlining, unused-allocation removal, stack allocation, and string-concatenation fusion).
 6. **Code Generation & Caching (`llvm/`, `stdlib/src/base/sysabi/`)**: Emits LLVM IR, reuses cached library archives across builds, and links with the OS layer and runtime via `clang` to produce a standalone executable. Temporary `.ll` files are deleted on success unless `--emit-llvm` is passed.
 
 ---
@@ -181,7 +187,7 @@ This copies `support/spec-kate.xml` to KDE syntax definition directories:
 The syntax definition provides:
 - **File Matching**: Automatically activates for all `*.spec` files.
 - **Keywords**: Highlights the 9 keywords (`local`, `contained`, `replace`, `merge`, `held`, `is`, `as`, `of`, `return`), declaration types (`Class`, `Partial`, `Interface`, `Enum`, `Form`), and `Conditional`/`Loops` methods (`if`, `unless`, `match`, `while`, `repeat`, `times`, `range`, etc.) as control builtins.
-- **Types**: Highlights primitive and object types (`Int`, `Int8`–`Int128`, `UInt8`–`UInt128`, `Float`, `Float32`, `String`, `Str`, `Boolean`, `Rune`, `RawPtr`, `Void`, `Function`, `Any`, `Array`, `List`, `Map`).
+- **Types**: Highlights primitive and object types (`Int`, `Int8`–`Int128`, `UInt8`–`UInt128`, `Float`, `Float32`, `String`, `Str`, `Boolean`, `Rune`, `RawPtr`, `Void`, `Function`, `Any`, `Array`, `List`, `Table`, `Map`).
 - **Packages**: Context-aware coloring for package paths (`base:math`, `base:struct`, `base:iterator`, `base:sys`).
 - **Comments**: Highlights `#` line comments, `##` doc comments, and `#!` file/package headers.
 - **String Literals**: Supports double-quoted `"..."` and triple-backtick ```` ```...``` ```` template strings with `{{expr}}` interpolation, plus `'...'` and `'''...'''` raw strings.

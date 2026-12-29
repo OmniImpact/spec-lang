@@ -334,7 +334,7 @@ replace [[String]] is using: [
   );
   ```
 
-- **Fast Native Code Generation & Caching**: Spec compiles directly to optimized native machine code via LLVM, with short strings stored inline without heap allocation, fast hash maps, a custom slab-based memory allocator written in Spec, automatic optimizations (inlining, devirtualization, unused-allocation removal, and string-concatenation fusion), and incremental library caching so rebuilds stay fast.
+- **Fast Native Code Generation & Caching**: Spec compiles directly to optimized native machine code via LLVM, with short strings stored inline without heap allocation, fast hash maps, a custom slab-based memory allocator written in Spec, multi-core optimization passes (devirtualization, loop-aware inlining, unused-allocation removal, stack allocation, and string-concatenation fusion), and incremental library caching so rebuilds stay fast.
 - **Predictable Automatic Memory (No GC)**: Memory is managed automatically through reference counting with cycle cleanup, scoped memory pools drained at scope exit, and automatic stack allocation when values don't escape. There is no garbage collector and no stop-the-world pauses — and the compiler itself runs on the exact same memory manager it generates for your apps.
 
 - **Scope-Merged Imports (`as ClassName()`)**: Instance imports materialize an owned singleton instance scoped to the declaring class, merging its methods directly into bare scope with zero global namespace pollution:
@@ -474,7 +474,7 @@ For AI-assisted development, Spec also provides a default `AGENTS.md` and compan
 
 ## Building and Bootstrapping
 
-Spec is **100% self-hosted**. Bootstrapping requires only `clang` and standard system threads (see [GETTING_STARTED.md](GETTING_STARTED.md) for platform prerequisites and third-party media libraries):
+Spec is **100% self-hosted**. Bootstrapping runs in parallel across your CPU cores (overridable via `BS_JOBS=<N>`), verifies byte-for-byte self-hosting convergence, and requires only `clang` and standard system threads (see [GETTING_STARTED.md](GETTING_STARTED.md) for platform prerequisites and third-party media libraries):
 
 ```bash
 # Bootstrap the compiler and install the full toolchain (specbuild, specinit, specunit, speclint, specdbg, spechook)

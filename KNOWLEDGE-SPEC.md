@@ -26,7 +26,7 @@ Strictly typed, class-based, never-null, tab-indented, self-hosted (`compiler/sr
 - `compiler/` (`compiler/compiler.json`, `compiler/src/base/{compiler,sysinternal}/`, `compiler/tests/`) — self-hosted compiler (`lexer`, `parser`, `ast`, `checker`, `ir`, `opt`, `llvm`, `loader`, `driver`, `plugin`), runtime floor (`Arc`, `Slab`, `Heap`, `Pool`, `Arena`, `Intern`, `Mem`, `Introspection`, `Conditional`, `Loops`, `Console:rt_error_line`, `Process:rt_*`), and compiler/language/negative test suites.
 - `plugins/specobj/` (`specobj.json`, `src/base/plugin/specobj/`, `tests/`) — sibling statically linked compiler plugin (`SpecObjPlugin`, `EnumDesugar`) implementing `ICompilerPlugin` to provide Spec's default OOP & value-type model (`Class`, `Partial`, `Interface`, `Enum`, `Form` via `valueTypeHeaders()`). Custom compiler plugins can be statically linked per project via `"plugins"` (and optional `"includeDefaultPlugins"`) in `specbuild` manifests.
 - `tooling/` (`tooling/tooling.json`, `tooling/src/base/tooling/`) — pure-Spec developer tooling libraries (`analysis`, `build`, `init`, `lint`, `lsp`, `unit`, `debug`). `analysis` (`ProjectSourceResolver`, `WorkspaceIndex`) provides shared cross-file class/inheritance indexing for `speclint`, `speclsp`, and IDE tooling.
-- `utilities/` — `specbuild`, `specunit`, `speclint`, `specinit`, `speclsp`, `specdbg`, `spechook`, `spectoolkit` (each a `<tool>/{<tool>.json, cli.json, src/, tests/}` project).
+- `utilities/` — `specbind`, `specbuild`, `specunit`, `speclint`, `specinit`, `speclsp`, `specdbg`, `spechook`, `specinstaller`, `specinstall-helper`, `spectoolkit`, `specifide` (each a `<tool>/{<tool>.json, src/, tests/}` project).
 - `docs/` — language, package, tooling, and style documentation.
 - `support/` — non-Spec editor/IDE plugins (`jetbrains/`, `textmate/`, `spec-kate.xml`), GDB/DAP scripts, and cross-language benchmarks.
 
@@ -147,7 +147,7 @@ merge [[String]] is using: [
 - **No hardcoded limits**: use growable structures (`[T]`, `Array`, `Map`, visited sets), never fixed capacity caps.
 - **Formatting**: tabs only; `:` on self-fields only when shadowed (`speclint` flags redundant `:`); never null (fallible reads take `default:`).
 - **Commands**:
-  - `bin/spec -i file.spec -o binary [-s dir] [-j threads] [-O level] [--lto] [--cpu arch] [--no-opt] [--clean-cache] [--link-arg flag] [--emit-llvm out.ll] [--emit-runtime out.c] [--debug] [--quiet]`
+  - `bin/spec -i file.spec -o binary [-s dir] [-j threads] [-O level] [--lto] [--cpu arch] [--no-opt] [--clean-cache] [--link-arg flag] [--emit-llvm out.ll] [--emit-runtime out.ll] [--debug] [--quiet]`
   - `bin/specbuild <manifest.json> [build|run|bundle|install|test|lint|clean]`
   - `bin/specunit -t . [--scope surface|structure|behavior|stress|deep] [-g group:prefix]`
   - `bin/speclint .`

@@ -218,7 +218,7 @@ Wall time and peak RSS for building each standalone benchmark binary in release 
 | Java | `javac` | 0.27s / 106 MB | 0.26s / 106 MB | 0.27s / 113 MB | 0.26s / 104 MB | 0.26s / 112 MB | 0.26s / 106 MB | 0.25s / 106 MB | 0.26s / 110 MB |
 | Rust | `rustc -O` | 0.34s / 179 MB | 0.37s / 177 MB | 0.31s / 180 MB | 0.19s / 171 MB | 0.34s / 192 MB | 0.20s / 171 MB | 0.21s / 175 MB | 0.21s / 173 MB |
 | Kotlin | `kotlinc` | 1.24s / 418 MB | 1.28s / 419 MB | 1.21s / 446 MB | 1.18s / 413 MB | 1.18s / 436 MB | 1.29s / 430 MB | 1.37s / 448 MB | 1.25s / 454 MB |
-| **Spec** | `bin/spec -O 2 --lto` | **3.86s / 167 MB** | **3.91s / 167 MB** | **3.60s / 156 MB** | **3.55s / 155 MB** | **3.94s / 166 MB** | **3.59s / 155 MB** | **3.63s / 154 MB** | **3.52s / 154 MB** |
+| **Spec** | `bin/spec -O 2 --lto` | **3.04s / 160 MB** | **2.99s / 161 MB** | **2.46s / 154 MB** | **2.43s / 152 MB** | **3.01s / 160 MB** | **2.38s / 150 MB** | **2.25s / 153 MB** | **2.31s / 150 MB** |
 
 ---
 
@@ -227,6 +227,6 @@ Wall time and peak RSS for building each standalone benchmark binary in release 
 - **Hardware & OS:** AMD Ryzen AI Max+ 392, Linux.
 - **Toolchains:** `gcc`/`g++` (`-O2`), `rustc` (`-O`), `go`, OpenJDK 25, `kotlinc`, Node.js v24.19.0, CPython 3.14.8, CRuby 3.3.8 (without YJIT), Spec (`-O 2 --lto`).
 - **Build-all then globally striped execution:** Phase 1 compiles every requested suite upfront in one pass; Phase 2 then runs 3 global interleaved rounds (`Round 1`: all 8 suites × all 10 languages, `Round 2`: all 8 suites × all 10 languages, `Round 3`: all 8 suites × all 10 languages), spreading thermal/turbo-boost drift evenly across both suites and languages.
-- **Measurement:** Every run is measured in an isolated child process by [`support/benchmarks/Measure.spec`](support/benchmarks/Measure.spec), recording wall time, total CPU time, and peak RSS. All numbers are the **median of 3 measured runs**.
+- **Measurement:** Every run is measured in an isolated child process by [`support/benchmarks/Measure.spec`](support/benchmarks/Measure.spec), recording wall time, total CPU time, and peak RSS. All numbers are the **median of 3 measured runs**. Spec's `-O 2 --lto` compile times in Section 9 reflect the parallelized Spec IR optimizer (all 8 Spec runtime benchmarks were re-verified at parity).
 - **JVM wall time:** Java and Kotlin wall times include JVM startup and in-process warm-up; reported throughput reflects the measured round only.
 - **Reproduce locally:** Run `./support/run_benchmarks.sh` (or `SUITE=<name> ./support/run_benchmarks.sh` for a single suite) to regenerate all results under `/tmp/spec-bench/`.
