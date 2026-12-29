@@ -782,7 +782,7 @@ Class is CallTypeInferrer{
 				tc:inSyncScopeClosure: true;
 			}
 			local SemType is inferredArgSem: tc:inferExpressionType(expr: arg:value, expected: callArgExp);
-			if { !isBranchCall && !isThreadScopeArg } then {
+			if { !isBranchCall && !isThreadScopeArg && !callArgExp:isReadOnly() } then {
 				match arg:value when [
 					Expression:Ident: local Function(String is argNm){
 						if { tc:localVars:has(key: argNm) && !ThreadingChecker(tc: tc):isThreadSafeCaptureSem(st: inferredArgSem) } then {

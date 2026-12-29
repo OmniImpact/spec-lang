@@ -163,7 +163,7 @@ Class is StmtAndFlowChecker{
 			},
 			Expression:Call: local Function(CallData is c){
 				local SemType is recvSem: c:target:getSemType():unwrapReadOnly();
-				if { recvSem:isList() || recvSem:isArray() || recvSem:isMap() || recvSem:isTable() } then {
+				if { c:name != 'init' && (recvSem:isList() || recvSem:isArray() || recvSem:isMap() || recvSem:isTable()) } then {
 					tc:aliasedVars:set(key: dstLocal, value: true);
 				}
 			},
@@ -228,6 +228,12 @@ Class is StmtAndFlowChecker{
 							}
 						}
 						tc:addError(line: stmt:line, msg: msg);
+					} else if { varSem:isReadOnly() } then {
+						tc:hAlias:checkReadOnlyBinding(
+							rhs: initExpr,
+							rhsSem: initSem,
+							targetDesc: "read-only '{{varSem:toDisplayString()}}'"
+						);
 					}
 				} else {
 					local Boolean is isValuePrim: tc:isNumericType(t: fullType) || fullType == Primitive:BOOLEAN:value();
@@ -357,6 +363,13 @@ Class is StmtAndFlowChecker{
 				}
 				local String is targetType: targetSem:toDisplayString();
 				local String is valType: valSem:toDisplayString();
+				if { targetWasUnassignedField && targetSem:isReadOnly() } then {
+					tc:hAlias:checkReadOnlyBinding(
+						rhs: assignValue,
+						rhsSem: valSem,
+						targetDesc: "read-only field '{{targetSem:toDisplayString()}}'"
+					);
+				}
 				if { !targetWasUnassignedField } then {
 					match assignTarget when [
 						Expression:Ident: local Function(String is aName){

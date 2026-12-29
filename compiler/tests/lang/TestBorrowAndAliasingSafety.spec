@@ -215,6 +215,99 @@ Class is App{
 		local SafetyBox is b: (v: 5);
 		Assert:isTrue(b:sameAs(other: b));
 	}
+
+	local Function of Int is inspectReadOnly(<<Array of Int>> is xs){
+		return xs:length();
+	}
+
+	Function is testReadOnlyPermanentBindMovesMutableLocal(){
+		Assert:compilerRejects(
+			source: '''
+Class is App{
+	replace [[String]] is using: [
+		['base', 'struct', Array]
+	];
+	replace Function is init(Map of String is args){
+		local Array of Int is xs: Array([1, 2, 3]);
+		local <<Array of Int>> is ro: xs;
+		xs:add(item: 4);
+	}
+}
+''',
+			expect: "Use of moved variable 'xs'"
+		);
+	}
+
+	Function is testReadOnlyPermanentBindRejectsAliasedLocal(){
+		Assert:compilerRejects(
+			source: '''
+Class is App{
+	replace [[String]] is using: [
+		['base', 'struct', Array]
+	];
+	replace Function is init(Map of String is args){
+		local Array of Int is xs: Array([1, 2, 3]);
+		local Array of Int is alias: xs;
+		local <<Array of Int>> is ro: xs;
+	}
+}
+''',
+			expect: "Cannot transfer aliased mutable local 'xs'"
+		);
+	}
+
+	Function is testReadOnlyNonEscapingParamAllowsTemporaryBorrow(){
+		local Array of Int is xs: Array([1, 2, 3]);
+		local Int is n1: inspectReadOnly(xs: xs);
+		xs:add(item: 4);
+		local Int is n2: inspectReadOnly(xs: xs);
+		Assert:areEqualInt(expected: 3, actual: n1);
+		Assert:areEqualInt(expected: 4, actual: n2);
+	}
+
+	Function is testReadOnlyEscapingParamMovesMutableLocal(){
+		Assert:compilerRejects(
+			source: '''
+Class is App{
+	replace [[String]] is using: [
+		['base', 'struct', Array]
+	];
+	local Function of <<Array of Int>> is leak(<<Array of Int>> is xs){
+		return xs;
+	}
+	replace Function is init(Map of String is args){
+		local Array of Int is xs: Array([1, 2]);
+		local <<Array of Int>> is escaped: leak(xs: xs);
+		xs:add(item: 3);
+	}
+}
+''',
+			expect: "Use of moved variable 'xs'"
+		);
+	}
+
+	Function is testReadOnlyTemporaryBorrowRejectsMutationInSiblingCallback(){
+		Assert:compilerRejects(
+			source: '''
+Class is App{
+	replace [[String]] is using: [
+		['base', 'struct', Array]
+	];
+	local Function is inspectWithHook(<<Array of Int>> is xs, Function is hook){
+		local Int is n: xs:length();
+		hook();
+	}
+	replace Function is init(Map of String is args){
+		local Array of Int is xs: Array([1, 2]);
+		inspectWithHook(xs: xs, hook: {
+			xs:add(item: 3);
+		});
+	}
+}
+''',
+			expect: "Cannot mutate 'xs' while it is borrowed read-only by 'inspectWithHook()'"
+		);
+	}
 }
 
 Class is SafetyBox{

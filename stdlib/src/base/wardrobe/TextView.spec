@@ -725,7 +725,7 @@ Class of Node is TextView{
 			wrapCtxQ:push(item: createWrapContext());
 			wrapThemeQ:push(item: baseTheme:clone());
 		}
-		local <<Array of String>> is snapLines: rawLines;
+		local <<Array of String>> is snapLines: rawLines:slice(start: 0, end: rawLines:length());
 		Parallel():runScoped(
 			threads: nThreads,
 			iterations: rcount,

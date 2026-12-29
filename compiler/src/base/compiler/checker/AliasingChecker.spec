@@ -692,7 +692,108 @@ Class is AliasingChecker{
 		return found;
 	}
 
-	## Checks a method call for callback re-entrancy and overlapping mutable arguments.
+	## Enforces sound ownership transfer when binding a mutable expression [rhs] into a permanent `<<T>>` slot.
+	Function is checkReadOnlyBinding(Expression is rhs, SemType is rhsSem, String is targetDesc){
+		if { rhsSem:isEmpty() || rhsSem:isReadOnly() || !isMutableRefSem(st: rhsSem) } then { return; }
+		local Expression is cur: rhs;
+		local Boolean is unwrapping: true;
+		while { unwrapping } {
+			unwrapping: false;
+			match cur when [
+				Expression:Cast: local Function(Expression is inner, String is _t, [Expression] is _a){
+					cur: inner;
+					unwrapping: true;
+				},
+				else: {}
+			]
+		}
+		match cur when [
+			Expression:Ident: local Function(String is nm){
+				if { tc:localVars:has(key: nm) } then {
+					tc:hThread:transferLocalVar(varName: nm, targetName: targetDesc);
+				} else if { tc:fieldTypes:has(key: nm) } then {
+					tc:addError(
+						line: tc:currentLine,
+						msg: "Cannot freeze mutable field '{{nm}}' into {{targetDesc}}; construct or clone a fresh value instead."
+					);
+				}
+			},
+			Expression:FieldAccess: local Function(Expression is tgt, String is _f){
+				local String is r: rootIdentName(expr: tgt);
+				if { r == ':' || r == 'self' || tc:localVars:has(key: r) || tc:fieldTypes:has(key: r) } then {
+					tc:addError(
+						line: tc:currentLine,
+						msg: "Cannot freeze mutable field into {{targetDesc}}; construct or clone a fresh value instead."
+					);
+				}
+			},
+			Expression:Path: local Function([String] is segs){
+				if { segs:length() >= 2 } then {
+					local String is r: segs:get(index: 0);
+					if { r == ':' || r == 'self' || tc:localVars:has(key: r) || tc:fieldTypes:has(key: r) } then {
+						tc:addError(
+							line: tc:currentLine,
+							msg: "Cannot freeze mutable field into {{targetDesc}}; construct or clone a fresh value instead."
+						);
+					}
+				}
+			},
+			else: {}
+		]
+	}
+
+	local Function of Boolean is methodHasReadOnlyParam(Member is m){
+		local Boolean is found: false;
+		times m:params:length() { (Int is pi)
+			if { !found && m:params:get(index: pi):paramType:isReadOnly() } then { found: true; }
+		}
+		return found;
+	}
+
+	local Function is checkSiblingCallbacksDoNotMutate(CallData is call, Int is skipIdx, String is bPath, String is method){
+		if { bPath == '' } then { return; }
+		times call:args:length() { (Int is cj)
+			if { cj != skipIdx } then {
+				match call:args:get(index: cj):value when [
+					Expression:AnonFn: local Function(Type is _rt, [Parameter] is ps, [Statement] is body){
+						local Map of Boolean is sh: Map();
+						times ps:length() { (Int is pii) sh:set(key: ps:get(index: pii):name, value: true); }
+						if { stmtsMutatePath(stmts: body, targetPath: bPath, shadowed: sh) } then {
+							tc:addError(
+								line: tc:currentLine,
+								msg: "Cannot mutate '{{bPath}}' while it is borrowed read-only by '{{method}}()'."
+							);
+						}
+					},
+					else: {}
+				]
+			}
+		}
+	}
+
+	local Function is checkReadOnlyCallArgs(CallData is call, ClassInfo is ownerCls, Member is m, String is method, [String] is argPaths){
+		if { !methodHasReadOnlyParam(m: m) } then { return; }
+		local Int is escMask: -1;
+		times call:args:length() { (Int is ai)
+			local NamedArg is na: call:args:get(index: ai);
+			local Int is pi: mapArgToParamIndex(m: m, arg: na, posIdx: ai);
+			if { pi >= 0 && pi < m:params:length() && m:params:get(index: pi):paramType:isReadOnly() } then {
+				local SemType is aSem: na:value:getSemType();
+				if { !aSem:isEmpty() && !aSem:isReadOnly() && isMutableRefSem(st: aSem) } then {
+					if { escMask < 0 } then {
+						escMask: escapingParamMaskFor(cls: ownerCls, m: m);
+					}
+					if { (escMask & bitFor(idx: pi)) != 0 } then {
+						checkReadOnlyBinding(rhs: na:value, rhsSem: aSem, targetDesc: "escaping '<<T>>' parameter of '{{method}}()'");
+					} else {
+						checkSiblingCallbacksDoNotMutate(call: call, skipIdx: ai, bPath: argPaths:get(index: ai), method: method);
+					}
+				}
+			}
+		}
+	}
+
+	## Checks a method call for callback re-entrancy, overlapping mutable arguments, and `<<T>>` borrow/move soundness.
 	Function is checkCallAliasing(CallData is call, SemType is targetSem, String is method){
 		if { call:args:length() == 0 } then { return; }
 		local String is recvBase: targetSem:unwrapReadOnly():baseName();
@@ -701,11 +802,21 @@ Class is AliasingChecker{
 		local Boolean is hasCbCheck: recvPath != '' && callHasAnonFnArg(call: call);
 		local Boolean is hasRecvArgOverlap: false;
 		local Boolean is hasArgPairOverlap: false;
+		local Boolean is hasMutableArg: false;
 		local [String] is argPaths: [];
 		times call:args:length() { (Int is ai)
-			local String is ap: extractMutablePath(expr: call:args:get(index: ai):value);
+			local Expression is av: call:args:get(index: ai):value;
+			local String is ap: extractMutablePath(expr: av);
 			argPaths:push(item: ap);
-			if { ap != '' && recvPath != '' && recvPath == ap } then { hasRecvArgOverlap: true; }
+			if { ap != '' } then {
+				hasMutableArg: true;
+				if { recvPath != '' && recvPath == ap } then { hasRecvArgOverlap: true; }
+			} else {
+				local SemType is avSem: av:getSemType();
+				if { !avSem:isEmpty() && !avSem:isReadOnly() && isMutableRefSem(st: avSem) } then {
+					hasMutableArg: true;
+				}
+			}
 		}
 		if { call:args:length() >= 2 } then {
 			times call:args:length() { (Int is i)
@@ -717,10 +828,13 @@ Class is AliasingChecker{
 				}
 			}
 		}
-		if { !hasCbCheck && !hasRecvArgOverlap && !hasArgPairOverlap } then { return; }
+		if { !hasCbCheck && !hasRecvArgOverlap && !hasArgPairOverlap && !hasMutableArg } then { return; }
 		local Member is m: tc:lookupAnyMember(className: recvBase, methodName: method);
 		if { m:kind != MemberKind:METHOD || m:name == '' } then { return; }
 		local ClassInfo is ownerCls: tc:findClass(name: recvBase);
+		if { hasMutableArg } then {
+			checkReadOnlyCallArgs(call: call, ownerCls: ownerCls, m: m, method: method, argPaths: argPaths);
+		}
 		# 1. Synchronous re-entrant callback check
 		if { hasCbCheck } then {
 			local Int is syncMask: syncReenterMaskFor(cls: ownerCls, m: m);
