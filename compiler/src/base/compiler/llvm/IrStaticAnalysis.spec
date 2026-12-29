@@ -2117,7 +2117,7 @@ Class is IrStaticAnalysis{
 			if { sn != '' } then { structPrefixes:push(item: sn); }
 		}
 		each allClasses { (ClassInfo is oc)
-			if { oc:bodiesOmitted && !oc:isAnonymous } then {
+			if { oc:bodiesOmitted && !oc:isAnonymous && !LibCachePolicy:isFloorStub(cls: oc) } then {
 				local Boolean is isSpecSlice: oc:isSpecializedGeneric || (oc:outerName != '' && b:specBaseMap:has(key: oc:outerName));
 				local String is sName: if({ isSpecSlice }, { LibCachePolicy:specSliceNameForClass(cls: oc) }, { LibCachePolicy:sliceNameForClass(cls: oc) });
 				if { !seenSlices:has(key: sName) } then {

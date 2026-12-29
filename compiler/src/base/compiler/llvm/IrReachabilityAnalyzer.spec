@@ -34,8 +34,8 @@ Class is IrReachabilityAnalyzer{
 	}
 
 	Function of Boolean is isStdlibClass(ClassInfo is cls){
-		if { b:bindings:isSysinternal(cls: cls) } then {
-			return !b:hasMethodBodies(cls: cls);
+		if { LibCachePolicy:isFloorStub(cls: cls) } then {
+			return true;
 		}
 		local Primitive is cp: Primitive:of(cls:name);
 		if { cp != Primitive:NONE || cls:name == 'Object' } then { return true; }
@@ -1318,7 +1318,7 @@ Class is IrReachabilityAnalyzer{
 		loadedOmittedSlices: Map();
 		local Boolean is allPresent: true;
 		each allClasses { (ClassInfo is oc)
-			if { oc:bodiesOmitted && !oc:isAnonymous } then {
+			if { oc:bodiesOmitted && !oc:isAnonymous && !LibCachePolicy:isFloorStub(cls: oc) } then {
 				local String is sName: '';
 				if { oc:outerName != '' && b:specBaseMap:has(key: oc:outerName) } then {
 					local String is oNs: oc:namespaceJoined();

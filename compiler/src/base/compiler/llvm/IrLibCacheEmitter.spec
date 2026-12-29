@@ -64,7 +64,7 @@ Class is IrLibCacheEmitter{
 	}
 
 	Function of Int is libTierForClass(ClassInfo is cls){
-		if { cls:sourceFile == '' || cls:hasGenericMethods || LibCachePolicy:hasGenericMethod(cls: cls) } then { return -1; }
+		if { cls:sourceFile == '' || cls:hasGenericMethods || LibCachePolicy:hasGenericMethod(cls: cls) || LibCachePolicy:isFloorStub(cls: cls) } then { return -1; }
 		if { cls:isSpecializedGeneric } then {
 			local Int is tplTier: LibCachePolicy:pathTierIndex(rawPath: cls:sourceFile, libDirPrefixes: b:libTierPrefixes);
 			if { tplTier < 0 } then { return -1; }
@@ -359,6 +359,7 @@ Class is IrLibCacheEmitter{
 			}
 			b:emitClassMembersAndHelpers(cls: cls, entryClass: entryClass, reachableClassMethods: reachableClassMethods, seenFns: seenFns);
 		}
+		b:isUnmanagedClass: false;
 		if { sliceStructNames:keys():length() > 0 } then {
 			range 0 slice:startGlob { (Int is gi)
 				local String is gName: b:mod:globalNames:get(index: gi);

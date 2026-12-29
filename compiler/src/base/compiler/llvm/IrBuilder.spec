@@ -815,18 +815,6 @@ Class is IrBuilder{
 		return specBaseMap:get(key: specType, default: '') == 'Table';
 	}
 
-	Function of Boolean is hasMethodBodies(ClassInfo is cls){
-		local Int is i: 0;
-		while { i < cls:members:length() } {
-			local Member is m: cls:members:get(index: i);
-			if { m:kind == MemberKind:METHOD && (m:body:length() > 0 || (cls:bodiesOmitted && !m:isAbstract)) } then {
-				return true;
-			}
-			i++;
-		}
-		return false;
-	}
-
 	Function of String is castIfNeeded(String is val, IrType is fromTy, IrType is toTy){
 		if { fromTy == toTy || fromTy == IrType:Void || toTy == IrType:Void || val == '' } then { return val; }
 		local String is dst: :nextTmp();
@@ -1104,7 +1092,7 @@ Class is IrBuilder{
 		local Int is ci0: 0;
 		while { ci0 < allClasses:length() } {
 			local ClassInfo is cc0: allClasses:get(index: ci0);
-			if { !bindings:isSysinternal(cls: cc0) || hasMethodBodies(cls: cc0) } then {
+			if { !LibCachePolicy:isFloorStub(cls: cc0) } then {
 				local String is cq: cc0:qualifiedName();
 				local Int is prevCnt: qnameCounts:get(key: cq, default: 0);
 				qnameCounts:set(key: cq, value: prevCnt + 1);
@@ -1248,6 +1236,7 @@ Class is IrBuilder{
 		Map of Boolean is reachableClassMethods,
 		Map of Boolean is seenFns
 	){
+		if { LibCachePolicy:isFloorStub(cls: cls) } then { return; }
 		if { cls:bodiesOmitted } then {
 			addError(msg: "Internal cache invariant violation: attempted to lower body-omitted class '{{cls:fullQualifiedName()}}' ({{cls:sourceFile}}).");
 			return;
@@ -1354,6 +1343,7 @@ Class is IrBuilder{
 				mod:functions:get(index: sfi):isSpecializedGeneric: true;
 			}
 		}
+		isUnmanagedClass: false;
 	}
 
 	Function of Int is libTierForClass(ClassInfo is cls){
@@ -1368,7 +1358,9 @@ Class is IrBuilder{
 		local [String] is needPaths: [];
 		local Map of Boolean is seenNeed: Map();
 		each allClasses { (ClassInfo is cls)
-			if { cls:bodiesOmitted && !cls:isSpecializedGeneric && cls:sourceFile != '' && !seenNeed:has(key: cls:sourceFile) } then {
+			local Boolean is candOmitted: cls:bodiesOmitted && !cls:isSpecializedGeneric
+				&& cls:sourceFile != '' && !seenNeed:has(key: cls:sourceFile) && !LibCachePolicy:isFloorStub(cls: cls);
+			if { candOmitted } then {
 				local String is sName: LibCachePolicy:sliceNameForClass(cls: cls);
 				if { hLibCache:libTierForClass(cls: cls) < 0 || !preloadedMetaBySlice:has(key: sName) } then {
 					seenNeed:set(key: cls:sourceFile, value: true);
@@ -1431,7 +1423,7 @@ Class is IrBuilder{
 		local [ClassInfo] is allClasses: [];
 		times program:classes:length() { (Int is pci)
 			local ClassInfo is pc0: program:classes:get(index: pci);
-			if { bindings:isSysinternal(cls: pc0) && !pc0:bodiesOmitted && !hasMethodBodies(cls: pc0) } then {
+			if { LibCachePolicy:isFloorStub(cls: pc0) } then {
 				sysinternalClasses:set(key: pc0:name, value: pc0);
 			}
 			if { !isStdlibClass(cls: pc0) } then {

@@ -1324,6 +1324,60 @@ Class is Driver{
 		return jobs;
 	}
 
+	local Function of Int is registerLibClassForCacheProbe(
+		ClassInfo is cls,
+		String is sf,
+		Boolean is hasGenM,
+		Map of Boolean is verifiedLibPaths,
+		Map of Boolean is seenReparse,
+		Map of [ClassInfo] is abiClassesByPkg,
+		Map of [ClassInfo] is skipTcByPkg,
+		Map of [String] is pathsByPkg,
+		Map of [String] is omittedByPkg,
+		Map of Map of Boolean is seenByPkg,
+		Array of String is pkgNames
+	){
+		if { LibCachePolicy:isFloorStub(cls: cls) } then {
+			if { cls:bodiesOmitted && !cls:skipBodyCheck } then {
+				cls:skipBodyCheck: true;
+				return 1;
+			}
+			return 0;
+		}
+		local String is cName: LibCachePolicy:sliceNameForClass(cls: cls);
+		if { !abiClassesByPkg:has(key: cName) } then {
+			abiClassesByPkg:set(key: cName, value: []);
+			skipTcByPkg:set(key: cName, value: []);
+			pathsByPkg:set(key: cName, value: []);
+			omittedByPkg:set(key: cName, value: []);
+			seenByPkg:set(key: cName, value: Map());
+			pkgNames:add(item: cName);
+		}
+		if { !hasGenM } then {
+			abiClassesByPkg:get(key: cName, default: []):push(item: cls);
+		}
+		local Int is skippedNow: 0;
+		if { cls:typeParams:length() == 0 } then {
+			if { !hasGenM && !verifiedLibPaths:has(key: sf) } then {
+				skipTcByPkg:get(key: cName, default: []):push(item: cls);
+			}
+		} else if { cls:bodiesOmitted && !hasGenM } then {
+			# Generic stdlib templates loaded from interface-only .speci were
+			# already verified when their .speci was written; skip Stage 2 check.
+			cls:skipBodyCheck: true;
+			skippedNow: 1;
+		}
+		if { cls:bodiesOmitted && !seenReparse:has(key: cls:sourceFile) && !hasGenM && cls:typeParams:length() == 0 } then {
+			omittedByPkg:get(key: cName, default: []):push(item: cls:sourceFile);
+		}
+		local Map of Boolean is seenP: seenByPkg:get(key: cName, default: Map());
+		if { !seenP:has(key: cls:sourceFile) } then {
+			seenP:set(key: cls:sourceFile, value: true);
+			pathsByPkg:get(key: cName, default: []):push(item: cls:sourceFile);
+		}
+		return skippedNow;
+	}
+
 	local Function of Int is prepareLibTypecheckCache(
 		ProgramNode is program,
 		Loader is loader,
@@ -1358,36 +1412,12 @@ Class is Driver{
 				}
 				local String is sf: LibCachePolicy:normPath(rawPath: cls:sourceFile);
 				if { LibCachePolicy:isLibraryPath(rawPath: cls:sourceFile, libDirPrefixes: libPrefixes) } then {
-					local String is cName: LibCachePolicy:sliceNameForClass(cls: cls);
-					if { !abiClassesByPkg:has(key: cName) } then {
-						abiClassesByPkg:set(key: cName, value: []);
-						skipTcByPkg:set(key: cName, value: []);
-						pathsByPkg:set(key: cName, value: []);
-						omittedByPkg:set(key: cName, value: []);
-						seenByPkg:set(key: cName, value: Map());
-						pkgNames:add(item: cName);
-					}
-					if { !hasGenM } then {
-						abiClassesByPkg:get(key: cName, default: []):push(item: cls);
-					}
-					if { cls:typeParams:length() == 0 } then {
-						if { !hasGenM && !verifiedLibPaths:has(key: sf) } then {
-							skipTcByPkg:get(key: cName, default: []):push(item: cls);
-						}
-					} else if { cls:bodiesOmitted && !hasGenM } then {
-						# Generic stdlib templates loaded from interface-only .speci were
-						# already verified when their .speci was written; skip Stage 2 check.
-						cls:skipBodyCheck: true;
-						skipped: skipped + 1;
-					}
-					if { cls:bodiesOmitted && !seenReparse:has(key: cls:sourceFile) && !hasGenM && cls:typeParams:length() == 0 } then {
-						omittedByPkg:get(key: cName, default: []):push(item: cls:sourceFile);
-					}
-					local Map of Boolean is seenP: seenByPkg:get(key: cName, default: Map());
-					if { !seenP:has(key: cls:sourceFile) } then {
-						seenP:set(key: cls:sourceFile, value: true);
-						pathsByPkg:get(key: cName, default: []):push(item: cls:sourceFile);
-					}
+					skipped: skipped + registerLibClassForCacheProbe(
+						cls: cls, sf: sf, hasGenM: hasGenM, verifiedLibPaths: verifiedLibPaths,
+						seenReparse: seenReparse, abiClassesByPkg: abiClassesByPkg,
+						skipTcByPkg: skipTcByPkg, pathsByPkg: pathsByPkg, omittedByPkg: omittedByPkg,
+						seenByPkg: seenByPkg, pkgNames: pkgNames
+					);
 				} else if { cls:bodiesOmitted && !seenReparse:has(key: cls:sourceFile) } then {
 					seenReparse:set(key: cls:sourceFile, value: true);
 					reparsePaths:push(item: cls:sourceFile);

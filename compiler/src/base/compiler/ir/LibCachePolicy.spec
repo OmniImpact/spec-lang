@@ -7,6 +7,7 @@ Class is LibCachePolicy{
 
 	merge [[String]] is using: [
 		['base', 'compiler', 'ast', [ClassInfo, Member, MemberKind, Parameter, Type]],
+		['base', 'compiler', 'lexer', Keyword],
 		['base', 'struct', [Array, Map, as Sort()]],
 		['base', 'sys', [as Process(), as Uri()]],
 		['base', 'iterator']
@@ -37,8 +38,16 @@ Class is LibCachePolicy{
 		return out;
 	}
 
-	## Returns true when [rawPath] belongs to stdlib (`stdlib/src/base/`) and is
-	## not overridden by an explicit prefix in [explicitLibPrefixes].
+	held local Function of Boolean is isBuiltinToolchainPath(String is sf){
+		return sf:startsWith(prefix: 'stdlib/src/base/') || sf:contains(needle: '/stdlib/src/base/')
+			|| sf:startsWith(prefix: 'compiler/src/base/sysinternal/')
+			|| sf:startsWith(prefix: 'base/sysinternal/')
+			|| sf:contains(needle: '/base/sysinternal/');
+	}
+
+	## Returns true when [rawPath] belongs to a built-in toolchain library root
+	## (`stdlib/src/base/` or `base/sysinternal/`) and is not overridden by an
+	## explicit prefix in [explicitLibPrefixes].
 	held Function of Boolean is isStdlibPath(String is rawPath, [String] is explicitLibPrefixes: []){
 		local String is sf: LibCachePolicy:normPath(rawPath: rawPath);
 		if { sf == '' } then { return false; }
@@ -49,10 +58,11 @@ Class is LibCachePolicy{
 			}
 		}
 		if { inExplicit } then { return false; }
-		return sf:startsWith(prefix: 'stdlib/src/base/') || sf:contains(needle: '/stdlib/src/base/');
+		return LibCachePolicy:isBuiltinToolchainPath(sf: sf);
 	}
 
-	## Returns the 1-based tier index for [rawPath] in [libDirPrefixes], 0 for stdlib, or -1 otherwise.
+	## Returns the 1-based tier index for [rawPath] in [libDirPrefixes], 0 for built-in
+	## toolchain libraries (`stdlib` and `base:sysinternal`), or -1 otherwise.
 	held Function of Int is pathTierIndex(String is rawPath, [String] is libDirPrefixes){
 		local String is sf: LibCachePolicy:normPath(rawPath: rawPath);
 		if { sf == '' } then { return -1; }
@@ -64,7 +74,7 @@ Class is LibCachePolicy{
 			}
 		}
 		if { found >= 0 } then { return found; }
-		if { sf:startsWith(prefix: 'stdlib/src/base/') || sf:contains(needle: '/stdlib/src/base/') } then {
+		if { LibCachePolicy:isBuiltinToolchainPath(sf: sf) } then {
 			return 0;
 		}
 		return -1;
@@ -149,8 +159,27 @@ Class is LibCachePolicy{
 		return found;
 	}
 
+	## Returns true when [cls] is a body-less sysinternal floor declaration
+	## (all methods abstract and no non-meta held initializers; emits zero IR functions).
+	held Function of Boolean is isFloorStub(ClassInfo is cls){
+		if { !cls:isSysinternal() } then { return false; }
+		local Boolean is hasConcrete: false;
+		each cls:members { (Member is m)
+			if { !hasConcrete } then {
+				if { m:kind == MemberKind:METHOD && (m:body:length() > 0 || (cls:bodiesOmitted && !m:isAbstract)) } then {
+					hasConcrete: true;
+				} else if { m:kind == MemberKind:FIELD && m:hasModifier(kw: Keyword:HELD) && m:hasInit } then {
+					local Boolean is isMeta: m:name == 'namespace' || m:name == 'using' || m:name == 'castable';
+					if { !isMeta } then { hasConcrete: true; }
+				}
+			}
+		}
+		return !hasConcrete;
+	}
+
 	## Returns true when [cls] declares any method-level generic template (explicit or implicit).
 	held Function of Boolean is hasGenericMethod(ClassInfo is cls){
+		if { LibCachePolicy:isFloorStub(cls: cls) } then { return false; }
 		local Boolean is found: false;
 		each cls:members { (Member is m)
 			if { !found && m:kind == MemberKind:METHOD } then {
