@@ -68,6 +68,8 @@ Class is Win32Process{
 		RawPtr is lpOverlapped
 	);
 	held Function of UInt32 is GetLastError();
+	held Function of RawPtr is GetStdHandle(UInt32 is nStdHandle);
+	held Function of RawPtr is GetConsoleWindow();
 	held Function of Int32 is QueryPerformanceFrequency(RawPtr is lpFrequency);
 	held Function of Int32 is QueryPerformanceCounter(RawPtr is lpPerformanceCount);
 	held Function of RawPtr is CreateToolhelp32Snapshot(UInt32 is dwFlags, UInt32 is th32ProcessID);

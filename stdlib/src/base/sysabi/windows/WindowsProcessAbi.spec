@@ -8,8 +8,41 @@ Class of ProcessAbi is WindowsProcessAbi{
 	merge [[String]] is using: [
 		['base', 'sys', [CStructBuf, as DynLib(), as Mem()]],
 		['base', 'sysabi', 'interfaces', ProcessAbi],
-		['base', 'sysabi', 'windows', [Win32Process, WindowsProcessLayout]]
+		['base', 'sysabi', 'windows', [Win32Process, WindowsConsoleLayout, WindowsProcessLayout]]
 	];
+
+	local Function of Int32 is spawnChildProcess(Int is wcmd, CStructBuf is si, CStructBuf is pi){
+		Mem:storeI32(ptr: si:addr(), byteOffset: WindowsProcessLayout:OFF_STARTUPINFOW_CB, val: WindowsProcessLayout:SIZE_STARTUPINFOW);
+		local Boolean is hasConsole: (Win32Process:GetConsoleWindow() as Int) != 0;
+		local UInt32 is creationFlags: 0 as UInt32;
+		local Int32 is inheritHandles: 1 as Int32;
+		if { !hasConsole } then {
+			creationFlags: (WindowsProcessLayout:CREATE_NO_WINDOW & 4294967295) as UInt32;
+			local Int is hIn: Win32Process:GetStdHandle(nStdHandle: (WindowsConsoleLayout:STD_INPUT_HANDLE & 4294967295) as UInt32) as Int;
+			local Int is hOut: Win32Process:GetStdHandle(nStdHandle: (WindowsConsoleLayout:STD_OUTPUT_HANDLE & 4294967295) as UInt32) as Int;
+			local Int is hErr: Win32Process:GetStdHandle(nStdHandle: (WindowsConsoleLayout:STD_ERROR_HANDLE & 4294967295) as UInt32) as Int;
+			if { Win32Process:isValidHandle(h: hIn) || Win32Process:isValidHandle(h: hOut) || Win32Process:isValidHandle(h: hErr) } then {
+				Mem:storeI32(ptr: si:addr(), byteOffset: WindowsProcessLayout:OFF_STARTUPINFOW_DWFLAGS, val: WindowsProcessLayout:STARTF_USESTDHANDLES);
+				Mem:storeI64(ptr: si:addr(), byteOffset: WindowsProcessLayout:OFF_STARTUPINFOW_HSTDINPUT, val: hIn);
+				Mem:storeI64(ptr: si:addr(), byteOffset: WindowsProcessLayout:OFF_STARTUPINFOW_HSTDOUTPUT, val: hOut);
+				Mem:storeI64(ptr: si:addr(), byteOffset: WindowsProcessLayout:OFF_STARTUPINFOW_HSTDERROR, val: hErr);
+			} else {
+				inheritHandles: 0 as Int32;
+			}
+		}
+		return Win32Process:CreateProcessW(
+			lpApplicationName: 0 as RawPtr,
+			lpCommandLine: wcmd as RawPtr,
+			lpProcessAttributes: 0 as RawPtr,
+			lpThreadAttributes: 0 as RawPtr,
+			bInheritHandles: inheritHandles,
+			dwCreationFlags: creationFlags,
+			lpEnvironment: 0 as RawPtr,
+			lpCurrentDirectory: 0 as RawPtr,
+			lpStartupInfo: si:addr() as RawPtr,
+			lpProcessInformation: pi:addr() as RawPtr
+		);
+	}
 
 	replace Function of Int is execute(Int is cmdCstr, Int is argvAddr, Int is nargs){
 		if { cmdCstr == 0 || Mem:loadByte(ptr: cmdCstr, byteOffset: 0) == 0 } then { return -1; }
@@ -19,19 +52,7 @@ Class of ProcessAbi is WindowsProcessAbi{
 		local CStructBuf is si: (bytes: WindowsProcessLayout:SIZE_STARTUPINFOW);
 		local CStructBuf is pi: (bytes: WindowsProcessLayout:SIZE_PROCESS_INFORMATION);
 		if { wcmd != 0 && si:addr() != 0 && pi:addr() != 0 } then {
-			Mem:storeI32(ptr: si:addr(), byteOffset: WindowsProcessLayout:OFF_STARTUPINFOW_CB, val: WindowsProcessLayout:SIZE_STARTUPINFOW);
-			local Int32 is ok: Win32Process:CreateProcessW(
-				lpApplicationName: 0 as RawPtr,
-				lpCommandLine: wcmd as RawPtr,
-				lpProcessAttributes: 0 as RawPtr,
-				lpThreadAttributes: 0 as RawPtr,
-				bInheritHandles: 0 as Int32,
-				dwCreationFlags: 134217728 as UInt32,
-				lpEnvironment: 0 as RawPtr,
-				lpCurrentDirectory: 0 as RawPtr,
-				lpStartupInfo: si:addr() as RawPtr,
-				lpProcessInformation: pi:addr() as RawPtr
-			);
+			local Int32 is ok: spawnChildProcess(wcmd: wcmd, si: si, pi: pi);
 			Mem:free(ptr: wcmd);
 			if { (ok as Int) != 0 } then {
 				local Int is hProc: Mem:loadI64(ptr: pi:addr(), byteOffset: WindowsProcessLayout:OFF_PROCESS_INFORMATION_HPROCESS);
@@ -69,21 +90,9 @@ Class of ProcessAbi is WindowsProcessAbi{
 			local CStructBuf is pi: (bytes: WindowsProcessLayout:SIZE_PROCESS_INFORMATION);
 			local CStructBuf is qpc: (bytes: 24);
 			if { wcmd != 0 && si:addr() != 0 && pi:addr() != 0 && qpc:addr() != 0 } then {
-				Mem:storeI32(ptr: si:addr(), byteOffset: WindowsProcessLayout:OFF_STARTUPINFOW_CB, val: WindowsProcessLayout:SIZE_STARTUPINFOW);
 				Win32Process:QueryPerformanceFrequency(lpFrequency: qpc:addr() as RawPtr);
 				Win32Process:QueryPerformanceCounter(lpPerformanceCount: (qpc:addr() + 8) as RawPtr);
-				local Int32 is ok: Win32Process:CreateProcessW(
-					lpApplicationName: 0 as RawPtr,
-					lpCommandLine: wcmd as RawPtr,
-					lpProcessAttributes: 0 as RawPtr,
-					lpThreadAttributes: 0 as RawPtr,
-					bInheritHandles: 1 as Int32,
-					dwCreationFlags: 0 as UInt32,
-					lpEnvironment: 0 as RawPtr,
-					lpCurrentDirectory: 0 as RawPtr,
-					lpStartupInfo: si:addr() as RawPtr,
-					lpProcessInformation: pi:addr() as RawPtr
-				);
+				local Int32 is ok: spawnChildProcess(wcmd: wcmd, si: si, pi: pi);
 				if { (ok as Int) != 0 } then {
 					local Int is hProc: Mem:loadI64(ptr: pi:addr(), byteOffset: WindowsProcessLayout:OFF_PROCESS_INFORMATION_HPROCESS);
 					local Int is hThr: Mem:loadI64(ptr: pi:addr(), byteOffset: WindowsProcessLayout:OFF_PROCESS_INFORMATION_HTHREAD);
