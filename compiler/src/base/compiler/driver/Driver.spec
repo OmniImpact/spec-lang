@@ -786,6 +786,56 @@ Class is Driver{
 		return '';
 	}
 
+	local Function of Array of String is buildShardClangFlags(
+		String is optFlag,
+		Boolean is useThinLto,
+		Boolean is debugMode,
+		Boolean is nativeCpu
+	){
+		local Array of String is baseFlags: Array([optFlag, '-Wno-override-module', '-c']);
+		if { !debugMode && Process:osName() != 'windows' } then {
+			baseFlags:add(item: '-ffunction-sections');
+			baseFlags:add(item: '-fdata-sections');
+		}
+		if { nativeCpu } then { baseFlags:add(item: '-march=native'); }
+		if { debugMode } then { baseFlags:add(item: '-g'); }
+		if { useThinLto } then { baseFlags:add(item: '-flto=thin'); }
+		if { Process:osName() == 'macos' } then {
+			local String is minFlag: OsLinkFlags:macosMinFlag();
+			if { minFlag != '' } then { baseFlags:add(item: minFlag); }
+		}
+		return baseFlags;
+	}
+
+	local held Function of Int is spawnShardWorker(
+		>>Int<< is jobQ,
+		Array of String is baseFlags,
+		Array of String is shardLlPaths,
+		Array of String is shardObjPaths,
+		CompilationReport is report
+	){
+		local Int is firstErr: 0;
+		local Int is tot: shardLlPaths:length();
+		while { true } {
+			local Int is idx: jobQ:pop(default: -1);
+			if { idx < 0 } then { return firstErr; }
+			local String is llp: shardLlPaths:get(index: idx, default: '');
+			local String is objp: shardObjPaths:get(index: idx, default: '');
+			local Array of String is a: Array();
+			baseFlags:each(action: local Function(String is fl){ a:add(item: fl); });
+			a:add(item: llp);
+			a:add(item: '-o');
+			a:add(item: objp);
+			local Int is st0: Process:clockMs();
+			report:shard(phase: 'clang', index: idx + 1, total: tot, path: llp, status: 'start');
+			local Int is rc: Driver:execClang(cArgs: a, report: report);
+			local Int is sMs: Process:clockMs() - st0;
+			report:shard(phase: 'clang', index: idx + 1, total: tot, path: llp, status: if({ rc == 0 }, { 'done' }, { 'failed' }), ms: sMs);
+			if { rc != 0 && firstErr == 0 } then { firstErr: rc; }
+		}
+		return firstErr;
+	}
+
 	local Function of Int is compileShardsWithClang(
 		Array of String is shardLlPaths,
 		String is runtimeO,
@@ -803,44 +853,42 @@ Class is Driver{
 		BuildResult is br
 	){
 		local Int is ccT0: Process:clockMs();
+		local Int is totalShards: shardLlPaths:length();
 		local Array of String is shardObjPaths: Array();
+		times totalShards { (Int is ci0) shardObjPaths:add(item: "{{shardLlPaths:get(index: ci0, default: '')}}.o"); }
+		local Int is maxWorkers: Process:threadCount() - 2;
+		if { maxWorkers < 1 } then { maxWorkers: 1; }
+		if { maxWorkers > totalShards } then { maxWorkers: totalShards; }
+		local >>Int<< is jobQ: ();
+		times totalShards { (Int is ji) jobQ:push(item: ji); }
+		times maxWorkers { (Int is _si) jobQ:push(item: -1); }
+		local Array of String is baseFlags: buildShardClangFlags(
+			optFlag: optFlag, useThinLto: useThinLto, debugMode: debugMode, nativeCpu: nativeCpu
+		);
 		local [Task of Int] is ccTasks: [];
-		local Int is ci: 0;
-		while { ci < shardLlPaths:length() } {
-			local String is sLl: shardLlPaths:get(index: ci, default: '');
-			local String is sObj: "{{sLl}}.o";
-			shardObjPaths:add(item: sObj);
-			local Array of String is cArgs: Array([optFlag, '-Wno-override-module', '-c', sLl, '-o', sObj]);
-			if { !debugMode && Process:osName() != 'windows' } then {
-				cArgs:add(item: '-ffunction-sections');
-				cArgs:add(item: '-fdata-sections');
-			}
-			if { nativeCpu } then { cArgs:add(item: '-march=native'); }
-			if { debugMode } then { cArgs:add(item: '-g'); }
-			if { useThinLto } then { cArgs:add(item: '-flto=thin'); }
-			if { Process:osName() == 'macos' } then {
-				local String is minFlag: OsLinkFlags:macosMinFlag();
-				if { minFlag != '' } then { cArgs:add(item: minFlag); }
-			}
-			local >>Array of String<< is cArgsQ: ();
-			cArgsQ:push(item: cArgs);
+		times maxWorkers { (Int is _wi)
+			local >>Array of String<< is flagsQ: ();
+			flagsQ:push(item: baseFlags);
+			local >>Array of String<< is llsQ: ();
+			llsQ:push(item: shardLlPaths);
+			local >>Array of String<< is objsQ: ();
+			objsQ:push(item: shardObjPaths);
 			local >>CompilationReport<< is repQ: ();
 			repQ:push(item: report);
-			local Int is sIdx: ci + 1;
-			local Int is sTot: shardLlPaths:length();
+			local >> >>Int<< << is qRef: ();
+			qRef:push(item: jobQ);
 			local Task of Int is ct: scope:spawnTyped(task: local Function of Int(){
 				local CompilationReport is rep: repQ:pop(default: CompilationReport());
-				local Array of String is a: cArgsQ:pop(default: Array());
-				local String is llp: a:get(index: 3, default: '');
-				local Int is st0: Process:clockMs();
-				rep:shard(phase: 'clang', index: sIdx, total: sTot, path: llp, status: 'start');
-				local Int is rc: Driver:execClang(cArgs: a, report: rep);
-				local Int is sMs: Process:clockMs() - st0;
-				rep:shard(phase: 'clang', index: sIdx, total: sTot, path: llp, status: if({ rc == 0 }, { 'done' }, { 'failed' }), ms: sMs);
-				return rc;
+				local Array of String is flags: flagsQ:pop(default: Array());
+				local Array of String is lls: llsQ:pop(default: Array());
+				local Array of String is objs: objsQ:pop(default: Array());
+				local >>Int<< is emptyQ: ();
+				local >>Int<< is q: qRef:pop(default: emptyQ);
+				return Driver:spawnShardWorker(
+					jobQ: q, baseFlags: flags, shardLlPaths: lls, shardObjPaths: objs, report: rep
+				);
 			});
 			ccTasks:push(item: ct);
-			ci++;
 		}
 		local Int is llStat: 0;
 		times ccTasks:length() { (Int is wi)
