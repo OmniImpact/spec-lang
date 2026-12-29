@@ -13,7 +13,7 @@ Class is AstBinaryCodec{
 	];
 
 	String is magic: 'SPAC';
-	Int is version: 13;
+	Int is version: 14;
 	local Boolean is streamTruncated: false;
 
 	local Function of Int is readCount(BinaryReader is r){
@@ -830,7 +830,7 @@ Class is AstBinaryCodec{
 		}
 		local Boolean is isInlineCtrl: cls:name == 'Loops' || cls:name == 'Conditional'
 			|| cls:name == 'Iterator' || cls:name == 'Control';
-		local Boolean is keepBodies: includeBodies || cls:typeParams:length() > 0 || isInlineCtrl
+		local Boolean is keepBodies: includeBodies || isInlineCtrl
 			|| cls:hasScopeTemplate || cls:declKind == 'Object' || classHasScopeTemplateSignature(cls: cls);
 		w:writeBool(v: !keepBodies);
 		if { !keepBodies } then {

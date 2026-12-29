@@ -64,7 +64,7 @@ Class is IrLibCacheEmitter{
 	}
 
 	Function of Int is libTierForClass(ClassInfo is cls){
-		if { cls:sourceFile == '' || cls:typeParams:length() > 0 || cls:hasGenericMethods || LibCachePolicy:hasGenericMethod(cls: cls) } then { return -1; }
+		if { cls:sourceFile == '' || cls:hasGenericMethods || LibCachePolicy:hasGenericMethod(cls: cls) } then { return -1; }
 		if { cls:isSpecializedGeneric } then {
 			local Int is tplTier: LibCachePolicy:pathTierIndex(rawPath: cls:sourceFile, libDirPrefixes: b:libTierPrefixes);
 			if { tplTier < 0 } then { return -1; }

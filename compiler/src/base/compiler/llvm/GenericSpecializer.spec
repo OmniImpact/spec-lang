@@ -57,6 +57,7 @@ Class is GenericSpecializer{
 	local Map of String is shaCache: Map();
 	local String is irCacheDir: '';
 	String is colSuffix: '';
+	Function([String]) is onNeedReparseFiles: local Function([String] is _paths){};
 	local PackageCacheKey is pk: ();
 	local IrBinaryCodec is bc: ();
 
@@ -449,6 +450,14 @@ Class is GenericSpecializer{
 				local String is aHash: merkleHasher:hashForNamespace(ns: aNs);
 				if { aHash == '' } then { return ''; }
 				parts:add(item: "{{tName}}@{{aNs}}={{aHash}}");
+			} else if { tName != '' && specBaseMap:has(key: tName) } then {
+				local ClassInfo is stpl: findTemplate(key: specBaseMap:get(key: tName, default: ''));
+				if { stpl:name == '' || stpl:isAnonymous } then { return ''; }
+				if { !LibCachePolicy:isLibraryPath(rawPath: stpl:sourceFile, libDirPrefixes: libTierPrefixes) } then { return ''; }
+				local String is sNs: stpl:namespaceJoined();
+				local String is sHash: merkleHasher:hashForNamespace(ns: sNs);
+				if { sHash == '' } then { return ''; }
+				parts:add(item: "{{tName}}@{{sNs}}={{sHash}}");
 			} else if { tName != '' && !ty:isPrimitive() && tName != 'Str' && tName != 'StrView' && tName != 'Function' && tName != 'Any' && tName != 'Void' && tName != '|' } then {
 				return '';
 			} else {
@@ -516,13 +525,95 @@ Class is GenericSpecializer{
 		return true;
 	}
 
-	local Function is instantiatePendingClass(Int is wi, ProgramNode is program, [ClassInfo] is allClasses, Map of Boolean is emptyTpl){
+	local Function is collectNestedClasses(ClassInfo is cls, [ClassInfo] is out){
+		out:push(item: cls);
+		each cls:members { (Member is m)
+			if { m:kind == MemberKind:CLASS } then {
+				collectNestedClasses(cls: m:nestedClass, out: out);
+			}
+		}
+	}
+
+	local Function is refreshReparsedTemplates(ProgramNode is program, [ClassInfo] is allClasses, [String] is paths){
+		local Map of Boolean is pathSet: Map();
+		each paths { (String is fp) pathSet:set(key: fp, value: true); }
+		local [ClassInfo] is freshFlat: [];
+		each program:classes { (ClassInfo is topC)
+			if { pathSet:has(key: topC:sourceFile) && !topC:isSpecializedGeneric } then {
+				collectNestedClasses(cls: topC, out: freshFlat);
+			}
+		}
+		local Map of ClassInfo is freshByKey: Map();
+		local [ClassInfo] is freshAnons: [];
+		each freshFlat { (ClassInfo is pc)
+			local String is k: "{{pc:sourceFile}}|{{pc:namespaceJoined()}}|{{pc:qualifiedName()}}";
+			freshByKey:set(key: k, value: pc);
+			if { pc:isAnonymous } then { freshAnons:push(item: pc); }
+			local String is cFull: pc:fullQualifiedName();
+			allClassesByFull:set(key: cFull, value: pc);
+			if { !collidingBareNames:has(key: pc:name) } then {
+				clsByBare:set(key: pc:name, value: pc);
+			}
+			if { pc:typeParams:length() > 0 } then {
+				templatesByFull:set(key: cFull, value: pc);
+				if { !templates:has(key: pc:name) || pc:namespaceJoined() != '' } then {
+					templates:set(key: pc:name, value: pc);
+				}
+			}
+		}
+		local Map of Boolean is seenAll: Map();
+		range 0 allClasses:length() { (Int is ai)
+			local ClassInfo is oldC: allClasses:get(index: ai);
+			local String is k: "{{oldC:sourceFile}}|{{oldC:namespaceJoined()}}|{{oldC:qualifiedName()}}";
+			if { freshByKey:has(key: k) } then {
+				allClasses:set(index: ai, item: freshByKey:get(key: k, default: oldC));
+			}
+			seenAll:set(key: k, value: true);
+		}
+		each freshAnons { (ClassInfo is fa)
+			local String is fk: "{{fa:sourceFile}}|{{fa:namespaceJoined()}}|{{fa:qualifiedName()}}";
+			if { !seenAll:has(key: fk) } then {
+				allClasses:push(item: fa);
+			}
+		}
+	}
+
+	local Function is batchRehydratePendingWave(
+		Int is startIdx,
+		Int is endIdx,
+		ProgramNode is program,
+		[ClassInfo] is allClasses,
+		[Boolean] is waveCachedHits
+	){
+		local [String] is needReparse: [];
+		local Map of Boolean is seenRp: Map();
+		range startIdx endIdx { (Int is pi)
+			local String is bName: pendingBaseNames:get(index: pi, default: '');
+			local [Type] is tArgs: pendingTypeArgs:get(index: pi);
+			local String is mName: pendingMangledNames:get(index: pi, default: '');
+			local ClassInfo is tpl: findTemplate(key: bName);
+			local Boolean is hit: false;
+			if { tpl:name != '' } then {
+				hit: tryProbeCachedSpec(tpl: tpl, mangledName: mName, tArgs: tArgs);
+				if { !hit && tpl:bodiesOmitted && tpl:sourceFile != '' && !seenRp:has(key: tpl:sourceFile) } then {
+					seenRp:set(key: tpl:sourceFile, value: true);
+					needReparse:push(item: tpl:sourceFile);
+				}
+			}
+			waveCachedHits:push(item: hit);
+		}
+		if { needReparse:length() > 0 } then {
+			onNeedReparseFiles(needReparse);
+			refreshReparsedTemplates(program: program, allClasses: allClasses, paths: needReparse);
+		}
+	}
+
+	local Function is instantiatePendingClass(Int is wi, Boolean is cachedHit, ProgramNode is program, [ClassInfo] is allClasses, Map of Boolean is emptyTpl){
 		local String is baseName: pendingBaseNames:get(index: wi, default: '');
 		local [Type] is tArgs: pendingTypeArgs:get(index: wi);
 		local String is mangledName: pendingMangledNames:get(index: wi, default: '');
 		local ClassInfo is tpl: findTemplate(key: baseName);
 		if { tpl:name == '' } then { return; }
-		local Boolean is cachedHit: tryProbeCachedSpec(tpl: tpl, mangledName: mangledName, tArgs: tArgs);
 		curOwnerClassName: mangledName;
 		curOwnerClass: tpl;
 		local Map of Type is subst: Map();
@@ -564,6 +655,8 @@ Class is GenericSpecializer{
 		specBaseMap:set(key: mangledName, value: baseName);
 		specClassMap:set(key: mangledName, value: specCls);
 		specClassArgsMap:set(key: mangledName, value: tArgs);
+		clsByBare:set(key: mangledName, value: specCls);
+		allClassesByFull:set(key: specCls:fullQualifiedName(), value: specCls);
 		allClasses:push(item: specCls);
 		program:classes:push(item: specCls);
 		enqueueNestedSpecClasses(specCls: specCls, program: program, allClasses: allClasses);
@@ -623,7 +716,7 @@ Class is GenericSpecializer{
 		}
 	}
 
-	Function is specialize(ProgramNode is program, [ClassInfo] is allClasses){
+	local Function is resetAndIndexClasses(ProgramNode is program, [ClassInfo] is allClasses){
 		templates: Map();
 		templatesByFull: Map();
 		allClassesByFull: Map();
@@ -682,6 +775,10 @@ Class is GenericSpecializer{
 			}
 			ci++;
 		}
+	}
+
+	Function is specialize(ProgramNode is program, [ClassInfo] is allClasses){
+		resetAndIndexClasses(program: program, allClasses: allClasses);
 
 		discoverGenericMethodTemplates(allClasses: allClasses);
 		if { templates:keys():length() == 0 && genericMethods:keys():length() == 0 } then {
@@ -697,7 +794,7 @@ Class is GenericSpecializer{
 			selfTemplateName: '',
 			selfSpecName: ''
 		);
-		ci: 0;
+		local Int is ci: 0;
 		while { ci < allClasses:length() } {
 			local ClassInfo is cls: allClasses:get(index: ci);
 			if { cls:typeParams:length() == 0 && !bindings:isSysinternal(cls: cls) } then {
@@ -728,8 +825,20 @@ Class is GenericSpecializer{
 		local Int is mwi: 0;
 		while { wi < pendingMangledNames:length() || mwi < pendingMethodMangled:length() } {
 			while { wi < pendingMangledNames:length() } {
-				instantiatePendingClass(wi: wi, program: program, allClasses: allClasses, emptyTpl: emptyTpl);
-				wi++;
+				local Int is waveEnd: pendingMangledNames:length();
+				local [Boolean] is waveHits: [];
+				batchRehydratePendingWave(
+					startIdx: wi, endIdx: waveEnd, program: program, allClasses: allClasses, waveCachedHits: waveHits
+				);
+				local Int is waveIdx: 0;
+				while { wi < waveEnd } {
+					instantiatePendingClass(
+						wi: wi, cachedHit: waveHits:get(index: waveIdx),
+						program: program, allClasses: allClasses, emptyTpl: emptyTpl
+					);
+					wi++;
+					waveIdx++;
+				}
 			}
 			while { mwi < pendingMethodMangled:length() } {
 				instantiatePendingMethod(mwi: mwi, emptyTpl: emptyTpl);

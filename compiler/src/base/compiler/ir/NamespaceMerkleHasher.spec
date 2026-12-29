@@ -13,7 +13,7 @@ Class is NamespaceMerkleHasher{
 	merge [[String]] is using: [
 		['base', 'compiler', 'ir', [LibCachePolicy, as PackageCacheKey()]],
 		['base', 'struct', [Array, Map, as Sort()]],
-		['base', 'sys', [as Dir(), as File()]],
+		['base', 'sys', [as Dir(), as File(), as Process()]],
 		['base', 'sys', 'thread', [ThreadScope, Task]],
 		['base', 'iterator']
 	];
@@ -24,53 +24,207 @@ Class is NamespaceMerkleHasher{
 	local Map of String is merkleByNs: Map();
 	local Boolean is prepared: false;
 
+	local Function of String is merkleIndexPath(){
+		local String is dir: PackageCacheKey:irCacheDir();
+		if { dir == '' } then { return ''; }
+		return "{{dir}}/merkle_index_v1.tsv";
+	}
+
+	local Function is loadMerkleIndex(Map of String is sigByPath, Map of [String] is recsByPath){
+		local String is idxPath: merkleIndexPath();
+		if { idxPath == '' || !File:fileExists(path: idxPath) } then { return; }
+		local String is raw: File:fileRead(path: idxPath, default: '');
+		if { raw == '' } then { return; }
+		each raw:lines() { (String is ln)
+			if { ln != '' } then {
+				local Int is t1: ln:indexOf(search: "\t", default: -1);
+				if { t1 > 0 } then {
+					local String is fp: ln:substring(start: 0, end: t1);
+					local String is rest1: ln:substring(start: t1 + 1, end: ln:length());
+					local Int is t2: rest1:indexOf(search: "\t", default: -1);
+					if { t2 > 0 } then {
+						local String is sig: rest1:substring(start: 0, end: t2);
+						local String is rec: rest1:substring(start: t2 + 1, end: rest1:length());
+						sigByPath:set(key: fp, value: sig);
+						if { !recsByPath:has(key: fp) } then { recsByPath:set(key: fp, value: []); }
+						recsByPath:get(key: fp, default: []):push(item: rec);
+					}
+				}
+			}
+		}
+	}
+
+	local Function is saveMerkleIndex(Map of String is sigByPath, Map of [String] is recsByPath){
+		local String is idxPath: merkleIndexPath();
+		if { idxPath == '' } then { return; }
+		Dir:makeDirAll(path: PackageCacheKey:irCacheDir());
+		local Array of String is lines: Array();
+		local Array of String is fps: sigByPath:keys();
+		Sort:sortStrings(values: fps);
+		each fps { (String is fp)
+			local String is sig: sigByPath:get(key: fp, default: '');
+			local [String] is recs: recsByPath:get(key: fp, default: []);
+			each recs { (String is rec)
+				lines:add(item: "{{fp}}\t{{sig}}\t{{rec}}");
+			}
+		}
+		local String is tmpPath: "{{idxPath}}.tmp.{{Process:clockMs()}}";
+		if { File:fileWrite(path: tmpPath, content: lines:join(separator: "\n") . "\n") } then {
+			if { !File:fileRenameResult(src: tmpPath, dst: idxPath):isOk() } then {
+				File:fileRemove(path: tmpPath);
+			}
+		}
+	}
+
+	local Function is partitionCachedFiles(
+		[String] is allFiles,
+		Map of String is sigByPath,
+		Map of [String] is recsByPath,
+		Map of String is freshSigByPath,
+		[String] is dirtyFiles,
+		[String] is cachedOutRecs
+	){
+		each allFiles { (String is fp)
+			local String is curSig: Dir:fileStatKey(path: fp);
+			if { curSig != '' && sigByPath:get(key: fp, default: '') == curSig && recsByPath:has(key: fp) } then {
+				each recsByPath:get(key: fp, default: []) { (String is r)
+					cachedOutRecs:push(item: r);
+				}
+			} else {
+				dirtyFiles:push(item: fp);
+				if { curSig != '' } then { freshSigByPath:set(key: fp, value: curSig); }
+			}
+		}
+	}
+
 	## Scans all `.spec` files under [roots], groups them by declared `namespace`,
 	## records inter-namespace `using` edges, and precomputes per-namespace own hashes.
 	##
 	## @param roots: Library source root directories (e.g. `stdlib/src`, `--lib-dir`s).
 	Function is prepare([String] is roots){
 		local [String] is allFiles: resetAndCollectFiles(roots: roots);
-		ingestFileRecords(recs: scanFileChunk(chunkFiles: allFiles));
+		local Map of String is sigByPath: Map();
+		local Map of [String] is recsByPath: Map();
+		loadMerkleIndex(sigByPath: sigByPath, recsByPath: recsByPath);
+		local Map of String is freshSigByPath: Map();
+		local [String] is dirtyFiles: [];
+		local [String] is allRecs: [];
+		partitionCachedFiles(
+			allFiles: allFiles, sigByPath: sigByPath, recsByPath: recsByPath,
+			freshSigByPath: freshSigByPath, dirtyFiles: dirtyFiles, cachedOutRecs: allRecs
+		);
+		if { dirtyFiles:length() > 0 } then {
+			each dirtyFiles { (String is dfp)
+				local [String] is fRecs: [];
+				scanSingleFile(fp: dfp, outRecs: fRecs);
+				each fRecs { (String is r) allRecs:push(item: r); }
+				if { freshSigByPath:has(key: dfp) } then {
+					sigByPath:set(key: dfp, value: freshSigByPath:get(key: dfp, default: ''));
+					recsByPath:set(key: dfp, value: fRecs);
+				}
+			}
+			saveMerkleIndex(sigByPath: sigByPath, recsByPath: recsByPath);
+		}
+		ingestFileRecords(recs: allRecs);
 		finalizeOwnHashes();
+	}
+
+	local Function is scanDirtyFilesParallel(
+		[String] is dirtyFiles,
+		ThreadScope is scope,
+		Int is threads,
+		Map of String is freshSigByPath,
+		Map of String is sigByPath,
+		Map of [String] is recsByPath,
+		[String] is allRecs
+	){
+		local Int is nDirty: dirtyFiles:length();
+		local >>String<< is fileQ: ();
+		each dirtyFiles { (String is fp) fileQ:push(item: fp); }
+		local Int is nWorkers: if({ threads < nDirty }, { threads }, { nDirty });
+		local Array of Task is tasks: Array();
+		local >>[String]<< is resQ: ();
+		times nWorkers { (Int is _wi)
+			local Task is tk: scope:spawn(task: local Function(){
+				local NamespaceMerkleHasher is worker: ();
+				local [String] is wTagged: [];
+				local Boolean is running: true;
+				while { running } {
+					local String is fp: '';
+					local Boolean is got: fileQ:tryPop(local Function(String is v){ fp: v; });
+					if { !got || fp == '' } then {
+						running: false;
+					} else {
+						local [String] is fRecs: [];
+						worker:scanSingleFile(fp: fp, outRecs: fRecs);
+						each fRecs { (String is r)
+							wTagged:push(item: "{{fp}}\t{{r}}");
+						}
+					}
+				}
+				resQ:push(item: wTagged);
+			});
+			tasks:add(item: tk);
+		}
+		scope:awaitAll(group: tasks);
+		local Map of [String] is newRecsByPath: Map();
+		times nWorkers { (Int is _ri)
+			local [String] is wTagged: [];
+			resQ:tryPop(local Function([String] is v){ wTagged: v; });
+			each wTagged { (String is tr)
+				local Int is tab0: tr:indexOf(search: "\t", default: -1);
+				if { tab0 > 0 } then {
+					local String is fp: tr:substring(start: 0, end: tab0);
+					local String is r: tr:substring(start: tab0 + 1, end: tr:length());
+					allRecs:push(item: r);
+					if { !newRecsByPath:has(key: fp) } then { newRecsByPath:set(key: fp, value: []); }
+					newRecsByPath:get(key: fp, default: []):push(item: r);
+				}
+			}
+		}
+		each dirtyFiles { (String is dfp)
+			if { freshSigByPath:has(key: dfp) && newRecsByPath:has(key: dfp) } then {
+				sigByPath:set(key: dfp, value: freshSigByPath:get(key: dfp, default: ''));
+				recsByPath:set(key: dfp, value: newRecsByPath:get(key: dfp, default: []));
+			}
+		}
 	}
 
 	## Parallel variant of [prepare] that reads and hashes `.spec` files across [threads] workers.
 	Function is prepareScoped([String] is roots, ThreadScope is scope, Int is threads: 1){
 		local [String] is allFiles: resetAndCollectFiles(roots: roots);
-		local Int is nFiles: allFiles:length();
-		if { threads > 1 && nFiles >= 16 } then {
-			local >>String<< is fileQ: ();
-			each allFiles { (String is fp) fileQ:push(item: fp); }
-			local Int is nWorkers: if({ threads < nFiles }, { threads }, { nFiles });
-			local Array of Task is tasks: Array();
-			local >>[String]<< is resQ: ();
-			times nWorkers { (Int is _wi)
-				local Task is tk: scope:spawn(task: local Function(){
-					local NamespaceMerkleHasher is worker: ();
-					local [String] is wRecs: [];
-					local Boolean is running: true;
-					while { running } {
-						local String is fp: '';
-						local Boolean is got: fileQ:tryPop(local Function(String is v){ fp: v; });
-						if { !got || fp == '' } then {
-							running: false;
-						} else {
-							worker:scanSingleFile(fp: fp, outRecs: wRecs);
-						}
+		local Map of String is sigByPath: Map();
+		local Map of [String] is recsByPath: Map();
+		loadMerkleIndex(sigByPath: sigByPath, recsByPath: recsByPath);
+		local Map of String is freshSigByPath: Map();
+		local [String] is dirtyFiles: [];
+		local [String] is allRecs: [];
+		partitionCachedFiles(
+			allFiles: allFiles, sigByPath: sigByPath, recsByPath: recsByPath,
+			freshSigByPath: freshSigByPath, dirtyFiles: dirtyFiles, cachedOutRecs: allRecs
+		);
+		local Int is nDirty: dirtyFiles:length();
+		if { nDirty > 0 } then {
+			if { threads > 1 && nDirty >= 16 } then {
+				scanDirtyFilesParallel(
+					dirtyFiles: dirtyFiles, scope: scope, threads: threads,
+					freshSigByPath: freshSigByPath, sigByPath: sigByPath,
+					recsByPath: recsByPath, allRecs: allRecs
+				);
+			} else {
+				each dirtyFiles { (String is dfp)
+					local [String] is fRecs: [];
+					scanSingleFile(fp: dfp, outRecs: fRecs);
+					each fRecs { (String is r) allRecs:push(item: r); }
+					if { freshSigByPath:has(key: dfp) } then {
+						sigByPath:set(key: dfp, value: freshSigByPath:get(key: dfp, default: ''));
+						recsByPath:set(key: dfp, value: fRecs);
 					}
-					resQ:push(item: wRecs);
-				});
-				tasks:add(item: tk);
+				}
 			}
-			scope:awaitAll(group: tasks);
-			times nWorkers { (Int is _ri)
-				local [String] is wRecs: [];
-				resQ:tryPop(local Function([String] is v){ wRecs: v; });
-				ingestFileRecords(recs: wRecs);
-			}
-		} else {
-			ingestFileRecords(recs: scanFileChunk(chunkFiles: allFiles));
+			saveMerkleIndex(sigByPath: sigByPath, recsByPath: recsByPath);
 		}
+		ingestFileRecords(recs: allRecs);
 		finalizeOwnHashes();
 	}
 

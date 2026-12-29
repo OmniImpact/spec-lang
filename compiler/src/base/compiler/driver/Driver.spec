@@ -330,7 +330,7 @@ Class is Driver{
 			program: program, inputPath: inputPath, loader: loader, useSharedLoader: useSharedLoader,
 			useLibCache: useLibCache, libDirs: libDirs, libCacheFlags: libCacheFlags, compFp: compFp,
 			targetOs: targetOs, emitOsShardsDir: emitOsShardsDir, debugMode: debugMode,
-			threadCount: threadCount, br: br, report: report
+			scope: scope, threadCount: threadCount, br: br, report: report
 		);
 		return br;
 	}
@@ -382,6 +382,40 @@ Class is Driver{
 		br:methodCount: methodCount;
 	}
 
+	local Function is rehydrateOmittedGenericTemplates(
+		ProgramNode is program,
+		Loader is loader,
+		[String] is paths,
+		ThreadScope is scope,
+		Int is threads
+	){
+		if { paths:length() == 0 } then { return; }
+		local [ClassInfo] is savedSpecs: [];
+		each program:classes { (ClassInfo is pc)
+			if { pc:isSpecializedGeneric } then {
+				savedSpecs:push(item: pc);
+			}
+		}
+		loader:reparseOmittedFiles(program: program, paths: paths, scope: scope, threads: threads);
+		local Map of Boolean is pathSet: Map();
+		each paths { (String is fp) pathSet:set(key: fp, value: true); }
+		local [Boolean] is savedSkips: [];
+		each program:classes { (ClassInfo is cls)
+			savedSkips:push(item: cls:skipBodyCheck);
+			cls:skipBodyCheck: !pathSet:has(key: cls:sourceFile);
+		}
+		local TypeChecker is reTc: ();
+		reTc:setPlugins(plugins: plugins);
+		reTc:checkProgramScoped(program: program, scope: scope, threads: threads);
+		reTc:cleanup();
+		times savedSkips:length() { (Int is si)
+			program:classes:get(index: si):skipBodyCheck: savedSkips:get(index: si);
+		}
+		each savedSpecs { (ClassInfo is sp)
+			program:classes:push(item: sp);
+		}
+	}
+
 	local Function is runIrBuildStage(
 		ProgramNode is program,
 		String is inputPath,
@@ -394,6 +428,7 @@ Class is Driver{
 		String is targetOs,
 		String is emitOsShardsDir,
 		Boolean is debugMode,
+		ThreadScope is scope,
 		Int is threadCount,
 		BuildResult is br,
 		CompilationReport is report
@@ -423,6 +458,11 @@ Class is Driver{
 			irb:preloadedMetaBySlice: br:preloadedMeta;
 			irb:merkleHasher: br:merkleHasher;
 			irb:libColSuffix: br:libColSuffix;
+			irb:onNeedReparseFiles: local Function([String] is rPaths){
+				rehydrateOmittedGenericTemplates(
+					program: program, loader: loader, paths: rPaths, scope: scope, threads: threadCount
+				);
+			};
 		}
 		local IrModule is irMod: irb:buildProgram(program: program, entryClass: entryName);
 		if { emitOsShardsDir != '' } then {
@@ -1154,7 +1194,7 @@ Class is Driver{
 		local [String] is libPrefixes: LibCachePolicy:normalizeDirPrefixes(libDirs: libDirs);
 		local Map of Boolean is blockedFiles: Map();
 		each program:classes { (ClassInfo is cls0)
-			if { cls0:sourceFile != '' && !cls0:isSpecializedGeneric && (cls0:typeParams:length() > 0 || LibCachePolicy:hasGenericMethod(cls: cls0)) } then {
+			if { cls0:sourceFile != '' && !cls0:isSpecializedGeneric && LibCachePolicy:hasGenericMethod(cls: cls0) } then {
 				blockedFiles:set(key: cls0:sourceFile, value: true);
 			}
 		}
@@ -1183,12 +1223,19 @@ Class is Driver{
 				local [ClassInfo] is fClasses: byFile:get(key: fp, default: []);
 				if { fClasses:length() > 0 } then {
 					each fClasses { (ClassInfo is fc)
-						local Map of Boolean is sSeen: Map();
-						local [String] is sDeps: [];
-						collectClassSurfaceDeps(cls: fc, seen: sSeen, out: sDeps);
-						addUncachedUsingSurfaceDeps(cls: fc, uncachedDeps: uncachedNonGenDeps, seen: sSeen, out: sDeps);
-						fc:hasSurfaceDeps: true;
-						fc:surfaceDeps: sDeps;
+						if { fc:typeParams:length() > 0 } then {
+							# Keep full using declarations on generic templates so lazy
+							# rehydration on a GenericSpecializer cache miss sees all deps.
+							fc:hasSurfaceDeps: false;
+							fc:surfaceDeps: [];
+						} else {
+							local Map of Boolean is sSeen: Map();
+							local [String] is sDeps: [];
+							collectClassSurfaceDeps(cls: fc, seen: sSeen, out: sDeps);
+							addUncachedUsingSurfaceDeps(cls: fc, uncachedDeps: uncachedNonGenDeps, seen: sSeen, out: sDeps);
+							fc:hasSurfaceDeps: true;
+							fc:surfaceDeps: sDeps;
+						}
 					}
 					br:pendingSpeciPaths:set(key: fp, value: dst);
 					br:pendingSpeciBlobs:set(key: fp, value: codec:encodeClasses(classes: fClasses, includeMethodBodies: false));
@@ -1233,6 +1280,39 @@ Class is Driver{
 		return roots;
 	}
 
+	local Function of [LibCacheProbeJob] is buildLibCacheProbeJobs(
+		ProgramNode is program,
+		Array of String is pkgNames,
+		Map of [ClassInfo] is abiClassesByPkg,
+		Map of [String] is pathsByPkg,
+		NamespaceMerkleHasher is merkleHasher,
+		String is colSuffix
+	){
+		local ClassAbiHash is abiHasher: ();
+		local Boolean is abiPrepared: false;
+		local [LibCacheProbeJob] is jobs: [];
+		each pkgNames { (String is cName)
+			local [ClassInfo] is abiClasses: abiClassesByPkg:get(key: cName, default: []);
+			local [String] is tPaths: pathsByPkg:get(key: cName, default: []);
+			if { tPaths:length() > 0 && abiClasses:length() > 0 } then {
+				local String is ns: abiClasses:get(index: 0):namespaceJoined();
+				local String is mHash: merkleHasher:hashForNamespace(ns: ns);
+				local String is layout: '';
+				if { mHash != '' } then {
+					layout: "nsm:{{mHash}}{{colSuffix}}";
+				} else {
+					if { !abiPrepared } then {
+						abiHasher:prepare(classes: program:classes);
+						abiPrepared: true;
+					}
+					layout: abiHasher:hashClassGroup(clsName: cName, clsGroup: abiClasses);
+				}
+				jobs:push(item: LibCacheProbeJob(name: cName, layout: layout, paths: tPaths));
+			}
+		}
+		return jobs;
+	}
+
 	local Function of Int is prepareLibTypecheckCache(
 		ProgramNode is program,
 		Loader is loader,
@@ -1258,8 +1338,6 @@ Class is Driver{
 		local NamespaceMerkleHasher is merkleHasher: ();
 		merkleHasher:prepareScoped(roots: collectMerkleRoots(libDirs: libDirs, loader: loader), scope: scope, threads: threads);
 		br:merkleHasher: merkleHasher;
-		local ClassAbiHash is abiHasher: ();
-		local Boolean is abiPrepared: false;
 		each program:classes { (ClassInfo is cls)
 			if { cls:sourceFile != '' && !cls:isSpecializedGeneric && !cls:isAnonymous } then {
 				local Boolean is hasGenM: LibCachePolicy:hasGenericMethod(cls: cls);
@@ -1278,13 +1356,20 @@ Class is Driver{
 						seenByPkg:set(key: cName, value: Map());
 						pkgNames:add(item: cName);
 					}
-					if { cls:typeParams:length() == 0 } then {
+					if { !hasGenM } then {
 						abiClassesByPkg:get(key: cName, default: []):push(item: cls);
+					}
+					if { cls:typeParams:length() == 0 } then {
 						if { !hasGenM && !verifiedLibPaths:has(key: sf) } then {
 							skipTcByPkg:get(key: cName, default: []):push(item: cls);
 						}
+					} else if { cls:bodiesOmitted && !hasGenM } then {
+						# Generic stdlib templates loaded from interface-only .speci were
+						# already verified when their .speci was written; skip Stage 2 check.
+						cls:skipBodyCheck: true;
+						skipped: skipped + 1;
 					}
-					if { cls:bodiesOmitted && !seenReparse:has(key: cls:sourceFile) && !hasGenM } then {
+					if { cls:bodiesOmitted && !seenReparse:has(key: cls:sourceFile) && !hasGenM && cls:typeParams:length() == 0 } then {
 						omittedByPkg:get(key: cName, default: []):push(item: cls:sourceFile);
 					}
 					local Map of Boolean is seenP: seenByPkg:get(key: cName, default: Map());
@@ -1292,41 +1377,19 @@ Class is Driver{
 						seenP:set(key: cls:sourceFile, value: true);
 						pathsByPkg:get(key: cName, default: []):push(item: cls:sourceFile);
 					}
-				} else {
-					if { cls:bodiesOmitted && !seenReparse:has(key: cls:sourceFile) } then {
-						seenReparse:set(key: cls:sourceFile, value: true);
-						reparsePaths:push(item: cls:sourceFile);
-					}
+				} else if { cls:bodiesOmitted && !seenReparse:has(key: cls:sourceFile) } then {
+					seenReparse:set(key: cls:sourceFile, value: true);
+					reparsePaths:push(item: cls:sourceFile);
 				}
 			}
 		}
 		Sort:sortStrings(values: pkgNames);
 		local String is colSuffix: LibCachePolicy:collidingSuffix(classes: program:classes);
 		br:libColSuffix: colSuffix;
-		local [LibCacheProbeJob] is jobs: [];
-		each pkgNames { (String is cName)
-			local [ClassInfo] is abiClasses: abiClassesByPkg:get(key: cName, default: []);
-			local [String] is tPaths: pathsByPkg:get(key: cName, default: []);
-			if { tPaths:length() > 0 && abiClasses:length() > 0 } then {
-				local String is ns: abiClasses:get(index: 0):namespaceJoined();
-				local String is mHash: merkleHasher:hashForNamespace(ns: ns);
-				local String is layout: '';
-				if { mHash != '' } then {
-					layout: "nsm:{{mHash}}{{colSuffix}}";
-				} else {
-					if { !abiPrepared } then {
-						abiHasher:prepare(classes: program:classes);
-						abiPrepared: true;
-					}
-					layout: abiHasher:hashClassGroup(clsName: cName, clsGroup: abiClasses);
-				}
-				jobs:push(item: LibCacheProbeJob(
-					name: cName,
-					layout: layout,
-					paths: tPaths
-				));
-			}
-		}
+		local [LibCacheProbeJob] is jobs: buildLibCacheProbeJobs(
+			program: program, pkgNames: pkgNames, abiClassesByPkg: abiClassesByPkg,
+			pathsByPkg: pathsByPkg, merkleHasher: merkleHasher, colSuffix: colSuffix
+		);
 		local Map of Boolean is hitByPkg: Map();
 		probeLibCacheKeys(
 			jobs: jobs, compFp: compFp, libCacheFlags: libCacheFlags, irDir: irDir,
@@ -1713,7 +1776,7 @@ Class is Driver{
 
 		local Map of Boolean is blockedFiles: Map();
 		each program:classes { (ClassInfo is cls0)
-			if { cls0:sourceFile != '' && !cls0:isSpecializedGeneric && (cls0:typeParams:length() > 0 || LibCachePolicy:hasGenericMethod(cls: cls0)) } then {
+			if { cls0:sourceFile != '' && !cls0:isSpecializedGeneric && LibCachePolicy:hasGenericMethod(cls: cls0) } then {
 				blockedFiles:set(key: cls0:sourceFile, value: true);
 			}
 		}
@@ -2432,16 +2495,10 @@ Class is Driver{
 		report:substep(label: "wrote {{shardLabel}}", detail: "{{emitMs}}ms");
 
 		if { outputPath == '' || outputPath == '/dev/null' || outputPath == 'nul' || outputPath == 'NUL' } then {
-			if { emitLlvmPath == '' } then { fileRemove(path: tempLlPath); }
-			report:stopControlLoop();
-			Process:monitorStop();
-			report:summary(
-				inputPath: inputPath, outputPath: emitLlvmPath, classCount: br:classCount, methodCount: br:methodCount,
-				specLines: specLines, cLines: llLines, totalMs: Process:clockMs() - t0, loadMs: br:loadMs, checkMs: br:checkMs,
-				genMs: genMs, ccMs: -1, peakKb: Process:monitorPeakMemKb(), avgMemKb: Process:monitorAvgMemKb(),
-				avgCpuPct: Process:monitorAvgCpuPct(), peakCpuPct: Process:monitorPeakCpuPct(), binKb: -1
+			return finishEmitOnlyPipeline(
+				emitLlvmPath: emitLlvmPath, tempLlPath: tempLlPath, inputPath: inputPath,
+				br: br, specLines: specLines, llLines: llLines, genMs: genMs, t0: t0, report: report
 			);
-			return 0;
 		}
 
 		# 6. Native compilation & linking via clang.
@@ -2451,6 +2508,29 @@ Class is Driver{
 			useThinLto: useThinLto, debugMode: debugMode, nativeCpu: nativeCpu, specLines: specLines,
 			llLines: llLines, genMs: genMs, t0: t0, scope: scope, report: report
 		);
+	}
+
+	local Function of Int is finishEmitOnlyPipeline(
+		String is emitLlvmPath,
+		String is tempLlPath,
+		String is inputPath,
+		BuildResult is br,
+		Int is specLines,
+		Int is llLines,
+		Int is genMs,
+		Int is t0,
+		CompilationReport is report
+	){
+		if { emitLlvmPath == '' } then { fileRemove(path: tempLlPath); }
+		report:stopControlLoop();
+		Process:monitorStop();
+		report:summary(
+			inputPath: inputPath, outputPath: emitLlvmPath, classCount: br:classCount, methodCount: br:methodCount,
+			specLines: specLines, cLines: llLines, totalMs: Process:clockMs() - t0, loadMs: br:loadMs, checkMs: br:checkMs,
+			genMs: genMs, ccMs: -1, peakKb: Process:monitorPeakMemKb(), avgMemKb: Process:monitorAvgMemKb(),
+			avgCpuPct: Process:monitorAvgCpuPct(), peakCpuPct: Process:monitorPeakCpuPct(), binKb: -1
+		);
+		return 0;
 	}
 
 	local Function of String is makePipelineTmpToken(String is outputPath){

@@ -1318,7 +1318,7 @@ Class is IrReachabilityAnalyzer{
 		loadedOmittedSlices: Map();
 		local Boolean is allPresent: true;
 		each allClasses { (ClassInfo is oc)
-			if { oc:bodiesOmitted && !oc:isAnonymous && oc:typeParams:length() == 0 } then {
+			if { oc:bodiesOmitted && !oc:isAnonymous } then {
 				local String is sName: '';
 				if { oc:outerName != '' && b:specBaseMap:has(key: oc:outerName) } then {
 					local String is oNs: oc:namespaceJoined();

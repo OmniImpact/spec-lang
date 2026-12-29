@@ -128,17 +128,37 @@ Class is LibCachePolicy{
 		return found;
 	}
 
+	held Function of Boolean is typeHasUnboundSingleUpperVar(Type is ty, [String] is bound){
+		if { ty:name:length() == 1 } then {
+			local Int is b: ty:name:byteAt(index: 0);
+			if { b >= 65 && b <= 90 } then {
+				local Boolean is isBound: false;
+				each bound { (String is bp)
+					if { bp == ty:name } then { isBound: true; }
+				}
+				if { !isBound } then { return true; }
+			}
+		}
+		local Boolean is found: false;
+		each ty:params { (Type is pt)
+			if { !found && LibCachePolicy:typeHasUnboundSingleUpperVar(ty: pt, bound: bound) } then { found: true; }
+		}
+		each ty:fnParams { (Type is fp)
+			if { !found && LibCachePolicy:typeHasUnboundSingleUpperVar(ty: fp, bound: bound) } then { found: true; }
+		}
+		return found;
+	}
+
 	## Returns true when [cls] declares any method-level generic template (explicit or implicit).
 	held Function of Boolean is hasGenericMethod(ClassInfo is cls){
-		if { cls:typeParams:length() > 0 } then { return false; }
 		local Boolean is found: false;
 		each cls:members { (Member is m)
 			if { !found && m:kind == MemberKind:METHOD } then {
-				if { m:explicitTypeParams:length() > 0 || LibCachePolicy:typeHasSingleUpperVar(ty: m:memberType) } then {
+				if { m:explicitTypeParams:length() > 0 || LibCachePolicy:typeHasUnboundSingleUpperVar(ty: m:memberType, bound: cls:typeParams) } then {
 					found: true;
 				}
 				each m:params { (Parameter is p)
-					if { !found && LibCachePolicy:typeHasSingleUpperVar(ty: p:paramType) } then { found: true; }
+					if { !found && LibCachePolicy:typeHasUnboundSingleUpperVar(ty: p:paramType, bound: cls:typeParams) } then { found: true; }
 				}
 			}
 		}

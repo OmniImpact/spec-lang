@@ -108,6 +108,7 @@ Class is IrBuilder{
 	Map of LibMetaSummary is preloadedMetaBySlice: Map();
 	NamespaceMerkleHasher is merkleHasher: ();
 	String is libColSuffix: '';
+	Function([String]) is onNeedReparseFiles: local Function([String] is _paths){};
 	[LibCacheSlice] is pendingLibSlices: [];
 	Map of Boolean is pendingLibFnNames: Map();
 	String is expectedMapValType: '';
@@ -1068,6 +1069,7 @@ Class is IrBuilder{
 			if { tnCls:typeParams:length() > 0 } then { templateNames:set(key: tnCls:name, value: true); }
 		}
 		scanBareTemplateUse(classes: allClasses);
+		local Map of Boolean is deadTemplates: Map();
 		local [ClassInfo] is emittableClasses: [];
 		local Int is eci: 0;
 		while { eci < allClasses:length() } {
@@ -1076,7 +1078,18 @@ Class is IrBuilder{
 				&& ec:typeParamDefaults:length() == 0
 				&& ec:name != 'Array' && ec:name != 'Map' && ec:name != 'List'
 				&& !bareTemplateUsed:has(key: ec:name);
-			if { !isDeadTemplate } then { emittableClasses:push(item: ec); }
+			if { isDeadTemplate } then {
+				deadTemplates:set(key: ec:name, value: true);
+				deadTemplates:set(key: ec:qualifiedName(), value: true);
+			}
+			eci++;
+		}
+		eci: 0;
+		while { eci < allClasses:length() } {
+			local ClassInfo is ec: allClasses:get(index: eci);
+			local Boolean is isDeadSelf: deadTemplates:has(key: ec:name) && ec:outerName == '' && ec:typeParams:length() > 0;
+			local Boolean is isDeadNested: ec:outerName != '' && deadTemplates:has(key: ec:outerName);
+			if { !isDeadSelf && !isDeadNested } then { emittableClasses:push(item: ec); }
 			eci++;
 		}
 		return emittableClasses;
@@ -1351,6 +1364,42 @@ Class is IrBuilder{
 		return LibCachePolicy:classKeyName(cls: cls);
 	}
 
+	local Function of [ClassInfo] is rehydrateUncachedOmittedClasses(ProgramNode is program, [ClassInfo] is allClasses){
+		local [String] is needPaths: [];
+		local Map of Boolean is seenNeed: Map();
+		each allClasses { (ClassInfo is cls)
+			if { cls:bodiesOmitted && !cls:isSpecializedGeneric && cls:sourceFile != '' && !seenNeed:has(key: cls:sourceFile) } then {
+				local String is sName: LibCachePolicy:sliceNameForClass(cls: cls);
+				if { hLibCache:libTierForClass(cls: cls) < 0 || !preloadedMetaBySlice:has(key: sName) } then {
+					seenNeed:set(key: cls:sourceFile, value: true);
+					needPaths:push(item: cls:sourceFile);
+				}
+			}
+		}
+		if { needPaths:length() == 0 } then { return allClasses; }
+		onNeedReparseFiles(needPaths);
+		local [ClassInfo] is freshFlat: [];
+		each program:classes { (ClassInfo is pc)
+			if { seenNeed:has(key: pc:sourceFile) && !pc:isSpecializedGeneric } then {
+				collectAllClasses(cls: pc, out: freshFlat);
+			}
+		}
+		local Map of ClassInfo is freshByKey: Map();
+		each freshFlat { (ClassInfo is fc)
+			freshByKey:set(key: "{{fc:sourceFile}}|{{fc:namespaceJoined()}}|{{fc:qualifiedName()}}", value: fc);
+		}
+		local [ClassInfo] is updated: [];
+		each allClasses { (ClassInfo is oldC)
+			local String is k: "{{oldC:sourceFile}}|{{oldC:namespaceJoined()}}|{{oldC:qualifiedName()}}";
+			if { freshByKey:has(key: k) } then {
+				updated:push(item: freshByKey:get(key: k, default: oldC));
+			} else {
+				updated:push(item: oldC);
+			}
+		}
+		return updated;
+	}
+
 	local Function is runGenericSpecializer(ProgramNode is program, [ClassInfo] is allClasses){
 		local GenericSpecializer is specializer: ();
 		if { useLibCache && libCacheCompilerId != '' } then {
@@ -1362,6 +1411,7 @@ Class is IrBuilder{
 			specializer:colSuffix: libColSuffix;
 			specializer:precomputedLibKeys: precomputedLibKeys;
 			specializer:preloadedMetaBySlice: preloadedMetaBySlice;
+			specializer:onNeedReparseFiles: onNeedReparseFiles;
 		}
 		specializer:specialize(program: program, allClasses: allClasses);
 		specBaseMap: specializer:specBaseMap;
@@ -1393,6 +1443,7 @@ Class is IrBuilder{
 
 		allClasses: filterEmittableClasses(allClasses: allClasses);
 		if { useLibCache } then {
+			allClasses: rehydrateUncachedOmittedClasses(program: program, allClasses: allClasses);
 			allClasses: hLibCache:sortClassesByLibTier(allClasses: allClasses);
 		}
 		registerClassTablesAndVtables(allClasses: allClasses, rawClasses: program:classes);

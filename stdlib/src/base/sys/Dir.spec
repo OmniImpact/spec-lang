@@ -190,6 +190,31 @@ Class is Dir{
 		return Dir:winAbi:removeDir(pathCstr: pc);
 	}
 
+	## Returns a lightweight `"<modifiedNs>|<size>"` cache key for [path] using a single stat syscall,
+	## or `''` when [path] does not exist.
+	Function of String is fileStatKey(String is path){
+		local Int is pc: cstrOf(s: path);
+		if { pc == 0 } then { return ''; }
+		local Int is buf: Mem:alloc(bytes: 64);
+		local Boolean is ok: if({ Process:isLinux }, {
+			Dir:linAbi:fileStat(pathCstr: pc, outBufAddr: buf)
+		}, {
+			if({ Process:isMacOs }, {
+				Dir:macAbi:fileStat(pathCstr: pc, outBufAddr: buf)
+			}, {
+				Dir:winAbi:fileStat(pathCstr: pc, outBufAddr: buf)
+			})
+		});
+		local String is out: '';
+		if { ok && Mem:loadI64(ptr: buf, byteOffset: 0) != 0 } then {
+			local Int is sz: Mem:loadI64(ptr: buf, byteOffset: 16);
+			local Int is mns: Mem:loadI64(ptr: buf, byteOffset: 24);
+			out: "{{mns}}|{{sz}}";
+		}
+		Mem:free(ptr: buf);
+		return out;
+	}
+
 	## Queries full metadata (`size`, `modifiedNs`, `createdNs`, `ownerUid`/`ownerName`, etc.) for [path].
 	Function of FileInfo is fileInfo(String is path){
 		local FileInfo is info: (path: path);
