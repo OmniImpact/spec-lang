@@ -113,4 +113,44 @@ Class is Member{
 		}
 		return found;
 	}
+
+	local Function of Boolean is typeHasUnboundSingleUpper(Type is ty, [String] is bound){
+		if { ty:name:length() == 1 } then {
+			local Int is b: ty:name:byteAt(index: 0);
+			if { b >= 65 && b <= 90 } then {
+				local Boolean is isBound: false;
+				local Int is bi: 0;
+				while { !isBound && bi < bound:length() } {
+					if { bound:get(index: bi) == ty:name } then { isBound: true; }
+					bi++;
+				}
+				if { !isBound } then { return true; }
+			}
+		}
+		local Int is pi: 0;
+		while { pi < ty:params:length() } {
+			if { typeHasUnboundSingleUpper(ty: ty:params:get(index: pi), bound: bound) } then { return true; }
+			pi++;
+		}
+		local Int is fi: 0;
+		while { fi < ty:fnParams:length() } {
+			if { typeHasUnboundSingleUpper(ty: ty:fnParams:get(index: fi), bound: bound) } then { return true; }
+			fi++;
+		}
+		return false;
+	}
+
+	## Returns true when this member is a method-level generic template (explicit
+	## type parameters or an unbound single-uppercase type variable not in [boundTypeParams]).
+	Function of Boolean is isGenericTemplate([String] is boundTypeParams: []){
+		if { kind != MemberKind:METHOD } then { return false; }
+		if { explicitTypeParams:length() > 0 } then { return true; }
+		if { typeHasUnboundSingleUpper(ty: memberType, bound: boundTypeParams) } then { return true; }
+		local Int is pi: 0;
+		while { pi < params:length() } {
+			if { typeHasUnboundSingleUpper(ty: params:get(index: pi):paramType, bound: boundTypeParams) } then { return true; }
+			pi++;
+		}
+		return false;
+	}
 }

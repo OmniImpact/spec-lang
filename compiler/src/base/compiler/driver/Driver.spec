@@ -1149,7 +1149,7 @@ Class is Driver{
 			if { !c0:isSpecializedGeneric && !c0:isAnonymous } then {
 				local Boolean is isSysInt: c0:namespaceJoined() == 'base:sysinternal';
 				local Boolean is nonLib: !isSysInt && c0:sourceFile != '' && !LibCachePolicy:isLibraryPath(rawPath: c0:sourceFile, libDirPrefixes: libPrefixes);
-				if { (c0:typeParams:length() == 0 && LibCachePolicy:hasGenericMethod(cls: c0)) || nonLib } then {
+				if { nonLib } then {
 					uncached:set(key: c0:name, value: true);
 				}
 				local [String] is imps: [];
@@ -1205,7 +1205,7 @@ Class is Driver{
 		local [String] is libPrefixes: LibCachePolicy:normalizeDirPrefixes(libDirs: libDirs);
 		local Map of Boolean is blockedFiles: Map();
 		each program:classes { (ClassInfo is cls0)
-			if { cls0:sourceFile != '' && !cls0:isSpecializedGeneric && LibCachePolicy:hasGenericMethod(cls: cls0) } then {
+			if { cls0:sourceFile != '' && !cls0:isSpecializedGeneric && cls0:typeParams:length() > 0 && LibCachePolicy:hasGenericMethod(cls: cls0) } then {
 				blockedFiles:set(key: cls0:sourceFile, value: true);
 			}
 		}
@@ -1234,9 +1234,9 @@ Class is Driver{
 				local [ClassInfo] is fClasses: byFile:get(key: fp, default: []);
 				if { fClasses:length() > 0 } then {
 					each fClasses { (ClassInfo is fc)
-						if { fc:typeParams:length() > 0 } then {
-							# Keep full using declarations on generic templates so lazy
-							# rehydration on a GenericSpecializer cache miss sees all deps.
+						if { fc:typeParams:length() > 0 || LibCachePolicy:hasGenericMethod(cls: fc) } then {
+							# Keep full using declarations on generic templates and classes with
+							# generic methods so lazy rehydration or method specialization sees all deps.
 							fc:hasSurfaceDeps: false;
 							fc:surfaceDeps: [];
 						} else {
@@ -1337,7 +1337,7 @@ Class is Driver{
 		Map of Map of Boolean is seenByPkg,
 		Array of String is pkgNames
 	){
-		if { LibCachePolicy:isFloorStub(cls: cls) } then {
+		if { LibCachePolicy:isNoEmitBuiltin(cls: cls) } then {
 			if { cls:bodiesOmitted && !cls:skipBodyCheck } then {
 				cls:skipBodyCheck: true;
 				return 1;
@@ -1405,7 +1405,7 @@ Class is Driver{
 		br:merkleHasher: merkleHasher;
 		each program:classes { (ClassInfo is cls)
 			if { cls:sourceFile != '' && !cls:isSpecializedGeneric && !cls:isAnonymous } then {
-				local Boolean is hasGenM: LibCachePolicy:hasGenericMethod(cls: cls);
+				local Boolean is hasGenM: cls:typeParams:length() > 0 && LibCachePolicy:hasGenericMethod(cls: cls);
 				if { cls:bodiesOmitted && hasGenM && !seenReparse:has(key: cls:sourceFile) } then {
 					seenReparse:set(key: cls:sourceFile, value: true);
 					reparsePaths:push(item: cls:sourceFile);
@@ -1817,7 +1817,7 @@ Class is Driver{
 
 		local Map of Boolean is blockedFiles: Map();
 		each program:classes { (ClassInfo is cls0)
-			if { cls0:sourceFile != '' && !cls0:isSpecializedGeneric && LibCachePolicy:hasGenericMethod(cls: cls0) } then {
+			if { cls0:sourceFile != '' && !cls0:isSpecializedGeneric && cls0:typeParams:length() > 0 && LibCachePolicy:hasGenericMethod(cls: cls0) } then {
 				blockedFiles:set(key: cls0:sourceFile, value: true);
 			}
 		}

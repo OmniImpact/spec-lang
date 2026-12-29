@@ -1468,12 +1468,12 @@ Class is IrStaticAnalysis{
 		[Int] is methodCallEnds,
 		[UnwindCallEdge] is flatCalls
 	){
-		if { cls:bodiesOmitted || b:bindings:isSysinternal(cls: cls) } then { return; }
+		if { b:bindings:isSysinternal(cls: cls) } then { return; }
 		local String is sname: b:irStructNameForClass(cls: cls);
 		local Map of Int is mCounts: Map();
 		times cls:members:length() { (Int is mi)
 			local Member is m: cls:members:get(index: mi);
-			if { m:kind == MemberKind:FIELD && m:hasInit } then {
+			if { !cls:bodiesOmitted && m:kind == MemberKind:FIELD && m:hasInit } then {
 				local Int is fStart: flatCalls:length();
 				collectCallsInExpr(expr: m:initExpr, fnVars: Map(), outCalls: flatCalls, curClsName: sname);
 				local Int is fEnd: flatCalls:length();
@@ -1504,7 +1504,7 @@ Class is IrStaticAnalysis{
 					methodCallEnds:push(item: fEnd);
 				}
 			} else {
-				if { m:kind == MemberKind:METHOD && m:body:length() > 0 && m:name != 'destroy' } then {
+				if { (!cls:bodiesOmitted || m:isSpecializedGeneric) && m:kind == MemberKind:METHOD && m:body:length() > 0 && m:name != 'destroy' } then {
 					local Int is ovIdx: mCounts:get(key: m:name, default: 0);
 					mCounts:set(key: m:name, value: ovIdx + 1);
 					local String is fnSym: if({ ovIdx > 0 }, { "{{sname}}_{{m:name}}_{{(ovIdx + 1)}}" }, { "{{sname}}_{{m:name}}" });
@@ -1575,12 +1575,12 @@ Class is IrStaticAnalysis{
 	}
 
 	local Function is scanClassNonEscaping(ClassInfo is cls, Map of Boolean is overridden){
-		if { cls:bodiesOmitted || b:bindings:isSysinternal(cls: cls) } then { return; }
+		if { b:bindings:isSysinternal(cls: cls) } then { return; }
 		local String is sname: b:irStructNameForClass(cls: cls);
 		local Map of Int is mCounts: Map();
 		times cls:members:length() { (Int is mi)
 			local Member is m: cls:members:get(index: mi);
-			if { m:kind == MemberKind:METHOD && m:body:length() > 0 && m:name != 'destroy' } then {
+			if { (!cls:bodiesOmitted || m:isSpecializedGeneric) && m:kind == MemberKind:METHOD && m:body:length() > 0 && m:name != 'destroy' } then {
 				local Int is ovIdx: mCounts:get(key: m:name, default: 0);
 				mCounts:set(key: m:name, value: ovIdx + 1);
 				if { !overridden:has(key: "{{sname}}_{{m:name}}") } then {
@@ -2117,7 +2117,7 @@ Class is IrStaticAnalysis{
 			if { sn != '' } then { structPrefixes:push(item: sn); }
 		}
 		each allClasses { (ClassInfo is oc)
-			if { oc:bodiesOmitted && !oc:isAnonymous && !LibCachePolicy:isFloorStub(cls: oc) } then {
+			if { oc:bodiesOmitted && !oc:isAnonymous && !LibCachePolicy:isNoEmitBuiltin(cls: oc) } then {
 				local Boolean is isSpecSlice: oc:isSpecializedGeneric || (oc:outerName != '' && b:specBaseMap:has(key: oc:outerName));
 				local String is sName: if({ isSpecSlice }, { LibCachePolicy:specSliceNameForClass(cls: oc) }, { LibCachePolicy:sliceNameForClass(cls: oc) });
 				if { !seenSlices:has(key: sName) } then {

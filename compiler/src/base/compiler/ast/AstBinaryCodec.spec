@@ -13,7 +13,7 @@ Class is AstBinaryCodec{
 	];
 
 	String is magic: 'SPAC';
-	Int is version: 15;
+	Int is version: 16;
 	local Boolean is streamTruncated: false;
 
 	local Function of Int is readCount(BinaryReader is r){
@@ -766,7 +766,7 @@ Class is AstBinaryCodec{
 		return m:body:length() > 0 && stmtsHaveCallerControl(stmts: m:body);
 	}
 
-	local Function is writeMember(BinaryWriter is w, Member is m, Boolean is includeBodies, [String] is atoms, Map of Int is atomIds){
+	local Function is writeMember(BinaryWriter is w, Member is m, Boolean is includeBodies, [String] is boundTypeParams, [String] is atoms, Map of Int is atomIds){
 		w:writeByte(v: memberKindToByte(k: m:kind));
 		w:writeUVarint(v: if({ m:line >= 0 }, { m:line }, { 0 }));
 		writeAtom(w: w, s: m:sourceFile, atoms: atoms, atomIds: atomIds);
@@ -776,7 +776,8 @@ Class is AstBinaryCodec{
 		if { m:kind == MemberKind:METHOD } then {
 			writeParams(w: w, params: m:params, atoms: atoms, atomIds: atomIds);
 			writeAtomList(w: w, items: m:explicitTypeParams, atoms: atoms, atomIds: atomIds);
-			local Boolean is keepBody: includeBodies || methodNeedsBodyForInterface(m: m);
+			local Boolean is keepGenericBody: !m:isAbstract && m:isGenericTemplate(boundTypeParams: boundTypeParams);
+			local Boolean is keepBody: includeBodies || keepGenericBody || methodNeedsBodyForInterface(m: m);
 			local Int is mf: if({ m:isAbstract }, { 1 }, { 0 }) + if({ keepBody }, { 2 }, { 0 })
 				+ ((m:cachedPurity & 3) << 2) + if({ m:isScopeTemplate }, { 16 }, { 0 });
 			w:writeByte(v: mf);
@@ -914,7 +915,7 @@ Class is AstBinaryCodec{
 		}
 		w:writeUVarint(v: persistMembers:length());
 		each persistMembers { (Member is m)
-			writeMember(w: w, m: m, includeBodies: keepBodies, atoms: atoms, atomIds: atomIds);
+			writeMember(w: w, m: m, includeBodies: keepBodies, boundTypeParams: cls:typeParams, atoms: atoms, atomIds: atomIds);
 		}
 	}
 

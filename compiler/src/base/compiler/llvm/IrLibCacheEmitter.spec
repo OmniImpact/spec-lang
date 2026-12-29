@@ -45,7 +45,7 @@ Class is IrLibCacheEmitter{
 	}
 
 	local Function of Boolean is isLibraryTypeArg(Type is ty){
-		if { ty:isEmpty() || ty:isPrimitive() || ty:name == 'Str' || ty:name == 'StrView' } then { return true; }
+		if { ty:isEmpty() || LibCachePolicy:isPrimitiveLayoutArg(ty: ty) } then { return true; }
 		local Boolean is ok: true;
 		each ty:params { (Type is pt)
 			if { ok && !isLibraryTypeArg(ty: pt) } then { ok: false; }
@@ -64,8 +64,9 @@ Class is IrLibCacheEmitter{
 	}
 
 	Function of Int is libTierForClass(ClassInfo is cls){
-		if { cls:sourceFile == '' || cls:hasGenericMethods || LibCachePolicy:hasGenericMethod(cls: cls) || LibCachePolicy:isFloorStub(cls: cls) } then { return -1; }
+		if { cls:sourceFile == '' || LibCachePolicy:isNoEmitBuiltin(cls: cls) } then { return -1; }
 		if { cls:isSpecializedGeneric } then {
+			if { cls:hasGenericMethods || LibCachePolicy:hasGenericMethod(cls: cls) } then { return -1; }
 			local Int is tplTier: LibCachePolicy:pathTierIndex(rawPath: cls:sourceFile, libDirPrefixes: b:libTierPrefixes);
 			if { tplTier < 0 } then { return -1; }
 			local String is lookupName: if({ b:specClassArgsMap:has(key: cls:name) }, { cls:name }, { cls:outerName });
@@ -357,7 +358,10 @@ Class is IrLibCacheEmitter{
 			if { sname != '' } then {
 				sliceStructNames:set(key: sname, value: true);
 			}
-			b:emitClassMembersAndHelpers(cls: cls, entryClass: entryClass, reachableClassMethods: reachableClassMethods, seenFns: seenFns);
+			b:emitClassMembersAndHelpers(
+				cls: cls, entryClass: entryClass, reachableClassMethods: reachableClassMethods,
+				seenFns: seenFns, skipSpecGenMethods: !cls:isSpecializedGeneric
+			);
 		}
 		b:isUnmanagedClass: false;
 		if { sliceStructNames:keys():length() > 0 } then {
@@ -638,33 +642,19 @@ Class is IrLibCacheEmitter{
 	}
 
 	local Function of String is merkleSpecLayoutHash(String is sName, ClassInfo is headCls, [Type] is tArgs){
-		local String is mHash: b:merkleHasher:hashForNamespace(ns: headCls:namespaceJoined());
-		if { mHash == '' } then { return ''; }
-		local Array of String is parts: Array();
-		parts:add(item: "nsm-spec:{{sName}}");
-		parts:add(item: "{{headCls:namespaceJoined()}}={{mHash}}");
-		local [Type] is queue: [];
-		each tArgs { (Type is ta) queue:push(item: ta); }
-		local Int is qi: 0;
-		while { qi < queue:length() } {
-			local Type is ty: queue:get(index: qi);
-			qi++;
-			local String is tName: ty:name;
-			if { tName != '' && b:clsMap:has(key: tName) } then {
-				local ClassInfo is argCls: b:clsMap:get(key: tName, default: ClassInfo:EMPTY);
-				local String is aNs: argCls:namespaceJoined();
-				local String is aHash: b:merkleHasher:hashForNamespace(ns: aNs);
-				if { aHash == '' } then { return ''; }
-				parts:add(item: "{{tName}}@{{aNs}}={{aHash}}");
-			} else if { tName != '' && !ty:isPrimitive() && tName != 'Str' && tName != 'StrView' && tName != 'Function' && tName != 'Any' && tName != 'Void' && tName != '|' } then {
-				return '';
-			} else {
-				parts:add(item: "prim:{{tName}}:{{ty:params:length()}}:{{ty:fnParams:length()}}");
+		return LibCachePolicy:specMerkleLayoutHash(
+			sName: sName,
+			tplNs: headCls:namespaceJoined(),
+			tArgs: tArgs,
+			libDirPrefixes: b:libTierPrefixes,
+			hashNs: local Function of String(String is ns){ return b:merkleHasher:hashForNamespace(ns: ns); },
+			resolveArgClass: local Function of ClassInfo(String is tName){
+				if { b:clsMap:has(key: tName) } then {
+					return b:clsMap:get(key: tName, default: ClassInfo:EMPTY);
+				}
+				return ClassInfo:EMPTY;
 			}
-			each ty:params { (Type is pt) queue:push(item: pt); }
-			each ty:fnParams { (Type is fp) queue:push(item: fp); }
-		}
-		return parts:join(separator: '|');
+		);
 	}
 
 	local Function is emitSpecSlices(
@@ -972,6 +962,13 @@ Class is IrLibCacheEmitter{
 			rawClasses: rawClasses, abiHasher: abiHasher, abiPreparedRef: abiPreparedRef,
 			entryClass: entryClass, reachableClassMethods: reachableClassMethods, seenFns: seenFns
 		);
+		each clsKeys { (String is ck)
+			each classesByKey:get(key: ck, default: []) { (ClassInfo is cachedCls)
+				if { cachedCls:hasGenericMethods } then {
+					b:emitSpecializedMethodsForClass(cls: cachedCls, seenFns: seenFns);
+				}
+			}
+		}
 		each uncachedDeferred { (ClassInfo is dsCls)
 			b:emitClassMembersAndHelpers(cls: dsCls, entryClass: entryClass, reachableClassMethods: reachableClassMethods, seenFns: seenFns);
 		}

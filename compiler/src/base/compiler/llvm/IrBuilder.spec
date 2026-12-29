@@ -1234,9 +1234,10 @@ Class is IrBuilder{
 		ClassInfo is cls,
 		String is entryClass,
 		Map of Boolean is reachableClassMethods,
-		Map of Boolean is seenFns
+		Map of Boolean is seenFns,
+		Boolean is skipSpecGenMethods: false
 	){
-		if { LibCachePolicy:isFloorStub(cls: cls) } then { return; }
+		if { LibCachePolicy:isNoEmitBuiltin(cls: cls) } then { return; }
 		if { cls:bodiesOmitted } then {
 			addError(msg: "Internal cache invariant violation: attempted to lower body-omitted class '{{cls:fullQualifiedName()}}' ({{cls:sourceFile}}).");
 			return;
@@ -1300,8 +1301,9 @@ Class is IrBuilder{
 					|| isSpecGenMethod || reachableClassMethods:has(key: "{{sname}}:{{m:name}}");
 				local Boolean is skipSysAbiDecl: cls:isSysAbi() && m:hasModifier(kw: Keyword:HELD)
 					&& (m:isAbstract || (cls:sysAbiTargetOs() != '' && cls:sysAbiTargetOs() != effectiveTargetOs()));
+				local Boolean is skipSpecM: skipSpecGenMethods && m:isSpecializedGeneric;
 				local Boolean is hasBodyOrOmitted: !isSysCls || m:body:length() > 0 || (cls:bodiesOmitted && !m:isAbstract);
-				if { !m:isScopeTemplate && !skipSysAbiDecl && isKeepMethod && hasBodyOrOmitted && !seenFns:has(key: fnName) } then {
+				if { !m:isScopeTemplate && !skipSpecM && !skipSysAbiDecl && isKeepMethod && hasBodyOrOmitted && !seenFns:has(key: fnName) } then {
 					seenFns:set(key: fnName, value: true);
 					local Int is mFnStart: mod:functions:length();
 					buildMethod(cls: cls, m: m, fnName: fnName);
@@ -1346,6 +1348,49 @@ Class is IrBuilder{
 		isUnmanagedClass: false;
 	}
 
+	## Emits only method-level generic instantiations (`m:isSpecializedGeneric`) for [cls]
+	## into the main program shards, allowing [cls]'s non-generic methods to remain cached
+	## in its program-independent library `.a` slice.
+	Function is emitSpecializedMethodsForClass(ClassInfo is cls, Map of Boolean is seenFns){
+		if { LibCachePolicy:isNoEmitBuiltin(cls: cls) } then { return; }
+		local Boolean is hasSpecM: false;
+		each cls:members { (Member is m0)
+			if { !hasSpecM && m0:kind == MemberKind:METHOD && m0:isSpecializedGeneric } then {
+				hasSpecM: true;
+			}
+		}
+		if { !hasSpecM } then { return; }
+		local Boolean is isSysCls: bindings:isSysinternal(cls: cls);
+		isUnmanagedClass: isSysCls;
+		local String is sname: irStructNameForClass(cls: cls);
+		if { !isSysCls && mod:findStruct(name: sname):name == '' } then {
+			isUnmanagedClass: false;
+			return;
+		}
+		currentClass: sname;
+		currentClassInfo: cls;
+		currentSourceFile: cls:sourceFile;
+		curClassTypeParams: Map();
+		local Map of Int is mCounts: Map();
+		times cls:members:length() { (Int is mi)
+			local Member is m: cls:members:get(index: mi);
+			if { m:kind == MemberKind:METHOD && m:isSpecializedGeneric } then {
+				local Int is ovIdx: mCounts:get(key: m:name, default: 0);
+				mCounts:set(key: m:name, value: ovIdx + 1);
+				local String is fnName: if({ ovIdx > 0 }, { "{{sname}}_{{m:name}}_{{ovIdx + 1}}" }, { "{{sname}}_{{m:name}}" });
+				if { !m:isScopeTemplate && !seenFns:has(key: fnName) } then {
+					seenFns:set(key: fnName, value: true);
+					local Int is mFnStart: mod:functions:length();
+					buildMethod(cls: cls, m: m, fnName: fnName);
+					range mFnStart mod:functions:length() { (Int is smi)
+						mod:functions:get(index: smi):isSpecializedGeneric: true;
+					}
+				}
+			}
+		}
+		isUnmanagedClass: false;
+	}
+
 	Function of Int is libTierForClass(ClassInfo is cls){
 		return hLibCache:libTierForClass(cls: cls);
 	}
@@ -1359,7 +1404,7 @@ Class is IrBuilder{
 		local Map of Boolean is seenNeed: Map();
 		each allClasses { (ClassInfo is cls)
 			local Boolean is candOmitted: cls:bodiesOmitted && !cls:isSpecializedGeneric
-				&& cls:sourceFile != '' && !seenNeed:has(key: cls:sourceFile) && !LibCachePolicy:isFloorStub(cls: cls);
+				&& cls:sourceFile != '' && !seenNeed:has(key: cls:sourceFile) && !LibCachePolicy:isNoEmitBuiltin(cls: cls);
 			if { candOmitted } then {
 				local String is sName: LibCachePolicy:sliceNameForClass(cls: cls);
 				if { hLibCache:libTierForClass(cls: cls) < 0 || !preloadedMetaBySlice:has(key: sName) } then {

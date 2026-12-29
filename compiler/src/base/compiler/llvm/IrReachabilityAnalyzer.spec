@@ -6,7 +6,7 @@ Class is IrReachabilityAnalyzer{
 
 	merge [[String]] is using: [
 		['base', 'compiler', 'llvm', IrBuilder],
-		['base', 'compiler', 'ast', [ClassInfo, Member, MemberKind, Parameter, Primitive, Type, SemType, Statement, Expression, CallData, NamedArg, ContractMethod]],
+		['base', 'compiler', 'ast', [ClassInfo, Member, MemberKind, Parameter, Type, SemType, Statement, Expression, CallData, NamedArg, ContractMethod]],
 		['base', 'compiler', 'checker', as SemTypes()],
 		['base', 'compiler', 'lexer', Keyword],
 		['base', 'compiler', 'ir', [IrType, IrStruct, LibCachePolicy, LibMetaSummary]],
@@ -34,12 +34,7 @@ Class is IrReachabilityAnalyzer{
 	}
 
 	Function of Boolean is isStdlibClass(ClassInfo is cls){
-		if { LibCachePolicy:isFloorStub(cls: cls) } then {
-			return true;
-		}
-		local Primitive is cp: Primitive:of(cls:name);
-		if { cp != Primitive:NONE || cls:name == 'Object' } then { return true; }
-		return false;
+		return LibCachePolicy:isNoEmitBuiltin(cls: cls);
 	}
 
 	local Function is collectUsingBindingsFor(ClassInfo is cls, Map of String is out, Map of Boolean is visited: Map()){
@@ -1318,7 +1313,7 @@ Class is IrReachabilityAnalyzer{
 		loadedOmittedSlices: Map();
 		local Boolean is allPresent: true;
 		each allClasses { (ClassInfo is oc)
-			if { oc:bodiesOmitted && !oc:isAnonymous && !LibCachePolicy:isFloorStub(cls: oc) } then {
+			if { oc:bodiesOmitted && !oc:isAnonymous && !LibCachePolicy:isNoEmitBuiltin(cls: oc) } then {
 				local String is sName: '';
 				if { oc:outerName != '' && b:specBaseMap:has(key: oc:outerName) } then {
 					local String is oNs: oc:namespaceJoined();

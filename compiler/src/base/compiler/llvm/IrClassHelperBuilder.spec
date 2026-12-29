@@ -917,7 +917,7 @@ Class is IrClassHelperBuilder{
 				st:heldNames:push(item: m:name);
 				st:heldGetters:push(item: "{{sname}}_{{m:name}}__ensure");
 			}
-			if { m:kind == MemberKind:METHOD } then {
+			if { m:kind == MemberKind:METHOD && !m:isSpecializedGeneric } then {
 				if { m:hasModifier(kw: Keyword:HELD) } then {
 					b:heldMethods:set(key: "{{sname}}_{{m:name}}", value: true);
 					if { m:name == 'resolveHeld' } then {

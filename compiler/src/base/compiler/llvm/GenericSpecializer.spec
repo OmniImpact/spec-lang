@@ -52,6 +52,7 @@ Class is GenericSpecializer{
 	Map of LibMetaSummary is preloadedMetaBySlice: Map();
 	local Map of SemType is semTypeCache: Map();
 	local Map of ClassInfo is clsByBare: Map();
+	local Map of ClassInfo is clsByQName: Map();
 	local Map of Boolean is collidingBareNames: Map();
 	local Map of Boolean is verifiedDeps: Map();
 	local Map of String is shaCache: Map();
@@ -429,49 +430,33 @@ Class is GenericSpecializer{
 	}
 
 	local Function of String is probeSpecMerkleLayout(String is sName, ClassInfo is tpl, [Type] is tArgs){
-		local String is mHash: merkleHasher:hashForNamespace(ns: tpl:namespaceJoined());
-		if { mHash == '' } then { return ''; }
-		local Array of String is parts: Array();
-		parts:add(item: "nsm-spec:{{sName}}");
-		parts:add(item: "{{tpl:namespaceJoined()}}={{mHash}}");
-		local [Type] is queue: [];
-		each tArgs { (Type is ta) queue:push(item: ta); }
-		local Int is qi: 0;
-		while { qi < queue:length() } {
-			local Type is ty: queue:get(index: qi);
-			qi++;
-			local String is tName: ty:name;
-			if { tName:contains(needle: 'AnonClass') || tName:contains(needle: '__anon') } then { return ''; }
-			if { tName != '' && clsByBare:has(key: tName) && !collidingBareNames:has(key: tName) } then {
-				local ClassInfo is argCls: clsByBare:get(key: tName, default: ClassInfo:EMPTY);
-				if { argCls:isAnonymous } then { return ''; }
-				if { !LibCachePolicy:isLibraryPath(rawPath: argCls:sourceFile, libDirPrefixes: libTierPrefixes) } then { return ''; }
-				local String is aNs: argCls:namespaceJoined();
-				local String is aHash: merkleHasher:hashForNamespace(ns: aNs);
-				if { aHash == '' } then { return ''; }
-				parts:add(item: "{{tName}}@{{aNs}}={{aHash}}");
-			} else if { tName != '' && specBaseMap:has(key: tName) } then {
-				local ClassInfo is stpl: findTemplate(key: specBaseMap:get(key: tName, default: ''));
-				if { stpl:name == '' || stpl:isAnonymous } then { return ''; }
-				if { !LibCachePolicy:isLibraryPath(rawPath: stpl:sourceFile, libDirPrefixes: libTierPrefixes) } then { return ''; }
-				local String is sNs: stpl:namespaceJoined();
-				local String is sHash: merkleHasher:hashForNamespace(ns: sNs);
-				if { sHash == '' } then { return ''; }
-				parts:add(item: "{{tName}}@{{sNs}}={{sHash}}");
-			} else if { tName != '' && !ty:isPrimitive() && tName != 'Str' && tName != 'StrView' && tName != 'Function' && tName != 'Any' && tName != 'Void' && tName != '|' } then {
-				return '';
-			} else {
-				parts:add(item: "prim:{{tName}}:{{ty:params:length()}}:{{ty:fnParams:length()}}");
+		return LibCachePolicy:specMerkleLayoutHash(
+			sName: sName,
+			tplNs: tpl:namespaceJoined(),
+			tArgs: tArgs,
+			libDirPrefixes: libTierPrefixes,
+			hashNs: local Function of String(String is ns){ return merkleHasher:hashForNamespace(ns: ns); },
+			resolveArgClass: local Function of ClassInfo(String is tName){
+				if { clsByBare:has(key: tName) && !collidingBareNames:has(key: tName) } then {
+					return clsByBare:get(key: tName, default: ClassInfo:EMPTY);
+				}
+				if { clsByQName:has(key: tName) } then {
+					return clsByQName:get(key: tName, default: ClassInfo:EMPTY);
+				}
+				if { allClassesByFull:has(key: tName) } then {
+					return allClassesByFull:get(key: tName, default: ClassInfo:EMPTY);
+				}
+				if { specBaseMap:has(key: tName) } then {
+					return findTemplate(key: specBaseMap:get(key: tName, default: ''));
+				}
+				return ClassInfo:EMPTY;
 			}
-			each ty:params { (Type is pt) queue:push(item: pt); }
-			each ty:fnParams { (Type is fp) queue:push(item: fp); }
-		}
-		return parts:join(separator: '|');
+		);
 	}
 
 	local Function of Boolean is tryProbeCachedSpec(ClassInfo is tpl, String is mangledName, [Type] is tArgs){
 		if { !useLibCache || libCacheCompilerId == '' } then { return false; }
-		if { tpl:sourceFile == '' || tpl:isAnonymous || LibCachePolicy:hasGenericMethod(cls: tpl) } then { return false; }
+		if { tpl:sourceFile == '' || tpl:isAnonymous || tpl:hasGenericMethods || LibCachePolicy:hasGenericMethod(cls: tpl) } then { return false; }
 		if { mangledName:contains(needle: 'AnonClass') || mangledName:contains(needle: '__anon') } then { return false; }
 		if { LibCachePolicy:pathTierIndex(rawPath: tpl:sourceFile, libDirPrefixes: libTierPrefixes) < 0 } then { return false; }
 		local String is tplNs: tpl:namespaceJoined();
@@ -551,6 +536,7 @@ Class is GenericSpecializer{
 			if { pc:isAnonymous } then { freshAnons:push(item: pc); }
 			local String is cFull: pc:fullQualifiedName();
 			allClassesByFull:set(key: cFull, value: pc);
+			clsByQName:set(key: pc:qualifiedName(), value: pc);
 			if { !collidingBareNames:has(key: pc:name) } then {
 				clsByBare:set(key: pc:name, value: pc);
 			}
@@ -656,6 +642,7 @@ Class is GenericSpecializer{
 		specClassMap:set(key: mangledName, value: specCls);
 		specClassArgsMap:set(key: mangledName, value: tArgs);
 		clsByBare:set(key: mangledName, value: specCls);
+		clsByQName:set(key: specCls:qualifiedName(), value: specCls);
 		allClassesByFull:set(key: specCls:fullQualifiedName(), value: specCls);
 		allClasses:push(item: specCls);
 		program:classes:push(item: specCls);
@@ -712,6 +699,7 @@ Class is GenericSpecializer{
 			local Member is specM: tx:transformMember(m: gm);
 			specM:name: mMangled;
 			specM:isSpecializedGeneric: true;
+			ownerCls:hasGenericMethods: true;
 			ownerCls:members:push(item: specM);
 		}
 	}
@@ -736,6 +724,7 @@ Class is GenericSpecializer{
 		pendingMethodArgTypes: [];
 		pendingMethodMangled: Array();
 		clsByBare: Map();
+		clsByQName: Map();
 		collidingBareNames: Map();
 		verifiedDeps: Map();
 		shaCache: Map();
@@ -760,6 +749,7 @@ Class is GenericSpecializer{
 			local ClassInfo is cls: allClasses:get(index: ci);
 			seenClassNames:set(key: cls:name, value: true);
 			seenClassNames:set(key: cls:qualifiedName(), value: true);
+			clsByQName:set(key: cls:qualifiedName(), value: cls);
 			if { !bindings:isSysinternal(cls: cls) } then {
 				local String is cFull: cls:fullQualifiedName();
 				allClassesByFull:set(key: cFull, value: cls);

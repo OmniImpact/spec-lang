@@ -5,7 +5,8 @@
 Class of SpecUnitTest is TestNamespaceMerkleHasher{
 	merge [[String]] is using: [
 		['specunit', [SpecUnitTest, TestScope, as Assert()]],
-		['base', 'compiler', 'ir', NamespaceMerkleHasher],
+		['base', 'compiler', 'ast', [AstBinaryCodec, ClassInfo, Expression, Member, MemberKind, Parameter, Statement, Type]],
+		['base', 'compiler', 'ir', [LibCachePolicy, NamespaceMerkleHasher]],
 		['base', 'sys', [as Dir(), as File(), as Process(), as Uri()]]
 	];
 
@@ -127,5 +128,99 @@ Class of SpecUnitTest is TestNamespaceMerkleHasher{
 		File:fileRemove(path: "{{root}}/core/Core.spec");
 		File:fileRemove(path: "{{root}}/cfg/Cfg.spec");
 		File:fileRemove(path: "{{root}}/app/App.spec");
+	}
+
+	Function is testSpecMerkleLayoutMatchesForPrimitiveWrappersAndLibraryTypes(){
+		local ClassInfo is byteWrapper: (name: 'Byte', baseClass: 'Object', members: []);
+		byteWrapper:setOuterNamespace(ns: 'base:core');
+		byteWrapper:setSourceFile(file: 'stdlib/src/base/core/Byte.spec');
+		local ClassInfo is objWrapper: (name: 'Object', baseClass: '', members: []);
+		objWrapper:setOuterNamespace(ns: 'base:core');
+		objWrapper:setSourceFile(file: 'stdlib/src/base/core/Object.spec');
+		local ClassInfo is strCls: (name: 'String', baseClass: 'Object', members: []);
+		strCls:setOuterNamespace(ns: 'base:core');
+		strCls:setSourceFile(file: 'stdlib/src/base/core/String.spec');
+		local ClassInfo is userCls: (name: 'UserBox', baseClass: 'Class', members: []);
+		userCls:setOuterNamespace(ns: 'app');
+		userCls:setSourceFile(file: 'app/UserBox.spec');
+
+		local Function of String(String) is fakeHash: local Function of String(String is ns){
+			if { ns == 'base:struct' } then { return 'H_STRUCT'; }
+			if { ns == 'base:core' } then { return 'H_CORE'; }
+			return '';
+		};
+		local Function of ClassInfo(String) is proberResolve: local Function of ClassInfo(String is nm){
+			if { nm == 'Byte' } then { return byteWrapper; }
+			if { nm == 'Object' } then { return objWrapper; }
+			if { nm == 'String' } then { return strCls; }
+			if { nm == 'UserBox' } then { return userCls; }
+			return ClassInfo:EMPTY;
+		};
+		local Function of ClassInfo(String) is writerResolve: local Function of ClassInfo(String is nm){
+			if { nm == 'String' } then { return strCls; }
+			if { nm == 'UserBox' } then { return userCls; }
+			return ClassInfo:EMPTY;
+		};
+
+		local String is byteProbe: LibCachePolicy:specMerkleLayoutHash(
+			sName: 'cls_spec_base_struct_List__Byte', tplNs: 'base:struct', tArgs: [Type(name: 'Byte')],
+			libDirPrefixes: [], hashNs: fakeHash, resolveArgClass: proberResolve
+		);
+		local String is byteWrite: LibCachePolicy:specMerkleLayoutHash(
+			sName: 'cls_spec_base_struct_List__Byte', tplNs: 'base:struct', tArgs: [Type(name: 'Byte')],
+			libDirPrefixes: [], hashNs: fakeHash, resolveArgClass: writerResolve
+		);
+		Assert:areEqualString(byteWrite, byteProbe);
+		Assert:isTrue(byteProbe:contains(needle: 'prim:Byte:0:0'));
+
+		local String is objProbe: LibCachePolicy:specMerkleLayoutHash(
+			sName: 'cls_spec_base_struct_List__Object', tplNs: 'base:struct', tArgs: [Type(name: 'Object')],
+			libDirPrefixes: [], hashNs: fakeHash, resolveArgClass: proberResolve
+		);
+		local String is objWrite: LibCachePolicy:specMerkleLayoutHash(
+			sName: 'cls_spec_base_struct_List__Object', tplNs: 'base:struct', tArgs: [Type(name: 'Object')],
+			libDirPrefixes: [], hashNs: fakeHash, resolveArgClass: writerResolve
+		);
+		Assert:areEqualString(objWrite, objProbe);
+		Assert:isTrue(objProbe:contains(needle: 'prim:Object:0:0'));
+
+		local String is strProbe: LibCachePolicy:specMerkleLayoutHash(
+			sName: 'cls_spec_base_struct_List__String', tplNs: 'base:struct', tArgs: [Type(name: 'String')],
+			libDirPrefixes: [], hashNs: fakeHash, resolveArgClass: proberResolve
+		);
+		Assert:isTrue(strProbe:contains(needle: 'String@base:core=H_CORE'));
+
+		local String is userProbe: LibCachePolicy:specMerkleLayoutHash(
+			sName: 'cls_spec_base_struct_List__UserBox', tplNs: 'base:struct', tArgs: [Type(name: 'UserBox')],
+			libDirPrefixes: [], hashNs: fakeHash, resolveArgClass: proberResolve
+		);
+		Assert:areEqualString('', userProbe);
+		Assert:isTrue(LibCachePolicy:isNoEmitBuiltin(cls: byteWrapper));
+		Assert:isTrue(LibCachePolicy:isNoEmitBuiltin(cls: objWrapper));
+		Assert:isFalse(LibCachePolicy:isNoEmitBuiltin(cls: strCls));
+	}
+
+	Function is testGenericMethodBodiesPreservedInOmittedSpeci(){
+		local Member is plainM: (kind: MemberKind:METHOD, name: 'ping', memberType: Type(name: 'Int'));
+		plainM:body: [Statement:Return(returnExpr: Expression:NumberLit(value: 1, text: '1'), hasReturnExpr: true)];
+
+		local Member is genM: (kind: MemberKind:METHOD, name: 'wrap', memberType: Type(name: 'R'));
+		genM:params: [Parameter(name: 'val', paramType: Type(name: 'R'))];
+		genM:body: [Statement:Return(returnExpr: Expression:Ident(name: 'val'), hasReturnExpr: true)];
+
+		local ClassInfo is cls: (name: 'ScopeLike', baseClass: 'Class', members: [plainM, genM]);
+		cls:setOuterNamespace(ns: 'base:sys');
+		Assert:isTrue(LibCachePolicy:hasGenericMethod(cls: cls));
+		Assert:isFalse(plainM:isGenericTemplate());
+		Assert:isTrue(genM:isGenericTemplate());
+
+		local String is blob: AstBinaryCodec():encodeClasses(classes: [cls], includeMethodBodies: false);
+		local [ClassInfo] is decoded: AstBinaryCodec():decodeClasses(data: blob);
+		Assert:areEqualInt(1, decoded:length());
+		local ClassInfo is outCls: decoded:get(index: 0);
+		Assert:isTrue(outCls:bodiesOmitted);
+		Assert:areEqualInt(2, outCls:members:length());
+		Assert:areEqualInt(0, outCls:members:get(index: 0):body:length());
+		Assert:areEqualInt(1, outCls:members:get(index: 1):body:length());
 	}
 }

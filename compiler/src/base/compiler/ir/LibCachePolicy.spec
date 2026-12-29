@@ -6,7 +6,7 @@ Class is LibCachePolicy{
 	replace [String] is namespace: ['base', 'compiler', 'ir'];
 
 	merge [[String]] is using: [
-		['base', 'compiler', 'ast', [ClassInfo, Member, MemberKind, Parameter, Type]],
+		['base', 'compiler', 'ast', [ClassInfo, Member, MemberKind, Primitive, Type]],
 		['base', 'compiler', 'lexer', Keyword],
 		['base', 'struct', [Array, Map, as Sort()]],
 		['base', 'sys', [as Process(), as Uri()]],
@@ -177,18 +177,71 @@ Class is LibCachePolicy{
 		return !hasConcrete;
 	}
 
+	## Returns true when [cls] is a built-in declaration that structurally emits zero IR
+	## functions and never produces a cached `.o` slice (sysinternal floor stubs, `Object`,
+	## and primitive wrapper classes like `Byte`).
+	held Function of Boolean is isNoEmitBuiltin(ClassInfo is cls){
+		if { LibCachePolicy:isFloorStub(cls: cls) } then { return true; }
+		return cls:name == 'Object' || Primitive:of(cls:name) != Primitive:NONE;
+	}
+
+	## Returns true when [ty] is a primitive or built-in non-class type argument whose
+	## specialized-generic Merkle layout hashes as `prim:<name>:<nParams>:<nFnParams>`.
+	held Function of Boolean is isPrimitiveLayoutArg(Type is ty){
+		local String is tName: ty:name;
+		return tName == '' || ty:isPrimitive() || tName == 'Object' || tName == 'Str'
+			|| tName == 'StrView' || tName == 'Function' || tName == 'Any' || tName == 'Void' || tName == '|';
+	}
+
+	## Computes the canonical `nsm-spec:` Merkle layout hash for a specialized generic slice
+	## [sName] instantiated from template namespace [tplNs] with [tArgs]. Shared by both
+	## [GenericSpecializer] (probing) and [IrLibCacheEmitter] (emitting) so their keys
+	## never diverge on primitives or wrapper classes like `Byte` and `Object`.
+	held Function of String is specMerkleLayoutHash(
+		String is sName,
+		String is tplNs,
+		[Type] is tArgs,
+		[String] is libDirPrefixes,
+		Function of String(String) is hashNs,
+		Function of ClassInfo(String) is resolveArgClass
+	){
+		local String is mHash: hashNs(tplNs);
+		if { mHash == '' } then { return ''; }
+		local Array of String is parts: Array();
+		parts:add(item: "nsm-spec:{{sName}}");
+		parts:add(item: "{{tplNs}}={{mHash}}");
+		local [Type] is queue: [];
+		each tArgs { (Type is ta) queue:push(item: ta); }
+		local Int is qi: 0;
+		while { qi < queue:length() } {
+			local Type is ty: queue:get(index: qi);
+			qi++;
+			local String is tName: ty:name;
+			if { tName:contains(needle: 'AnonClass') || tName:contains(needle: '__anon') } then { return ''; }
+			if { LibCachePolicy:isPrimitiveLayoutArg(ty: ty) } then {
+				parts:add(item: "prim:{{tName}}:{{ty:params:length()}}:{{ty:fnParams:length()}}");
+			} else {
+				local ClassInfo is argCls: resolveArgClass(tName);
+				if { argCls:name == '' || argCls:isAnonymous } then { return ''; }
+				if { !LibCachePolicy:isLibraryPath(rawPath: argCls:sourceFile, libDirPrefixes: libDirPrefixes) } then { return ''; }
+				local String is aNs: argCls:namespaceJoined();
+				local String is aHash: hashNs(aNs);
+				if { aHash == '' } then { return ''; }
+				parts:add(item: "{{tName}}@{{aNs}}={{aHash}}");
+			}
+			each ty:params { (Type is pt) queue:push(item: pt); }
+			each ty:fnParams { (Type is fp) queue:push(item: fp); }
+		}
+		return parts:join(separator: '|');
+	}
+
 	## Returns true when [cls] declares any method-level generic template (explicit or implicit).
 	held Function of Boolean is hasGenericMethod(ClassInfo is cls){
 		if { LibCachePolicy:isFloorStub(cls: cls) } then { return false; }
 		local Boolean is found: false;
 		each cls:members { (Member is m)
-			if { !found && m:kind == MemberKind:METHOD } then {
-				if { m:explicitTypeParams:length() > 0 || LibCachePolicy:typeHasUnboundSingleUpperVar(ty: m:memberType, bound: cls:typeParams) } then {
-					found: true;
-				}
-				each m:params { (Parameter is p)
-					if { !found && LibCachePolicy:typeHasUnboundSingleUpperVar(ty: p:paramType, bound: cls:typeParams) } then { found: true; }
-				}
+			if { !found && m:isGenericTemplate(boundTypeParams: cls:typeParams) } then {
+				found: true;
 			}
 		}
 		return found;
