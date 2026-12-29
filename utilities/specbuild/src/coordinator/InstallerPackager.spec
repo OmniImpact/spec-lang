@@ -11,7 +11,7 @@ Class is InstallerPackager{
 		['base', 'compress', Gzip],
 		['base', 'data', JsonMapper],
 		['base', 'struct', Array],
-		['base', 'sys', [Bundle, DateTime, as Dir(), as File(), as Process()]],
+		['base', 'sys', [Bundle, DateTime, as Dir(), as File(), as Process(), as Time(), as Uri()]],
 		['base', 'tooling', 'install', [InstallManifest, MacOsInstaller]],
 		['specbuild', 'model', BuildManifest],
 		['specbuild', 'util', [BuildPaths, IBuildReporter]]
@@ -93,6 +93,77 @@ Class is InstallerPackager{
 			. '</svg>';
 	}
 
+	local Function of String is writeMacosInstaller(
+		String is targetOut,
+		InstallManifest is meta,
+		BuildManifest is manifest,
+		String is installerBin,
+		String is cleanInst,
+		Boolean is stripped,
+		String is instBlob,
+		String is resolvedIcon,
+		IBuildReporter is reporter
+	){
+		local String is appOut: "{{targetOut}}-installer.app";
+		local String is instTitle: "{{meta:displayName}} Installer";
+		local String is macExePath: installerBin;
+		local String is tempClean: '';
+		if { stripped } then {
+			tempClean: "{{Uri:systemTempDir()}}/specinst_clean_{{Process:getPid()}}_{{Time:monotonicMs()}}";
+			if { !File:fileWrite(path: tempClean, content: cleanInst) } then {
+				errorMessage: "Failed to write cleaned specinstaller binary to {{tempClean}}";
+				return '';
+			}
+			Process:execute(command: 'chmod', args: Array(['755', tempClean]));
+			macExePath: tempClean;
+		}
+		local Boolean is packaged: MacOsInstaller:packageMacosAppBundle(
+			bundlePath: appOut,
+			name: instTitle,
+			version: manifest:version,
+			description: "Installer for {{meta:displayName}}",
+			cleanExe: macExePath,
+			bundleBlob: instBlob,
+			iconPath: resolvedIcon,
+			fileExtsCfg: Array(),
+			baseBoxSvg: installerBoxSvg()
+		);
+		if { tempClean != '' } then { File:fileRemove(path: tempClean); }
+		if { !packaged } then {
+			errorMessage: "Failed to package macOS installer bundle at {{appOut}}";
+			return '';
+		}
+		reporter:substep(label: "Installer -> {{appOut}}", detail: 'INSTALLER');
+		return appOut;
+	}
+
+	local Function of String is writeBundledInstaller(
+		String is targetOut,
+		String is cleanInst,
+		String is instBlob,
+		IBuildReporter is reporter
+	){
+		local String is outPath: if({ Process:isWindows }, {
+			local String is base: if({ targetOut:toLower():endsWith(suffix: '.exe') }, {
+				targetOut:substring(start: 0, end: targetOut:length() - 4)
+			}, { targetOut });
+			"{{base}}-installer.exe"
+		}, {
+			"{{targetOut}}-installer"
+		});
+		if { !File:fileWrite(path: outPath, content: cleanInst) } then {
+			errorMessage: "Failed to write specinstaller to {{outPath}}";
+			return '';
+		}
+		if { !Process:isWindows } then { Process:execute(command: 'chmod', args: Array(['755', outPath])); }
+		if { !File:fileAppendResult(path: outPath, content: instBlob):isOk() } then {
+			errorMessage: "Failed to append installer payload to {{outPath}}";
+			return '';
+		}
+		reporter:substep(label: "Installer -> {{outPath}}", detail: 'INSTALLER');
+		return outPath;
+	}
+
 	## Packages a self-contained installer next to [targetOut].
 	## Returns the installer output path on success, or `''` (with [errorMessage] set) on failure.
 	Function of String is packageInstaller(
@@ -154,46 +225,29 @@ Class is InstallerPackager{
 			payloads:add(item: File:fileReadResult(path: resolvedIcon):unwrapOr(default: ''));
 		}
 		collectLibs(libsDir: libsDir, dests: dests, payloads: payloads, reporter: reporter);
+
+		local String is rawInst: File:fileReadResult(path: installerBin):unwrapOr(default: '');
+		if { rawInst == '' } then {
+			errorMessage: "Failed to read specinstaller binary at {{installerBin}}";
+			return '';
+		}
+		local Bundle is origBundle: (autoLoad: false);
+		if { origBundle:loadFromBytes(raw: rawInst) } then {
+			origBundle:mergeMissing(dests: dests, payloads: payloads);
+		}
+		local String is cleanInst: origBundle:stripTrailer(raw: rawInst);
+		local Boolean is stripped: cleanInst:byteLength() < rawInst:byteLength();
 		local String is instBlob: Bundle(autoLoad: false):pack(destPaths: dests, payloads: payloads);
 
 		if { Process:isMacOs } then {
-			local String is appOut: "{{targetOut}}-installer.app";
-			local String is instTitle: "{{meta:displayName}} Installer";
-			if { !MacOsInstaller:packageMacosAppBundle(
-				bundlePath: appOut,
-				name: instTitle,
-				version: manifest:version,
-				description: "Installer for {{meta:displayName}}",
-				cleanExe: installerBin,
-				bundleBlob: instBlob,
-				iconPath: resolvedIcon,
-				fileExtsCfg: Array(),
-				baseBoxSvg: installerBoxSvg()
-			) } then {
-				errorMessage: "Failed to package macOS installer bundle at {{appOut}}";
-				return '';
-			}
-			reporter:substep(label: "Installer -> {{appOut}}", detail: 'INSTALLER');
-			return appOut;
+			return writeMacosInstaller(
+				targetOut: targetOut, meta: meta, manifest: manifest,
+				installerBin: installerBin, cleanInst: cleanInst, stripped: stripped,
+				instBlob: instBlob, resolvedIcon: resolvedIcon, reporter: reporter
+			);
 		}
-		local String is outPath: if({ Process:isWindows }, {
-			local String is base: if({ targetOut:toLower():endsWith(suffix: '.exe') }, {
-				targetOut:substring(start: 0, end: targetOut:length() - 4)
-			}, { targetOut });
-			"{{base}}-installer.exe"
-		}, {
-			"{{targetOut}}-installer"
-		});
-		if { Process:execute(command: 'cp', args: Array(['-f', installerBin, outPath])) != 0 } then {
-			errorMessage: "Failed to copy specinstaller to {{outPath}}";
-			return '';
-		}
-		if { !Process:isWindows } then { Process:execute(command: 'chmod', args: Array(['755', outPath])); }
-		if { !File:fileAppendResult(path: outPath, content: instBlob):isOk() } then {
-			errorMessage: "Failed to append installer payload to {{outPath}}";
-			return '';
-		}
-		reporter:substep(label: "Installer -> {{outPath}}", detail: 'INSTALLER');
-		return outPath;
+		return writeBundledInstaller(
+			targetOut: targetOut, cleanInst: cleanInst, instBlob: instBlob, reporter: reporter
+		);
 	}
 }

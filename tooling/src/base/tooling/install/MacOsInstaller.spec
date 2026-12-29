@@ -293,9 +293,12 @@ Class is MacOsInstaller{
 			name: name, version: version, description: description, hasIcon: hasIcon, fileExtsCfg: fileExtsCfg
 		);
 		if { !File:fileWrite(path: "{{contentsDir}}/Info.plist", content: plist) } then { return false; }
-		local String is signCmd: 'codesign --force --deep -s - "$1" >/dev/null 2>&1; touch "$1"; '
+		if { Process:execute(command: 'codesign', args: Array(['--force', '--deep', '-s', '-', bundlePath])) != 0 } then {
+			return false;
+		}
+		local String is regCmd: 'touch "$1"; '
 			. '/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$1" >/dev/null 2>&1 || true';
-		Process:execute(command: '/bin/sh', args: Array(['-c', signCmd, '_', bundlePath]));
+		Process:execute(command: '/bin/sh', args: Array(['-c', regCmd, '_', bundlePath]));
 		return true;
 	}
 
@@ -436,13 +439,18 @@ Class is MacOsInstaller{
 		MacOsInstaller:emitStep(steps: steps, onStep: onStep, id: 'meta', label: 'Install icon & metadata', status: StepStatus:DONE);
 
 		MacOsInstaller:emitStep(steps: steps, onStep: onStep, id: 'sign', label: 'Sign & register app', status: StepStatus:RUNNING);
-		local String is signCmd: if({ registerLaunchServices }, {
-			'codesign --force --deep -s - "$1" >/dev/null 2>&1; touch "$1"; '
+		if { Process:execute(command: 'codesign', args: Array(['--force', '--deep', '-s', '-', bundlePath])) != 0 } then {
+			local String is signErr: "Failed to sign app bundle: {{bundlePath}}";
+			MacOsInstaller:emitStep(steps: steps, onStep: onStep, id: 'sign', label: 'Sign & register app', status: StepStatus:FAILED, detail: signErr);
+			return InstallResult(ok: false, action: action, scope: scope, installPath: bundlePath, steps: steps, error: signErr);
+		}
+		local String is regCmd: if({ registerLaunchServices }, {
+			'touch "$1"; '
 				. '/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$1" >/dev/null 2>&1 || true'
 		}, {
-			'codesign --force --deep -s - "$1" >/dev/null 2>&1; touch "$1"'
+			'touch "$1"'
 		});
-		Process:execute(command: '/bin/sh', args: Array(['-c', signCmd, '_', bundlePath]));
+		Process:execute(command: '/bin/sh', args: Array(['-c', regCmd, '_', bundlePath]));
 		MacOsInstaller:emitStep(steps: steps, onStep: onStep, id: 'sign', label: 'Sign & register app', status: StepStatus:DONE);
 		return InstallResult(ok: true, action: action, scope: scope, installPath: bundlePath, steps: steps);
 	}

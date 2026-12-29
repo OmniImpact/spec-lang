@@ -24,6 +24,10 @@ Class is MacOsIoKit{
 	local Int is fnObjectRelease: 0;
 	local Int is fnCreateCfProperty: 0;
 	local Int is fnGetChildEntry: 0;
+	local Int is fnGetParentEntry: 0;
+	local Int is fnBsdNameMatching: 0;
+	local Int is fnGetMatchingService: 0;
+	local Int is fnObjectGetClass: 0;
 
 	local Int is fnCfStrCreate: 0;
 	local Int is fnCfStrGetCStr: 0;
@@ -54,6 +58,10 @@ Class is MacOsIoKit{
 				fnObjectRelease: DynLib:sym(handle: hIoKit, name: 'IOObjectRelease');
 				fnCreateCfProperty: DynLib:sym(handle: hIoKit, name: 'IORegistryEntryCreateCFProperty');
 				fnGetChildEntry: DynLib:sym(handle: hIoKit, name: 'IORegistryEntryGetChildEntry');
+				fnGetParentEntry: DynLib:sym(handle: hIoKit, name: 'IORegistryEntryGetParentEntry');
+				fnBsdNameMatching: DynLib:sym(handle: hIoKit, name: 'IOBSDNameMatching');
+				fnGetMatchingService: DynLib:sym(handle: hIoKit, name: 'IOServiceGetMatchingService');
+				fnObjectGetClass: DynLib:sym(handle: hIoKit, name: 'IOObjectGetClass');
 
 				fnCfStrCreate: DynLib:sym(handle: hCf, name: 'CFStringCreateWithCString');
 				fnCfStrGetCStr: DynLib:sym(handle: hCf, name: 'CFStringGetCString');
@@ -165,6 +173,69 @@ Class is MacOsIoKit{
 		childBox:free();
 		Mem:free(ptr: plane);
 		return child;
+	}
+
+	## Returns the first parent entry of [entry] in the `IOService` plane, or `0`.
+	Function of Int is firstParent(Int is entry){
+		if { entry == 0 || fnGetParentEntry == 0 } then { return 0; }
+		local Int is plane: CStructBuf:allocCStr(s: 'IOService');
+		if { plane == 0 } then { return 0; }
+		local CStructBuf is parBox: (bytes: 8);
+		local Int is par: 0;
+		if { parBox:addr() != 0 } then {
+			local Int is kr: DynLib:callI32(fnGetParentEntry, entry, plane as RawPtr, parBox:addr() as RawPtr);
+			if { kr == 0 } then {
+				par: parBox:getU32(offset: 0);
+			}
+		}
+		parBox:free();
+		Mem:free(ptr: plane);
+		return par;
+	}
+
+	## Returns the single IOKit service matching BSD device name [bsdName] (e.g. `disk3s1`), or `0`.
+	Function of Int is serviceForBsdName(String is bsdName){
+		if { bsdName == '' || !ensureLoaded() || fnBsdNameMatching == 0 || fnGetMatchingService == 0 } then { return 0; }
+		local Int is c: CStructBuf:allocCStr(s: bsdName);
+		if { c == 0 } then { return 0; }
+		local Int is match: DynLib:callPtr(fnBsdNameMatching, 0, 0, c as RawPtr) as Int;
+		Mem:free(ptr: c);
+		if { match == 0 } then { return 0; }
+		return DynLib:callU32(fnGetMatchingService, 0, match as RawPtr);
+	}
+
+	## Returns the IOKit class name of [obj], or `''` if unavailable.
+	Function of String is classNameOf(Int is obj){
+		if { obj == 0 || fnObjectGetClass == 0 } then { return ''; }
+		local Int is buf: Mem:alloc(bytes: 128);
+		if { buf == 0 } then { return ''; }
+		local Int is kr: DynLib:callI32(fnObjectGetClass, obj, buf as RawPtr);
+		local String is out: '';
+		if { kr == 0 } then {
+			local Int is len: Mem:cstrLen(cstrAddr: buf);
+			if { len > 0 } then {
+				out: Mem:strFromBytes(srcAddr: buf, len: len);
+			}
+		}
+		Mem:free(ptr: buf);
+		return out;
+	}
+
+	## Reads a raw CFData property named [key] from [entry] as a [String] byte buffer (or `''`).
+	Function of String is readDataProperty(Int is entry, String is key){
+		if { entry == 0 || fnCfDataTypeId == 0 || fnCfDataBytePtr == 0 || fnCfDataLength == 0 } then { return ''; }
+		local Int is ref: createProperty(entry: entry, key: key);
+		if { ref == 0 } then { return ''; }
+		local String is out: '';
+		if { DynLib:callI64(fnCfGetTypeId, ref as RawPtr) == DynLib:callI64(fnCfDataTypeId) } then {
+			local Int is p: DynLib:callPtr(fnCfDataBytePtr, ref as RawPtr) as Int;
+			local Int is n: DynLib:callI64(fnCfDataLength, ref as RawPtr);
+			if { p != 0 && n > 0 } then {
+				out: Mem:strFromBytes(srcAddr: p, len: n);
+			}
+		}
+		release(ref: ref);
+		return out;
 	}
 
 	## Reads a CF property named [key] from an IOKit registry [entry] (caller must call [release]).

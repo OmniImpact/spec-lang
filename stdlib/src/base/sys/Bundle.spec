@@ -17,16 +17,18 @@ Class is Bundle{
 	## Initializes a new [Bundle] instance with [autoLoad].
 	replace Function is init(Boolean is autoLoad: true){
 		if { autoLoad } then {
-			local String is exe: exePath();
-			if { exe != '' } then {
-				if { !loadFromFile(path: exe) } then {
-					local String is dir: exeDir();
-					if { dir != '' } then {
-						local String is sidecar: dir . '/../Resources/spec.bundle';
-						if { fileExists(path: sidecar) } then {
-							loadFromFile(path: sidecar);
-						}
-					}
+			local String is dir: exeDir();
+			local Boolean is loadedSidecar: false;
+			if { dir != '' } then {
+				local String is sidecar: dir . '/../Resources/spec.bundle';
+				if { fileExists(path: sidecar) } then {
+					loadedSidecar: loadFromFile(path: sidecar);
+				}
+			}
+			if { !loadedSidecar } then {
+				local String is exe: exePath();
+				if { exe != '' } then {
+					loadFromFile(path: exe);
 				}
 			}
 		}
@@ -108,18 +110,49 @@ Class is Bundle{
 		return out:toString();
 	}
 
+	## Returns the byte offset where a valid `SPECBNDL` trailer starts in [raw], or `raw:byteLength()` if none.
+	Function of Int is trailerOffset(String is raw){
+		local Int is totalLen: raw:byteLength();
+		if { totalLen < 16 } then { return totalLen; }
+		if { raw:substring(start: totalLen - 8, end: totalLen) != MAGIC } then { return totalLen; }
+		local Int is bundleLen: readU64LE(raw: raw, offset: totalLen - 16);
+		if { bundleLen < 4 || bundleLen > totalLen - 16 } then { return totalLen; }
+		return totalLen - 16 - bundleLen;
+	}
+
+	## Returns [raw] with any valid trailing `SPECBNDL` bundle removed.
+	Function of String is stripTrailer(String is raw){
+		local Int is off: trailerOffset(raw: raw);
+		if { off >= raw:byteLength() } then { return raw; }
+		return raw:substring(start: 0, end: off);
+	}
+
+	## Appends loaded entries into [dests]/[payloads] for keys not already present in [dests].
+	Function is mergeMissing(Array of String is dests, Array of String is payloads){
+		if { !loaded } then { return; }
+		times entryKeys:length() { (Int is i)
+			local String is k: entryKeys:get(index: i, default: '');
+			local Boolean is exists: false;
+			times dests:length() { (Int is j)
+				if { normalizeKey(rawPath: dests:get(index: j, default: '')) == k } then {
+					exists: true;
+				}
+			}
+			if { !exists } then {
+				dests:add(item: k);
+				payloads:add(item: entries:getString(key: k));
+			}
+		}
+	}
+
 	## Parses a bundle trailer and entry table from [raw] bytes; returns true if a valid bundle was found.
 	Function of Boolean is loadFromBytes(String is raw){
 		entries: Map();
 		entryKeys: Array();
 		loaded: false;
 		local Int is totalLen: raw:byteLength();
-		if { totalLen < 16 } then { return false; }
-		if { raw:substring(start: totalLen - 8, end: totalLen) != MAGIC } then { return false; }
-
-		local Int is bundleLen: readU64LE(raw: raw, offset: totalLen - 16);
-		if { bundleLen < 4 || bundleLen > totalLen - 16 } then { return false; }
-		local Int is pos: totalLen - 16 - bundleLen;
+		local Int is pos: trailerOffset(raw: raw);
+		if { pos >= totalLen } then { return false; }
 		local Int is endPos: totalLen - 16;
 
 		local Int is count: readU32LE(raw: raw, offset: pos);

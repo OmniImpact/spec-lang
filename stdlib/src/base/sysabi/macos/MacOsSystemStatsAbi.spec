@@ -6,10 +6,26 @@ Class of SystemStatsAbi is MacOsSystemStatsAbi{
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'sys', [CStructBuf, as DynLib(), as Mem()]],
+		['base', 'sys', [CStructBuf, as DynLib(), as Mem(), SpinLock]],
 		['base', 'sysabi', 'interfaces', SystemStatsAbi],
 		['base', 'sysabi', 'macos', [MacOsIoKit, MacOsLibSystem]]
 	];
+
+	local SpinLock is ioReportLock: ();
+	local Boolean is ioReportTried: false;
+	local Boolean is ioReportReady: false;
+	local Int is hIoReport: 0;
+	local Int is fnIrCopyChannels: 0;
+	local Int is fnIrCreateSub: 0;
+	local Int is fnIrCreateSamples: 0;
+	local Int is fnIrCreateDelta: 0;
+	local Int is fnIrStateCount: 0;
+	local Int is fnIrStateName: 0;
+	local Int is fnIrStateRes: 0;
+	local Int is irSub: 0;
+	local Int is irSubbedChannels: 0;
+	local Int is prevGpuSample: 0;
+	local Array of Int is gpuFreqTableMhz: Array();
 
 	# Darwin Mach & sysctl constants (verified on macOS arm64 27.2.0).
 	local Int is HOST_VM_INFO64: 4;
@@ -316,7 +332,9 @@ Class of SystemStatsAbi is MacOsSystemStatsAbi{
 		}
 		io:releaseObj(obj: it);
 		if { !found } then { return writeLine(line: '', outBuf: outBuf, outCap: outCap); }
-		return writeLine(line: "{{busy}}\t{{used}}\t{{total}}", outBuf: outBuf, outCap: outCap);
+		local Int is tempMc: readHidTempMillicSafe(wantGpu: true);
+		local Int is clockMhz: readGpuClockMhzSafe();
+		return writeLine(line: "{{busy}}\t{{used}}\t{{total}}\t{{tempMc}}\t{{clockMhz}}", outBuf: outBuf, outCap: outCap);
 	}
 
 	replace Function of Int is readHardwareInfo(Int is outBuf, Int is outCap){
@@ -387,6 +405,7 @@ Class of SystemStatsAbi is MacOsSystemStatsAbi{
 		if { name:startsWith(prefix: 'SOC MTR Temp Sensor') || name:startsWith(prefix: 'PMGR SOC Die Temp Sensor') } then {
 			return 3;
 		}
+		if { name:startsWith(prefix: 'GPU MTR Temp Sensor') } then { return 4; }
 		return 0;
 	}
 
@@ -414,7 +433,8 @@ Class of SystemStatsAbi is MacOsSystemStatsAbi{
 
 	local Function of Int is collectHidTemps(
 		Int is services, Int is kProduct, Int is fnArrCount, Int is fnArrAt,
-		Int is fnCopyProp, Int is fnCopyEv, Int is fnGetFloat, Int is fnRelease
+		Int is fnCopyProp, Int is fnCopyEv, Int is fnGetFloat, Int is fnRelease,
+		Boolean is wantGpu
 	){
 		local Int is n: DynLib:callI64(fnArrCount, services as RawPtr);
 		if { n <= 0 } then { return -1; }
@@ -425,6 +445,8 @@ Class of SystemStatsAbi is MacOsSystemStatsAbi{
 		local Int is pmuCnt: 0;
 		local Int is socSum: 0;
 		local Int is socCnt: 0;
+		local Int is gpuSum: 0;
+		local Int is gpuCnt: 0;
 		times count { (Int is i)
 			local Int is svc: DynLib:callPtr(fnArrAt, services as RawPtr, i) as Int;
 			local Int is enc: readHidSensorMillic(
@@ -436,8 +458,12 @@ Class of SystemStatsAbi is MacOsSystemStatsAbi{
 				local Int is mc: enc % 1000000;
 				if { tier == 1 } then { coreSum: coreSum + mc; coreCnt++; }
 				else if { tier == 2 } then { pmuSum: pmuSum + mc; pmuCnt++; }
-				else { socSum: socSum + mc; socCnt++; }
+				else if { tier == 3 } then { socSum: socSum + mc; socCnt++; }
+				else { gpuSum: gpuSum + mc; gpuCnt++; }
 			}
+		}
+		if { wantGpu } then {
+			return if({ gpuCnt > 0 }, { gpuSum / gpuCnt }, { -1 });
 		}
 		if { coreCnt > 0 } then { return coreSum / coreCnt; }
 		if { pmuCnt > 0 } then { return pmuSum / pmuCnt; }
@@ -445,7 +471,7 @@ Class of SystemStatsAbi is MacOsSystemStatsAbi{
 		return -1;
 	}
 
-	local Function of Int is readCpuTempMillicSafe(){
+	local Function of Int is readHidTempMillicSafe(Boolean is wantGpu){
 		local MacOsIoKit is io: MacOsIoKit:shared;
 		if { !io:ensureLoaded() } then { return -1; }
 		local Int is fnCreate: hidSymIo(name: 'IOHIDEventSystemClientCreate');
@@ -478,7 +504,8 @@ Class of SystemStatsAbi is MacOsSystemStatsAbi{
 		if { services != 0 && kProduct != 0 } then {
 			result: collectHidTemps(
 				services: services, kProduct: kProduct, fnArrCount: fnArrCount, fnArrAt: fnArrAt,
-				fnCopyProp: fnCopyProp, fnCopyEv: fnCopyEv, fnGetFloat: fnGetFloat, fnRelease: fnRelease
+				fnCopyProp: fnCopyProp, fnCopyEv: fnCopyEv, fnGetFloat: fnGetFloat, fnRelease: fnRelease,
+				wantGpu: wantGpu
 			);
 		}
 		if { kProduct != 0 } then { DynLib:callVoid(fnRelease, kProduct as RawPtr); }
@@ -486,6 +513,150 @@ Class of SystemStatsAbi is MacOsSystemStatsAbi{
 		DynLib:callVoid(fnRelease, match as RawPtr);
 		DynLib:callVoid(fnRelease, client as RawPtr);
 		return result;
+	}
+
+	local Function of Int is readCpuTempMillicSafe(){
+		return readHidTempMillicSafe(wantGpu: false);
+	}
+
+	local Function is loadGpuFreqTable(){
+		gpuFreqTableMhz: Array();
+		local MacOsIoKit is io: MacOsIoKit:shared;
+		local Int is it: io:matchingServices(className: 'AppleARMIODevice');
+		if { it == 0 } then { return; }
+		local String is raw: '';
+		local Int is svc: io:next(iterator: it);
+		while { svc != 0 && raw:byteLength() == 0 } {
+			raw: io:readDataProperty(entry: svc, key: 'voltage-states9');
+			io:releaseObj(obj: svc);
+			if { raw:byteLength() == 0 } then { svc: io:next(iterator: it); } else { svc: 0; }
+		}
+		io:releaseObj(obj: it);
+		local Int is nPairs: raw:byteLength() / 8;
+		times nPairs { (Int is i)
+			local Int is off: i * 8;
+			local Int is b0: raw:byteAt(index: off, default: 0) & 255;
+			local Int is b1: raw:byteAt(index: off + 1, default: 0) & 255;
+			local Int is b2: raw:byteAt(index: off + 2, default: 0) & 255;
+			local Int is b3: raw:byteAt(index: off + 3, default: 0) & 255;
+			local Int is freqHz: b0 | (b1 << 8) | (b2 << 16) | (b3 << 24);
+			if { freqHz > 0 } then {
+				gpuFreqTableMhz:add(item: freqHz / 1000000);
+			}
+		}
+	}
+
+	local Function of Boolean is initIoReportSubscription(){
+		loadGpuFreqTable();
+		local MacOsIoKit is io: MacOsIoKit:shared;
+		if { gpuFreqTableMhz:length() == 0 || !io:ensureLoaded() } then { return false; }
+		hIoReport: DynLib:open(path: '/usr/lib/libIOReport.dylib');
+		if { hIoReport == 0 } then { return false; }
+		fnIrCopyChannels: DynLib:sym(handle: hIoReport, name: 'IOReportCopyChannelsInGroup');
+		fnIrCreateSub: DynLib:sym(handle: hIoReport, name: 'IOReportCreateSubscription');
+		fnIrCreateSamples: DynLib:sym(handle: hIoReport, name: 'IOReportCreateSamples');
+		fnIrCreateDelta: DynLib:sym(handle: hIoReport, name: 'IOReportCreateSamplesDelta');
+		fnIrStateCount: DynLib:sym(handle: hIoReport, name: 'IOReportStateGetCount');
+		fnIrStateName: DynLib:sym(handle: hIoReport, name: 'IOReportStateGetNameForIndex');
+		fnIrStateRes: DynLib:sym(handle: hIoReport, name: 'IOReportStateGetResidency');
+		if { fnIrCopyChannels == 0 || fnIrCreateSub == 0 || fnIrCreateSamples == 0 ||
+			fnIrCreateDelta == 0 || fnIrStateCount == 0 || fnIrStateName == 0 || fnIrStateRes == 0 } then {
+			return false;
+		}
+		local Int is grp: io:cfStr(text: 'GPU Stats');
+		local Int is subGrp: io:cfStr(text: 'GPU Performance States');
+		local Int is ch: DynLib:callPtr(fnIrCopyChannels, grp as RawPtr, subGrp as RawPtr, 0, 0, 0) as Int;
+		io:release(ref: subGrp);
+		io:release(ref: grp);
+		if { ch == 0 } then { return false; }
+		local CStructBuf is subBox: (bytes: 8);
+		if { subBox:addr() != 0 } then {
+			irSub: DynLib:callPtr(fnIrCreateSub, 0 as RawPtr, ch as RawPtr, subBox:addr() as RawPtr, 0, 0 as RawPtr) as Int;
+			irSubbedChannels: subBox:getI64(offset: 0);
+		}
+		subBox:free();
+		io:release(ref: ch);
+		return irSub != 0 && irSubbedChannels != 0;
+	}
+
+	local Function of Boolean is ensureIoReportReady(){
+		ioReportLock:lock();
+		if { !ioReportTried } then {
+			ioReportTried: true;
+			ioReportReady: initIoReportSubscription();
+		}
+		local Boolean is ready: ioReportReady;
+		ioReportLock:unlock();
+		return ready;
+	}
+
+	local Function of Int is parsePStateIndex(String is stateName){
+		if { stateName:length() < 2 || stateName:byteAt(index: 0, default: 0) != 80 } then { return -1; }
+		local Int is val: 0;
+		local Int is i: 1;
+		while { i < stateName:length() } {
+			local Int is b: stateName:byteAt(index: i, default: 0);
+			if { b >= 48 && b <= 57 } then {
+				val: val * 10 + (b - 48);
+			} else {
+				return -1;
+			}
+			i++;
+		}
+		return val;
+	}
+
+	local Function of Int is weightedGpuMhzFromDelta(Int is delta){
+		local MacOsIoKit is io: MacOsIoKit:shared;
+		local Int is fnArrCount: hidSymCf(name: 'CFArrayGetCount');
+		local Int is fnArrAt: hidSymCf(name: 'CFArrayGetValueAtIndex');
+		if { delta == 0 || fnArrCount == 0 || fnArrAt == 0 } then { return -1; }
+		local Int is arr: io:dictValue(dict: delta, key: 'IOReportChannels');
+		if { arr == 0 } then { return -1; }
+		local Int is chCount: DynLib:callI64(fnArrCount, arr as RawPtr);
+		local Int is weighted: 0;
+		local Int is active: 0;
+		times chCount { (Int is ci)
+			local Int is ch: DynLib:callPtr(fnArrAt, arr as RawPtr, ci) as Int;
+			if { ch != 0 } then {
+				local Int is stCnt: DynLib:callI32(fnIrStateCount, ch as RawPtr);
+				times stCnt { (Int is si)
+					local Int is nameRef: DynLib:callPtr(fnIrStateName, ch as RawPtr, si) as Int;
+					local Int is pIdx: parsePStateIndex(stateName: io:asString(ref: nameRef));
+					local Int is fIdx: pIdx - 1;
+					if { fIdx >= 0 && fIdx < gpuFreqTableMhz:length() } then {
+						local Int is res: DynLib:callI64(fnIrStateRes, ch as RawPtr, si);
+						if { res > 0 } then {
+							weighted: weighted + res * gpuFreqTableMhz:get(index: fIdx, default: 0);
+							active: active + res;
+						}
+					}
+				}
+			}
+		}
+		if { active <= 0 } then { return -1; }
+		return weighted / active;
+	}
+
+	local Function of Int is readGpuClockMhzSafe(){
+		if { !ensureIoReportReady() } then { return -1; }
+		local MacOsIoKit is io: MacOsIoKit:shared;
+		ioReportLock:lock();
+		local Int is cur: DynLib:callPtr(fnIrCreateSamples, irSub as RawPtr, irSubbedChannels as RawPtr, 0 as RawPtr) as Int;
+		local Int is mhz: -1;
+		if { cur != 0 && prevGpuSample != 0 } then {
+			local Int is delta: DynLib:callPtr(fnIrCreateDelta, prevGpuSample as RawPtr, cur as RawPtr, 0 as RawPtr) as Int;
+			if { delta != 0 } then {
+				mhz: weightedGpuMhzFromDelta(delta: delta);
+				io:release(ref: delta);
+			}
+		}
+		if { cur != 0 } then {
+			if { prevGpuSample != 0 } then { io:release(ref: prevGpuSample); }
+			prevGpuSample: cur;
+		}
+		ioReportLock:unlock();
+		return mhz;
 	}
 
 	replace Function of Int is readCpuTempMillic(){
