@@ -1516,6 +1516,10 @@ Class is IrBuilder{
 		computeCanUnwind(allClasses: allClasses);
 		computeNonEscapingFnParams(allClasses: allClasses);
 		local Map of Boolean is reachableClassMethods: computeReachableMethods(allClasses: allClasses, clsMap: clsMap, entryClass: entryClass);
+		mod:emitMethodMeta: entryClass == ''
+			|| reachableClassMethods:has(key: 'Introspection:functions')
+			|| reachableClassMethods:has(key: 'Introspection:hasMethod')
+			|| reachableClassMethods:has(key: 'Introspection:invokeVoid');
 		local Map of Boolean is seenFns: Map();
 		cachedLibObjPaths: [];
 		pendingLibSlices: [];

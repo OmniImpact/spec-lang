@@ -9,8 +9,9 @@ Class is IrReachabilityAnalyzer{
 		['base', 'compiler', 'ast', [ClassInfo, Member, MemberKind, Parameter, Type, SemType, Statement, Expression, CallData, NamedArg, ContractMethod]],
 		['base', 'compiler', 'checker', as SemTypes()],
 		['base', 'compiler', 'lexer', Keyword],
-		['base', 'compiler', 'ir', [IrType, IrStruct, LibCachePolicy, LibMetaSummary]],
-		['base', 'struct', [Array, Map, as Sort()]]
+		['base', 'compiler', 'ir', [IrBinaryCodec, IrType, IrStruct, LibCachePolicy, LibMetaSummary, PackageCacheKey, SpecDepRecord]],
+		['base', 'struct', [Array, Map, as Sort()]],
+		['base', 'sys', as File()]
 	];
 
 	IrBuilder is b;
@@ -24,9 +25,11 @@ Class is IrReachabilityAnalyzer{
 	local Map of String is omittedSliceByStruct: Map();
 	local Map of [String] is omittedStructsBySlice: Map();
 	local Map of Boolean is loadedOmittedSlices: Map();
+	local Map of Boolean is visitedSpecDeps: Map();
 	local Map of ClassInfo is classByStruct: Map();
 	local Map of Boolean is calledAnyMethods: Map();
 	local Map[String, [String]] is calledOnStruct: Map();
+	local Map[String, [String]] is omittedVirtualsOnStruct: Map();
 	local [String] is queue: [];
 
 	replace Function is init(IrBuilder is b){
@@ -573,19 +576,27 @@ Class is IrReachabilityAnalyzer{
 		}
 	}
 
+	local Function is enqueueStructMethodsFor(String is sname, [String] is ms){
+		each ms { (String is mn)
+			local String is k: "{{sname}}:{{mn}}";
+			if { headByKey:has(key: k) } then {
+				enqueueReachKey(cmKey: k);
+			}
+		}
+	}
+
 	local Function is enqueueInheritedCalledMethods(String is sname){
+		local Boolean is sIsOmitted: classByStruct:has(key: sname)
+			&& classByStruct:get(key: sname, default: ClassInfo:EMPTY):bodiesOmitted;
 		local [String] is stack: [sname];
 		local Map of Boolean is vis: Map();
 		while { stack:length() > 0 } {
 			local String is cur: stack:pop();
 			if { !vis:has(key: cur) } then {
 				vis:set(key: cur, value: true);
-				local [String] is ms: calledOnStruct:get(key: cur, default: []);
-				each ms { (String is mn)
-					local String is k: "{{sname}}:{{mn}}";
-					if { headByKey:has(key: k) } then {
-						enqueueReachKey(cmKey: k);
-					}
+				enqueueStructMethodsFor(sname: sname, ms: calledOnStruct:get(key: cur, default: []));
+				if { !sIsOmitted && cur != sname && omittedVirtualsOnStruct:has(key: cur) } then {
+					enqueueStructMethodsFor(sname: sname, ms: omittedVirtualsOnStruct:get(key: cur, default: []));
 				}
 				local [String] is ps: parentsOf:get(key: cur, default: []);
 				each ps { (String is p)
@@ -1101,6 +1112,7 @@ Class is IrReachabilityAnalyzer{
 		classByStruct: Map();
 		calledAnyMethods: Map();
 		calledOnStruct: Map();
+		omittedVirtualsOnStruct: Map();
 		queue: [];
 		local [Member] is allMethods: [];
 		local [String] is allMethodOwners: [];
@@ -1273,16 +1285,60 @@ Class is IrReachabilityAnalyzer{
 		local ClassInfo is ocls: classByStruct:get(key: osn, default: ClassInfo:EMPTY);
 		each ocls:members { (Member is om)
 			if { om:kind == MemberKind:METHOD && !om:hasModifier(kw: Keyword:LOCAL) } then {
-				local [String] is ms: calledOnStruct:get(key: osn, default: []);
+				local [String] is ms: omittedVirtualsOnStruct:get(key: osn, default: []);
 				local Boolean is already: false;
 				each ms { (String is ex)
 					if { ex == om:name } then { already: true; }
 				}
 				if { !already } then {
 					ms:push(item: om:name);
-					calledOnStruct:set(key: osn, value: ms);
+					omittedVirtualsOnStruct:set(key: osn, value: ms);
 				}
 				markNonOmittedDownLive(sname: osn, mname: om:name, vis: Map());
+			}
+		}
+	}
+
+	local Function is walkOmittedSpecDeps([String] is initialDeps){
+		if { initialDeps:length() == 0 } then { return; }
+		local [String] is work: [];
+		each initialDeps { (String is sd0) work:push(item: sd0); }
+		local String is irDir: PackageCacheKey():irCacheDir();
+		local IrBinaryCodec is bc: ();
+		local Int is wi: 0;
+		while { wi < work:length() } {
+			local SpecDepRecord is rec: SpecDepRecord:decode(raw: work:get(index: wi));
+			wi++;
+			local String is depId: rec:depId();
+			if { rec:valid && !visitedSpecDeps:has(key: depId) } then {
+				visitedSpecDeps:set(key: depId, value: true);
+				local [String] is subDeps: [];
+				local [String] is subExts: [];
+				local Boolean is alreadyLoaded: loadedOmittedSlices:has(key: rec:depName)
+					&& b:precomputedLibKeys:get(key: rec:depName, default: '') == rec:depKey;
+				if { !alreadyLoaded } then {
+					local Int is nSh: 0;
+					if { b:preloadedMetaBySlice:has(key: rec:depName) && b:precomputedLibKeys:get(key: rec:depName, default: '') == rec:depKey } then {
+						local LibMetaSummary is psum: b:preloadedMetaBySlice:get(key: rec:depName, default: LibMetaSummary());
+						nSh: psum:shardCount;
+						subDeps: psum:specDeps;
+						subExts: psum:extCallees;
+					} else {
+						local String is mPath: LibCachePolicy:metaPath(irDir: irDir, sliceName: rec:depName, cacheKey: rec:depKey);
+						local String is raw: File:fileRead(path: mPath, default: '');
+						if { raw != '' } then {
+							nSh: bc:peekStdlibMetaHeader(data: raw, specDepsOut: subDeps, extCalleesOut: subExts);
+						}
+					}
+					if { nSh >= 1 } then {
+						each subExts { (String is sym)
+							seedExternalCalleeSymbol(sym: sym);
+						}
+						each subDeps { (String is nextSd)
+							work:push(item: nextSd);
+						}
+					}
+				}
 			}
 		}
 	}
@@ -1291,9 +1347,14 @@ Class is IrReachabilityAnalyzer{
 		if { !b:preloadedMetaBySlice:has(key: sName) } then { return false; }
 		local LibMetaSummary is sum: b:preloadedMetaBySlice:get(key: sName, default: LibMetaSummary());
 		if { sum:shardCount < 1 } then { return false; }
+		local String is sKey: b:precomputedLibKeys:get(key: sName, default: '');
+		if { sKey != '' } then {
+			visitedSpecDeps:set(key: "{{sName}}_{{sKey}}", value: true);
+		}
 		each sum:extCallees { (String is sym)
 			seedExternalCalleeSymbol(sym: sym);
 		}
+		walkOmittedSpecDeps(initialDeps: sum:specDeps);
 		# Cached library methods may virtually dispatch to non-local methods on
 		# their own classes implemented by downstream non-omitted subclasses
 		# (e.g. Partial/Interface hooks like OsDispatch:linux/macos/windows).
@@ -1311,6 +1372,7 @@ Class is IrReachabilityAnalyzer{
 		omittedSliceByStruct: Map();
 		omittedStructsBySlice: Map();
 		loadedOmittedSlices: Map();
+		visitedSpecDeps: Map();
 		local Boolean is allPresent: true;
 		each allClasses { (ClassInfo is oc)
 			if { oc:bodiesOmitted && !oc:isAnonymous && !LibCachePolicy:isNoEmitBuiltin(cls: oc) } then {
@@ -1349,6 +1411,7 @@ Class is IrReachabilityAnalyzer{
 		} else {
 			omittedSliceByStruct: Map();
 			loadedOmittedSlices: Map();
+			visitedSpecDeps: Map();
 		}
 		local Int is ci: 0;
 		while { ci < allClasses:length() } {

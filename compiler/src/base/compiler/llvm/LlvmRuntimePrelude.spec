@@ -2260,7 +2260,11 @@ done:
 ''';
 	}
 
-	Function of Str is emitAll(Boolean is enablePrune: true){
+	Function of Str is emitAll(Boolean is enablePrune: true, Boolean is includeSimd: true, Boolean is includeDynLib: true){
+		local Str is simdIr: if({ includeSimd }, {
+			"{{emitSimdHelpers()}}\n{{emitSimdSpanFillAndConst()}}\n{{emitSimdSpanCovAndBlit()}}\n"
+		}, { '' });
+		local Str is dynIr: if({ includeDynLib }, { "{{emitDynLibHelpers()}}\n" }, { '' });
 		return ```
 {{emitArcAndPool(enablePrune: enablePrune)}}
 {{emitClosuresAndBoxes()}}
@@ -2268,11 +2272,7 @@ done:
 {{emitTypeAndStringHelpers()}}
 {{emitPortableCoreRuntime()}}
 {{emitMathHelpers()}}
-{{emitSimdHelpers()}}
-{{emitSimdSpanFillAndConst()}}
-{{emitSimdSpanCovAndBlit()}}
-{{emitDynLibHelpers()}}
-{{emitCliAndAtomics()}}```;
+{{simdIr}}{{dynIr}}{{emitCliAndAtomics()}}```;
 	}
 
 	## Emits the runtime prelude adapted for multi-shard LLVM compilation.
@@ -2282,8 +2282,13 @@ done:
 	## hidden (@_spec_tls_i64 without hidden for ld.bfd TLS compatibility), declare
 	## @spec_rt_retain / @spec_rt_release as hidden, and mark the exported helpers
 	## available_externally so there are no duplicate symbols.
-	Function of Str is emitAllForShard(Boolean is isPrimary, Boolean is enablePrune: true){
-		local Str is text: emitAll(enablePrune: enablePrune);
+	Function of Str is emitAllForShard(
+		Boolean is isPrimary,
+		Boolean is enablePrune: true,
+		Boolean is includeSimd: true,
+		Boolean is includeDynLib: true
+	){
+		local Str is text: emitAll(enablePrune: enablePrune, includeSimd: includeSimd, includeDynLib: includeDynLib);
 		if { isPrimary } then {
 			text: text:replaceAll(search: '@_spec_tls_i64 = internal thread_local global [32 x i64] zeroinitializer', replacement: '@_spec_tls_i64 = hidden thread_local global [32 x i64] zeroinitializer');
 			text: text:replaceAll(search: '@_spec_os_last_errno = internal thread_local global i64 0, align 8', replacement: '@_spec_os_last_errno = hidden thread_local global i64 0, align 8');

@@ -61,8 +61,39 @@ Class is LlvmEmitter{
 		return out:join(separator: '');
 	}
 
+	local Function of Int is scanFnPreludeUsage(IrFunction is fn, Int is curMask){
+		local Int is mask: curMask;
+		times fn:blocks:length() { (Int is bi)
+			local IrBlock is blk: fn:blocks:get(index: bi);
+			times blk:insts:length() { (Int is ii)
+				if { mask != 3 } then {
+					match blk:insts:get(index: ii) when [
+						IrInst:IrCall: local Function(String is _d, Boolean is _hd, IrType is _rt, String is callee, [IrType] is _at, [String] is _av){
+							if { callee:startsWith(prefix: 'spec_simd_') } then { mask: mask | 1; }
+							if { callee:startsWith(prefix: '__spec_dynlib_') } then { mask: mask | 2; }
+						},
+						else: {}
+					]
+				}
+			}
+		}
+		return mask;
+	}
+
+	local Function of Int is scanPreludeUsageMask(IrModule is mod){
+		local Int is mask: 0;
+		times mod:functions:length() { (Int is fi)
+			local IrFunction is fn: mod:functions:get(index: fi);
+			if { !fn:isExternal && mask != 3 } then {
+				mask: scanFnPreludeUsage(fn: fn, curMask: mask);
+			}
+		}
+		return mask;
+	}
+
 	local Function is emitStructReflectionMeta(
 		IrStruct is st,
+		Boolean is emitMethodMeta,
 		Array of String is out,
 		Array of String is classMetaRefs,
 		Array of String is heldEntryItems,
@@ -87,7 +118,8 @@ Class is LlvmEmitter{
 		}
 
 		local String is methodsRef: 'null';
-		if { st:metaMethodNames:length() > 0 } then {
+		local Int is emittedMethodCount: 0;
+		if { emitMethodMeta && st:metaMethodNames:length() > 0 } then {
 			local Array of String is mItems: Array();
 			range 0 st:metaMethodNames:length() { (Int is mi)
 				local String is mSym: "@.mname.{{st:name}}.{{mi}}";
@@ -101,6 +133,7 @@ Class is LlvmEmitter{
 			local String is mJoined: mItems:join(separator: ', ');
 			out:add(item: "@.methods.{{st:name}} = private constant [{{st:metaMethodNames:length()}} x {{methodMetaType}}] [{{mJoined}}]\n");
 			methodsRef: "@.methods.{{st:name}}";
+			emittedMethodCount: st:metaMethodNames:length();
 		}
 
 		local String is fieldsRef: 'null';
@@ -124,7 +157,7 @@ Class is LlvmEmitter{
 		local String is ctorPtr: if({ st:constructFn == 'null' }, { 'null' }, { "@{{st:constructFn}}" });
 		local [String] is metaVals: [
 			"@.typename.{{st:name}}", "@.src.{{st:name}}", basesRef, st:baseNames:length() as String,
-			ctorPtr, methodsRef, st:metaMethodNames:length() as String, fieldsRef,
+			ctorPtr, methodsRef, emittedMethodCount as String, fieldsRef,
 			st:metaFieldNames:length() as String, "@.fullname.{{st:name}}"
 		];
 		out:add(item: "@.meta.{{st:name}} = private constant {{classMetaLayout:formatConst(values: metaVals)}}\n");
@@ -268,9 +301,10 @@ Class is LlvmEmitter{
 			}
 			if { !st:isAnonymous } then {
 				emitStructReflectionMeta(
-					st: st, out: out, classMetaRefs: classMetaRefs, heldEntryItems: heldEntryItems,
-					methodMetaLayout: methodMetaLayout, fieldMetaLayout: fieldMetaLayout,
-					classMetaLayout: classMetaLayout, heldEntryLayout: heldEntryLayout
+					st: st, emitMethodMeta: mod:emitMethodMeta, out: out, classMetaRefs: classMetaRefs,
+					heldEntryItems: heldEntryItems, methodMetaLayout: methodMetaLayout,
+					fieldMetaLayout: fieldMetaLayout, classMetaLayout: classMetaLayout,
+					heldEntryLayout: heldEntryLayout
 				);
 			}
 		}
@@ -304,19 +338,30 @@ Class is LlvmEmitter{
 	}
 
 	local Function of String is emitModuleHeader(IrModule is mod){
+		local Int is pMask: scanPreludeUsageMask(mod: mod);
+		local Boolean is incSimd: (pMask & 1) != 0;
+		local Boolean is incDyn: (pMask & 2) != 0;
 		if { mod:splitOsShards } then {
-			return emitShardHeader(mod: mod, isPrimary: true);
+			return emitShardHeader(mod: mod, isPrimary: true, includeSimd: incSimd, includeDynLib: incDyn);
 		}
 		local LlvmRuntimePrelude is prelude: ();
-		local Str is preText: prelude:emitAll(enablePrune: true);
+		local Str is preText: prelude:emitAll(enablePrune: true, includeSimd: incSimd, includeDynLib: incDyn);
 		local String is extDecls: emitExternalSpecDecls(mod: mod);
 		local String is body: emitPrimaryBody(mod: mod, isShard: false);
 		return "; Spec LLVM IR\n{{preText}}\n{{extDecls}}\n{{body}}";
 	}
 
-	local Function of String is emitShardHeader(IrModule is mod, Boolean is isPrimary, Boolean is emitStrings: true){
+	local Function of String is emitShardHeader(
+		IrModule is mod,
+		Boolean is isPrimary,
+		Boolean is emitStrings: true,
+		Boolean is includeSimd: true,
+		Boolean is includeDynLib: true
+	){
 		local LlvmRuntimePrelude is prelude: ();
-		local Str is preText: prelude:emitAllForShard(isPrimary: isPrimary, enablePrune: true);
+		local Str is preText: prelude:emitAllForShard(
+			isPrimary: isPrimary, enablePrune: true, includeSimd: includeSimd, includeDynLib: includeDynLib
+		);
 		local String is extDecls: emitExternalSpecDecls(mod: mod);
 		if { isPrimary } then {
 			local String is body: emitPrimaryBody(mod: mod, isShard: true, emitStrings: emitStrings);
@@ -552,6 +597,42 @@ Class is LlvmEmitter{
 		}
 	}
 
+	local Function is collectPrimaryHeaderFns(IrModule is modLocal, Map of Boolean is calledInShard){
+		each modLocal:globalInits { (String is giv)
+			recordShardSym(raw: giv, calledInShard: calledInShard);
+		}
+		times modLocal:structs:length() { (Int is si)
+			local IrStruct is st: modLocal:structs:get(index: si);
+			local Boolean is hasItable: st:itableKeys:length() > 0;
+			range 0 st:vtableFns:length() { (Int is vi)
+				if { !(vi == 2 && hasItable) } then {
+					local String is vfn: st:vtableFns:get(index: vi);
+					if { vfn != '' && vfn != 'null' } then { calledInShard:set(key: vfn, value: true); }
+				}
+			}
+			each st:itableFns { ([String] is row)
+				each row { (String is ifn)
+					if { ifn != '' && ifn != 'null' && !ifn:startsWith(prefix: '__field__:') } then {
+						calledInShard:set(key: ifn, value: true);
+					}
+				}
+			}
+			if { !st:isAnonymous } then {
+				if { st:constructFn != '' && st:constructFn != 'null' } then {
+					calledInShard:set(key: st:constructFn, value: true);
+				}
+				each st:heldGetters { (String is hg)
+					if { hg != '' && hg != 'null' } then { calledInShard:set(key: hg, value: true); }
+				}
+				if { modLocal:emitMethodMeta } then {
+					each st:metaMethodFns { (String is mf)
+						if { mf != '' && mf != 'null' } then { calledInShard:set(key: mf, value: true); }
+					}
+				}
+			}
+		}
+	}
+
 	local Function of Task of String is spawnShardWorker(
 		ThreadScope is scope,
 		Int is myShard,
@@ -611,6 +692,9 @@ Class is LlvmEmitter{
 				}
 			}
 			if { !dbgFlag } then {
+				if { myShard == 0 } then {
+					wEm:collectPrimaryHeaderFns(modLocal: modLocal, calledInShard: calledInShard);
+				}
 				wEm:collectShardCalledFns(
 					modLocal: modLocal, myFnsLocal: myFnsLocal, ownerShardLocal: ownerShardLocal,
 					fnAvailExtLocal: fnAvailExtLocal, myShard: myShard, calledInShard: calledInShard
@@ -627,7 +711,7 @@ Class is LlvmEmitter{
 						if { !dbgFlag && aeBody != '' && calledInShard:has(key: dName) } then {
 							wEm:collectFnStrIds(sFn: modLocal:functions:get(index: di), usedStrIds: usedStrIds);
 							declOut:add(item: aeBody);
-						} else if { dbgFlag || myShard == 0 || calledInShard:has(key: dName) } then {
+						} else if { dbgFlag || calledInShard:has(key: dName) } then {
 							declOut:add(item: fnDeclsLocal:get(index: di));
 						}
 					}
@@ -717,7 +801,7 @@ Class is LlvmEmitter{
 		local [String] is fnAvailExt: [];
 		times nFn { (Int is i)
 			local IrFunction is f0: mod:functions:get(index: i);
-			local Boolean is skipF0: skipEmitFnNames:has(key: f0:name);
+			local Boolean is skipF0: f0:isExternal || skipEmitFnNames:has(key: f0:name);
 			local Int is w0: if({ skipF0 }, { 0 }, { 1 });
 			if { !skipF0 } then {
 				range 0 f0:blocks:length() { (Int is bi0)
@@ -738,8 +822,11 @@ Class is LlvmEmitter{
 		local [Int] is ownerShard: [];
 		partitionFunctionsLpt(weights: weights, nShards: nShards, buckets: buckets, ownerShard: ownerShard);
 
-		local String is primaryHdr: emitShardHeader(mod: mod, isPrimary: true, emitStrings: false);
-		local String is secondaryHdr: emitShardHeader(mod: mod, isPrimary: false, emitStrings: false);
+		local Int is pMask: scanPreludeUsageMask(mod: mod);
+		local Boolean is incSimd: (pMask & 1) != 0;
+		local Boolean is incDyn: (pMask & 2) != 0;
+		local String is primaryHdr: emitShardHeader(mod: mod, isPrimary: true, emitStrings: false, includeSimd: incSimd, includeDynLib: incDyn);
+		local String is secondaryHdr: emitShardHeader(mod: mod, isPrimary: false, emitStrings: false, includeSimd: incSimd, includeDynLib: incDyn);
 
 		local Boolean is comdatFlag: effectiveComdatWeakOdr(mod: mod);
 		local [Task of String] is shardTasks: [];
@@ -816,11 +903,11 @@ Class is LlvmEmitter{
 				local Map of Boolean is found: Map();
 				if { scanFnSynthHelpers(fn: mod:functions:get(index: fi), specGenFns: specGenFns, out: found) } then {
 					each found:keys() { (String is sh)
-						if { !synthHelpers:has(key: sh) && !fnNames:has(key: sh) } then {
+						if { !synthHelpers:has(key: sh) && !fnNames:has(key: sh) && fnIdxByName:has(key: sh) } then {
 							synthHelpers:set(key: sh, value: true);
-							if { fnIdxByName:has(key: sh) } then {
-								queue:push(item: fnIdxByName:get(key: sh, default: -1));
-							}
+							queue:push(item: fnIdxByName:get(key: sh, default: -1));
+						} else if { !synthHelpers:has(key: sh) && !fnNames:has(key: sh) } then {
+							synthHelpers:set(key: sh, value: true);
 						}
 					}
 				}
@@ -868,7 +955,11 @@ Class is LlvmEmitter{
 				specGenFns:set(key: f0:name, value: true);
 			}
 		}
-		local String is secondaryHdr: emitShardHeader(mod: mod, isPrimary: false, emitStrings: false);
+		local Int is pMask: scanPreludeUsageMask(mod: mod);
+		local String is secondaryHdr: emitShardHeader(
+			mod: mod, isPrimary: false, emitStrings: false,
+			includeSimd: (pMask & 1) != 0, includeDynLib: (pMask & 2) != 0
+		);
 		local Boolean is comdatFlag: effectiveComdatWeakOdr(mod: mod);
 		local Int is waveSize: if({ threads > 1 }, { threads }, { 1 });
 		local Int is baseIdx: 0;

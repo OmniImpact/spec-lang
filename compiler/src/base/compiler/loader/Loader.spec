@@ -45,6 +45,7 @@ Class is Loader{
 	String is astCacheCompilerId: '';
 	String is astCacheFlags: '';
 	Int is astCacheHits: 0;
+	local Map of Boolean is astCacheHitFiles: Map();
 	local Map of String is pendingAstCacheKeys: Map();
 	local Map of String is memLibAstCache: Map();
 	local Map of String is diskSpeciBlobs: Map();
@@ -97,6 +98,7 @@ Class is Loader{
 		extraSourceDirs: [];
 		lastInfixRegistry: InfixRegistry();
 		astCacheHits: 0;
+		astCacheHitFiles: Map();
 		pendingAstCacheKeys: Map();
 		memLibAstCache: Map();
 		diskSpeciBlobs: Map();
@@ -135,6 +137,7 @@ Class is Loader{
 		extraSourceDirs: [];
 		lastInfixRegistry: InfixRegistry();
 		astCacheHits: 0;
+		astCacheHitFiles: Map();
 		pendingAstCacheKeys: Map();
 		memLibAstCache: Map();
 		diskSpeciBlobs: Map();
@@ -157,6 +160,7 @@ Class is Loader{
 		diagnosticErrors: [];
 		lastInfixRegistry: InfixRegistry();
 		astCacheHits: 0;
+		astCacheHitFiles: Map();
 		pendingAstCacheKeys: Map();
 		diskSpeciBlobs: Map();
 		if { dirOf(path: nextRootPath) != lastScanInputDir } then {
@@ -213,7 +217,8 @@ Class is Loader{
 			local String is memRaw: memLibAstCache:get(key: normKey, default: '');
 			local [ClassInfo] is memClasses: AstBinaryCodec():decodeClasses(data: memRaw);
 			if { memClasses:length() > 0 } then {
-				astCacheHits: astCacheHits + 1;
+				astCacheHitFiles:set(key: filePath, value: true);
+				astCacheHits: astCacheHitFiles:length();
 				range 0 memClasses:length() { (Int is mci)
 					registerLoadedClass(c: memClasses:get(index: mci), filePath: filePath);
 				}
@@ -245,7 +250,8 @@ Class is Loader{
 					if { isLib && normKey != '' } then {
 						diskSpeciBlobs:set(key: normKey, value: rawAst);
 					}
-					astCacheHits: astCacheHits + 1;
+					astCacheHitFiles:set(key: filePath, value: true);
+					astCacheHits: astCacheHitFiles:length();
 					range 0 cachedClasses:length() { (Int is cci)
 						registerLoadedClass(c: cachedClasses:get(index: cci), filePath: filePath);
 					}
@@ -302,7 +308,8 @@ Class is Loader{
 			if { !it:memHit && it:isLib && it:normKey != '' } then {
 				diskSpeciBlobs:set(key: it:normKey, value: it:rawSpeci);
 			}
-			astCacheHits: astCacheHits + 1;
+			astCacheHitFiles:set(key: it:filePath, value: true);
+			astCacheHits: astCacheHitFiles:length();
 			range 0 it:classes:length() { (Int is cci)
 				registerLoadedClass(c: it:classes:get(index: cci), filePath: it:filePath);
 			}
@@ -765,10 +772,13 @@ Class is Loader{
 			local ClassInfo is c: loadedClasses:pop();
 			popped: true;
 			seenClassNames:remove(key: c:namespaceJoined() . ':' . c:name);
-			if { c:members:length() > 0 } then {
-				local String is sf: c:members:get(index: 0):sourceFile;
-				if { sf != '' } then {
-					loadedFiles:remove(key: sf);
+			local String is sf: if({ c:members:length() > 0 }, { c:members:get(index: 0):sourceFile }, { c:sourceFile });
+			if { sf == '' } then { sf: c:sourceFile; }
+			if { sf != '' } then {
+				loadedFiles:remove(key: sf);
+				if { astCacheHitFiles:has(key: sf) } then {
+					astCacheHitFiles:remove(key: sf);
+					astCacheHits: astCacheHitFiles:length();
 				}
 			}
 		}
@@ -849,6 +859,8 @@ Class is Loader{
 						} else {
 							:unloadClassesFrom(index: classBefore);
 							loadedFiles:remove(key: cand);
+							astCacheHitFiles:remove(key: cand);
+							astCacheHits: astCacheHitFiles:length();
 						}
 					}
 				});
@@ -982,6 +994,8 @@ Class is Loader{
 	## and builds the [InfixRegistry] for Pass 2.
 	local Function of InfixRegistry is runPass1(String is rootPath){
 		loadedFiles: Map();
+		astCacheHitFiles: Map();
+		astCacheHits: 0;
 		loadedClasses: [];
 		loadedByName: Map();
 		loadedByFull: Map();

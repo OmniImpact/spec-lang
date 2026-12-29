@@ -8,8 +8,9 @@ Class is IrStaticAnalysis{
 		['base', 'compiler', 'llvm', [IrBuilder, UnwindCallEdge]],
 		['base', 'compiler', 'ast', [ClassInfo, Member, MemberKind, Parameter, Type, SemType, Statement, Expression, CallData, NamedArg]],
 		['base', 'compiler', 'lexer', Keyword],
-		['base', 'compiler', 'ir', [IrType, IrInst, IrBlock, IrStruct, LibCachePolicy, LibMetaSummary, RuntimeSymbols]],
-		['base', 'struct', [Array, Map]]
+		['base', 'compiler', 'ir', [IrBinaryCodec, IrType, IrInst, IrBlock, IrStruct, LibCachePolicy, LibMetaSummary, PackageCacheKey, RuntimeSymbols, SpecDepRecord]],
+		['base', 'struct', [Array, Map]],
+		['base', 'sys', as File()]
 	];
 
 	IrBuilder is b;
@@ -2084,17 +2085,15 @@ Class is IrStaticAnalysis{
 		return '';
 	}
 
-	local Function is seedSliceUnwind(String is sName, [String] is structPrefixes){
-		if { !b:preloadedMetaBySlice:has(key: sName) } then { return; }
-		local LibMetaSummary is sum: b:preloadedMetaBySlice:get(key: sName, default: LibMetaSummary());
-		each sum:unwindCallees { (String is uwSym)
+	local Function is applySliceUnwindLists([String] is uwCallees, [String] is uwSummaries, [String] is structPrefixes){
+		each uwCallees { (String is uwSym)
 			b:canUnwindCallees:set(key: uwSym, value: true);
 			local String is mname: extractUnwindMethodName(uwSym: uwSym, structPrefixes: structPrefixes);
 			if { mname != '' } then {
 				b:canUnwindMethodNames:set(key: mname, value: true);
 			}
 		}
-		each sum:unwindSummaries { (String is entry)
+		each uwSummaries { (String is entry)
 			local Int is eq: entry:indexOf(search: '=', default: -1);
 			if { eq > 0 && eq + 1 < entry:length() } then {
 				local String is uwSym: entry:substring(start: 0, end: eq);
@@ -2108,9 +2107,61 @@ Class is IrStaticAnalysis{
 		}
 	}
 
+	local Function is walkUnwindSpecDeps([String] is initialDeps, [String] is structPrefixes, Map of Boolean is visitedDeps){
+		if { initialDeps:length() == 0 } then { return; }
+		local [String] is work: [];
+		each initialDeps { (String is sd0) work:push(item: sd0); }
+		local String is irDir: PackageCacheKey():irCacheDir();
+		local IrBinaryCodec is bc: ();
+		local Int is wi: 0;
+		while { wi < work:length() } {
+			local SpecDepRecord is rec: SpecDepRecord:decode(raw: work:get(index: wi));
+			wi++;
+			local String is depId: rec:depId();
+			if { rec:valid && !visitedDeps:has(key: depId) } then {
+				visitedDeps:set(key: depId, value: true);
+				local [String] is subDeps: [];
+				local [String] is subUws: [];
+				local [String] is subSums: [];
+				local Int is nSh: 0;
+				if { b:preloadedMetaBySlice:has(key: rec:depName) && b:precomputedLibKeys:get(key: rec:depName, default: '') == rec:depKey } then {
+					local LibMetaSummary is psum: b:preloadedMetaBySlice:get(key: rec:depName, default: LibMetaSummary());
+					nSh: psum:shardCount;
+					subDeps: psum:specDeps;
+					subUws: psum:unwindCallees;
+					subSums: psum:unwindSummaries;
+				} else {
+					local String is mPath: LibCachePolicy:metaPath(irDir: irDir, sliceName: rec:depName, cacheKey: rec:depKey);
+					local String is raw: File:fileRead(path: mPath, default: '');
+					if { raw != '' } then {
+						nSh: bc:peekStdlibMetaHeader(data: raw, specDepsOut: subDeps, unwindOut: subUws, unwindSummariesOut: subSums);
+					}
+				}
+				if { nSh >= 1 } then {
+					applySliceUnwindLists(uwCallees: subUws, uwSummaries: subSums, structPrefixes: structPrefixes);
+					each subDeps { (String is nextSd)
+						work:push(item: nextSd);
+					}
+				}
+			}
+		}
+	}
+
+	local Function is seedSliceUnwind(String is sName, [String] is structPrefixes, Map of Boolean is visitedDeps){
+		if { !b:preloadedMetaBySlice:has(key: sName) } then { return; }
+		local LibMetaSummary is sum: b:preloadedMetaBySlice:get(key: sName, default: LibMetaSummary());
+		local String is sKey: b:precomputedLibKeys:get(key: sName, default: '');
+		if { sKey != '' } then {
+			visitedDeps:set(key: "{{sName}}_{{sKey}}", value: true);
+		}
+		applySliceUnwindLists(uwCallees: sum:unwindCallees, uwSummaries: sum:unwindSummaries, structPrefixes: structPrefixes);
+		walkUnwindSpecDeps(initialDeps: sum:specDeps, structPrefixes: structPrefixes, visitedDeps: visitedDeps);
+	}
+
 	local Function is seedOmittedMetaUnwind([ClassInfo] is allClasses){
 		if { !b:useLibCache } then { return; }
 		local Map of Boolean is seenSlices: Map();
+		local Map of Boolean is visitedDeps: Map();
 		local [String] is structPrefixes: [];
 		each allClasses { (ClassInfo is ac)
 			local String is sn: b:irStructNameForClass(cls: ac);
@@ -2122,7 +2173,7 @@ Class is IrStaticAnalysis{
 				local String is sName: if({ isSpecSlice }, { LibCachePolicy:specSliceNameForClass(cls: oc) }, { LibCachePolicy:sliceNameForClass(cls: oc) });
 				if { !seenSlices:has(key: sName) } then {
 					seenSlices:set(key: sName, value: true);
-					seedSliceUnwind(sName: sName, structPrefixes: structPrefixes);
+					seedSliceUnwind(sName: sName, structPrefixes: structPrefixes, visitedDeps: visitedDeps);
 				}
 			}
 		}

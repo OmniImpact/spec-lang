@@ -32,6 +32,7 @@ Class is IrModule{
 	String is entryFunction: '';
 	Boolean is splitOsShards: false;
 	Boolean is isLibCacheBuild: false;
+	Boolean is emitMethodMeta: true;
 
 	replace Function is init(){
 	}
