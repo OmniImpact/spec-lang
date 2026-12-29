@@ -10,8 +10,7 @@ Class is IrReachabilityAnalyzer{
 		['base', 'compiler', 'checker', as SemTypes()],
 		['base', 'compiler', 'lexer', Keyword],
 		['base', 'compiler', 'ir', [IrBinaryCodec, IrType, IrStruct, LibCachePolicy, LibMetaSummary, PackageCacheKey, SpecDepRecord]],
-		['base', 'struct', [Array, Map, as Sort()]],
-		['base', 'sys', as File()]
+		['base', 'struct', [Array, Map, as Sort()]]
 	];
 
 	IrBuilder is b;
@@ -1312,29 +1311,17 @@ Class is IrReachabilityAnalyzer{
 			local String is depId: rec:depId();
 			if { rec:valid && !visitedSpecDeps:has(key: depId) } then {
 				visitedSpecDeps:set(key: depId, value: true);
-				local [String] is subDeps: [];
-				local [String] is subExts: [];
 				local Boolean is alreadyLoaded: loadedOmittedSlices:has(key: rec:depName)
 					&& b:precomputedLibKeys:get(key: rec:depName, default: '') == rec:depKey;
 				if { !alreadyLoaded } then {
-					local Int is nSh: 0;
-					if { b:preloadedMetaBySlice:has(key: rec:depName) && b:precomputedLibKeys:get(key: rec:depName, default: '') == rec:depKey } then {
-						local LibMetaSummary is psum: b:preloadedMetaBySlice:get(key: rec:depName, default: LibMetaSummary());
-						nSh: psum:shardCount;
-						subDeps: psum:specDeps;
-						subExts: psum:extCallees;
-					} else {
-						local String is mPath: LibCachePolicy:metaPath(irDir: irDir, sliceName: rec:depName, cacheKey: rec:depKey);
-						local String is raw: File:fileRead(path: mPath, default: '');
-						if { raw != '' } then {
-							nSh: bc:peekStdlibMetaHeader(data: raw, specDepsOut: subDeps, extCalleesOut: subExts);
-						}
-					}
-					if { nSh >= 1 } then {
-						each subExts { (String is sym)
+					local LibMetaSummary is sum: b:loadSpecDepMeta(
+						depName: rec:depName, depKey: rec:depKey, irDir: irDir, bc: bc
+					);
+					if { sum:shardCount >= 1 } then {
+						each sum:extCallees { (String is sym)
 							seedExternalCalleeSymbol(sym: sym);
 						}
-						each subDeps { (String is nextSd)
+						each sum:specDeps { (String is nextSd)
 							work:push(item: nextSd);
 						}
 					}

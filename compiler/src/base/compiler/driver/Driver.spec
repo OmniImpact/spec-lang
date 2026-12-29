@@ -26,7 +26,7 @@ Class is Driver{
 		['base', 'compiler', 'driver', [BuildResult, CompilationReport, OsLinkFlags]],
 		['base', 'compiler', 'ir', [
 			ClassAbiHash, IrModule, LibCachePolicy, LibCacheProbeJob, LibCacheProbeResult,
-			LibCacheSlice, LibCacheVerifier, NamespaceMerkleHasher, as IrBinaryCodec(), as PackageCacheKey()
+			LibCacheSlice, LibCacheVerifier, LibMetaSummary, NamespaceMerkleHasher, as IrBinaryCodec(), as PackageCacheKey()
 		]],
 		['base', 'compiler', 'opt', OptimizerPipeline],
 		['base', 'compiler', 'llvm', [IrBuilder, LlvmEmitter, LlvmLinuxRuntime, LlvmMacOsRuntime, LlvmWindowsRuntime]],
@@ -467,6 +467,7 @@ Class is Driver{
 			irb:libCacheCompilerId: compFp;
 			irb:precomputedLibKeys: br:precomputedLibKeys;
 			irb:preloadedMetaBySlice: br:preloadedMeta;
+			irb:depMetaById: br:preloadedDepMeta;
 			irb:merkleHasher: br:merkleHasher;
 			irb:libColSuffix: br:libColSuffix;
 			irb:onNeedReparseFiles: local Function([String] is rPaths){
@@ -1476,6 +1477,7 @@ Class is Driver{
 		br:libColSuffix: afterCol;
 		br:precomputedLibKeys: Map();
 		br:preloadedMeta: Map();
+		br:preloadedDepMeta: Map();
 		local [String] is remOmitted: [];
 		local Map of Boolean is seenRem: Map();
 		each program:classes { (ClassInfo is rc)
@@ -1515,7 +1517,8 @@ Class is Driver{
 		each jobs { (LibCacheProbeJob is job)
 			local LibCacheProbeResult is res: LibCacheVerifier:probeJob(
 				job: job, compFp: compFp, libCacheFlags: libCacheFlags,
-				irDir: irDir, pk: pk, bc: bc, shaCache: shaCache, verifiedDeps: verifiedDeps
+				irDir: irDir, pk: pk, bc: bc, shaCache: shaCache,
+				verifiedDeps: verifiedDeps, depSummaries: br:preloadedDepMeta
 			);
 			br:precomputedLibKeys:set(key: res:name, value: res:key);
 			hitByPkg:set(key: res:name, value: res:hit);
@@ -1542,13 +1545,14 @@ Class is Driver{
 			jobQ:push(item: job);
 		}
 		local Int is nWorkers: if({ threads < nJobs }, { threads }, { nJobs });
-		local Array of Task is tasks: Array();
+		local [Task of Map of LibMetaSummary] is tasks: [];
 		times nWorkers { (Int is _wi)
-			local Task is tk: scope:spawn(task: local Function(){
+			local Task of Map of LibMetaSummary is tk: scope:spawnTyped(task: local Function of Map of LibMetaSummary(){
 				local PackageCacheKey is pk: ();
 				local IrBinaryCodec is bc: ();
 				local Map of String is shaCache: Map();
 				local Map of Boolean is verifiedDeps: Map();
+				local Map of LibMetaSummary is depSummaries: Map();
 				local Boolean is running: true;
 				while { running } {
 					local LibCacheProbeJob is job: ();
@@ -1558,14 +1562,23 @@ Class is Driver{
 					} else {
 						resQ:push(item: LibCacheVerifier:probeJob(
 							job: job, compFp: compFp, libCacheFlags: libCacheFlags,
-							irDir: irDir, pk: pk, bc: bc, shaCache: shaCache, verifiedDeps: verifiedDeps
+							irDir: irDir, pk: pk, bc: bc, shaCache: shaCache,
+							verifiedDeps: verifiedDeps, depSummaries: depSummaries
 						));
 					}
 				}
+				return depSummaries;
 			});
-			tasks:add(item: tk);
+			tasks:push(item: tk);
 		}
-		scope:awaitAll(group: tasks);
+		each tasks { (Task of Map of LibMetaSummary is tk)
+			local Map of LibMetaSummary is workerDeps: tk:await();
+			each workerDeps:keys() { (String is dk)
+				if { !br:preloadedDepMeta:has(key: dk) } then {
+					br:preloadedDepMeta:set(key: dk, value: workerDeps:get(key: dk, default: LibMetaSummary()));
+				}
+			}
+		}
 		times nJobs { (Int is _ri)
 			local LibCacheProbeResult is res: ();
 			resQ:tryPop(local Function(LibCacheProbeResult is v){ res: v; });

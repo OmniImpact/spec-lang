@@ -11,8 +11,9 @@ Class is LibCacheVerifier{
 		['base', 'iterator']
 	];
 
-	## Verifies a list of [specDeps] recursively against [irDir], caching template SHAs in [shaCache]
-	## and memoizing verified dependency IDs in [verifiedDeps].
+	## Verifies a list of [specDeps] recursively against [irDir], caching template SHAs in [shaCache],
+	## memoizing verified dependency IDs in [verifiedDeps], and recording loaded [LibMetaSummary]
+	## entries in [depSummaries] keyed by `depId` so Stage 3 does not re-read `.meta` from disk.
 	held Function of Boolean is verifySpecDeps(
 		[String] is specDeps,
 		String is irDir,
@@ -20,14 +21,15 @@ Class is LibCacheVerifier{
 		IrBinaryCodec is bc,
 		Map of String is shaCache,
 		Map of Boolean is visited: Map(),
-		Map of Boolean is verifiedDeps: Map()
+		Map of Boolean is verifiedDeps: Map(),
+		Map of LibMetaSummary is depSummaries: Map()
 	){
 		local Boolean is ok: true;
 		each specDeps { (String is rawDep)
 			if { ok } then {
 				ok: LibCacheVerifier:verifyOneSpecDep(
 					rawDep: rawDep, irDir: irDir, pk: pk, bc: bc, shaCache: shaCache,
-					visited: visited, verifiedDeps: verifiedDeps
+					visited: visited, verifiedDeps: verifiedDeps, depSummaries: depSummaries
 				);
 			}
 		}
@@ -41,7 +43,8 @@ Class is LibCacheVerifier{
 		IrBinaryCodec is bc,
 		Map of String is shaCache,
 		Map of Boolean is visited,
-		Map of Boolean is verifiedDeps
+		Map of Boolean is verifiedDeps,
+		Map of LibMetaSummary is depSummaries
 	){
 		local SpecDepRecord is rec: SpecDepRecord:decode(raw: rawDep);
 		if { !rec:valid } then { return false; }
@@ -71,7 +74,12 @@ Class is LibCacheVerifier{
 		}
 		local String is raw: File:fileRead(path: mPath, default: '');
 		local [String] is subDeps: [];
-		local Int is nSh: if({ raw != '' }, { bc:peekStdlibMetaHeader(data: raw, specDepsOut: subDeps) }, { 0 });
+		local [String] is subExts: [];
+		local [String] is subUws: [];
+		local [String] is subUwSums: [];
+		local Int is nSh: if({ raw != '' }, {
+			bc:peekStdlibMetaHeader(data: raw, specDepsOut: subDeps, extCalleesOut: subExts, unwindOut: subUws, unwindSummariesOut: subUwSums)
+		}, { 0 });
 		if { nSh < 1 } then {
 			verifiedDeps:set(key: depId, value: false);
 			return false;
@@ -90,10 +98,20 @@ Class is LibCacheVerifier{
 		if { subDeps:length() > 0 } then {
 			subOk: LibCacheVerifier:verifySpecDeps(
 				specDeps: subDeps, irDir: irDir, pk: pk, bc: bc, shaCache: shaCache,
-				visited: visited, verifiedDeps: verifiedDeps
+				visited: visited, verifiedDeps: verifiedDeps, depSummaries: depSummaries
 			);
 		}
 		verifiedDeps:set(key: depId, value: subOk);
+		if { subOk } then {
+			local LibMetaSummary is depSum: ();
+			depSum:shardCount: nSh;
+			depSum:metaRaw: raw;
+			depSum:specDeps: subDeps;
+			depSum:extCallees: subExts;
+			depSum:unwindCallees: subUws;
+			depSum:unwindSummaries: subUwSums;
+			depSummaries:set(key: depId, value: depSum);
+		}
 		return subOk;
 	}
 
@@ -107,7 +125,8 @@ Class is LibCacheVerifier{
 		PackageCacheKey is pk,
 		IrBinaryCodec is bc,
 		Map of String is shaCache,
-		Map of Boolean is verifiedDeps: Map()
+		Map of Boolean is verifiedDeps: Map(),
+		Map of LibMetaSummary is depSummaries: Map()
 	){
 		local String is jKey: pk:computePackageKey(
 			compilerId: compFp, flagsKey: libCacheFlags,
@@ -137,7 +156,7 @@ Class is LibCacheVerifier{
 		if { ok && sDeps:length() > 0 } then {
 			ok: LibCacheVerifier:verifySpecDeps(
 				specDeps: sDeps, irDir: irDir, pk: pk, bc: bc, shaCache: shaCache,
-				visited: Map(), verifiedDeps: verifiedDeps
+				visited: Map(), verifiedDeps: verifiedDeps, depSummaries: depSummaries
 			);
 		}
 		if { !ok } then {

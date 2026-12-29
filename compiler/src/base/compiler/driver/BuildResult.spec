@@ -26,6 +26,7 @@ Class is BuildResult{
 	Map of String is pendingSpeciBlobs: Map();
 	Map of String is precomputedLibKeys: Map();
 	Map of LibMetaSummary is preloadedMeta: Map();
+	Map of LibMetaSummary is preloadedDepMeta: Map();
 	NamespaceMerkleHasher is merkleHasher: ();
 	String is libColSuffix: '';
 	Map of IrModule is osShardMods: Map();

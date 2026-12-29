@@ -9,8 +9,7 @@ Class is IrStaticAnalysis{
 		['base', 'compiler', 'ast', [ClassInfo, Member, MemberKind, Parameter, Type, SemType, Statement, Expression, CallData, NamedArg]],
 		['base', 'compiler', 'lexer', Keyword],
 		['base', 'compiler', 'ir', [IrBinaryCodec, IrType, IrInst, IrBlock, IrStruct, LibCachePolicy, LibMetaSummary, PackageCacheKey, RuntimeSymbols, SpecDepRecord]],
-		['base', 'struct', [Array, Map]],
-		['base', 'sys', as File()]
+		['base', 'struct', [Array, Map]]
 	];
 
 	IrBuilder is b;
@@ -2120,26 +2119,12 @@ Class is IrStaticAnalysis{
 			local String is depId: rec:depId();
 			if { rec:valid && !visitedDeps:has(key: depId) } then {
 				visitedDeps:set(key: depId, value: true);
-				local [String] is subDeps: [];
-				local [String] is subUws: [];
-				local [String] is subSums: [];
-				local Int is nSh: 0;
-				if { b:preloadedMetaBySlice:has(key: rec:depName) && b:precomputedLibKeys:get(key: rec:depName, default: '') == rec:depKey } then {
-					local LibMetaSummary is psum: b:preloadedMetaBySlice:get(key: rec:depName, default: LibMetaSummary());
-					nSh: psum:shardCount;
-					subDeps: psum:specDeps;
-					subUws: psum:unwindCallees;
-					subSums: psum:unwindSummaries;
-				} else {
-					local String is mPath: LibCachePolicy:metaPath(irDir: irDir, sliceName: rec:depName, cacheKey: rec:depKey);
-					local String is raw: File:fileRead(path: mPath, default: '');
-					if { raw != '' } then {
-						nSh: bc:peekStdlibMetaHeader(data: raw, specDepsOut: subDeps, unwindOut: subUws, unwindSummariesOut: subSums);
-					}
-				}
-				if { nSh >= 1 } then {
-					applySliceUnwindLists(uwCallees: subUws, uwSummaries: subSums, structPrefixes: structPrefixes);
-					each subDeps { (String is nextSd)
+				local LibMetaSummary is sum: b:loadSpecDepMeta(
+					depName: rec:depName, depKey: rec:depKey, irDir: irDir, bc: bc
+				);
+				if { sum:shardCount >= 1 } then {
+					applySliceUnwindLists(uwCallees: sum:unwindCallees, uwSummaries: sum:unwindSummaries, structPrefixes: structPrefixes);
+					each sum:specDeps { (String is nextSd)
 						work:push(item: nextSd);
 					}
 				}

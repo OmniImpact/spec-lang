@@ -9,7 +9,7 @@ Class is IrBuilder{
 		['base', 'compiler', 'checker', as SemTypes()],
 		['base', 'compiler', 'lexer', Keyword],
 		['base', 'compiler', 'ir', [
-			IrType, IrInst, IrBlock, IrFunction, IrStruct, IrModule,
+			IrBinaryCodec, IrType, IrInst, IrBlock, IrFunction, IrStruct, IrModule,
 			LibCachePolicy, LibCacheSlice, LibMetaSummary, NamespaceMerkleHasher
 		]],
 		['base', 'compiler', 'llvm', [CallLowerer, CallLowererRegistry, GenericSpecializer, InlineScopeSnapshot, IrFnState, PathFieldTarget, IrReachabilityAnalyzer, IrClassHelperBuilder, IrHeldAndLazyBuilder, IrLibCacheEmitter, IrStaticAnalysis, IrStmtLowerer, IrExprLowerer, IrClosureAndCallLowerer]],
@@ -106,6 +106,7 @@ Class is IrBuilder{
 	[String] is cachedLibObjPaths: [];
 	Map of String is precomputedLibKeys: Map();
 	Map of LibMetaSummary is preloadedMetaBySlice: Map();
+	Map of LibMetaSummary is depMetaById: Map();
 	NamespaceMerkleHasher is merkleHasher: ();
 	String is libColSuffix: '';
 	Function([String]) is onNeedReparseFiles: local Function([String] is _paths){};
@@ -1437,6 +1438,46 @@ Class is IrBuilder{
 		return updated;
 	}
 
+	## Returns the cached [LibMetaSummary] for a transitive `specDep` identified by
+	## ([depName], [depKey]), checking [preloadedMetaBySlice] and [depMetaById] before
+	## falling back to a single `.meta` disk read + header peek memoized in [depMetaById].
+	Function of LibMetaSummary is loadSpecDepMeta(
+		String is depName,
+		String is depKey,
+		String is irDir,
+		IrBinaryCodec is bc
+	){
+		if { preloadedMetaBySlice:has(key: depName) && precomputedLibKeys:get(key: depName, default: '') == depKey } then {
+			return preloadedMetaBySlice:get(key: depName, default: LibMetaSummary());
+		}
+		local String is depId: "{{depName}}_{{depKey}}";
+		if { depMetaById:has(key: depId) } then {
+			return depMetaById:get(key: depId, default: LibMetaSummary());
+		}
+		local LibMetaSummary is sum: ();
+		local String is mPath: LibCachePolicy:metaPath(irDir: irDir, sliceName: depName, cacheKey: depKey);
+		local String is raw: File:fileRead(path: mPath, default: '');
+		if { raw != '' } then {
+			local [String] is sDeps: [];
+			local [String] is exts: [];
+			local [String] is uws: [];
+			local [String] is uwSums: [];
+			local Int is nSh: bc:peekStdlibMetaHeader(
+				data: raw, specDepsOut: sDeps, extCalleesOut: exts, unwindOut: uws, unwindSummariesOut: uwSums
+			);
+			if { nSh >= 1 } then {
+				sum:shardCount: nSh;
+				sum:metaRaw: raw;
+				sum:specDeps: sDeps;
+				sum:extCallees: exts;
+				sum:unwindCallees: uws;
+				sum:unwindSummaries: uwSums;
+			}
+		}
+		depMetaById:set(key: depId, value: sum);
+		return sum;
+	}
+
 	local Function is runGenericSpecializer(ProgramNode is program, [ClassInfo] is allClasses){
 		local GenericSpecializer is specializer: ();
 		if { useLibCache && libCacheCompilerId != '' } then {
@@ -1448,6 +1489,7 @@ Class is IrBuilder{
 			specializer:colSuffix: libColSuffix;
 			specializer:precomputedLibKeys: precomputedLibKeys;
 			specializer:preloadedMetaBySlice: preloadedMetaBySlice;
+			specializer:depMetaById: depMetaById;
 			specializer:onNeedReparseFiles: onNeedReparseFiles;
 		}
 		specializer:specialize(program: program, allClasses: allClasses);

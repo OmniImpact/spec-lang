@@ -50,6 +50,7 @@ Class is GenericSpecializer{
 	NamespaceMerkleHasher is merkleHasher: ();
 	Map of String is precomputedLibKeys: Map();
 	Map of LibMetaSummary is preloadedMetaBySlice: Map();
+	Map of LibMetaSummary is depMetaById: Map();
 	local Map of SemType is semTypeCache: Map();
 	local Map of ClassInfo is clsByBare: Map();
 	local Map of ClassInfo is clsByQName: Map();
@@ -493,7 +494,7 @@ Class is GenericSpecializer{
 		if { ok && sDeps:length() > 0 } then {
 			ok: LibCacheVerifier:verifySpecDeps(
 				specDeps: sDeps, irDir: irCacheDir, pk: pk, bc: bc, shaCache: shaCache,
-				visited: Map(), verifiedDeps: verifiedDeps
+				visited: Map(), verifiedDeps: verifiedDeps, depSummaries: depMetaById
 			);
 		}
 		if { !ok } then { return false; }

@@ -162,20 +162,12 @@ Class is IrLibCacheEmitter{
 		local String is depId: rec:depId();
 		if { loadedSpecSliceIds:has(key: depId) || inProgressSpecSliceIds:has(key: depId) } then { return true; }
 		if { rec:tplPath != '' && fileShaCached(path: rec:tplPath) != rec:tplSha } then { return false; }
-		local String is metaRaw: '';
-		local [String] is subDeps: [];
-		local Int is nShards: 0;
-		if { b:preloadedMetaBySlice:has(key: rec:depName) && b:precomputedLibKeys:get(key: rec:depName, default: '') == rec:depKey } then {
-			local LibMetaSummary is sum: b:preloadedMetaBySlice:get(key: rec:depName, default: LibMetaSummary());
-			metaRaw: sum:metaRaw;
-			subDeps: sum:specDeps;
-			nShards: sum:shardCount;
-		} else {
-			local String is metaPath: LibCachePolicy:metaPath(irDir: dir, sliceName: rec:depName, cacheKey: rec:depKey);
-			if { !File:fileExists(path: metaPath) } then { return false; }
-			metaRaw: File:fileReadResult(path: metaPath):unwrapOr(default: '');
-			nShards: if({ metaRaw != '' }, { IrBinaryCodec:peekStdlibMetaHeader(data: metaRaw, specDepsOut: subDeps) }, { 0 });
-		}
+		local LibMetaSummary is depSum: b:loadSpecDepMeta(
+			depName: rec:depName, depKey: rec:depKey, irDir: dir, bc: IrBinaryCodec()
+		);
+		local String is metaRaw: depSum:metaRaw;
+		local [String] is subDeps: depSum:specDeps;
+		local Int is nShards: depSum:shardCount;
 		if { nShards < 1 || metaRaw == '' } then { return false; }
 		local [String] is objPaths: [];
 		local Boolean is allObjsOk: true;
@@ -195,9 +187,17 @@ Class is IrLibCacheEmitter{
 		}
 		local [String] is decodedFns: [];
 		local Int is savedAnon: -1;
+		local String is depPreKey: "__dep__:{{depId}}";
 		if { preDecodedMeta:has(key: rec:depName) && b:precomputedLibKeys:get(key: rec:depName, default: '') == rec:depKey } then {
 			savedAnon: IrBinaryCodec:applyDecodedMeta(
 				dm: preDecodedMeta:get(key: rec:depName, default: DecodedLibMeta()),
+				targetMod: b:mod, seenFns: seenFns, unitVariantsOut: b:pendingUnitVariants,
+				unwindOut: b:canUnwindCallees, nonEscOut: b:nonEscapingFnParams,
+				overriddenMethods: b:overriddenMethods, fnNamesOut: decodedFns
+			);
+		} else if { preDecodedMeta:has(key: depPreKey) } then {
+			savedAnon: IrBinaryCodec:applyDecodedMeta(
+				dm: preDecodedMeta:get(key: depPreKey, default: DecodedLibMeta()),
 				targetMod: b:mod, seenFns: seenFns, unitVariantsOut: b:pendingUnitVariants,
 				unwindOut: b:canUnwindCallees, nonEscOut: b:nonEscapingFnParams,
 				overriddenMethods: b:overriddenMethods, fnNamesOut: decodedFns
@@ -842,11 +842,23 @@ Class is IrLibCacheEmitter{
 		local Array of String is keys: b:preloadedMetaBySlice:keys();
 		local >>DecodedLibMeta<< is jobQ: ();
 		local Int is nJobs: 0;
+		local Map of Boolean is queuedDepIds: Map();
 		each keys { (String is k)
 			local LibMetaSummary is sum: b:preloadedMetaBySlice:get(key: k, default: LibMetaSummary());
 			if { sum:metaRaw != '' } then {
 				jobQ:push(item: DecodedLibMeta(sliceName: k, rawMeta: sum:metaRaw));
 				nJobs: nJobs + 1;
+				local String is kKey: b:precomputedLibKeys:get(key: k, default: '');
+				if { kKey != '' } then { queuedDepIds:set(key: "{{k}}_{{kKey}}", value: true); }
+			}
+		}
+		each b:depMetaById:keys() { (String is depId)
+			if { !queuedDepIds:has(key: depId) } then {
+				local LibMetaSummary is dsum: b:depMetaById:get(key: depId, default: LibMetaSummary());
+				if { dsum:shardCount >= 1 && dsum:metaRaw != '' } then {
+					jobQ:push(item: DecodedLibMeta(sliceName: "__dep__:{{depId}}", rawMeta: dsum:metaRaw));
+					nJobs: nJobs + 1;
+				}
 			}
 		}
 		if { nJobs < 8 } then { return; }
