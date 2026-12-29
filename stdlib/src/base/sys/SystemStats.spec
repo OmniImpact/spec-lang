@@ -60,16 +60,21 @@ Class is SystemStats{
 
 	local Function of Int is parseDecimalInt(String is s){
 		local Int is val: 0;
+		local Boolean is neg: false;
+		local Boolean is seenDigit: false;
 		local Int is n: s:length();
 		local Int is i: 0;
 		while { i < n } {
 			local Int is b: s:byteAt(index: i, default: 0);
-			if { b >= 48 && b <= 57 } then {
+			if { b == 45 && !seenDigit } then {
+				neg: true;
+			} else if { b >= 48 && b <= 57 } then {
+				seenDigit: true;
 				val: val * 10 + (b - 48);
 			}
 			i++;
 		}
-		return val;
+		return if({ neg }, { -val }, { val });
 	}
 
 	local Function of String is callGrowingBuffer(Function of Int(Int, Int) is fetchFn){

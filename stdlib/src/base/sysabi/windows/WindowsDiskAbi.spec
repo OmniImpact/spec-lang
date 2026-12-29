@@ -136,15 +136,16 @@ Class of DiskAbi is WindowsDiskAbi{
 		return buf;
 	}
 
-	local Function of String is readDriveIoLine(
+	local Function of String is readDeviceIoLine(
 		Int is fnCreate,
 		Int is fnIoctl,
 		Int is fnClose,
 		CStructBuf is perf,
 		CStructBuf is bytesRet,
-		Int is idx
+		String is winPath,
+		String is label
 	){
-		local Int is wPath: allocWidePath(s: "\\\\.\\PhysicalDrive{{idx}}");
+		local Int is wPath: allocWidePath(s: winPath);
 		if { wPath == 0 } then { return ''; }
 		# dwDesiredAccess=0, FILE_SHARE_READ|WRITE=3, OPEN_EXISTING=3
 		local Int is h: DynLib:callPtr(fnCreate, wPath as RawPtr, 0, 3, 0 as RawPtr, 3, 0, 0 as RawPtr) as Int;
@@ -162,7 +163,7 @@ Class of DiskAbi is WindowsDiskAbi{
 				local Int is reads: perf:getU32(offset: 40);
 				local Int is writes: perf:getU32(offset: 44);
 				if { reads > 0 || writes > 0 } then {
-					line: "PhysicalDrive{{idx}}\t{{reads}}\t{{writes}}\t{{readBytes}}\t{{writeBytes}}\t{{ioMs}}\n";
+					line: "{{label}}\t{{reads}}\t{{writes}}\t{{readBytes}}\t{{writeBytes}}\t{{ioMs}}\n";
 				}
 			}
 		}
@@ -170,8 +171,10 @@ Class of DiskAbi is WindowsDiskAbi{
 		return line;
 	}
 
-	## Best-effort Windows physical drive I/O counters via `IOCTL_DISK_PERFORMANCE` (0x00070020).
+	## Queries per-volume I/O counters via `IOCTL_DISK_PERFORMANCE` (0x00070020) for logical drives
+	## so device keys match `listPartitions`, falling back to `PhysicalDrive0..7` when none match.
 	replace Function of Int is listDiskIo(Int is outBuf, Int is outCap){
+		local Int is fnDrives: fnAt(slot: 0);
 		local Int is fnCreate: fnAt(slot: 3);
 		local Int is fnIoctl: fnAt(slot: 4);
 		local Int is fnClose: fnAt(slot: 5);
@@ -179,13 +182,39 @@ Class of DiskAbi is WindowsDiskAbi{
 		local CStructBuf is perf: (bytes: 128);
 		local CStructBuf is bytesRet: (bytes: 8);
 		local String is out: '';
-		local Int is idx: 0;
-		while { idx < 8 } {
-			local String is entry: readDriveIoLine(fnCreate: fnCreate, fnIoctl: fnIoctl, fnClose: fnClose, perf: perf, bytesRet: bytesRet, idx: idx);
-			if { entry:length() > 0 } then {
-				out: "{{out}}{{entry}}";
+		if { fnDrives != 0 } then {
+			local Int is bufChars: 512;
+			local Int is buf: Mem:alloc(bytes: bufChars * 2);
+			if { buf != 0 } then {
+				local Int is nChars: DynLib:callI32(fnDrives, bufChars, buf as RawPtr);
+				local Int is pos: 0;
+				while { pos < nChars } {
+					local Int is wPtr: buf + pos * 2;
+					if { Mem:loadByte(ptr: wPtr, byteOffset: 0) == 0 } then { breakLoop(); }
+					local String is root: readUtf16Ascii(wPtr: wPtr, maxChars: 64);
+					if { root:length() >= 2 } then {
+						local String is vol: root:substring(start: 0, end: 2);
+						local String is entry: readDeviceIoLine(
+							fnCreate: fnCreate, fnIoctl: fnIoctl, fnClose: fnClose,
+							perf: perf, bytesRet: bytesRet, winPath: "\\\\.\\{{vol}}", label: root
+						);
+						if { entry:length() > 0 } then { out: "{{out}}{{entry}}"; }
+					}
+					pos: pos + root:length() + 1;
+				}
+				Mem:free(ptr: buf);
 			}
-			idx++;
+		}
+		if { out:length() == 0 } then {
+			local Int is idx: 0;
+			while { idx < 8 } {
+				local String is entry: readDeviceIoLine(
+					fnCreate: fnCreate, fnIoctl: fnIoctl, fnClose: fnClose,
+					perf: perf, bytesRet: bytesRet, winPath: "\\\\.\\PhysicalDrive{{idx}}", label: "PhysicalDrive{{idx}}"
+				);
+				if { entry:length() > 0 } then { out: "{{out}}{{entry}}"; }
+				idx++;
+			}
 		}
 		bytesRet:free();
 		perf:free();

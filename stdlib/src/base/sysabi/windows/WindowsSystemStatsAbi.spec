@@ -75,6 +75,17 @@ Class of SystemStatsAbi is WindowsSystemStatsAbi{
 	local Int is OFF_PDH_ITEM_STATUS: 8;
 	local Int is OFF_PDH_ITEM_LONG: 16;
 
+	local Int is KMTQAITYPE_ADAPTERPERFDATA: 62;
+	local Int is KMTQAITYPE_NODEPERFDATA: 63;
+	local Int is SIZE_D3DKMT_ENUMADAPTERS2: 16;
+	local Int is SIZE_D3DKMT_ADAPTERINFO: 20;
+	local Int is SIZE_D3DKMT_QUERYADAPTERINFO: 24;
+	local Int is SIZE_D3DKMT_ADAPTER_PERFDATA: 64;
+	local Int is SIZE_D3DKMT_NODE_PERFDATA: 56;
+	local Int is OFF_APD_MEM_FREQ: 8;
+	local Int is OFF_APD_TEMP: 56;
+	local Int is OFF_NPD_FREQ: 8;
+
 	held Int is fnTable: WindowsSystemStatsAbi():buildFnTable();
 
 	Function of Int is buildFnTable(){
@@ -83,7 +94,8 @@ Class of SystemStatsAbi is WindowsSystemStatsAbi{
 		local Int is adv: DynLib:open(path: 'advapi32.dll');
 		local Int is ip: DynLib:open(path: 'iphlpapi.dll');
 		local Int is pdh: DynLib:open(path: 'pdh.dll');
-		local Int is t: Mem:alloc(bytes: 200);
+		local Int is gdi: DynLib:open(path: 'gdi32.dll');
+		local Int is t: Mem:alloc(bytes: 224);
 		if { t == 0 } then { return 0; }
 		Mem:storeI64(ptr: t, byteOffset: 0, val: if({ k32 != 0 }, { DynLib:sym(handle: k32, name: 'GlobalMemoryStatusEx') }, { 0 }));
 		Mem:storeI64(ptr: t, byteOffset: 8, val: if({ k32 != 0 }, { DynLib:sym(handle: k32, name: 'GetTickCount64') }, { 0 }));
@@ -110,6 +122,9 @@ Class of SystemStatsAbi is WindowsSystemStatsAbi{
 		Mem:storeI64(ptr: t, byteOffset: 176, val: 0);
 		Mem:storeI64(ptr: t, byteOffset: 184, val: 0);
 		Mem:storeI64(ptr: t, byteOffset: 192, val: 0);
+		Mem:storeI64(ptr: t, byteOffset: 200, val: if({ gdi != 0 }, { DynLib:sym(handle: gdi, name: 'D3DKMTEnumAdapters2') }, { 0 }));
+		Mem:storeI64(ptr: t, byteOffset: 208, val: if({ gdi != 0 }, { DynLib:sym(handle: gdi, name: 'D3DKMTQueryAdapterInfo') }, { 0 }));
+		Mem:storeI64(ptr: t, byteOffset: 216, val: if({ gdi != 0 }, { DynLib:sym(handle: gdi, name: 'D3DKMTCloseAdapter') }, { 0 }));
 		return t;
 	}
 
@@ -446,6 +461,86 @@ Class of SystemStatsAbi is WindowsSystemStatsAbi{
 		return res;
 	}
 
+	local Function is queryD3dkmtAdapterPerf(
+		Int is fnQuery,
+		Int is hAdapter,
+		CStructBuf is qai,
+		CStructBuf is apd,
+		CStructBuf is npd,
+		Array of Int is outPair
+	){
+		if { qai:addr() == 0 || apd:addr() == 0 } then { return; }
+		local Int is bestTempMc: outPair:get(index: 0, default: -1);
+		local Int is bestClockMhz: outPair:get(index: 1, default: -1);
+		if { bestTempMc >= 0 && bestClockMhz >= 0 } then { return; }
+		Mem:set(dst: apd:addr(), byteVal: 0, bytes: SIZE_D3DKMT_ADAPTER_PERFDATA);
+		qai:setI32(offset: 0, val: hAdapter);
+		qai:setI32(offset: 4, val: KMTQAITYPE_ADAPTERPERFDATA);
+		qai:setI64(offset: 8, val: apd:addr());
+		qai:setI32(offset: 16, val: SIZE_D3DKMT_ADAPTER_PERFDATA);
+		if { DynLib:callI32(fnQuery, qai:addr() as RawPtr) == 0 } then {
+			local Int is rawT: apd:getU32(offset: OFF_APD_TEMP);
+			if { bestTempMc < 0 && rawT > 0 && rawT < 1500 } then { bestTempMc: rawT * 100; }
+			local Int is memHz: apd:getI64(offset: OFF_APD_MEM_FREQ);
+			if { bestClockMhz < 0 && memHz >= 1000000 } then { bestClockMhz: memHz / 1000000; }
+		}
+		if { npd:addr() != 0 } then {
+			Mem:set(dst: npd:addr(), byteVal: 0, bytes: SIZE_D3DKMT_NODE_PERFDATA);
+			qai:setI32(offset: 0, val: hAdapter);
+			qai:setI32(offset: 4, val: KMTQAITYPE_NODEPERFDATA);
+			qai:setI64(offset: 8, val: npd:addr());
+			qai:setI32(offset: 16, val: SIZE_D3DKMT_NODE_PERFDATA);
+			if { DynLib:callI32(fnQuery, qai:addr() as RawPtr) == 0 } then {
+				local Int is nodeHz: npd:getI64(offset: OFF_NPD_FREQ);
+				if { nodeHz >= 1000000 } then { bestClockMhz: nodeHz / 1000000; }
+			}
+		}
+		outPair:set(index: 0, item: bestTempMc);
+		outPair:set(index: 1, item: bestClockMhz);
+	}
+
+	local Function is queryD3dkmtGpuPerf(Array of Int is outPair){
+		local Int is fnEnum: fnAt(slot: 25);
+		local Int is fnQuery: fnAt(slot: 26);
+		local Int is fnClose: fnAt(slot: 27);
+		if { fnEnum == 0 || fnQuery == 0 } then { return; }
+		local CStructBuf is ea: (bytes: SIZE_D3DKMT_ENUMADAPTERS2);
+		if { ea:addr() == 0 } then { return; }
+		if { DynLib:callI32(fnEnum, ea:addr() as RawPtr) != 0 } then { ea:free(); return; }
+		local Int is n: ea:getU32(offset: 0);
+		if { n <= 0 || n > 256 } then { ea:free(); return; }
+		local Int is arrPtr: Mem:alloc(bytes: n * SIZE_D3DKMT_ADAPTERINFO);
+		if { arrPtr == 0 } then { ea:free(); return; }
+		Mem:set(dst: arrPtr, byteVal: 0, bytes: n * SIZE_D3DKMT_ADAPTERINFO);
+		ea:setI64(offset: 8, val: arrPtr);
+		if { DynLib:callI32(fnEnum, ea:addr() as RawPtr) == 0 } then {
+			local Int is actual: ea:getU32(offset: 0);
+			if { actual > n } then { actual: n; }
+			local CStructBuf is qai: (bytes: SIZE_D3DKMT_QUERYADAPTERINFO);
+			local CStructBuf is apd: (bytes: SIZE_D3DKMT_ADAPTER_PERFDATA);
+			local CStructBuf is npd: (bytes: SIZE_D3DKMT_NODE_PERFDATA);
+			local CStructBuf is closeBuf: (bytes: 4);
+			local Int is i: 0;
+			while { i < actual } {
+				local Int is hAdapter: Mem:loadU32(ptr: arrPtr, byteOffset: i * SIZE_D3DKMT_ADAPTERINFO);
+				if { hAdapter != 0 } then {
+					queryD3dkmtAdapterPerf(fnQuery: fnQuery, hAdapter: hAdapter, qai: qai, apd: apd, npd: npd, outPair: outPair);
+					if { fnClose != 0 && closeBuf:addr() != 0 } then {
+						closeBuf:setI32(offset: 0, val: hAdapter);
+						DynLib:callI32(fnClose, closeBuf:addr() as RawPtr);
+					}
+				}
+				i++;
+			}
+			closeBuf:free();
+			npd:free();
+			apd:free();
+			qai:free();
+		}
+		Mem:free(ptr: arrPtr);
+		ea:free();
+	}
+
 	replace Function of Int is readGpuStats(Int is outBuf, Int is outCap){
 		if { !ensureGpuQuery() } then { return writeLine(line: '', outBuf: outBuf, outCap: outCap); }
 		local Int is fnCollect: fnAt(slot: 11);
@@ -463,7 +558,11 @@ Class of SystemStatsAbi is WindowsSystemStatsAbi{
 		local Int is vramUsed: readPdhArray(counterPtr: fnAt(slot: 17), fmt: PDH_FMT_LARGE, isDoubleSum: false);
 		local Int is vramTotal: fnAt(slot: 18);
 		if { vramTotal > 0 && vramUsed > vramTotal } then { vramUsed: vramTotal; }
-		return writeLine(line: "{{busy}}\t{{vramUsed}}\t{{vramTotal}}", outBuf: outBuf, outCap: outCap);
+		local Array of Int is perfPair: Array([-1, -1]);
+		queryD3dkmtGpuPerf(outPair: perfPair);
+		local Int is tempMc: perfPair:get(index: 0, default: -1);
+		local Int is clockMhz: perfPair:get(index: 1, default: -1);
+		return writeLine(line: "{{busy}}\t{{vramUsed}}\t{{vramTotal}}\t{{tempMc}}\t{{clockMhz}}", outBuf: outBuf, outCap: outCap);
 	}
 
 	replace Function of Int is readHardwareInfo(Int is outBuf, Int is outCap){
