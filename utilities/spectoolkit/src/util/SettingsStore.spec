@@ -33,7 +33,7 @@ Class is SettingsStore{
 			{ config:loadText() }
 		);
 		if { raw:trim() != '' } then {
-			JsonMapper():deserializeInto(text: raw, target: data, options: JsonMapOptions(strict: false));
+			JsonMapper():deserializeInto(text: raw, target: data, options: JsonMapOptions(strict: false)) as Void;
 		}
 		return data;
 	}

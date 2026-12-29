@@ -35,7 +35,7 @@ Class is SettingsModel{
 		}
 		hasPersistedConfig: true;
 		local SpecEditSettingsData is data: ();
-		JsonMapper():deserializeInto(text: raw, target: data, options: JsonMapOptions(strict: false));
+		JsonMapper():deserializeInto(text: raw, target: data, options: JsonMapOptions(strict: false)) as Void;
 		local String is presetStr: data:theme:toLower();
 		themePreset: if({ presetStr == 'dark' }, { ThemePreset:DARK }, { ThemePreset:LIGHT });
 		docTextDeltaPt: data:docTextDeltaPt;

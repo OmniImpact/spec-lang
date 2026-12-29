@@ -2274,8 +2274,8 @@ Class is TypeChecker{
 		return hStmt:castableMethod(srcSem: srcSem, target: target);
 	}
 
-	Function is checkStatement(Statement is stmt){
-		hStmt:checkStatement(stmt: stmt);
+	Function is checkStatement(Statement is stmt, Boolean is isTailValue: false){
+		hStmt:checkStatement(stmt: stmt, isTailValue: isTailValue);
 	}
 
 	Function of String is voidUseNote(Expression is expr){

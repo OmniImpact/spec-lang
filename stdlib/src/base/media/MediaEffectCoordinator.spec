@@ -920,7 +920,7 @@ Class is MediaEffectCoordinator{
 				ensureAudioOpen();
 				applyAudioEffectsPcm16(inPcm: chunk:pcm, outPcm: fxOut, sr: sr, ch: ch);
 				if { fxOut:length() > 0 && hasAudioDev } then {
-					audioDev:write(samples: fxOut);
+					audioDev:write(samples: fxOut) as Void;
 				}
 				mtx:withLock(body: local Function(){
 					if { generation == g && playing } then {

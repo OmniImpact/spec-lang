@@ -846,6 +846,9 @@ Class is IrExprLowerer{
 
 	local Function of String is lowerCastExpr(Expression is inner, String is target, [Expression] is args){
 		local String is v: lowerExpr(expr: inner);
+		if { target == 'Void' } then {
+			return '';
+		}
 		local SemType is inSem: inner:getSemType();
 		local IrType is fromTy: b:irTypeForSem(st: inSem);
 		if { target == 'Hex' || target == 'Bin' || target == 'Oct' } then {

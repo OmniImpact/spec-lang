@@ -641,6 +641,9 @@ Class is ExprTypeInferrer{
 		if { args:length() > 0 && !isFormat } then {
 			tc:addError(line: tc:currentLine, msg: "Cast 'as {{target}}' takes no arguments.");
 		}
+		if { target == Primitive:VOID:value() } then {
+			return SemTypes:VOID;
+		}
 		if { isFormat } then {
 			if { args:length() > 1 } then {
 				tc:addError(line: tc:currentLine, msg: "Cast 'as {{target}}' accepts at most one width argument.");
@@ -1158,6 +1161,11 @@ Class is ExprTypeInferrer{
 				tc:lazyLocalVars:set(key: p:name, value: true);
 			}
 		}
+		local Boolean is allowTailValue: if({ saved:inBranchClosure }, {
+			saved:inValueBranch
+		}, {
+			!saved:inLoopArgClosure && !saved:inSyncScopeClosure
+		});
 		local Int is bodyLen: body:length();
 		times bodyLen { (Int is bodyIdx)
 			local Statement is s: body:get(index: bodyIdx);
@@ -1165,7 +1173,7 @@ Class is ExprTypeInferrer{
 			if { saved:inValueBranch && bodyIdx == bodyLen - 1 } then {
 				tc:checkingValueYield: true;
 			}
-			tc:checkStatement(stmt: s);
+			tc:checkStatement(stmt: s, isTailValue: allowTailValue && bodyIdx == bodyLen - 1);
 			tc:checkingValueYield: false;
 			tc:anonDepth: tc:anonDepth - 1;
 		}

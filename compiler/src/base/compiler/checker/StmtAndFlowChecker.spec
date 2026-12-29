@@ -186,7 +186,8 @@ Class is StmtAndFlowChecker{
 	## Validates type safety of a statement node.
 	##
 	## @param stmt: AST statement node.
-	Function is checkStatement(Statement is stmt){
+	## @param isTailValue: True when [stmt] is the trailing implicit-return statement of a value-yielding method or closure.
+	Function is checkStatement(Statement is stmt, Boolean is isTailValue: false){
 		if { stmt:line > 0 } then {
 			tc:currentLine: stmt:line;
 			tc:currentCol: stmt:col;
@@ -571,7 +572,16 @@ Class is StmtAndFlowChecker{
 				# Bound so the arm stays void: a trailing value-yielding
 				# expression statement IS the arm's yield (the Kotlin
 				# last-expression rule), and this arm is statement-form.
-				local SemType is _t: tc:inferExpressionType(expr: exprStmt);
+				local SemType is tailExp: if({ isTailValue }, {
+					if({ tc:checkingValueYield }, { tc:currentYieldExpectedSem }, { tc:currentMethodReturnSem })
+				}, { SemTypes:EMPTY });
+				local SemType is exprSem: tc:inferExpressionType(expr: exprStmt, expected: tailExp);
+				if { !isTailValue && exprSem:baseName() == 'Result' } then {
+					tc:addError(
+						line: stmt:line,
+						msg: "Unused '{{exprSem:toDisplayString()}}' value must be handled (match, try/guard, unwrap, or 'as Void')."
+					);
+				}
 			},
 			Statement:ClassDecl: local Function(ClassInfo is nestedClass){
 				local CheckerScopeState is savedCls: tc:saveScopeState(cloneLocals: true, saveClassContext: true);
@@ -756,6 +766,29 @@ Class is StmtAndFlowChecker{
 		}
 	}
 
+	local Function is checkMethodParamDecls(Member is method){
+		times method:params:length() { (Int is declPIdx)
+			local Parameter is p: method:params:get(index: declPIdx);
+			if { p:isVariadic } then {
+				if { declPIdx != method:params:length() - 1 } then {
+					tc:addError(line: method:line, msg: "Variadic parameter '*{{p:name}}' in '{{tc:currentClassName}}:{{method:name}}' must be the last parameter.");
+				}
+				local String is vtn: p:paramType:name;
+				if { vtn != 'Array' && vtn != 'Map' } then {
+					tc:addError(line: method:line, msg: "Variadic parameter '*{{p:name}}' must have type 'Array' or 'Map', got '{{vtn}}'.");
+				}
+			}
+			tc:validateTypeAccess(t: p:paramType, line: method:line);
+			# IV.6 strictness: the declaration-side default is construction
+			# the declaring class bakes in — it gates against the declaring
+			# class's imports exactly like a body expression.
+			if { p:hasDefault } then {
+				local SemType is pExpSem: tc:semTypeFromAst(t: p:paramType);
+				tc:inferExpressionType(expr: p:defaultExpr, expected: pExpSem);
+			}
+		}
+	}
+
 	Function is checkMethod(Member is method){
 		if { method:line > 0 } then {
 			tc:currentLine: method:line;
@@ -779,26 +812,7 @@ Class is StmtAndFlowChecker{
 			tc:genericMethodLines:set(key: gmKey, value: method:line);
 			tc:genericMethodFiles:set(key: gmKey, value: tc:currentSourceFile);
 		}
-		times method:params:length() { (Int is declPIdx)
-			local Parameter is p: method:params:get(index: declPIdx);
-			if { p:isVariadic } then {
-				if { declPIdx != method:params:length() - 1 } then {
-					tc:addError(line: method:line, msg: "Variadic parameter '*{{p:name}}' in '{{tc:currentClassName}}:{{method:name}}' must be the last parameter.");
-				}
-				local String is vtn: p:paramType:name;
-				if { vtn != 'Array' && vtn != 'Map' } then {
-					tc:addError(line: method:line, msg: "Variadic parameter '*{{p:name}}' must have type 'Array' or 'Map', got '{{vtn}}'.");
-				}
-			}
-			tc:validateTypeAccess(t: p:paramType, line: method:line);
-			# IV.6 strictness: the declaration-side default is construction
-			# the declaring class bakes in — it gates against the declaring
-			# class's imports exactly like a body expression.
-			if { p:hasDefault } then {
-				local SemType is pExpSem: tc:semTypeFromAst(t: p:paramType);
-				tc:inferExpressionType(expr: p:defaultExpr, expected: pExpSem);
-			}
-		}
+		checkMethodParamDecls(method: method);
 		tc:validateTypeAccess(t: method:memberType, line: method:line);
 		local Member is mergeTarget: tc:findFirstSuperMethod(className: tc:currentClassName, methodName: method:name);
 		if { mergeTarget:name != '' && tc:ancestorOverloaded(className: tc:currentClassName, methodName: method:name) } then {
@@ -845,8 +859,10 @@ Class is StmtAndFlowChecker{
 			mpi++;
 		}
 
-		times method:body:length() { (Int is sbi)
-			checkStatement(stmt: method:body:get(index: sbi));
+		local Boolean is methodYieldsValue: !tc:currentMethodReturnSem:isEmpty() && !tc:currentMethodReturnSem:isVoid();
+		local Int is bodyLen: method:body:length();
+		times bodyLen { (Int is sbi)
+			checkStatement(stmt: method:body:get(index: sbi), isTailValue: methodYieldsValue && sbi == bodyLen - 1);
 		}
 
 		if { !tc:currentMethodReturnSem:isEmpty() && !tc:currentMethodReturnSem:isVoid() && method:body:length() > 0 } then {
