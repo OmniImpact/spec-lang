@@ -430,6 +430,9 @@ Class is CallTypeInferrer{
 		}
 		if { provider == 'Loops' } then {
 			tc:restoreScopeState(state: savedLoopScope);
+			if { call:name == 'each' } then {
+				tc:hAlias:checkLoopsEachAliasing(call: call);
+			}
 			call:bareProvider: provider;
 			expr:setSemType(st: SemTypes:VOID);
 			return SemTypes:VOID;
@@ -805,6 +808,7 @@ Class is CallTypeInferrer{
 		if { heldRoot == 'ThreadScope' && method == 'open' && hOwnerCls:namespaceJoined() == 'base:sys:thread' } then {
 			tc:checkThreadScopeOpenArgs(call: call);
 		}
+		tc:hAlias:checkCallAliasing(call: call, targetSem: SemTypes:named(name: heldRoot), method: method);
 		local SemType is heldRet: tc:semReturnTypeFromAst(t: heldCallFn:memberType);
 		if { hOwnerCls:typeParams:length() > 0 } then {
 			local String is tp0: hOwnerCls:typeParams:get(index: 0);
@@ -1872,6 +1876,9 @@ Class is CallTypeInferrer{
 			}
 		}
 		tc:checkThreadingCallRules(targetSem: targetSem, recvName: recvName, call: call, method: method);
+		if { !isBranchCall && !isLazyCall } then {
+			tc:hAlias:checkCallAliasing(call: call, targetSem: targetSem, method: method);
+		}
 		if { !isBranchCall && tc:closureMutatedLocals:keys():length() > 0 && tc:narrowedVars:keys():length() > 0 } then {
 			tc:closureMutatedLocals:keys():each(action: local Function(String is ck){
 				if { tc:narrowedVars:has(key: ck) } then {

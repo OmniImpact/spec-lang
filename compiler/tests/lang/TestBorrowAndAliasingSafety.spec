@@ -120,6 +120,108 @@ Class is App{
 		Assert:areEqualInt(expected: 7, actual: pt:x);
 		Assert:areEqualInt(expected: 9, actual: pt:y);
 	}
+
+	Function is testRejectsMutatingListInsideLoopsEach(){
+		Assert:compilerRejects(
+			source: '''
+Class is App{
+	replace Function is init(Map of String is args){
+		local [Int] is xs: [1, 2, 3];
+		each xs { (Int is v)
+			xs:push(item: v + 1);
+		}
+	}
+}
+''',
+			expect: "Cannot mutate 'xs' inside an 'each' loop iterating over 'xs'"
+		);
+	}
+
+	Function is testRejectsMutatingTableInsideEachCallback(){
+		Assert:compilerRejects(
+			source: '''
+Class is App{
+	replace Function is init(Map of String is args){
+		local [String: Int] is t: ['a': 1, 'b': 2];
+		t:each(action: { (String is k, Int is _v)
+			t:remove(key: k);
+		});
+	}
+}
+''',
+			expect: "Cannot mutate 't' inside a callback passed to 't:each()'"
+		);
+	}
+
+	Function is testRejectsMutatingTableInsideUpdateCallback(){
+		Assert:compilerRejects(
+			source: '''
+Class is App{
+	replace Function is init(Map of String is args){
+		local [String: Int] is t: ['a': 1];
+		t:update(key: 'a', default: 0, fn: { (Int is v) of Int
+			t:clear();
+			return v + 1;
+		});
+	}
+}
+''',
+			expect: "Cannot mutate 't' inside a callback passed to 't:update()'"
+		);
+	}
+
+	Function is testRejectsOverlappingReceiverAndMutatingArg(){
+		Assert:compilerRejects(
+			source: '''
+Class is App{
+	replace Function is init(Map of String is args){
+		local [String: Int] is t: ['a': 1];
+		t:merge(other: t);
+	}
+}
+''',
+			expect: "Cannot pass mutable 't' to mutating method 't:merge()'"
+		);
+	}
+
+	Function is testRejectsOverlappingMutatedPairArgs(){
+		Assert:compilerRejects(
+			source: '''
+Class is Box{
+	Int is v: 0;
+	Function is bump(){ v++; }
+}
+Class is App{
+	local Function is copyInto(Box is src, Box is dst){
+		dst:v: src:v;
+	}
+	replace Function is init(Map of String is args){
+		local Box is b: ();
+		copyInto(src: b, dst: b);
+	}
+}
+''',
+			expect: "Cannot pass mutable 'b' to overlapping arguments in 'copyInto()'"
+		);
+	}
+
+	Function is testAllowsReadOnlyAccessInCallbackAndReadOnlyRepeatedArgs(){
+		local [Int] is xs: [10, 20, 30];
+		local Int is sumLen: 0;
+		each xs { (Int is _v)
+			sumLen: sumLen + xs:length();
+		}
+		Assert:areEqualInt(expected: 9, actual: sumLen);
+		local SafetyBox is b: (v: 5);
+		Assert:isTrue(b:sameAs(other: b));
+	}
+}
+
+Class is SafetyBox{
+	Int is v: 0;
+	Function of Boolean is sameAs(SafetyBox is other){
+		return v == other:v;
+	}
 }
 
 Form is SafetyPoint{

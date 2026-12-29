@@ -48,6 +48,15 @@ Class is Member{
 	## METHOD: cached read-only purity for `.speci` (`0` = unknown, `1` = pure, `2` = mutating).
 	Int is cachedPurity: 0;
 
+	## METHOD: cached bitmask of parameters invoked synchronously in a loop or with post-call self access (`-1` = unknown).
+	Int is cachedSyncCbMask: -1;
+
+	## METHOD: cached bitmask of parameters mutated by this method (`-1` = unknown).
+	Int is cachedMutParamMask: -1;
+
+	## METHOD: cached bitmask of parameters that may escape this method (`-1` = unknown).
+	Int is cachedEscapeParamMask: -1;
+
 	## METHOD: true when synthesized by `GenericSpecializer` for a method-level generic instantiation.
 	Boolean is isSpecializedGeneric: false;
 

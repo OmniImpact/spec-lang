@@ -13,7 +13,7 @@ Class is AstBinaryCodec{
 	];
 
 	String is magic: 'SPAC';
-	Int is version: 12;
+	Int is version: 13;
 	local Boolean is streamTruncated: false;
 
 	local Function of Int is readCount(BinaryReader is r){
@@ -719,6 +719,9 @@ Class is AstBinaryCodec{
 			local Int is mf: if({ m:isAbstract }, { 1 }, { 0 }) + if({ keepBody }, { 2 }, { 0 })
 				+ ((m:cachedPurity & 3) << 2) + if({ m:isScopeTemplate }, { 16 }, { 0 });
 			w:writeByte(v: mf);
+			w:writeUVarint(v: if({ m:cachedSyncCbMask >= 0 }, { m:cachedSyncCbMask + 1 }, { 0 }));
+			w:writeUVarint(v: if({ m:cachedMutParamMask >= 0 }, { m:cachedMutParamMask + 1 }, { 0 }));
+			w:writeUVarint(v: if({ m:cachedEscapeParamMask >= 0 }, { m:cachedEscapeParamMask + 1 }, { 0 }));
 			if { keepBody } then {
 				writeStmtList(w: w, stmts: m:body, atoms: atoms, atomIds: atomIds);
 			}
@@ -751,6 +754,12 @@ Class is AstBinaryCodec{
 			m:isAbstract: (mf & 1) != 0;
 			m:cachedPurity: (mf >> 2) & 3;
 			m:isScopeTemplate: (mf & 16) != 0;
+			local Int is rawSyncM: r:readUVarintOr(default: 0);
+			local Int is rawMutM: r:readUVarintOr(default: 0);
+			local Int is rawEscM: r:readUVarintOr(default: 0);
+			m:cachedSyncCbMask: if({ rawSyncM > 0 }, { rawSyncM - 1 }, { -1 });
+			m:cachedMutParamMask: if({ rawMutM > 0 }, { rawMutM - 1 }, { -1 });
+			m:cachedEscapeParamMask: if({ rawEscM > 0 }, { rawEscM - 1 }, { -1 });
 			if { (mf & 2) != 0 } then {
 				m:body: readStmtList(r: r, atoms: atoms);
 			}

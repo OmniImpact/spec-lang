@@ -94,9 +94,10 @@ Class of SpecUnitTest is TestTrees{
 		Assert:isTrue(root:addChild(child: c2));
 		Assert:isTrue(c1:addChild(child: g1));
 
-		# Cycle guard: g1 cannot add root or itself as a child
+		# Cycle guard: g1 cannot add root or an alias of itself as a child
 		Assert:isFalse(g1:addChild(child: root));
-		Assert:isFalse(g1:addChild(child: g1));
+		local TreeNode of String is g1Alias: g1;
+		Assert:isFalse(g1:addChild(child: g1Alias));
 
 		Assert:areEqualInt(4, t:size());
 		Assert:areEqualInt(3, t:height());

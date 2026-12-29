@@ -19,7 +19,7 @@ Class is TypeChecker{
 		['base', 'compiler', 'ast', [Type, SemType, Expression, CallData, Statement, Parameter, Member, MemberKind, ClassInfo, ClassBindings, NamedArg, ProgramNode, ContractMethod, Primitive]],
 		['base', 'compiler', 'lexer', Keyword],
 		['base', 'compiler', [WellKnown, ErrorText, ErrorCode]],
-		['base', 'compiler', 'checker', [TypeError, CheckerScopeState, TypeAssignability, MatchChecker, OverloadResolver, AccessAndVisibilityChecker, ExprTypeInferrer, CallTypeInferrer, ThreadingChecker, StmtAndFlowChecker, InheritanceChecker]],
+		['base', 'compiler', 'checker', [TypeError, CheckerScopeState, TypeAssignability, MatchChecker, OverloadResolver, AccessAndVisibilityChecker, ExprTypeInferrer, CallTypeInferrer, ThreadingChecker, StmtAndFlowChecker, InheritanceChecker, AliasingChecker]],
 		['base', 'compiler', 'checker', as SemTypes()],
 		['base', 'compiler', 'plugin', [PluginRegistry, PluginCheckContext]],
 		['base', 'struct', [Array, Map]],
@@ -209,6 +209,9 @@ Class is TypeChecker{
 	local ThreadingChecker is hThread;
 	local StmtAndFlowChecker is hStmt;
 	local MatchChecker is hMatch;
+	AliasingChecker is hAlias;
+	local Map of Boolean is methodPurityCache: Map();
+	local Map of Boolean is immutableClassCache: Map();
 
 
 	replace Function is init(){
@@ -242,6 +245,9 @@ Class is TypeChecker{
 		hThread: ThreadingChecker(tc: :);
 		hStmt: StmtAndFlowChecker(tc: :);
 		hMatch: MatchChecker(tc: :);
+		hAlias: AliasingChecker(tc: :);
+		methodPurityCache: Map();
+		immutableClassCache: Map();
 	}
 
 	## Records a type error with provenance.
@@ -418,12 +424,25 @@ Class is TypeChecker{
 	Function of Boolean is isImmutableClass(String is name, Map of Boolean is visited: Map()){
 		if { name == '' } then { return false; }
 		if { isSimpleEnumName(name: name) } then { return true; }
+		local Boolean is topCall: visited:keys():length() == 0;
+		if { immutableClassCache:has(key: name) } then {
+			return immutableClassCache:get(key: name, default: false);
+		}
 		if { visited:has(key: name) } then { return false; }
 		local ClassInfo is cls: findClass(name: name);
-		if { cls:name == '' || cls:declKind == 'Interface' || cls:declKind == 'Partial' } then { return false; }
-		if { cls:isValueType } then { return true; }
+		if { cls:name == '' || cls:declKind == 'Interface' || cls:declKind == 'Partial' } then {
+			if { topCall } then { immutableClassCache:set(key: name, value: false); }
+			return false;
+		}
+		if { cls:isValueType } then {
+			if { topCall } then { immutableClassCache:set(key: name, value: true); }
+			return true;
+		}
 		visited:set(key: name, value: true);
-		if { !isClassBodyImmutable(cls: cls, visited: visited) } then { return false; }
+		if { !isClassBodyImmutable(cls: cls, visited: visited) } then {
+			if { topCall } then { immutableClassCache:set(key: name, value: false); }
+			return false;
+		}
 		local Boolean is subsOk: true;
 		each programClasses { (ClassInfo is sub)
 			if { subsOk && sub:name != '' && sub:name != cls:name && isSubclassOf(subName: sub:name, baseName: cls:name) } then {
@@ -432,6 +451,7 @@ Class is TypeChecker{
 				}
 			}
 		}
+		if { topCall } then { immutableClassCache:set(key: name, value: subsOk); }
 		return subsOk;
 	}
 
@@ -2035,8 +2055,14 @@ Class is TypeChecker{
 		if { method:name == '' } then { return true; }
 		if { method:cachedPurity == 1 } then { return true; }
 		if { method:cachedPurity == 2 } then { return false; }
+		local String is pKey: "{{className}}:{{method:name}}:{{method:params:length()}}";
+		if { methodPurityCache:has(key: pKey) } then {
+			return methodPurityCache:get(key: pKey, default: false);
+		}
 		local Map of Boolean is visited: Map();
-		return checkMethodPurity(className: className, method: method, visited: visited);
+		local Boolean is pure: checkMethodPurity(className: className, method: method, visited: visited);
+		methodPurityCache:set(key: pKey, value: pure);
+		return pure;
 	}
 
 	## Precomputes and caches read-only purity on all methods of classes loaded from [fileKeys]
@@ -2050,6 +2076,11 @@ Class is TypeChecker{
 						local Boolean is pure: isMethodReadOnly(className: cKey, method: m);
 						m:cachedPurity: if({ pure }, { 1 }, { 2 });
 					}
+					if { m:kind == MemberKind:METHOD && !m:isAbstract } then {
+						m:cachedSyncCbMask: hAlias:syncReenterMaskFor(cls: cls, m: m);
+						m:cachedMutParamMask: hAlias:mutatedParamMaskFor(cls: cls, m: m);
+						m:cachedEscapeParamMask: hAlias:escapingParamMaskFor(cls: cls, m: m);
+					}
 				}
 			}
 		}
@@ -2059,11 +2090,14 @@ Class is TypeChecker{
 		if { method:cachedPurity == 1 } then { return true; }
 		if { method:cachedPurity == 2 } then { return false; }
 		local String is key: "{{className}}:{{method:name}}:{{method:params:length()}}";
+		if { methodPurityCache:has(key: key) } then { return methodPurityCache:get(key: key, default: false); }
 		if { visited:has(key: key) } then { return true; }
 		visited:set(key: key, value: true);
 		local Map of Boolean is selfFields: Map();
 		collectClassFieldNames(className: className, out: selfFields);
-		return areStmtsPure(stmts: method:body, className: className, selfFields: selfFields, visited: visited);
+		local Boolean is pure: areStmtsPure(stmts: method:body, className: className, selfFields: selfFields, visited: visited);
+		methodPurityCache:set(key: key, value: pure);
+		return pure;
 	}
 
 	local Function is collectClassFieldNames(String is className, Map of Boolean is out){
@@ -2174,6 +2208,34 @@ Class is TypeChecker{
 					Expression:Ident: local Function of Boolean(String is tn){ return tn == ':' || tn == 'self'; },
 					else: { false }
 				];
+				if { !isSelfRecv && !memTarget } then {
+					local Boolean is passesSelf: false;
+					times c:args:length() { (Int is sai)
+						match c:args:get(index: sai):value when [
+							Expression:Ident: local Function(String is anm){
+								if { anm == ':' || anm == 'self' } then { passesSelf: true; }
+							},
+							else: {}
+						]
+					}
+					if { passesSelf } then { return false; }
+					local String is fieldRecv: match c:target when [
+						Expression:Ident: local Function of String(String is tn){
+							return if({ selfFields:has(key: tn) }, { tn }, { '' });
+						},
+						else: { '' }
+					];
+					if { fieldRecv != '' } then {
+						local SemType is fSem: lookupFieldSemType(recvSem: SemTypes:named(name: className), fieldName: fieldRecv);
+						local String is fBase: fSem:unwrapReadOnly():baseName();
+						if { fBase != '' && isRegisteredClassName(name: fBase) } then {
+							local Member is fCallee: lookupAnyMember(className: fBase, methodName: c:name);
+							if { fCallee:kind == MemberKind:METHOD && !checkMethodPurity(className: fBase, method: fCallee, visited: visited) } then {
+								return false;
+							}
+						}
+					}
+				}
 				if { isSelfRecv && (!c:isBareCall || findMemberOwnerClass(className: className, memberName: c:name) != '') } then {
 					local Member is callee: lookupAnyMember(className: className, methodName: c:name);
 					if { callee:kind == MemberKind:METHOD && !checkMethodPurity(className: className, method: callee, visited: visited) } then {
