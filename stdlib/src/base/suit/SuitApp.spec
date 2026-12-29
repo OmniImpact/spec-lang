@@ -73,6 +73,7 @@ Class is SuitApp{
 	local Array of SuitSecondaryWindow is pendingOpenSecondary: Array();
 	local Array of SuitSecondaryWindow is pendingCloseSecondary: Array();
 	local Float is appliedScale: 0.0;
+	local |Int| is detectedRefreshFps: 60;
 	local Int is windowThreadId: 0;
 	local SuitWindow is activeWin: ();
 	local Boolean is hasActiveWin: false;
@@ -417,7 +418,7 @@ Class is SuitApp{
 		state:markUiDirty();
 	}
 
-	## Sets the target UI framerate cap (`0` = unlocked).
+	## Sets the target UI framerate cap (`0` = monitor refresh rate, falling back to `60` fps).
 	Function is setTargetFps(Int is fps){
 		targetFps: if({ fps > 0 }, { fps }, { 0 });
 		state:setTargetFps(fps: fps);
@@ -553,6 +554,21 @@ Class is SuitApp{
 		}
 	}
 
+	local Function of Int is effectiveCapFps(){
+		local Int is capFps: state:getTargetFps();
+		if { capFps > 0 } then { return capFps; }
+		local Int is det: detectedRefreshFps:get();
+		return if({ det > 0 }, { det }, { 60 });
+	}
+
+	local Function is syncDetectedRefreshFps(SuitWindow is win){
+		local Int is hz: win:screenRefreshRateHz();
+		if { hz >= 30 && hz <= 240 } then {
+			detectedRefreshFps:set(value: hz);
+			Node:displayRefreshFps:set(value: hz);
+		}
+	}
+
 	local Function is uiWorkerLoop(){
 		local Array of InputEvent is batch: Array();
 		local Int is lastIdleAnimMs: Time:monotonicMs();
@@ -599,14 +615,14 @@ Class is SuitApp{
 				local Boolean is needNextFrame: animating || wasAnimating;
 				wasAnimating: animating;
 				state:recordUiFrame(elapsedUs: elapsedUs, gen: gen, animating: needNextFrame);
-				local Int is capFps: state:getTargetFps();
+				local Int is capFps: effectiveCapFps();
 				if { animating && capFps > 0 } then {
 					local Int is sleepUs: (1000000 / capFps) - elapsedUs;
 					if { sleepUs > 500 } then { Time:sleepUs(us: sleepUs); }
 				}
 			} else {
 				local Int is nowMs: Time:monotonicMs();
-				if { hasRoot && nowMs - lastIdleAnimMs >= 32 } then {
+				if { hasRoot && nowMs - lastIdleAnimMs >= 16 } then {
 					lastIdleAnimMs: nowMs;
 					local Boolean is stepActive: rootNode:stepAnimations(nowMs: nowMs);
 					if { stepActive || wasAnimating } then {
@@ -898,6 +914,7 @@ Class is SuitApp{
 		hasActiveWin: true;
 		bindClipboard();
 		configureInitialWindow(win: win);
+		syncDetectedRefreshFps(win: win);
 
 		if { activeMenuBarSlot:length() > 0 && win:supportsOsMenuBar() } then {
 			activeMenuBarSlot:get(index: 0):syncToOsMenuBar(win: win, appTitle: title);
@@ -937,25 +954,31 @@ Class is SuitApp{
 						} else {
 							pumpEventsAndDialogs(win: win, nowMs: nowMs);
 							pumpSecondaryWindows();
+							syncDetectedRefreshFps(win: win);
 
-							local Int is nextFrameUs: renderAppFrame(
-								win: win,
-								presentCanvas: presentCanvas,
-								nowMs: nowMs,
-								lastFrameUs: lastFrameUs,
-								smoothFps: smoothFps,
-								lastAppliedCursor: lastAppliedCursor
-							);
-							local Int is dtUs: nextFrameUs - lastFrameUs;
-							lastFrameUs: nextFrameUs;
-							if { dtUs > 0 } then {
-								local Float is instFps: 1000000.0 / (dtUs as Float);
-								smoothFps: (smoothFps * 0.9) + (instFps * 0.1);
-							}
-							if { !state:isCursorVisible() || lastAppliedSoft } then {
-								lastAppliedCursor: CursorKind:HIDDEN:value();
-							} else {
-								lastAppliedCursor: state:getTargetCursor();
+							local Int is capFps: effectiveCapFps();
+							local Int is minFrameUs: if({ capFps > 0 }, { 1000000 / capFps }, { 16667 });
+							local Int is preNowUs: Time:monotonicUs();
+							if { preNowUs - lastFrameUs >= minFrameUs } then {
+								local Int is nextFrameUs: renderAppFrame(
+									win: win,
+									presentCanvas: presentCanvas,
+									nowMs: nowMs,
+									lastFrameUs: lastFrameUs,
+									smoothFps: smoothFps,
+									lastAppliedCursor: lastAppliedCursor
+								);
+								local Int is dtUs: nextFrameUs - lastFrameUs;
+								lastFrameUs: nextFrameUs;
+								if { dtUs > 0 } then {
+									local Float is instFps: 1000000.0 / (dtUs as Float);
+									smoothFps: (smoothFps * 0.9) + (instFps * 0.1);
+								}
+								if { !state:isCursorVisible() || lastAppliedSoft } then {
+									lastAppliedCursor: CursorKind:HIDDEN:value();
+								} else {
+									lastAppliedCursor: state:getTargetCursor();
+								}
 							}
 						}
 					}

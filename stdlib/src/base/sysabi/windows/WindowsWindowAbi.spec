@@ -670,6 +670,10 @@ Class of WindowAbi is WindowsWindowAbi{
 		return if({ h > 0 }, { h }, { 1080 });
 	}
 
+	replace Function of Int is screenRefreshRateHz(Int is handle){
+		return if({ handle == 0 }, { 0 }, { 0 });
+	}
+
 	replace Function of Int is setSize(Int is handle, Int is width, Int is height){
 		local Int is slot: WindowsWindowState:slotFor(handle: handle);
 		local Int is fPos: fnAt(slot: 5);

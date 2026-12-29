@@ -23,8 +23,10 @@ Class is LinuxWindowShellCallbacks{
 		if { data != 0 && (flags & 1) != 0 } then {
 			local Int is mw: LinuxWindowState:signExtend32(v: width);
 			local Int is mh: LinuxWindowState:signExtend32(v: height);
+			local Int is rmhz: LinuxWindowState:signExtend32(v: refresh);
 			if { mw > 0 } then { LinuxWindowState:setI(w: data, slot: LinuxWindowState:O_MODE_W, val: mw); }
 			if { mh > 0 } then { LinuxWindowState:setI(w: data, slot: LinuxWindowState:O_MODE_H, val: mh); }
+			if { rmhz > 0 } then { LinuxWindowState:setI(w: data, slot: LinuxWindowState:O_REFRESH_MHZ, val: rmhz); }
 			LinuxWindowState:syncActiveOutput(w: LinuxWindowState:getI(w: data, slot: LinuxWindowState:O_WIN));
 		}
 	}

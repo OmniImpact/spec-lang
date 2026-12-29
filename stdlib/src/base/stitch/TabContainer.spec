@@ -24,6 +24,7 @@ Class of TabContainer is TabContainer{
 		Boolean | BoolEmitter is useBackgroundSurface: false,
 		Float | FloatEmitter is contentPaddingPt: -1.0,
 		Function is onTabChange: local Function(Int is idx){},
+		Function is onTabLifecycle: local Function(Int is _idx, Boolean is _active){},
 		Function is onReorder: local Function(Int is fromIdx, Int is toIdx){},
 		Function is onCloseTab: local Function(Int is idx){},
 		Function is onRightClickTab: local Function(Int is idx, Int is x, Int is y){},
@@ -39,6 +40,7 @@ Class of TabContainer is TabContainer{
 			StitchBind:bool(bag: signals(), prop: useBackgroundSurface, onUpdate: local Function(Boolean is v){ :useBackgroundSurface: v; invalidate(); }),
 			StitchBind:float(bag: signals(), prop: contentPaddingPt, onUpdate: local Function(Float is v){ :contentPaddingPt: v; invalidate(); }),
 			onTabChange,
+			onTabLifecycle,
 			onReorder,
 			onCloseTab,
 			onRightClickTab

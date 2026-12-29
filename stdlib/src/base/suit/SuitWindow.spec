@@ -210,6 +210,8 @@ Class is SuitWindow{
 	Function of Int is screenWidth(){ return native:screenWidth(); }
 	## Computes/returns screen height (`Int`).
 	Function of Int is screenHeight(){ return native:screenHeight(); }
+	## Returns the monitor refresh rate in Hz (`0` if unavailable).
+	Function of Int is screenRefreshRateHz(){ return native:screenRefreshRateHz(); }
 	## Sets size using [width], [height].
 	Function is setSize(Int is width, Int is height){ native:setSize(width: width, height: height); }
 	## Executes center.

@@ -118,6 +118,9 @@ Interface is WindowAbi{
 	## Returns screen height in pixels for the display hosting [handle].
 	Function of Int is screenHeight(Int is handle);
 
+	## Returns the display refresh rate in Hz for the monitor hosting [handle], or `0` if unavailable.
+	Function of Int is screenRefreshRateHz(Int is handle);
+
 	## Resizes [handle]'s content area to [width]x[height] pixels.
 	Function of Int is setSize(Int is handle, Int is width, Int is height);
 

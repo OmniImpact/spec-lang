@@ -1130,6 +1130,10 @@ Class of WindowAbi is MacOsWindowAbi{
 		return screenDim(handle: handle, fieldOffset: 24, fallback: 1080);
 	}
 
+	replace Function of Int is screenRefreshRateHz(Int is handle){
+		return if({ handle == 0 }, { 0 }, { 0 });
+	}
+
 	replace Function of Int is setSize(Int is handle, Int is width, Int is height){
 		local Int is idx: findIdx(handle: handle);
 		if { idx < 0 || width <= 0 || height <= 0 } then { return 0; }

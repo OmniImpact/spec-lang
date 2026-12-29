@@ -20,6 +20,7 @@ Class of IVisible, ILayoutable, IThemeable, IAnimatable, IInteractive, IAccessib
 	];
 
 	held Theme is defaultTheme: ();
+	held |Int| is displayRefreshFps: 60;
 	held SpinLock is dispatchLock: ();
 	held Map[Int, Node] is dispatchRootByTid: Map();
 	local held Array of Int is ptrState: Array([0, 0, 0]);
@@ -448,6 +449,19 @@ Class of IVisible, ILayoutable, IThemeable, IAnimatable, IInteractive, IAccessib
 	## Returns `true` if ([x], [y]) lies within [bounds] and this node is visible.
 	Function of Boolean is containsPoint(Int is x, Int is y){
 		return visible && bounds:contains(px: x, py: y);
+	}
+
+	## Returns `true` if this node and every ancestor up to the root are visible.
+	Function of Boolean is isVisibleInTree(){
+		local Boolean is vis: true;
+		walkAncestors(includeSelf: true, visit: local Function of Boolean(Node is cur){
+			if { !cur:visible } then {
+				vis: false;
+				return false;
+			}
+			return true;
+		});
+		return vis;
 	}
 
 	## Returns `true` if ([x], [y]) is inside [bounds] and inside every clipping ancestor's bounds.

@@ -28,6 +28,7 @@ Class of Node is Chart{
 	Float is heightPt: -1.0;
 	Boolean is showOverlay: true;
 	Boolean is animate: true;
+	Int is animFpsDivisor: 5;
 	Function is onHover: local Function(Int is _relX, ChartViewport is _vp){};
 
 	local Int is hoverX: -1;
@@ -54,6 +55,7 @@ Class of Node is Chart{
 		Float is heightPt: -1.0,
 		Boolean is showOverlay: true,
 		Boolean is animate: true,
+		Int is animFpsDivisor: 5,
 		Function is onHover: local Function(Int is _relX, ChartViewport is _vp){}
 	){
 		:layers: layers;
@@ -69,6 +71,7 @@ Class of Node is Chart{
 		:heightPt: heightPt;
 		:showOverlay: showOverlay;
 		:animate: animate;
+		:animFpsDivisor: if({ animFpsDivisor >= 1 }, { animFpsDivisor }, { 1 });
 		:onHover: onHover;
 		displayMaxY: maxY;
 		hasDisplayMaxY: true;
@@ -79,7 +82,7 @@ Class of Node is Chart{
 		local Chart is selfRef: :;
 		times layers:length() { (Int is i)
 			layers:get(index: i):bindDirty(onDirty: local Function(){
-				selfRef:invalidate();
+				if { selfRef:isVisibleInTree() } then { selfRef:invalidate(); }
 			});
 		}
 	}
@@ -88,10 +91,10 @@ Class of Node is Chart{
 	Function is addLayer(IChartLayer is layer){
 		local Chart is selfRef: :;
 		layer:bindDirty(onDirty: local Function(){
-			selfRef:invalidate();
+			if { selfRef:isVisibleInTree() } then { selfRef:invalidate(); }
 		});
 		layers:add(item: layer);
-		invalidate();
+		if { isVisibleInTree() } then { invalidate(); }
 	}
 
 	## Replaces all chart layers with [next], disposing previous layer subscriptions.
@@ -162,7 +165,8 @@ Class of Node is Chart{
 		);
 	}
 
-	## Advances Y-axis ceiling damping and layer animations to [nowMs], returning `true` while active.
+	## Advances Y-axis ceiling damping and layer animations to [nowMs], paced at `displayRefreshFps / animFpsDivisor`
+	## so heavy chart animations do not force full-rate redraws (scrolling/UI interactions remain at monitor refresh rate).
 	replace Function of Boolean is stepAnimations(Int is nowMs){
 		if { !visible || !animate } then {
 			displayMaxY: maxY;
@@ -170,10 +174,19 @@ Class of Node is Chart{
 			lastAnimMs: 0;
 			return false;
 		}
+		local Int is baseFps: Node:displayRefreshFps:get();
+		if { baseFps < 1 } then { baseFps: 60; }
+		local Int is div: if({ animFpsDivisor >= 1 }, { animFpsDivisor }, { 1 });
+		local Int is animFps: baseFps / div;
+		if { animFps < 1 } then { animFps: 1; }
+		local Int is minIntervalMs: 1000 / animFps;
+		if { lastAnimMs > 0 && (nowMs - lastAnimMs) < minIntervalMs } then {
+			return false;
+		}
 		local Boolean is busy: false;
-		local Int is dtMs: if({ lastAnimMs > 0 }, { nowMs - lastAnimMs }, { 16 });
+		local Int is dtMs: if({ lastAnimMs > 0 }, { nowMs - lastAnimMs }, { minIntervalMs });
 		if { dtMs < 1 } then { dtMs: 1; }
-		if { dtMs > 100 } then { dtMs: 100; }
+		if { dtMs > 250 } then { dtMs: 250; }
 		lastAnimMs: nowMs;
 
 		if { !hasDisplayMaxY } then {
@@ -200,7 +213,8 @@ Class of Node is Chart{
 			}
 		}
 		if { busy } then { invalidate(); }
-		return busy;
+		# Return false so SuitApp repaints only this single throttled chart frame rather than spinning at monitor refresh rate.
+		return false;
 	}
 
 	replace Function of Size is onMeasure(Constraints is c){

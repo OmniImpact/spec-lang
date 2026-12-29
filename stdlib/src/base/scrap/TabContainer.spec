@@ -25,6 +25,7 @@ Class of Node is TabContainer{
 	Boolean is useBackgroundSurface: false;
 	Float is contentPaddingPt: -1.0;
 	Function is onTabChange: local Function(Int is idx){};
+	Function is onTabLifecycle: local Function(Int is _idx, Boolean is _active){};
 	Function is onReorder: local Function(Int is fromIdx, Int is toIdx){};
 	Function is onCloseTab: local Function(Int is idx){};
 	Function is onRightClickTab: local Function(Int is idx, Int is x, Int is y){};
@@ -42,6 +43,7 @@ Class of Node is TabContainer{
 		Boolean is useBackgroundSurface: false,
 		Float is contentPaddingPt: -1.0,
 		Function is onTabChange: local Function(Int is idx){},
+		Function is onTabLifecycle: local Function(Int is _idx, Boolean is _active){},
 		Function is onReorder: local Function(Int is fromIdx, Int is toIdx){},
 		Function is onCloseTab: local Function(Int is idx){},
 		Function is onRightClickTab: local Function(Int is idx, Int is x, Int is y){}
@@ -54,6 +56,7 @@ Class of Node is TabContainer{
 		:useBackgroundSurface: useBackgroundSurface;
 		:contentPaddingPt: contentPaddingPt;
 		:onTabChange: onTabChange;
+		:onTabLifecycle: onTabLifecycle;
 		:onReorder: onReorder;
 		:onCloseTab: onCloseTab;
 		:onRightClickTab: onRightClickTab;
@@ -192,6 +195,7 @@ Class of Node is TabContainer{
 	Function is setSelectedIndex(Int is idx){
 		local Int is maxCount: if({ pages:length() == 1 }, { tabBar:tabs:length() }, { pages:length() });
 		if { idx < 0 || idx >= maxCount || !tabBar:isTabEnabled(idx: idx) } then { return; }
+		local Int is prevIdx: selectedIndex;
 		selectedIndex: idx;
 		tabBar:setSelectedIndex(idx: idx);
 		if { pages:length() == 1 } then {
@@ -202,6 +206,10 @@ Class of Node is TabContainer{
 				pages:get(index: i):visible: i == idx;
 				i: i + 1;
 			}
+		}
+		if { prevIdx != idx } then {
+			onTabLifecycle(prevIdx, false);
+			onTabLifecycle(idx, true);
 		}
 		markLayoutDirty();
 	}

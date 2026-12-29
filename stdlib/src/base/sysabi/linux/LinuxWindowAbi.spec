@@ -800,6 +800,12 @@ Class of WindowAbi is LinuxWindowAbi{
 		return if({ mh > 0 }, { mh }, { 1080 });
 	}
 
+	replace Function of Int is screenRefreshRateHz(Int is handle){
+		local Int is w: LinuxWindowState:getWindow(handle: handle);
+		if { w == 0 } then { return 0; }
+		return LinuxWindowState:getI(w: w, slot: LinuxWindowState:W_OUTPUT_REFRESH_HZ);
+	}
+
 	replace Function of Int is setSize(Int is handle, Int is width, Int is height){
 		local Int is w: LinuxWindowState:getWindow(handle: handle);
 		if { w == 0 || width <= 0 || height <= 0 } then { return 0; }

@@ -606,7 +606,8 @@ Class is Driver{
 		Boolean is usesWindow,
 		String is extraLinkArg,
 		Boolean is debugMode,
-		Boolean is withSections
+		Boolean is withSections,
+		Boolean is stripSymbols: false
 	){
 		llOsFlags:each(action: local Function(String is fl){ args:add(item: fl); });
 		if { Process:osName() == 'windows' } then {
@@ -616,13 +617,19 @@ Class is Driver{
 		if { extraLinkArg != '' } then { args:add(item: extraLinkArg); }
 		if { debugMode } then {
 			args:add(item: '-g');
-		} else if { Process:osName() != 'windows' } then {
-			if { withSections } then {
-				args:add(item: '-ffunction-sections');
-				args:add(item: '-fdata-sections');
+		} else {
+			if { Process:osName() != 'windows' } then {
+				if { withSections } then {
+					args:add(item: '-ffunction-sections');
+					args:add(item: '-fdata-sections');
+				}
+				local String is gcFlag: if({ Process:osName() == 'macos' }, { '-Wl,-dead_strip' }, { '-Wl,--gc-sections' });
+				args:add(item: gcFlag);
 			}
-			local String is gcFlag: if({ Process:osName() == 'macos' }, { '-Wl,-dead_strip' }, { '-Wl,--gc-sections' });
-			args:add(item: gcFlag);
+			if { stripSymbols } then {
+				local String is stripFlag: if({ Process:osName() == 'macos' }, { '-Wl,-x' }, { '-Wl,-s' });
+				args:add(item: stripFlag);
+			}
 		}
 	}
 
@@ -814,9 +821,10 @@ Class is Driver{
 			linkArgs:add(item: outputPath);
 			if { Process:osName() != 'windows' } then { linkArgs:add(item: '-pthread'); }
 			linkArgs:add(item: '-lm');
+			local Boolean is stripSyms: !debugMode && (useThinLto || optFlag == '-O2' || optFlag == '-O3' || optFlag == '-Os' || optFlag == '-Oz');
 			appendCommonLinkFlags(
 				args: linkArgs, llOsFlags: llOsFlags, usesWindow: usesWindow,
-				extraLinkArg: extraLinkArg, debugMode: debugMode, withSections: false
+				extraLinkArg: extraLinkArg, debugMode: debugMode, withSections: false, stripSymbols: stripSyms
 			);
 			if { useThinLto } then { appendThinLtoLinkFlags(args: linkArgs); }
 			llStat: Driver:execClang(cArgs: linkArgs, report: report);
@@ -1514,9 +1522,10 @@ Class is Driver{
 			linkArgs:add(item: outputPath);
 			if { Process:osName() != 'windows' } then { linkArgs:add(item: '-pthread'); }
 			linkArgs:add(item: '-lm');
+			local Boolean is stripSyms: !debugMode && (useThinLto || optFlag == '-O2' || optFlag == '-O3' || optFlag == '-Os' || optFlag == '-Oz');
 			appendCommonLinkFlags(
 				args: linkArgs, llOsFlags: llOsFlags, usesWindow: usesWindow,
-				extraLinkArg: extraLinkArg, debugMode: debugMode, withSections: true
+				extraLinkArg: extraLinkArg, debugMode: debugMode, withSections: true, stripSymbols: stripSyms
 			);
 			if { useThinLto } then { appendThinLtoLinkFlags(args: linkArgs); }
 			llStat: Process:execute(command: 'clang', args: linkArgs);

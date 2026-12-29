@@ -461,6 +461,14 @@ Class is Window{
 		return Window:winAbi:screenHeight(handle: handle);
 	}
 
+	## Returns the display refresh rate in Hz for the monitor hosting this window, or `0` if unavailable.
+	Function of Int is screenRefreshRateHz(){
+		if { handle <= 0 } then { return 0; }
+		if { Process:isLinux } then { return Window:linuxAbi:screenRefreshRateHz(handle: handle); }
+		if { Process:isMacOs } then { return Window:macAbi:screenRefreshRateHz(handle: handle); }
+		return Window:winAbi:screenRefreshRateHz(handle: handle);
+	}
+
 	## Sets size using [width], [height].
 	Function is setSize(Int is width, Int is height){
 		if { handle <= 0 } then { return; }

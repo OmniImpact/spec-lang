@@ -143,7 +143,8 @@ Class is LinuxWindowState{
 	held Int is W_FRAME: 130;
 	held Int is W_OPACITY_INV: 131;
 	held Int is W_TITLE: 132;
-	held Int is WIN_BYTES: 1064;
+	held Int is W_OUTPUT_REFRESH_HZ: 133;
+	held Int is WIN_BYTES: 1072;
 
 	# SpecWaylandOutput flat 8-byte slots (8 slots = 64 bytes):
 	held Int is O_WIN: 0;
@@ -153,6 +154,7 @@ Class is LinuxWindowState{
 	held Int is O_MODE_W: 4;
 	held Int is O_MODE_H: 5;
 	held Int is O_SCALE: 6;
+	held Int is O_REFRESH_MHZ: 7;
 	held Int is OUT_BYTES: 64;
 
 	# Window handle table (flat 32-byte header: [0]=ptr, [8]=cap):
@@ -691,9 +693,11 @@ Class is LinuxWindowState{
 			local Int is mw: LinuxWindowState:getI(w: chosen, slot: LinuxWindowState:O_MODE_W);
 			local Int is mh: LinuxWindowState:getI(w: chosen, slot: LinuxWindowState:O_MODE_H);
 			local Int is sc: LinuxWindowState:getI(w: chosen, slot: LinuxWindowState:O_SCALE);
+			local Int is rmhz: LinuxWindowState:getI(w: chosen, slot: LinuxWindowState:O_REFRESH_MHZ);
 			if { pw > 0 } then { LinuxWindowState:setI(w: w, slot: LinuxWindowState:W_OUTPUT_PHYS_W_MM, val: pw); }
 			if { mw > 0 } then { LinuxWindowState:setI(w: w, slot: LinuxWindowState:W_OUTPUT_MODE_W, val: mw); }
 			if { mh > 0 } then { LinuxWindowState:setI(w: w, slot: LinuxWindowState:W_OUTPUT_MODE_H, val: mh); }
+			if { rmhz > 0 } then { LinuxWindowState:setI(w: w, slot: LinuxWindowState:W_OUTPUT_REFRESH_HZ, val: (rmhz + 500) / 1000); }
 			LinuxWindowState:setI(w: w, slot: LinuxWindowState:W_OUTPUT_SCALE, val: if({ sc > 0 }, { sc }, { 1 }));
 		}
 	}
