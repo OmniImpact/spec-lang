@@ -1,6 +1,7 @@
 Class of SpecUnitTest is TestBorrowAndAliasingSafety{
 	merge [[String]] is using: [
 		['base', 'core', Result],
+		['base', 'struct', Array],
 		['specunit', [SpecUnitTest, TestScope, as Assert()]]
 	];
 
@@ -90,4 +91,38 @@ Class is App{
 			expect: "Unused 'Result[Int, String]' value must be handled"
 		);
 	}
+
+	Function is testLockedWithRejectsEscapingReadOnlyView(){
+		Assert:compilerRejects(
+			source: '''
+Class is App{
+	replace [[String]] is using: [
+		['base', 'struct', Array]
+	];
+	replace Function is init(Map of String is args){
+		local ||Array of Int|| is shared: Array([1, 2, 3]);
+		local <<Array of Int>> is leaked: shared:with(action: { (Array of Int is xs) of <<Array of Int>>
+			local <<Array of Int>> is view: xs;
+			return view;
+		});
+	}
+}
+''',
+			expect: "Cannot return lock-borrowed value from '||"
+		);
+	}
+
+	Function is testLockedWithAllowsReturningForm(){
+		local ||Array of Int|| is shared: Array([7, 9]);
+		local SafetyPoint is pt: shared:with(action: { (Array of Int is xs) of SafetyPoint
+			return SafetyPoint(x: xs:get(index: 0, default: 0), y: xs:get(index: 1, default: 0));
+		});
+		Assert:areEqualInt(expected: 7, actual: pt:x);
+		Assert:areEqualInt(expected: 9, actual: pt:y);
+	}
+}
+
+Form is SafetyPoint{
+	Int is x: 0;
+	Int is y: 0;
 }

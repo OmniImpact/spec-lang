@@ -508,7 +508,7 @@ Class is StmtAndFlowChecker{
 					}
 					local SemType is retSem: tc:inferExpressionType(expr: returnExpr, expected: yieldExpectedSem);
 					if { tc:lockWithDepth > 0 && !tc:checkingValueYield && tc:hThread:isLockBorrowedExpr(expr: returnExpr) } then {
-						tc:addError(line: stmt:line, msg: "Cannot return lock-borrowed value from '||...||:with'; return a scalar, String, <<T>>, or copy instead.");
+						tc:addError(line: stmt:line, msg: "Cannot return lock-borrowed value from '||...||:with'; return a scalar, String, Form, or copy instead.");
 					}
 					local String is retDisp: retSem:toDisplayString();
 					# the last statement of a

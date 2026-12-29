@@ -466,7 +466,10 @@ Class is ThreadingChecker{
 	## Excludes `Function` (closures/bound method refs may capture borrowed state), `Any`, and arbitrary fieldless classes/interfaces.
 	local Function of Boolean is isLockSafeSem(SemType is st){
 		if { st:isEmpty() || st:isAny() || st:isFunction() } then { return false; }
-		if { st:isReadOnly() || st:isQueue() || st:isAtomic() || st:isLocked() } then {
+		if { st:isReadOnly() } then {
+			return isLockSafeSem(st: st:unwrapReadOnly());
+		}
+		if { st:isQueue() || st:isAtomic() || st:isLocked() } then {
 			return true;
 		}
 		local String is base: st:baseName();
@@ -503,7 +506,9 @@ Class is ThreadingChecker{
 			] default {}
 			return allSafe;
 		}
-		return tc:isSimpleEnumName(name: base) || tc:bindings:isClassModelEnum(c: tc:findClass(name: base));
+		local ClassInfo is cls: tc:findClass(name: base);
+		if { cls:name != '' && cls:isValueType } then { return true; }
+		return tc:isSimpleEnumName(name: base) || tc:bindings:isClassModelEnum(c: cls);
 	}
 
 	## Returns the deepest active lock-borrow depth (> 0) referenced by [expr], or 0 if not borrowed.
