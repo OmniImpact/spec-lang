@@ -159,8 +159,7 @@ Class is AppInstallService{
 		if { dir == '' || !Dir:isDir(path: dir) } then { return; }
 		local Process is proc: ();
 		if { Process:isWindows } then {
-			local String is winDir: dir:replaceAll(search: '/', replacement: String:fromCodePoint(code: 92));
-			proc:execute(command: 'cmd', args: Array(['/c', 'rmdir', '/s', '/q', winDir]));
+			WindowsInstaller:removeDirTree(dir: dir);
 			return;
 		}
 		proc:execute(command: 'rm', args: Array(['-rf', dir]));

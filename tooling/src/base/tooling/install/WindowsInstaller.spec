@@ -339,10 +339,38 @@ Class is WindowsInstaller{
 		WindowsInstaller:emitStep(steps: steps, onStep: onStep, id: 'files', label: 'Remove application files', status: StepStatus:RUNNING);
 		local String is normDir: installDir:replaceAll(search: '\\', replacement: '/');
 		if { Dir:isDir(path: normDir) } then {
-			local String is winDir: normDir:replaceAll(search: '/', replacement: String:fromCodePoint(code: 92));
-			Process:execute(command: 'cmd', args: Array(['/c', 'rmdir', '/s', '/q', winDir]));
+			WindowsInstaller:removeDirTree(dir: normDir);
 		}
 		WindowsInstaller:emitStep(steps: steps, onStep: onStep, id: 'files', label: 'Remove application files', status: StepStatus:DONE, detail: normDir);
 		return InstallResult(ok: true, action: InstallAction:UNINSTALL, scope: scope, installPath: normDir, steps: steps);
+	}
+
+	## Recursively removes [dir] using pure-Spec `Dir`/`File` APIs without spawning `cmd.exe`.
+	held Function is removeDirTree(String is dir){
+		if { dir == '' || !Dir:isDir(path: dir) } then { return; }
+		local Array of String is stack: Array([dir]);
+		local Array of String is order: Array();
+		while { stack:length() > 0 } {
+			local String is cur: stack:get(index: stack:length() - 1, default: '');
+			stack:removeAt(index: stack:length() - 1);
+			order:add(item: cur);
+			local Array of String is entries: Dir:dirList(path: cur);
+			times entries:length() { (Int is i)
+				local String is name: entries:get(index: i, default: '');
+				if { name != '' && name != '.' && name != '..' } then {
+					local String is child: "{{cur}}/{{name}}";
+					if { Dir:isDir(path: child) } then {
+						stack:add(item: child);
+					} else {
+						File:fileRemove(path: child);
+					}
+				}
+			}
+		}
+		local Int is oi: order:length() - 1;
+		while { oi >= 0 } {
+			Dir:removeDir(path: order:get(index: oi, default: ''));
+			oi: oi - 1;
+		}
 	}
 }
