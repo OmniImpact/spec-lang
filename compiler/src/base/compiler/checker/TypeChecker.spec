@@ -109,6 +109,9 @@ Class is TypeChecker{
 	Int is loopDepth: 0;
 	Boolean is inLoopArgClosure: false;
 	Boolean is inSyncScopeClosure: false;
+	## When true (during lazy generic rehydration in Stage 3), skip re-annotating
+	## default parameter expressions on already-checked / already-specialized classes.
+	Boolean is skipAnnotateSkippedDefaults: false;
 
 	## True while a held body infers the TARGET of a function-variable
 	## invocation (self:missing()): the closure call never touches the
@@ -476,8 +479,14 @@ Class is TypeChecker{
 		}
 		if { !ok } then { return false; }
 		each cls:members { (Member is m)
-			if { ok && m:kind == MemberKind:METHOD && m:name != 'init' && !m:hasModifier(kw: Keyword:HELD) && m:body:length() > 0 } then {
-				if { stmtsMutateInstanceField(stmts: m:body, instFields: instFields) } then {
+			if { ok && m:kind == MemberKind:METHOD && m:name != 'init' && !m:hasModifier(kw: Keyword:HELD) } then {
+				if { m:cachedPurity == 2 } then {
+					ok: false;
+				} else if { m:body:length() > 0 } then {
+					if { stmtsMutateInstanceField(stmts: m:body, instFields: instFields) } then {
+						ok: false;
+					}
+				} else if { cls:bodiesOmitted && m:cachedPurity == 0 && !m:isAbstract } then {
 					ok: false;
 				}
 			}
@@ -1438,7 +1447,8 @@ Class is TypeChecker{
 		Map of String is enumVariants,
 		Map of String is strEnums,
 		[ClassInfo] is topClasses,
-		PluginRegistry is pluginsIn
+		PluginRegistry is pluginsIn,
+		Boolean is skipDefaults: false
 	){
 		local >>[Int]<< is myIdxQ: ();
 		myIdxQ:push(item: myBucket);
@@ -1458,6 +1468,7 @@ Class is TypeChecker{
 		plugQ:push(item: pluginsIn);
 		return scope:spawnTyped(task: local Function of TypeChecker(){
 			local TypeChecker is wTc: ();
+			wTc:skipAnnotateSkippedDefaults: skipDefaults;
 			wTc:setPlugins(plugins: plugQ:pop(default: PluginRegistry()));
 			wTc:shareFrozenTables(
 				progClasses: progQ:pop(default: []),
@@ -1521,7 +1532,8 @@ Class is TypeChecker{
 				enumVariants: allEnumVariants,
 				strEnums: allStringBackedEnums,
 				topClasses: topClasses,
-				pluginsIn: plugins
+				pluginsIn: plugins,
+				skipDefaults: skipAnnotateSkippedDefaults
 			));
 			w++;
 		}

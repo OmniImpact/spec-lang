@@ -253,14 +253,26 @@ if command -v llvm-split >/dev/null 2>&1; then
 fi
 
 LD_FLAGS=""
+LTO_FLAGS=""
 if [ "$OS_NAME" = "Linux" ] && command -v ld.lld >/dev/null 2>&1; then
 	_lld_probe_c="/tmp/spec_lld_probe_$$.c"
 	_lld_probe_bin="/tmp/spec_lld_probe_$$"
 	printf 'int main(void) { return 0; }\n' > "$_lld_probe_c"
 	if "${CLANG_BIN}" -O0 -fuse-ld=lld "$_lld_probe_c" -o "$_lld_probe_bin" ${EXTRA_LIBS} >/dev/null 2>&1; then
 		LD_FLAGS="-fuse-ld=lld"
+		if "${CLANG_BIN}" -O2 -flto=thin -fuse-ld=lld "$_lld_probe_c" -o "$_lld_probe_bin" ${EXTRA_LIBS} >/dev/null 2>&1; then
+			LTO_FLAGS="-flto=thin"
+		fi
 	fi
 	rm -f "$_lld_probe_c" "$_lld_probe_bin"
+elif [ "$OS_NAME" = "Darwin" ]; then
+	_lto_probe_c="/tmp/spec_lto_probe_$$.c"
+	_lto_probe_bin="/tmp/spec_lto_probe_$$"
+	printf 'int main(void) { return 0; }\n' > "$_lto_probe_c"
+	if "${CLANG_BIN}" -O2 -flto=thin "$_lto_probe_c" -o "$_lto_probe_bin" ${EXTRA_LIBS} >/dev/null 2>&1; then
+		LTO_FLAGS="-flto=thin"
+	fi
+	rm -f "$_lto_probe_c" "$_lto_probe_bin"
 fi
 
 BS_JOBS="$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4)"
@@ -270,9 +282,13 @@ fi
 
 compile_seed() {
 	local opt="$1"
+	local lto=""
+	if [ "$opt" = "-O2" ] && [ -n "$LTO_FLAGS" ]; then
+		lto="$LTO_FLAGS"
+	fi
 	local os_shard="bootstrap/sysabi-${HOST_OS}.ll"
 	if [ -n "$LLVM_SPLIT_BIN" ] && [ "$BS_JOBS" -gt 1 ]; then
-		echo "Compiling bootstrap/spec.ll -> bin/spec via ${CLANG_BIN} ${opt} (${BS_JOBS} parallel shards${LD_FLAGS:+, lld})..."
+		echo "Compiling bootstrap/spec.ll -> bin/spec via ${CLANG_BIN} ${opt}${lto:+ ${lto}} (${BS_JOBS} parallel shards${LD_FLAGS:+, lld})..."
 		local shard_dir="/tmp/spec_bs_shards_$$"
 		rm -rf "$shard_dir"
 		mkdir -p "$shard_dir"
@@ -282,13 +298,13 @@ compile_seed() {
 		for sf in "$shard_dir"/s*; do
 			local obj="${sf}.o"
 			objs+=("$obj")
-			"${CLANG_BIN}" "$opt" -Wno-override-module -x ir -c "$sf" -o "$obj" &
+			"${CLANG_BIN}" "$opt" ${lto} -Wno-override-module -x ir -c "$sf" -o "$obj" &
 			pids+=($!)
 		done
 		if [ -f "$os_shard" ]; then
 			local os_obj="$shard_dir/sysabi_${HOST_OS}.o"
 			objs+=("$os_obj")
-			"${CLANG_BIN}" "$opt" -Wno-override-module -x ir -c "$os_shard" -o "$os_obj" &
+			"${CLANG_BIN}" "$opt" ${lto} -Wno-override-module -x ir -c "$os_shard" -o "$os_obj" &
 			pids+=($!)
 		fi
 		local rc=0
@@ -299,16 +315,16 @@ compile_seed() {
 			rm -rf "$shard_dir"
 			return 1
 		fi
-		"${CLANG_BIN}" "$opt" "${objs[@]}" /tmp/spec_bootstrap_runtime.o -o bin/spec -pthread -lm ${EXTRA_LIBS} ${LD_FLAGS}
+		"${CLANG_BIN}" "$opt" ${lto} "${objs[@]}" /tmp/spec_bootstrap_runtime.o -o bin/spec -pthread -lm ${EXTRA_LIBS} ${LD_FLAGS}
 		local lrc=$?
 		rm -rf "$shard_dir"
 		return "$lrc"
 	else
-		echo "Compiling bootstrap/spec.ll -> bin/spec via ${CLANG_BIN} ${opt}${LD_FLAGS:+ (lld)}..."
+		echo "Compiling bootstrap/spec.ll -> bin/spec via ${CLANG_BIN} ${opt}${lto:+ ${lto}}${LD_FLAGS:+ (lld)}..."
 		if [ -f "$os_shard" ]; then
-			"${CLANG_BIN}" "$opt" -Wno-override-module bootstrap/spec.ll "$os_shard" /tmp/spec_bootstrap_runtime.o -o bin/spec -pthread -lm ${EXTRA_LIBS} ${LD_FLAGS}
+			"${CLANG_BIN}" "$opt" ${lto} -Wno-override-module bootstrap/spec.ll "$os_shard" /tmp/spec_bootstrap_runtime.o -o bin/spec -pthread -lm ${EXTRA_LIBS} ${LD_FLAGS}
 		else
-			"${CLANG_BIN}" "$opt" -Wno-override-module bootstrap/spec.ll /tmp/spec_bootstrap_runtime.o -o bin/spec -pthread -lm ${EXTRA_LIBS} ${LD_FLAGS}
+			"${CLANG_BIN}" "$opt" ${lto} -Wno-override-module bootstrap/spec.ll /tmp/spec_bootstrap_runtime.o -o bin/spec -pthread -lm ${EXTRA_LIBS} ${LD_FLAGS}
 		fi
 	fi
 }

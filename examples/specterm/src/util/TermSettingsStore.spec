@@ -43,7 +43,7 @@ Class is TermSettingsStore{
 			{ config:loadText() }
 		);
 		if { raw:trim() != '' } then {
-			JsonMapper():deserializeInto(text: raw, target: data, options: JsonMapOptions(strict: false));
+			JsonMapper():deserializeInto(text: raw, target: data, options: JsonMapOptions(strict: false)) as Void;
 		}
 		local String is t: data:theme:trim():toLower();
 		themeName: if({ t == TermStrings:VAL_LIGHT }, { TermStrings:VAL_LIGHT }, { TermStrings:VAL_DARK });

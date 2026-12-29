@@ -266,7 +266,10 @@ Class is Ed25519{
 			local Int is bit: (s:get(index: i >> 3, default: 0) >> (i & 7)) & 1;
 			cswapPoint(p: p, q: q, b: bit);
 			pointAdd(p: q, q: p);
-			pointAdd(p: p, q: p);
+			local Array of Array of Int is pSnap: Array([
+				p:get(index: 0), p:get(index: 1), p:get(index: 2), p:get(index: 3)
+			]);
+			pointAdd(p: p, q: pSnap);
 			cswapPoint(p: p, q: q, b: bit);
 			i: i - 1;
 		}

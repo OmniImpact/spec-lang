@@ -405,6 +405,7 @@ Class is Driver{
 			cls:skipBodyCheck: !pathSet:has(key: cls:sourceFile);
 		}
 		local TypeChecker is reTc: ();
+		reTc:skipAnnotateSkippedDefaults: true;
 		reTc:setPlugins(plugins: plugins);
 		reTc:checkProgramScoped(program: program, scope: scope, threads: threads);
 		reTc:cleanup();

@@ -300,7 +300,7 @@ Class of SpecUnitTest is TestTheoEditor{
 	Function is testOpenOnDirtyDocumentPromptsFirst(){
 		local String is tmpPath: '/mem/open_dirty.txt';
 		local InMemoryFileStore is memStore: ();
-		memStore:writeText(path: tmpPath, content: 'orig');
+		Assert:isTrue(memStore:writeText(path: tmpPath, content: 'orig'):isOk());
 
 		local EditorCoordinator is coord: (filePath: tmpPath, fileStore: memStore);
 		local EditorFrame is frame: (coord: coord);

@@ -39,6 +39,9 @@ Class is CanvasLayerRenderer{
 		doc:collectVisibleShapes(out: visShapes);
 		times visShapes:length() { (Int is si)
 			local DrawShape is s: visShapes:get(index: si);
+			if { s:kind == ShapeKind:TEXT } then {
+				TextLayoutUtil:syncPointTextBounds(ctx: ctx, hasCtx: true, s: s);
+			}
 			local Int is pad: s:strokeWidth + 4;
 			if { ctx:isVisibleRect(
 				x: (ox + s:x - pad) as Float, y: (oy + s:y - pad) as Float,
@@ -63,14 +66,22 @@ Class is CanvasLayerRenderer{
 		local Float is sxAnchor: if({ ctx:hasVisual }, { ctx:visAnchorX }, { 0.0 });
 
 		if { stripCount <= 1 } then {
-			CanvasLayerRenderer:paintStrip(ctx: ctx, ox: ox, oy: oy, doc: doc);
+			CanvasLayerRenderer:paintStrip(ctx: ctx, ox: ox, oy: oy, shapes: visShapes);
 			return;
+		}
+
+		local Int is nVis: visShapes:length();
+		local Int is bufPtr: Mem:alloc(bytes: nVis * 8);
+		Defer:push(action: local Function(){
+			Mem:free(ptr: bufPtr);
+		});
+		times nVis { (Int is vi)
+			Mem:storeI64(ptr: bufPtr, byteOffset: vi * 8, val: Mem:objToAddr(obj: visShapes:get(index: vi)));
 		}
 
 		local Int is pxPtr: targetPx:pixelsAddr();
 		local Int is pxW: targetPx:width;
 		local Int is pxH: targetPx:height;
-		local <<DrawDoc>> is roDoc: doc;
 		local RenderQuality is qVal: ctx:quality;
 		local Boolean is hasVis: ctx:hasVisual;
 		local Int is stepH: (cH + stripCount - 1) / stripCount;
@@ -96,7 +107,7 @@ Class is CanvasLayerRenderer{
 							if { hasVis } then {
 								wCtx:pushVisual(scaleX: sxScale, scaleY: syScale, anchorX: sxAnchor, anchorY: syAnchor);
 							}
-							CanvasLayerRenderer:paintStrip(ctx: wCtx, ox: ox, oy: oy, doc: roDoc);
+							CanvasLayerRenderer:paintStripBuf(ctx: wCtx, ox: ox, oy: oy, bufPtr: bufPtr, count: nVis);
 						});
 					}
 				}
@@ -142,11 +153,23 @@ Class is CanvasLayerRenderer{
 		);
 	}
 
-	local held Function is paintStrip(DrawContext is ctx, Int is ox, Int is oy, DrawDoc is doc){
-		local Array of DrawShape is visShapes: Array();
-		doc:collectVisibleShapes(out: visShapes);
-		times visShapes:length() { (Int is si)
-			local DrawShape is s: visShapes:get(index: si);
+	local held Function is paintStrip(DrawContext is ctx, Int is ox, Int is oy, Array of DrawShape is shapes){
+		times shapes:length() { (Int is si)
+			local DrawShape is s: shapes:get(index: si);
+			local Int is pad: s:strokeWidth + 4;
+			if { ctx:isVisibleRect(
+				x: (ox + s:x - pad) as Float, y: (oy + s:y - pad) as Float,
+				w: (s:w + pad * 2) as Float, h: (s:h + pad * 2) as Float
+			) } then {
+				CanvasLayerRenderer:paintShape(ctx: ctx, ox: ox, oy: oy, shape: s);
+			}
+		}
+	}
+
+	local held Function is paintStripBuf(DrawContext is ctx, Int is ox, Int is oy, Int is bufPtr, Int is count){
+		times count { (Int is si)
+			local Int is addr: Mem:loadI64(ptr: bufPtr, byteOffset: si * 8);
+			local DrawShape is s: Mem:addrToObj(addr: addr, default: DrawShape()) as DrawShape;
 			local Int is pad: s:strokeWidth + 4;
 			if { ctx:isVisibleRect(
 				x: (ox + s:x - pad) as Float, y: (oy + s:y - pad) as Float,
@@ -227,9 +250,6 @@ Class is CanvasLayerRenderer{
 	}
 
 	local held Function is paintTextShape(DrawContext is ctx, Int is ox, Int is oy, DrawShape is shape){
-		if { shape:kind == ShapeKind:TEXT } then {
-			TextLayoutUtil:syncPointTextBounds(ctx: ctx, hasCtx: true, s: shape);
-		}
 		local Array of String is lines: TextLayoutUtil:layoutLines(ctx: ctx, hasCtx: true, s: shape);
 		local Int is fs: if({ shape:fontSize > 4 }, { shape:fontSize }, { 4 });
 		local Int is lh: TextLayoutUtil:lineHeightPx(s: shape);

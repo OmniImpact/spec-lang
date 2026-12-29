@@ -538,6 +538,23 @@ Class is InheritanceChecker{
 		});
 	}
 
+	local Function of Boolean is hasImplementedAbstractMember(ClassInfo is classDef, String is memberName, Boolean is isAbstractField){
+		local Int is mIdx: 0;
+		while { mIdx < classDef:members:length() } {
+			local Member is subM: classDef:members:get(index: mIdx);
+			if { subM:name == memberName } then {
+				if { isAbstractField && subM:kind == MemberKind:FIELD && !subM:hasModifier(kw: Keyword:HELD) } then {
+					return true;
+				}
+				if { !isAbstractField && subM:kind == MemberKind:METHOD && (subM:body:length() > 0 || (classDef:bodiesOmitted && !subM:isAbstract)) } then {
+					return true;
+				}
+			}
+			mIdx++;
+		}
+		return false;
+	}
+
 	## Validates inheritance, interface contracts, and override signatures.
 	##
 	## @param classDef: Class to inspect.
@@ -547,26 +564,7 @@ Class is InheritanceChecker{
 			local Boolean is isAbstractField: parentM:kind == MemberKind:FIELD && !parentM:hasInit && !parentM:hasModifier(kw: Keyword:HELD);
 			local Boolean is isAbstractMethod: parentM:kind == MemberKind:METHOD && (parentM:isAbstract || (!parent:bodiesOmitted && parentM:body:length() == 0));
 			if { isAbstractField || isAbstractMethod } then {
-				local Boolean is isImplemented: false;
-				local Int is mIdx: 0;
-				while { !isImplemented && mIdx < classDef:members:length() } {
-					local Member is subM: classDef:members:get(index: mIdx);
-					if { subM:name == parentM:name } then {
-						if { isAbstractField } then {
-							if { subM:kind == MemberKind:FIELD && !subM:hasModifier(kw: Keyword:HELD) } then {
-								isImplemented: true;
-							}
-						} else {
-							local Boolean is hasImplMethod: subM:kind == MemberKind:METHOD
-								&& (subM:body:length() > 0 || (classDef:bodiesOmitted && !subM:isAbstract));
-							if { hasImplMethod } then {
-								isImplemented: true;
-							}
-						}
-					}
-					mIdx++;
-				}
-				if { !isImplemented } then {
+				if { !hasImplementedAbstractMember(classDef: classDef, memberName: parentM:name, isAbstractField: isAbstractField) } then {
 					local String is msg: tc:errText:errUnimplementedAbstract(className: classDef:name, member: parentM:name, parentClass: baseName);
 					tc:addError(line: classDef:line, msg: msg);
 				}
@@ -1057,7 +1055,9 @@ Class is InheritanceChecker{
 
 	Function is checkClass(ClassInfo is classDef){
 		if { classDef:skipBodyCheck } then {
-			annotateSkippedClassDefaults(classDef: classDef);
+			if { !tc:skipAnnotateSkippedDefaults } then {
+				annotateSkippedClassDefaults(classDef: classDef);
+			}
 			return;
 		}
 		tc:currentClassName: classDef:name;
