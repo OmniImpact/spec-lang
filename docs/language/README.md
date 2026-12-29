@@ -1056,12 +1056,19 @@ Surrounding a type with `<<...>>` marks a reference deeply read-only:
 - Reassigning a `<<T>>` variable or mutating any field/element fails at compile time.
 - Field reads and collection indexing on `<<T>>` recursively yield `<<...>>` for non-immutable types.
 - Calling a method on `<<T>>` is permitted only when the compiler's structural purity check confirms the method does not mutate `self` fields.
+- **Sound creation & temporary borrows**: binding a mutable local to a `<<T>>` variable or field (or passing it to an escaping `<<T>>` parameter) permanently moves an unaliased local into `<<T>>` so no mutable alias can survive alongside it. Passing a mutable value to a non-escaping `<<T>>` parameter creates a temporary read-only borrow for the duration of that call, after which mutable use resumes.
 
 ```spec
 local <<Config>> is cfg: Config(label: 'prod', workers: 4);
 local String is lbl: cfg:label; # OK: read-only access
 # cfg:workers: 8;               # Compile error: cannot mutate <<Config>>
 ```
+
+### Local Aliasing, Callback Re-entrancy, and Must-Use `Result`
+Spec catches common single-thread lifetime and error-handling bugs at compile time without requiring explicit lifetime annotations:
+- **Must-use `Result`**: a `Result[T, E]` returned by a call cannot be silently dropped as a standalone statement. Handle it (`match`, `:try()`, `:unwrapOr()`, `:isOk()`) or explicitly opt out with `expr as Void;`.
+- **No re-entrant mutation during iteration**: modifying a collection or object inside a synchronous callback passed to that same object (such as `each xs { xs:push(...); }` or `t:each { t:remove(...); }`) is rejected at compile time.
+- **No overlapping mutable arguments**: passing the same mutable object as both receiver and argument to a mutating call (`t:merge(other: t)`) or to two arguments where at least one is mutated is rejected at compile time; pure read-only comparisons (`a:isEqual(other: a)`) remain allowed.
 
 ### Thread-Safe FIFO Queues (`>>T<<`)
 Surrounding a type with `>>...<<` declares a thread-safe buffered FIFO message queue backed by `base:sys:SyncQueue`:
@@ -1093,7 +1100,7 @@ local Boolean is swapped: hits:cas(expected: 1, desired: 2);
 ### Mutex-Guarded Shared Objects (`||T||`)
 Surrounding a non-scalar type (`Array of T`, `[T]`, `Map[K, V]`, or a domain `Class`) with `||...||` declares a mutex-guarded shared mutable object backed by `base:sys:Locked`:
 - Methods: `with(action:)` (acquires the lock, invokes `action` with the inner `T`, unconditionally unlocks on normal return or `SpecError` unwind, and returns `action`'s return value `R` directly — `Void` or any value type), and `set(value:)` (atomically swaps the guarded object under lock).
-- **Compile-time escape checking**: `with(action:)` accepts inline blocks or methods that the compiler can verify won't store or return a reference to the locked object outside the block. Inherently safe values (scalars, `String`/`Str`, simple enums, `<<T>>`, `>>T<<`, `|Scalar|`, `||U||`) and newly created objects can be returned freely.
+- **Compile-time escape checking**: `with(action:)` accepts inline blocks or methods that the compiler can verify won't store or return a reference to the locked object outside the block. Inherently safe values (scalars, `String`/`Str`, simple enums, copy-by-value `Form`s, `>>T<<`, `|Scalar|`, `||U||`) and newly created unaliased objects can be returned freely; returning a `<<T>>` view derived from the locked object is rejected because the lock could still be mutated later.
 - Scalar types (`Int`, `Float`, `Boolean`, etc.) are rejected inside `||...||` — use lock-free `|Scalar|` instead. Direct assignment (`shared: newVal;`) fails at compile time — use `shared:set(value: newVal);`.
 - Plain containers (`[T]`, `Array of T`, `Map[K, V]`) are lock-free on their owning thread; wrap them in `||T||` when sharing mutable containers across threads.
 
