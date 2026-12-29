@@ -10,7 +10,10 @@ Class of SpecOptimizer is ConcatFusionPass{
 	merge [[String]] is using: [
 		['base', 'compiler', 'opt', SpecOptimizer],
 		['base', 'compiler', 'ir', [IrModule, IrFunction, IrBlock, IrInst, IrType, RuntimeSymbols]],
-		['base', 'struct', Map]
+		['base', 'struct', Map],
+		['base', 'sys', as Process()],
+		['base', 'sys', 'thread', [ThreadScope, Task]],
+		['base', 'iterator']
 	];
 
 	replace Function is init(){
@@ -625,17 +628,14 @@ Class of SpecOptimizer is ConcatFusionPass{
 		}
 	}
 
-	replace Function is runOnModule(IrModule is mod){
-		local Map of Boolean is concatFns: Map();
-		local Map of Boolean is intToStrFns: Map();
+	local Function is detectConcatHelpers(IrModule is mod, Map of Boolean is concatFns, Map of Boolean is intToStrFns){
 		each mod:knownConcatFns { (String is cf)
 			concatFns:set(key: cf, value: true);
 		}
 		each mod:knownIntToStrFns { (String is inf)
 			intToStrFns:set(key: inf, value: true);
 		}
-		local Int is fi: 0;
-		while { fi < mod:functions:length() } {
+		times mod:functions:length() { (Int is fi)
 			local IrFunction is fn: mod:functions:get(index: fi);
 			local Boolean is isStrStdlib: fn:name:startsWith(prefix: 'Str_') || fn:name:startsWith(prefix: 'String_') || fn:name:startsWith(prefix: 'Buf_');
 			if { isStrStdlib && isBufferConcatFn(fn: fn) && !concatFns:has(key: fn:name) } then {
@@ -646,15 +646,15 @@ Class of SpecOptimizer is ConcatFusionPass{
 				intToStrFns:set(key: fn:name, value: true);
 				mod:knownIntToStrFns:push(item: fn:name);
 			}
-			fi++;
 		}
-		if { concatFns:length() == 0 } then { return; }
+	}
 
+	local Function of [String] is fuseRange(
+		IrModule is mod, Map of Boolean is concatFns, Map of Boolean is intToStrFns, Int is sIdx, Int is eIdx
+	){
 		local [String] is neededSigs: [];
 		local Map of Boolean is createdSigs: Map();
-
-		fi: 0;
-		while { fi < mod:functions:length() } {
+		range sIdx eIdx { (Int is fi)
 			local IrFunction is fn: mod:functions:get(index: fi);
 			if { !fn:isExternal && !fn:name:startsWith(prefix: '__spec_concat_') } then {
 				fuseFunction(
@@ -662,9 +662,88 @@ Class of SpecOptimizer is ConcatFusionPass{
 					createdSigs: createdSigs, neededSigs: neededSigs
 				);
 			}
-			fi++;
 		}
+		return neededSigs;
+	}
 
+	local Function of Task of [String] is spawnFuseWorker(
+		ThreadScope is scope, IrModule is mod, Map of Boolean is concatFns, Map of Boolean is intToStrFns,
+		Int is sIdx, Int is eIdx
+	){
+		local >>IrModule<< is modQ: ();
+		local >>Map of Boolean<< is cfQ: ();
+		local >>Map of Boolean<< is itQ: ();
+		local >>ConcatFusionPass<< is passQ: ();
+		modQ:push(item: mod);
+		cfQ:push(item: concatFns);
+		itQ:push(item: intToStrFns);
+		passQ:push(item: :);
+		return scope:spawnTyped(task: local Function of [String](){
+			local ConcatFusionPass is p: passQ:pop(default: ConcatFusionPass());
+			return p:fuseRange(
+				mod: modQ:pop(default: IrModule()),
+				concatFns: cfQ:pop(default: Map()),
+				intToStrFns: itQ:pop(default: Map()),
+				sIdx: sIdx,
+				eIdx: eIdx
+			);
+		});
+	}
+
+	replace Function is runOnModule(IrModule is mod){
+		local Map of Boolean is concatFns: Map();
+		local Map of Boolean is intToStrFns: Map();
+		detectConcatHelpers(mod: mod, concatFns: concatFns, intToStrFns: intToStrFns);
+		if { concatFns:length() == 0 } then { return; }
+
+		local [String] is neededSigs: fuseRange(
+			mod: mod, concatFns: concatFns, intToStrFns: intToStrFns, sIdx: 0, eIdx: mod:functions:length()
+		);
+		times neededSigs:length() { (Int is ai)
+			local String is sig: neededSigs:get(index: ai);
+			mod:functions:push(item: buildConcatHelper(sig: sig));
+		}
+	}
+
+	## Parallelizes concatenation fusion across [threads] workers and appends helpers deterministically.
+	replace Function is runOnModuleScoped(IrModule is mod, ThreadScope is scope, Int is threads: 1){
+		local Int is nFn: mod:functions:length();
+		if { threads <= 1 || nFn <= 1 } then {
+			runOnModule(mod: mod);
+			return;
+		}
+		local Map of Boolean is concatFns: Map();
+		local Map of Boolean is intToStrFns: Map();
+		detectConcatHelpers(mod: mod, concatFns: concatFns, intToStrFns: intToStrFns);
+		if { concatFns:length() == 0 } then { return; }
+
+		Process:mapFreeze(m: concatFns);
+		Process:mapFreeze(m: intToStrFns);
+		local Int is nWorkers: if({ threads < nFn }, { threads }, { nFn });
+		local Int is baseCount: nFn / nWorkers;
+		local Int is rem: nFn % nWorkers;
+		local [Task of [String]] is tasks: [];
+		local Int is curStart: 0;
+		times nWorkers { (Int is w)
+			local Int is cnt: baseCount + if({ w < rem }, { 1 }, { 0 });
+			local Int is sIdx: curStart;
+			local Int is eIdx: curStart + cnt;
+			curStart: eIdx;
+			tasks:push(item: spawnFuseWorker(
+				scope: scope, mod: mod, concatFns: concatFns, intToStrFns: intToStrFns, sIdx: sIdx, eIdx: eIdx
+			));
+		}
+		local Map of Boolean is seenSigs: Map();
+		local [String] is neededSigs: [];
+		times tasks:length() { (Int is wi)
+			local [String] is part: tasks:get(index: wi):await();
+			each part { (String is sig)
+				if { !seenSigs:has(key: sig) } then {
+					seenSigs:set(key: sig, value: true);
+					neededSigs:push(item: sig);
+				}
+			}
+		}
 		times neededSigs:length() { (Int is ai)
 			local String is sig: neededSigs:get(index: ai);
 			mod:functions:push(item: buildConcatHelper(sig: sig));

@@ -18,7 +18,10 @@ Class of SpecOptimizer is ConstFieldPass{
 	merge [[String]] is using: [
 		['base', 'compiler', 'opt', [SpecOptimizer, ConstVal]],
 		['base', 'compiler', 'ir', [IrModule, IrStruct, IrFunction, IrBlock, IrInst, IrParam, IrType]],
-		['base', 'struct', Map]
+		['base', 'struct', Map],
+		['base', 'sys', as Process()],
+		['base', 'sys', 'thread', [ThreadScope, Task]],
+		['base', 'iterator']
 	];
 
 	replace Function is init(){
@@ -44,22 +47,245 @@ Class of SpecOptimizer is ConstFieldPass{
 		local Map of Boolean is polyStructs: collectPolymorphicStructs(mod: mod, externStructs: externStructs);
 		local Map of Boolean is fnCalled1: Map();
 		local Map of ConstVal is paramConsts1: Map();
-		collectConstCallArgs(
+		collectConstCallArgsRange(
 			mod: mod, addrTaken: addrTaken,
 			seedCalled: Map(), seedParams: Map(),
-			fnCalled: fnCalled1, paramConsts: paramConsts1
+			fnCalled: fnCalled1, paramConsts: paramConsts1,
+			sIdx: 0, eIdx: mod:functions:length()
 		);
 		local Map of Boolean is fnCalled: Map();
 		local Map of ConstVal is paramConsts: Map();
-		collectConstCallArgs(
+		collectConstCallArgsRange(
 			mod: mod, addrTaken: addrTaken,
 			seedCalled: fnCalled1, seedParams: paramConsts1,
-			fnCalled: fnCalled, paramConsts: paramConsts
+			fnCalled: fnCalled, paramConsts: paramConsts,
+			sIdx: 0, eIdx: mod:functions:length()
 		);
 
+		local Map of ConstVal is fieldConsts: scanFieldStoresRange(
+			mod: mod, addrTaken: addrTaken, fnCalled: fnCalled, paramConsts: paramConsts,
+			sIdx: 0, eIdx: mod:functions:length()
+		);
+		rewriteRange(mod: mod, polyStructs: polyStructs, fieldConsts: fieldConsts, sIdx: 0, eIdx: mod:functions:length());
+	}
+
+	## Parallelizes constant call-arg analysis, field-store scanning, and constant-field rewriting.
+	replace Function is runOnModuleScoped(IrModule is mod, ThreadScope is scope, Int is threads: 1){
+		if { mod:isLibCacheBuild || mod:isOsShardOnly } then { return; }
+		local Int is nFn: mod:functions:length();
+		if { threads <= 1 || nFn <= 1 } then {
+			runOnModule(mod: mod);
+			return;
+		}
+		local Map of Boolean is addrTaken: collectAddrTakenFnsScoped(mod: mod, scope: scope, threads: threads);
+		local Map of Boolean is externStructs: collectExternStructs(mod: mod);
+		local Map of Boolean is polyStructs: collectPolymorphicStructs(mod: mod, externStructs: externStructs);
+		Process:mapFreeze(m: addrTaken);
+
+		local Map of Boolean is emptyCalled: Map();
+		local Map of ConstVal is emptyParams: Map();
+		Process:mapFreeze(m: emptyCalled);
+		Process:mapFreeze(m: emptyParams);
+		local Map of ConstVal is paramConsts1: collectConstCallArgsScoped(
+			mod: mod, addrTaken: addrTaken, seedCalled: emptyCalled, seedParams: emptyParams,
+			scope: scope, threads: threads
+		);
+		local Map of Boolean is fnCalled1: calledFnsFromParamConsts(paramConsts: paramConsts1);
+		Process:mapFreeze(m: fnCalled1);
+		Process:mapFreeze(m: paramConsts1);
+
+		local Map of ConstVal is paramConsts: collectConstCallArgsScoped(
+			mod: mod, addrTaken: addrTaken, seedCalled: fnCalled1, seedParams: paramConsts1,
+			scope: scope, threads: threads
+		);
+		local Map of Boolean is fnCalled: calledFnsFromParamConsts(paramConsts: paramConsts);
+		Process:mapFreeze(m: fnCalled);
+		Process:mapFreeze(m: paramConsts);
+
+		local Int is nWorkers: if({ threads < nFn }, { threads }, { nFn });
+		local Int is baseCount: nFn / nWorkers;
+		local Int is rem: nFn % nWorkers;
+		local [Task of Map of ConstVal] is storeTasks: [];
+		local Int is curStart: 0;
+		times nWorkers { (Int is w)
+			local Int is cnt: baseCount + if({ w < rem }, { 1 }, { 0 });
+			local Int is sIdx: curStart;
+			local Int is eIdx: curStart + cnt;
+			curStart: eIdx;
+			storeTasks:push(item: spawnFieldStoreWorker(
+				scope: scope, mod: mod, addrTaken: addrTaken, fnCalled: fnCalled, paramConsts: paramConsts,
+				sIdx: sIdx, eIdx: eIdx
+			));
+		}
 		local Map of ConstVal is fieldConsts: Map();
-		local Int is fi: 0;
-		while { fi < mod:functions:length() } {
+		times storeTasks:length() { (Int is wi)
+			local Map of ConstVal is part: storeTasks:get(index: wi):await();
+			each part:keys() { (String is fk)
+				mergeConst(m: fieldConsts, key: fk, val: part:get(key: fk, default: ConstVal:Poison));
+			}
+		}
+
+		Process:mapFreeze(m: polyStructs);
+		Process:mapFreeze(m: fieldConsts);
+		local [Task of Int] is rwTasks: [];
+		curStart: 0;
+		times nWorkers { (Int is w)
+			local Int is cnt: baseCount + if({ w < rem }, { 1 }, { 0 });
+			local Int is sIdx: curStart;
+			local Int is eIdx: curStart + cnt;
+			curStart: eIdx;
+			rwTasks:push(item: spawnRewriteWorker(
+				scope: scope, mod: mod, polyStructs: polyStructs, fieldConsts: fieldConsts, sIdx: sIdx, eIdx: eIdx
+			));
+		}
+		times rwTasks:length() { (Int is wi)
+			rwTasks:get(index: wi):await();
+		}
+	}
+
+	local Function of Map of Boolean is calledFnsFromParamConsts(Map of ConstVal is paramConsts){
+		local Map of Boolean is called: Map();
+		each paramConsts:keys() { (String is k)
+			local Int is sep: k:indexOf(search: '#', default: -1);
+			if { sep > 0 } then {
+				called:set(key: k:substring(start: 0, end: sep), value: true);
+			}
+		}
+		return called;
+	}
+
+	local Function of [String] is collectAddrTakenRange(IrModule is mod, Int is sIdx, Int is eIdx){
+		local [String] is out: [];
+		range sIdx eIdx { (Int is fi)
+			local IrFunction is fn: mod:functions:get(index: fi);
+			if { !fn:isExternal } then {
+				times fn:blocks:length() { (Int is bi)
+					local IrBlock is blk: fn:blocks:get(index: bi);
+					times blk:insts:length() { (Int is ii)
+						match blk:insts:get(index: ii) when [
+							IrInst:GlobalAddr: local Function(String is _d, String is globalName){
+								out:push(item: globalName);
+							},
+							else: { }
+						]
+					}
+				}
+			}
+		}
+		return out;
+	}
+
+	local Function of Task of [String] is spawnAddrTakenWorker(ThreadScope is scope, IrModule is mod, Int is sIdx, Int is eIdx){
+		local >>IrModule<< is modQ: ();
+		local >>ConstFieldPass<< is passQ: ();
+		modQ:push(item: mod);
+		passQ:push(item: :);
+		return scope:spawnTyped(task: local Function of [String](){
+			local ConstFieldPass is p: passQ:pop(default: ConstFieldPass());
+			return p:collectAddrTakenRange(mod: modQ:pop(default: IrModule()), sIdx: sIdx, eIdx: eIdx);
+		});
+	}
+
+	local Function of Map of Boolean is collectAddrTakenFnsScoped(IrModule is mod, ThreadScope is scope, Int is threads){
+		local Map of Boolean is taken: collectStructAddrTaken(mod: mod);
+		local Int is nFn: mod:functions:length();
+		local Int is nWorkers: if({ threads < nFn }, { threads }, { nFn });
+		local Int is baseCount: nFn / nWorkers;
+		local Int is rem: nFn % nWorkers;
+		local [Task of [String]] is tasks: [];
+		local Int is curStart: 0;
+		times nWorkers { (Int is w)
+			local Int is cnt: baseCount + if({ w < rem }, { 1 }, { 0 });
+			local Int is sIdx: curStart;
+			local Int is eIdx: curStart + cnt;
+			curStart: eIdx;
+			tasks:push(item: spawnAddrTakenWorker(scope: scope, mod: mod, sIdx: sIdx, eIdx: eIdx));
+		}
+		times tasks:length() { (Int is wi)
+			local [String] is part: tasks:get(index: wi):await();
+			each part { (String is gn)
+				taken:set(key: gn, value: true);
+			}
+		}
+		return taken;
+	}
+
+	local Function of Map of ConstVal is collectConstCallArgsRangeReturn(
+		IrModule is mod, Map of Boolean is addrTaken, Map of Boolean is seedCalled, Map of ConstVal is seedParams,
+		Int is sIdx, Int is eIdx
+	){
+		local Map of Boolean is dummyCalled: Map();
+		local Map of ConstVal is out: Map();
+		collectConstCallArgsRange(
+			mod: mod, addrTaken: addrTaken, seedCalled: seedCalled, seedParams: seedParams,
+			fnCalled: dummyCalled, paramConsts: out, sIdx: sIdx, eIdx: eIdx
+		);
+		return out;
+	}
+
+	local Function of Task of Map of ConstVal is spawnConstCallArgsWorker(
+		ThreadScope is scope, IrModule is mod, Map of Boolean is addrTaken,
+		Map of Boolean is seedCalled, Map of ConstVal is seedParams, Int is sIdx, Int is eIdx
+	){
+		local >>IrModule<< is modQ: ();
+		local >>Map of Boolean<< is atQ: ();
+		local >>Map of Boolean<< is scQ: ();
+		local >>Map of ConstVal<< is spQ: ();
+		local >>ConstFieldPass<< is passQ: ();
+		modQ:push(item: mod);
+		atQ:push(item: addrTaken);
+		scQ:push(item: seedCalled);
+		spQ:push(item: seedParams);
+		passQ:push(item: :);
+		return scope:spawnTyped(task: local Function of Map of ConstVal(){
+			local ConstFieldPass is p: passQ:pop(default: ConstFieldPass());
+			return p:collectConstCallArgsRangeReturn(
+				mod: modQ:pop(default: IrModule()),
+				addrTaken: atQ:pop(default: Map()),
+				seedCalled: scQ:pop(default: Map()),
+				seedParams: spQ:pop(default: Map()),
+				sIdx: sIdx,
+				eIdx: eIdx
+			);
+		});
+	}
+
+	local Function of Map of ConstVal is collectConstCallArgsScoped(
+		IrModule is mod, Map of Boolean is addrTaken, Map of Boolean is seedCalled, Map of ConstVal is seedParams,
+		ThreadScope is scope, Int is threads
+	){
+		local Int is nFn: mod:functions:length();
+		local Int is nWorkers: if({ threads < nFn }, { threads }, { nFn });
+		local Int is baseCount: nFn / nWorkers;
+		local Int is rem: nFn % nWorkers;
+		local [Task of Map of ConstVal] is tasks: [];
+		local Int is curStart: 0;
+		times nWorkers { (Int is w)
+			local Int is cnt: baseCount + if({ w < rem }, { 1 }, { 0 });
+			local Int is sIdx: curStart;
+			local Int is eIdx: curStart + cnt;
+			curStart: eIdx;
+			tasks:push(item: spawnConstCallArgsWorker(
+				scope: scope, mod: mod, addrTaken: addrTaken, seedCalled: seedCalled, seedParams: seedParams,
+				sIdx: sIdx, eIdx: eIdx
+			));
+		}
+		local Map of ConstVal is merged: Map();
+		times tasks:length() { (Int is wi)
+			local Map of ConstVal is part: tasks:get(index: wi):await();
+			each part:keys() { (String is pk)
+				mergeConst(m: merged, key: pk, val: part:get(key: pk, default: ConstVal:Poison));
+			}
+		}
+		return merged;
+	}
+
+	local Function of Map of ConstVal is scanFieldStoresRange(
+		IrModule is mod, Map of Boolean is addrTaken, Map of Boolean is fnCalled, Map of ConstVal is paramConsts,
+		Int is sIdx, Int is eIdx
+	){
+		local Map of ConstVal is fieldConsts: Map();
+		range sIdx eIdx { (Int is fi)
 			local IrFunction is fn: mod:functions:get(index: fi);
 			if { !fn:isExternal && fn:blocks:length() > 0 } then {
 				scanFieldStoresInFn(
@@ -70,11 +296,41 @@ Class of SpecOptimizer is ConstFieldPass{
 					fieldConsts: fieldConsts
 				);
 			}
-			fi++;
 		}
+		return fieldConsts;
+	}
 
-		fi: 0;
-		while { fi < mod:functions:length() } {
+	local Function of Task of Map of ConstVal is spawnFieldStoreWorker(
+		ThreadScope is scope, IrModule is mod, Map of Boolean is addrTaken,
+		Map of Boolean is fnCalled, Map of ConstVal is paramConsts, Int is sIdx, Int is eIdx
+	){
+		local >>IrModule<< is modQ: ();
+		local >>Map of Boolean<< is atQ: ();
+		local >>Map of Boolean<< is fcQ: ();
+		local >>Map of ConstVal<< is pcQ: ();
+		local >>ConstFieldPass<< is passQ: ();
+		modQ:push(item: mod);
+		atQ:push(item: addrTaken);
+		fcQ:push(item: fnCalled);
+		pcQ:push(item: paramConsts);
+		passQ:push(item: :);
+		return scope:spawnTyped(task: local Function of Map of ConstVal(){
+			local ConstFieldPass is p: passQ:pop(default: ConstFieldPass());
+			return p:scanFieldStoresRange(
+				mod: modQ:pop(default: IrModule()),
+				addrTaken: atQ:pop(default: Map()),
+				fnCalled: fcQ:pop(default: Map()),
+				paramConsts: pcQ:pop(default: Map()),
+				sIdx: sIdx,
+				eIdx: eIdx
+			);
+		});
+	}
+
+	local Function is rewriteRange(
+		IrModule is mod, Map of Boolean is polyStructs, Map of ConstVal is fieldConsts, Int is sIdx, Int is eIdx
+	){
+		range sIdx eIdx { (Int is fi)
 			local IrFunction is fn: mod:functions:get(index: fi);
 			if { !fn:isExternal && fn:blocks:length() > 0 && !isConstructorFn(name: fn:name) } then {
 				local Boolean is changed: rewriteConstFieldsInFn(
@@ -86,8 +342,32 @@ Class of SpecOptimizer is ConstFieldPass{
 					foldAndPruneFn(fn: fn);
 				}
 			}
-			fi++;
 		}
+	}
+
+	local Function of Task of Int is spawnRewriteWorker(
+		ThreadScope is scope, IrModule is mod, Map of Boolean is polyStructs, Map of ConstVal is fieldConsts,
+		Int is sIdx, Int is eIdx
+	){
+		local >>IrModule<< is modQ: ();
+		local >>Map of Boolean<< is psQ: ();
+		local >>Map of ConstVal<< is fcQ: ();
+		local >>ConstFieldPass<< is passQ: ();
+		modQ:push(item: mod);
+		psQ:push(item: polyStructs);
+		fcQ:push(item: fieldConsts);
+		passQ:push(item: :);
+		return scope:spawnTyped(task: local Function of Int(){
+			local ConstFieldPass is p: passQ:pop(default: ConstFieldPass());
+			p:rewriteRange(
+				mod: modQ:pop(default: IrModule()),
+				polyStructs: psQ:pop(default: Map()),
+				fieldConsts: fcQ:pop(default: Map()),
+				sIdx: sIdx,
+				eIdx: eIdx
+			);
+			return 0;
+		});
 	}
 
 	local Function of Boolean is isConstructorFn(String is name){
@@ -209,7 +489,7 @@ Class of SpecOptimizer is ConstFieldPass{
 		]);
 	}
 
-	local Function of Map of Boolean is collectAddrTakenFns(IrModule is mod){
+	local Function of Map of Boolean is collectStructAddrTaken(IrModule is mod){
 		local Map of Boolean is taken: Map();
 		taken:set(key: 'main', value: true);
 		times mod:structs:length() { (Int is si)
@@ -226,21 +506,14 @@ Class of SpecOptimizer is ConstFieldPass{
 				if { hg != '' && hg != 'null' } then { taken:set(key: hg, value: true); }
 			}
 		}
-		times mod:functions:length() { (Int is fi)
-			local IrFunction is fn: mod:functions:get(index: fi);
-			if { !fn:isExternal } then {
-				times fn:blocks:length() { (Int is bi)
-					local IrBlock is blk: fn:blocks:get(index: bi);
-					times blk:insts:length() { (Int is ii)
-						match blk:insts:get(index: ii) when [
-							IrInst:GlobalAddr: local Function(String is _d, String is globalName){
-								taken:set(key: globalName, value: true);
-							},
-							else: { }
-						]
-					}
-				}
-			}
+		return taken;
+	}
+
+	local Function of Map of Boolean is collectAddrTakenFns(IrModule is mod){
+		local Map of Boolean is taken: collectStructAddrTaken(mod: mod);
+		local [String] is globals: collectAddrTakenRange(mod: mod, sIdx: 0, eIdx: mod:functions:length());
+		each globals { (String is gn)
+			taken:set(key: gn, value: true);
 		}
 		return taken;
 	}
@@ -384,15 +657,17 @@ Class of SpecOptimizer is ConstFieldPass{
 		}
 	}
 
-	local Function is collectConstCallArgs(
+	local Function is collectConstCallArgsRange(
 		IrModule is mod,
 		Map of Boolean is addrTaken,
 		Map of Boolean is seedCalled,
 		Map of ConstVal is seedParams,
 		Map of Boolean is fnCalled,
-		Map of ConstVal is paramConsts
+		Map of ConstVal is paramConsts,
+		Int is sIdx,
+		Int is eIdx
 	){
-		times mod:functions:length() { (Int is fi)
+		range sIdx eIdx { (Int is fi)
 			local IrFunction is fn: mod:functions:get(index: fi);
 			if { !fn:isExternal && fn:blocks:length() > 0 } then {
 				local Map of ConstVal is rConsts: Map();

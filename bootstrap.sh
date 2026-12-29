@@ -16,6 +16,39 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"
 
+now_ms() {
+	local ts
+	ts="$(date +%s%3N 2>/dev/null || true)"
+	case "$ts" in
+		''|*[!0-9]*) echo "$(( $(date +%s) * 1000 ))" ;;
+		*) echo "$ts" ;;
+	esac
+}
+
+format_elapsed() {
+	local ms="$(( $2 - $1 ))"
+	if [ "$ms" -lt 0 ]; then ms=0; fi
+	local sec="$(( ms / 1000 ))"
+	local tenths="$(( (ms % 1000) / 100 ))"
+	if [ "$sec" -ge 60 ]; then
+		printf '%dm %d.%ds' "$(( sec / 60 ))" "$(( sec % 60 ))" "$tenths"
+	else
+		printf '%d.%ds' "$sec" "$tenths"
+	fi
+}
+
+STEP_T0=0
+step_start() {
+	STEP_T0="$(now_ms)"
+	echo "--> $1..."
+}
+
+step_done() {
+	echo "    Done: $1 ($(format_elapsed "$STEP_T0" "$(now_ms)"))"
+}
+
+BOOTSTRAP_T0="$(now_ms)"
+
 INSTALL_AFTER=0
 if [ "${1:-}" = "install" ] || [ "${1:-}" = "--install" ]; then
 	INSTALL_AFTER=1
@@ -30,21 +63,20 @@ if [ "${1:-}" = "package" ] || [ "${1:-}" = "--package" ]; then
 		echo "Error: 'gzip' is required to package bootstrap/spec.ll." >&2
 		exit 1
 	fi
-	echo "Packaging bootstrap/spec.ll -> bootstrap/spec.ll.gz..."
+	step_start "Packaging bootstrap IR seeds (spec.ll, sysabi-*.ll, runtime-*.ll -> *.ll.gz)"
 	gzip -n -c bootstrap/spec.ll > bootstrap/spec.ll.gz.tmp
 	mv bootstrap/spec.ll.gz.tmp bootstrap/spec.ll.gz
 	for os_nm in linux macos windows; do
 		if [ -f "bootstrap/sysabi-${os_nm}.ll" ]; then
-			echo "Packaging bootstrap/sysabi-${os_nm}.ll -> bootstrap/sysabi-${os_nm}.ll.gz..."
 			gzip -n -c "bootstrap/sysabi-${os_nm}.ll" > "bootstrap/sysabi-${os_nm}.ll.gz.tmp"
 			mv "bootstrap/sysabi-${os_nm}.ll.gz.tmp" "bootstrap/sysabi-${os_nm}.ll.gz"
 		fi
 		if [ -f "bootstrap/runtime-${os_nm}.ll" ]; then
-			echo "Packaging bootstrap/runtime-${os_nm}.ll -> bootstrap/runtime-${os_nm}.ll.gz..."
 			gzip -n -c "bootstrap/runtime-${os_nm}.ll" > "bootstrap/runtime-${os_nm}.ll.gz.tmp"
 			mv "bootstrap/runtime-${os_nm}.ll.gz.tmp" "bootstrap/runtime-${os_nm}.ll.gz"
 		fi
 	done
+	step_done "compressed bootstrap seeds"
 	ls -lh bootstrap/spec.ll.gz bootstrap/sysabi-*.ll.gz bootstrap/runtime-*.ll.gz 2>/dev/null || ls -lh bootstrap/spec.ll.gz bootstrap/sysabi-*.ll.gz
 	exit 0
 fi
@@ -53,15 +85,20 @@ echo "=================================================="
 echo " Bootstrapping Spec Compiler"
 echo "=================================================="
 
+DECOMPRESSED_COUNT=0
+DECOMP_T0="$(now_ms)"
 if [ ! -f "bootstrap/spec.ll" ] || { [ -f "bootstrap/spec.ll.gz" ] && [ "bootstrap/spec.ll.gz" -nt "bootstrap/spec.ll" ]; }; then
 	if [ -f "bootstrap/spec.ll.gz" ]; then
 		if ! command -v gzip >/dev/null 2>&1; then
 			echo "Error: 'gzip' is required to decompress bootstrap/spec.ll.gz." >&2
 			exit 1
 		fi
-		echo "Decompressing bootstrap/spec.ll.gz -> bootstrap/spec.ll..."
+		if [ "$DECOMPRESSED_COUNT" -eq 0 ]; then
+			echo "--> Decompressing bootstrap IR seeds (*.ll.gz -> *.ll)..."
+		fi
 		gzip -dc bootstrap/spec.ll.gz > bootstrap/spec.ll.tmp
 		mv bootstrap/spec.ll.tmp bootstrap/spec.ll
+		DECOMPRESSED_COUNT=$((DECOMPRESSED_COUNT + 1))
 	fi
 fi
 for os_nm in linux macos windows; do
@@ -71,9 +108,12 @@ for os_nm in linux macos windows; do
 				echo "Error: 'gzip' is required to decompress bootstrap/sysabi-${os_nm}.ll.gz." >&2
 				exit 1
 			fi
-			echo "Decompressing bootstrap/sysabi-${os_nm}.ll.gz -> bootstrap/sysabi-${os_nm}.ll..."
+			if [ "$DECOMPRESSED_COUNT" -eq 0 ]; then
+				echo "--> Decompressing bootstrap IR seeds (*.ll.gz -> *.ll)..."
+			fi
 			gzip -dc "bootstrap/sysabi-${os_nm}.ll.gz" > "bootstrap/sysabi-${os_nm}.ll.tmp"
 			mv "bootstrap/sysabi-${os_nm}.ll.tmp" "bootstrap/sysabi-${os_nm}.ll"
+			DECOMPRESSED_COUNT=$((DECOMPRESSED_COUNT + 1))
 		fi
 	fi
 	if [ ! -f "bootstrap/runtime-${os_nm}.ll" ] || { [ -f "bootstrap/runtime-${os_nm}.ll.gz" ] && [ "bootstrap/runtime-${os_nm}.ll.gz" -nt "bootstrap/runtime-${os_nm}.ll" ]; }; then
@@ -82,12 +122,18 @@ for os_nm in linux macos windows; do
 				echo "Error: 'gzip' is required to decompress bootstrap/runtime-${os_nm}.ll.gz." >&2
 				exit 1
 			fi
-			echo "Decompressing bootstrap/runtime-${os_nm}.ll.gz -> bootstrap/runtime-${os_nm}.ll..."
+			if [ "$DECOMPRESSED_COUNT" -eq 0 ]; then
+				echo "--> Decompressing bootstrap IR seeds (*.ll.gz -> *.ll)..."
+			fi
 			gzip -dc "bootstrap/runtime-${os_nm}.ll.gz" > "bootstrap/runtime-${os_nm}.ll.tmp"
 			mv "bootstrap/runtime-${os_nm}.ll.tmp" "bootstrap/runtime-${os_nm}.ll"
+			DECOMPRESSED_COUNT=$((DECOMPRESSED_COUNT + 1))
 		fi
 	fi
 done
+if [ "$DECOMPRESSED_COUNT" -gt 0 ]; then
+	echo "    Done: decompressed ${DECOMPRESSED_COUNT} seed file(s) ($(format_elapsed "$DECOMP_T0" "$(now_ms)"))"
+fi
 
 if [ ! -f "bootstrap/spec.ll" ]; then
 	echo "Error: Canonical bootstrap seed 'bootstrap/spec.ll(.gz)' not found." >&2
@@ -234,8 +280,10 @@ EOF
 	fi
 }
 
+step_start "Checking host toolchain and bootstrap dependencies (${HOST_OS})"
 check_dependencies
 mkdir -p bin
+step_done "toolchain ready (${CLANG_BIN})"
 
 file_cmp() {
 	if command -v cmp >/dev/null 2>&1; then
@@ -284,13 +332,14 @@ fi
 
 compile_seed() {
 	local opt="$1"
+	local label="${2:-seed compiler}"
 	local lto=""
 	if [ "$opt" = "-O2" ] && [ -n "$LTO_FLAGS" ]; then
 		lto="$LTO_FLAGS"
 	fi
 	local os_shard="bootstrap/sysabi-${HOST_OS}.ll"
 	if [ -n "$LLVM_SPLIT_BIN" ] && [ "$BS_JOBS" -gt 1 ]; then
-		echo "Compiling bootstrap/spec.ll -> bin/spec via ${CLANG_BIN} ${opt}${lto:+ ${lto}} (${BS_JOBS} parallel shards${LD_FLAGS:+, lld})..."
+		step_start "Compiling ${label}: bootstrap/spec.ll -> bin/spec via ${CLANG_BIN} ${opt}${lto:+ ${lto}} (${BS_JOBS} parallel shards${LD_FLAGS:+, lld})"
 		local shard_dir="/tmp/spec_bs_shards_$$"
 		rm -rf "$shard_dir"
 		mkdir -p "$shard_dir"
@@ -320,14 +369,18 @@ compile_seed() {
 		"${CLANG_BIN}" "$opt" ${lto} "${objs[@]}" /tmp/spec_bootstrap_runtime.o -o bin/spec -pthread -lm ${EXTRA_LIBS} ${LD_FLAGS}
 		local lrc=$?
 		rm -rf "$shard_dir"
+		if [ "$lrc" -eq 0 ]; then
+			step_done "built bin/spec (${opt}${lto:+ ${lto}})"
+		fi
 		return "$lrc"
 	else
-		echo "Compiling bootstrap/spec.ll -> bin/spec via ${CLANG_BIN} ${opt}${lto:+ ${lto}}${LD_FLAGS:+ (lld)}..."
+		step_start "Compiling ${label}: bootstrap/spec.ll -> bin/spec via ${CLANG_BIN} ${opt}${lto:+ ${lto}}${LD_FLAGS:+ (lld)}"
 		if [ -f "$os_shard" ]; then
 			"${CLANG_BIN}" "$opt" ${lto} -Wno-override-module bootstrap/spec.ll "$os_shard" /tmp/spec_bootstrap_runtime.o -o bin/spec -pthread -lm ${EXTRA_LIBS} ${LD_FLAGS}
 		else
 			"${CLANG_BIN}" "$opt" ${lto} -Wno-override-module bootstrap/spec.ll /tmp/spec_bootstrap_runtime.o -o bin/spec -pthread -lm ${EXTRA_LIBS} ${LD_FLAGS}
 		fi
+		step_done "built bin/spec (${opt}${lto:+ ${lto}})"
 	fi
 }
 
@@ -363,17 +416,18 @@ compile_runtime_obj() {
 		echo "Error: Pure-LLVM bootstrap runtime '${rt_ll}(.gz)' not found." >&2
 		exit 1
 	fi
-	echo "Compiling ${rt_ll} -> /tmp/spec_bootstrap_runtime.o via ${CLANG_BIN} (0-C)..."
+	step_start "Compiling pure-LLVM bootstrap runtime (${rt_ll} -> /tmp/spec_bootstrap_runtime.o)"
 	"${CLANG_BIN}" -O2 -Wno-override-module -x ir -c "$rt_ll" -o /tmp/spec_bootstrap_runtime.o
+	step_done "compiled bootstrap runtime"
 }
 
 compile_runtime_obj
 
 OS_SHARDS_VERIFY_DIR="/tmp/spec_os_shards_verify_$$"
 for cycle in 1 2 3; do
-	compile_seed -O1
+	compile_seed -O1 "cycle ${cycle} seed"
 
-	echo "Verifying the self-hosting fixed point (cycle ${cycle})..."
+	step_start "Verifying self-hosting fixed point (cycle ${cycle}): recompiling compiler sources and comparing LLVM IR byte-for-byte"
 	rm -rf "$OS_SHARDS_VERIFY_DIR"
 	mkdir -p "$OS_SHARDS_VERIFY_DIR"
 	bin/spec -i "$DRIVER" -s compiler/src -s stdlib/src -s plugins/specobj/src --emit-llvm /tmp/spec_fixedpoint_verify.ll --emit-os-shards "$OS_SHARDS_VERIFY_DIR" --quiet
@@ -387,20 +441,20 @@ for cycle in 1 2 3; do
 		fi
 	done
 	if [ "$shards_match" -eq 1 ] && file_cmp /tmp/spec_fixedpoint_verify.ll bootstrap/spec.ll; then
-		echo "Fixed point verified: the compiler reproduces its own seed byte-for-byte."
-		echo "Building final optimized bin/spec (-O2)..."
-		compile_seed -O2
+		step_done "fixed point verified — compiler reproduced its seed byte-for-byte"
+		compile_seed -O2 "final optimized compiler"
 		rm -rf "$OS_SHARDS_VERIFY_DIR"
 		rm -f /tmp/spec_fixedpoint_verify.ll /tmp/spec_bootstrap_runtime.o
 		if [ "$cycle" -gt 1 ]; then
 			echo "Note: bootstrap seed updated. Run './bootstrap.sh package' to refresh bootstrap/*.ll.gz."
 		fi
-		echo "Spec compiler bootstrapped successfully!"
+		echo "Spec compiler bootstrapped successfully in $(format_elapsed "$BOOTSTRAP_T0" "$(now_ms)")!"
 		if [ "$INSTALL_AFTER" -eq 1 ]; then
-			echo "Building specbuild and specinit..."
+			step_start "Building and installing specbuild and specinit"
 			bin/spec --quiet -i utilities/specbuild/src/SpecBuild.spec -s utilities/specbuild/src -s stdlib/src -s compiler/src -s tooling/src -o bin/specbuild
 			bin/specbuild utilities/specinit/specinit.json
 			bin/specinit install
+			step_done "installed specbuild and specinit"
 			exit 0
 		fi
 		bin/spec --help || true
@@ -408,7 +462,7 @@ for cycle in 1 2 3; do
 		exit 0
 	fi
 	if [ "$cycle" -lt 3 ]; then
-		echo "Seed drifted (compiler sources changed) — converging..."
+		step_done "seed drifted (compiler sources changed) — updating seed for cycle $((cycle + 1))"
 		cp /tmp/spec_fixedpoint_verify.ll bootstrap/spec.ll
 		rt_changed=0
 		for os_nm in linux macos windows; do

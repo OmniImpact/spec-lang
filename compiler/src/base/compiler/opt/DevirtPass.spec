@@ -13,7 +13,10 @@ Class of SpecOptimizer is DevirtPass{
 	merge [[String]] is using: [
 		['base', 'compiler', 'opt', [SpecOptimizer, VtableFamily]],
 		['base', 'compiler', 'ir', [IrModule, IrStruct, IrFunction, IrBlock, IrInst, IrType, RuntimeSymbols]],
-		['base', 'struct', [Array, Map]]
+		['base', 'struct', [Array, Map]],
+		['base', 'sys', as Process()],
+		['base', 'sys', 'thread', [ThreadScope, Task]],
+		['base', 'iterator']
 	];
 
 	replace Function is init(){
@@ -39,26 +42,17 @@ Class of SpecOptimizer is DevirtPass{
 			structMap:set(key: st:name, value: st);
 		}
 
+		local [[String]] is scanned: scanSelfAndInitRange(mod: mod, sIdx: 0, eIdx: mod:functions:length());
 		local Map of Boolean is noOpInit: Map();
 		local Map of Boolean is unusedSelf: Map();
-		local Int is fi: 0;
-		while { fi < mod:functions:length() } {
-			local IrFunction is fn: mod:functions:get(index: fi);
-			if { !fn:isExternal } then {
-				if { isNoOpInit(fn: fn) } then {
-					noOpInit:set(key: fn:name, value: true);
-				}
-				if { fnNeverReadsSelf(fn: fn) } then {
-					unusedSelf:set(key: fn:name, value: true);
-				}
-			}
-			fi++;
-		}
+		each scanned:get(index: 0) { (String is fnm) noOpInit:set(key: fnm, value: true); }
+		each scanned:get(index: 1) { (String is fnm) unusedSelf:set(key: fnm, value: true); }
 
 		local Boolean is useClosedWorld: !mod:isLibCacheBuild && !mod:splitOsShards;
 		local VtableFamily is vtFam: if({ useClosedWorld }, { VtableFamily(mod: mod) }, { VtableFamily(mod: IrModule()) });
 		local Map of Boolean is itableKeys: Map();
 		if { useClosedWorld } then {
+			vtFam:precomputeFnCalls(mod: mod);
 			each mod:structs { (IrStruct is st)
 				each st:itableKeys { (String is ik)
 					itableKeys:set(key: ik, value: true);
@@ -66,8 +60,109 @@ Class of SpecOptimizer is DevirtPass{
 			}
 		}
 
-		fi: 0;
-		while { fi < mod:functions:length() } {
+		processRange(
+			mod: mod, structMap: structMap, noOpInit: noOpInit, unusedSelf: unusedSelf,
+			vtFam: vtFam, itableKeys: itableKeys, useClosedWorld: useClosedWorld,
+			sIdx: 0, eIdx: mod:functions:length()
+		);
+	}
+
+	## Parallelizes no-op init/self analysis and per-function devirtualization across [threads] workers.
+	replace Function is runOnModuleScoped(IrModule is mod, ThreadScope is scope, Int is threads: 1){
+		local Int is nFn: mod:functions:length();
+		if { threads <= 1 || nFn <= 1 } then {
+			runOnModule(mod: mod);
+			return;
+		}
+		local Map of IrStruct is structMap: Map();
+		times mod:structs:length() { (Int is si)
+			local IrStruct is st: mod:structs:get(index: si);
+			st:freezeLookupMaps();
+			structMap:set(key: st:name, value: st);
+		}
+		Process:mapFreeze(m: structMap);
+
+		local Int is nWorkers: if({ threads < nFn }, { threads }, { nFn });
+		local Int is baseCount: nFn / nWorkers;
+		local Int is rem: nFn % nWorkers;
+		local [Task of [[String]]] is scanTasks: [];
+		local Int is curStart: 0;
+		times nWorkers { (Int is w)
+			local Int is cnt: baseCount + if({ w < rem }, { 1 }, { 0 });
+			local Int is sIdx: curStart;
+			local Int is eIdx: curStart + cnt;
+			curStart: eIdx;
+			scanTasks:push(item: spawnScanWorker(scope: scope, mod: mod, sIdx: sIdx, eIdx: eIdx));
+		}
+		local Map of Boolean is noOpInit: Map();
+		local Map of Boolean is unusedSelf: Map();
+		times scanTasks:length() { (Int is wi)
+			local [[String]] is part: scanTasks:get(index: wi):await();
+			each part:get(index: 0) { (String is fnm) noOpInit:set(key: fnm, value: true); }
+			each part:get(index: 1) { (String is fnm) unusedSelf:set(key: fnm, value: true); }
+		}
+		Process:mapFreeze(m: noOpInit);
+		Process:mapFreeze(m: unusedSelf);
+
+		local Boolean is useClosedWorld: !mod:isLibCacheBuild && !mod:splitOsShards;
+		local VtableFamily is vtFam: if({ useClosedWorld }, { VtableFamily(mod: mod) }, { VtableFamily(mod: IrModule()) });
+		local Map of Boolean is itableKeys: Map();
+		if { useClosedWorld } then {
+			vtFam:precomputeFnCallsScoped(mod: mod, scope: scope, threads: threads);
+			each mod:structs { (IrStruct is st)
+				each st:itableKeys { (String is ik)
+					itableKeys:set(key: ik, value: true);
+				}
+			}
+		}
+		Process:mapFreeze(m: itableKeys);
+
+		local [Task of Int] is procTasks: [];
+		curStart: 0;
+		times nWorkers { (Int is w)
+			local Int is cnt: baseCount + if({ w < rem }, { 1 }, { 0 });
+			local Int is sIdx: curStart;
+			local Int is eIdx: curStart + cnt;
+			curStart: eIdx;
+			procTasks:push(item: spawnProcessWorker(
+				scope: scope, mod: mod, structMap: structMap, noOpInit: noOpInit, unusedSelf: unusedSelf,
+				vtFam: vtFam, itableKeys: itableKeys, useClosedWorld: useClosedWorld, sIdx: sIdx, eIdx: eIdx
+			));
+		}
+		times procTasks:length() { (Int is wi)
+			procTasks:get(index: wi):await();
+		}
+	}
+
+	local Function of [[String]] is scanSelfAndInitRange(IrModule is mod, Int is sIdx, Int is eIdx){
+		local [String] is noOps: [];
+		local [String] is unused: [];
+		range sIdx eIdx { (Int is fi)
+			local IrFunction is fn: mod:functions:get(index: fi);
+			if { !fn:isExternal } then {
+				if { isNoOpInit(fn: fn) } then { noOps:push(item: fn:name); }
+				if { fnNeverReadsSelf(fn: fn) } then { unused:push(item: fn:name); }
+			}
+		}
+		return [noOps, unused];
+	}
+
+	local Function of Task of [[String]] is spawnScanWorker(ThreadScope is scope, IrModule is mod, Int is sIdx, Int is eIdx){
+		local >>IrModule<< is modQ: ();
+		local >>DevirtPass<< is passQ: ();
+		modQ:push(item: mod);
+		passQ:push(item: :);
+		return scope:spawnTyped(task: local Function of [[String]](){
+			local DevirtPass is p: passQ:pop(default: DevirtPass());
+			return p:scanSelfAndInitRange(mod: modQ:pop(default: IrModule()), sIdx: sIdx, eIdx: eIdx);
+		});
+	}
+
+	local Function is processRange(
+		IrModule is mod, Map of IrStruct is structMap, Map of Boolean is noOpInit, Map of Boolean is unusedSelf,
+		VtableFamily is vtFam, Map of Boolean is itableKeys, Boolean is useClosedWorld, Int is sIdx, Int is eIdx
+	){
+		range sIdx eIdx { (Int is fi)
 			local IrFunction is fn: mod:functions:get(index: fi);
 			if { !fn:isExternal } then {
 				processFunction(
@@ -75,8 +170,43 @@ Class of SpecOptimizer is DevirtPass{
 					vtFam: vtFam, itableKeys: itableKeys, useClosedWorld: useClosedWorld
 				);
 			}
-			fi++;
 		}
+	}
+
+	local Function of Task of Int is spawnProcessWorker(
+		ThreadScope is scope, IrModule is mod, Map of IrStruct is structMap, Map of Boolean is noOpInit,
+		Map of Boolean is unusedSelf, VtableFamily is vtFam, Map of Boolean is itableKeys,
+		Boolean is useClosedWorld, Int is sIdx, Int is eIdx
+	){
+		local >>IrModule<< is modQ: ();
+		local >>Map of IrStruct<< is smQ: ();
+		local >>Map of Boolean<< is noQ: ();
+		local >>Map of Boolean<< is usQ: ();
+		local >>VtableFamily<< is vtQ: ();
+		local >>Map of Boolean<< is ikQ: ();
+		local >>DevirtPass<< is passQ: ();
+		modQ:push(item: mod);
+		smQ:push(item: structMap);
+		noQ:push(item: noOpInit);
+		usQ:push(item: unusedSelf);
+		vtQ:push(item: vtFam);
+		ikQ:push(item: itableKeys);
+		passQ:push(item: :);
+		return scope:spawnTyped(task: local Function of Int(){
+			local DevirtPass is p: passQ:pop(default: DevirtPass());
+			p:processRange(
+				mod: modQ:pop(default: IrModule()),
+				structMap: smQ:pop(default: Map()),
+				noOpInit: noQ:pop(default: Map()),
+				unusedSelf: usQ:pop(default: Map()),
+				vtFam: vtQ:pop(default: VtableFamily(mod: IrModule())),
+				itableKeys: ikQ:pop(default: Map()),
+				useClosedWorld: useClosedWorld,
+				sIdx: sIdx,
+				eIdx: eIdx
+			);
+			return 0;
+		});
 	}
 
 	## True if fn has 1 block, >=1 param (%self), and only stores params into

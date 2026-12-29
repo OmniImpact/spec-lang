@@ -11,7 +11,10 @@ Class of SpecOptimizer is WrapperUnwrapPass{
 	merge [[String]] is using: [
 		['base', 'compiler', 'opt', SpecOptimizer],
 		['base', 'compiler', 'ir', [IrModule, IrFunction, IrBlock, IrInst, IrType, RuntimeSymbols]],
-		['base', 'struct', Map]
+		['base', 'struct', Map],
+		['base', 'sys', as Process()],
+		['base', 'sys', 'thread', [ThreadScope, Task]],
+		['base', 'iterator']
 	];
 
 	replace Function is init(){
@@ -38,9 +41,86 @@ Class of SpecOptimizer is WrapperUnwrapPass{
 		local Map of [Int] is wrapParamIdx: Map();
 		local Map of [String] is wrapConstArg: Map();
 		local Map of Int is idParamIdx: Map();
+		collectWrappers(
+			mod: mod, wrapCallee: wrapCallee, wrapRetType: wrapRetType, wrapHasDst: wrapHasDst,
+			wrapArgTypes: wrapArgTypes, wrapParamIdx: wrapParamIdx, wrapConstArg: wrapConstArg, idParamIdx: idParamIdx
+		);
+		if { wrapCallee:length() == 0 && idParamIdx:length() == 0 } then { return; }
 
-		local Int is fi: 0;
-		while { fi < mod:functions:length() } {
+		local Boolean is changed: true;
+		local Int is round: 0;
+		while { changed && round < 8 } {
+			changed: rewriteRange(
+				mod: mod, wrapCallee: wrapCallee, wrapRetType: wrapRetType, wrapHasDst: wrapHasDst,
+				wrapArgTypes: wrapArgTypes, wrapParamIdx: wrapParamIdx, wrapConstArg: wrapConstArg,
+				idParamIdx: idParamIdx, sIdx: 0, eIdx: mod:functions:length()
+			);
+			round++;
+		}
+	}
+
+	## Parallelizes fixed-point wrapper call-site unwrapping across [threads] workers.
+	replace Function is runOnModuleScoped(IrModule is mod, ThreadScope is scope, Int is threads: 1){
+		local Int is nFn: mod:functions:length();
+		if { threads <= 1 || nFn <= 1 } then {
+			runOnModule(mod: mod);
+			return;
+		}
+		local Map of String is wrapCallee: Map();
+		local Map of IrType is wrapRetType: Map();
+		local Map of Boolean is wrapHasDst: Map();
+		local Map of [IrType] is wrapArgTypes: Map();
+		local Map of [Int] is wrapParamIdx: Map();
+		local Map of [String] is wrapConstArg: Map();
+		local Map of Int is idParamIdx: Map();
+		collectWrappers(
+			mod: mod, wrapCallee: wrapCallee, wrapRetType: wrapRetType, wrapHasDst: wrapHasDst,
+			wrapArgTypes: wrapArgTypes, wrapParamIdx: wrapParamIdx, wrapConstArg: wrapConstArg, idParamIdx: idParamIdx
+		);
+		if { wrapCallee:length() == 0 && idParamIdx:length() == 0 } then { return; }
+
+		Process:mapFreeze(m: wrapCallee);
+		Process:mapFreeze(m: wrapRetType);
+		Process:mapFreeze(m: wrapHasDst);
+		Process:mapFreeze(m: wrapArgTypes);
+		Process:mapFreeze(m: wrapParamIdx);
+		Process:mapFreeze(m: wrapConstArg);
+		Process:mapFreeze(m: idParamIdx);
+
+		local Int is nWorkers: if({ threads < nFn }, { threads }, { nFn });
+		local Int is baseCount: nFn / nWorkers;
+		local Int is rem: nFn % nWorkers;
+		local Boolean is changed: true;
+		local Int is round: 0;
+		while { changed && round < 8 } {
+			changed: false;
+			local [Task of Boolean] is tasks: [];
+			local Int is curStart: 0;
+			times nWorkers { (Int is w)
+				local Int is cnt: baseCount + if({ w < rem }, { 1 }, { 0 });
+				local Int is sIdx: curStart;
+				local Int is eIdx: curStart + cnt;
+				curStart: eIdx;
+				tasks:push(item: spawnRewriteWorker(
+					scope: scope, mod: mod, wrapCallee: wrapCallee, wrapRetType: wrapRetType,
+					wrapHasDst: wrapHasDst, wrapArgTypes: wrapArgTypes, wrapParamIdx: wrapParamIdx,
+					wrapConstArg: wrapConstArg, idParamIdx: idParamIdx, sIdx: sIdx, eIdx: eIdx
+				));
+			}
+			times tasks:length() { (Int is wi)
+				if { tasks:get(index: wi):await() } then {
+					changed: true;
+				}
+			}
+			round++;
+		}
+	}
+
+	local Function is collectWrappers(
+		IrModule is mod, Map of String is wrapCallee, Map of IrType is wrapRetType, Map of Boolean is wrapHasDst,
+		Map of [IrType] is wrapArgTypes, Map of [Int] is wrapParamIdx, Map of [String] is wrapConstArg, Map of Int is idParamIdx
+	){
+		times mod:functions:length() { (Int is fi)
 			local IrFunction is fn: mod:functions:get(index: fi);
 			if { !fn:isExternal && fn:name != mod:entryFunction } then {
 				tryAnalyzeWrapper(
@@ -54,37 +134,73 @@ Class of SpecOptimizer is WrapperUnwrapPass{
 					idParamIdx: idParamIdx
 				);
 			}
-			fi++;
 		}
+	}
 
-		if { wrapCallee:length() == 0 && idParamIdx:length() == 0 } then { return; }
-
-		# Rewrite direct IrCall sites across all functions (fixed-point for chains).
-		local Boolean is changed: true;
-		local Int is round: 0;
-		while { changed && round < 8 } {
-			changed: false;
-			fi: 0;
-			while { fi < mod:functions:length() } {
-				local IrFunction is fn: mod:functions:get(index: fi);
-				if { !fn:isExternal } then {
-					if { rewriteCallsInFunction(
-						fn: fn,
-						wrapCallee: wrapCallee,
-						wrapRetType: wrapRetType,
-						wrapHasDst: wrapHasDst,
-						wrapArgTypes: wrapArgTypes,
-						wrapParamIdx: wrapParamIdx,
-						wrapConstArg: wrapConstArg,
-						idParamIdx: idParamIdx
-					) } then {
-						changed: true;
-					}
+	local Function of Boolean is rewriteRange(
+		IrModule is mod, Map of String is wrapCallee, Map of IrType is wrapRetType, Map of Boolean is wrapHasDst,
+		Map of [IrType] is wrapArgTypes, Map of [Int] is wrapParamIdx, Map of [String] is wrapConstArg,
+		Map of Int is idParamIdx, Int is sIdx, Int is eIdx
+	){
+		local Boolean is changed: false;
+		range sIdx eIdx { (Int is fi)
+			local IrFunction is fn: mod:functions:get(index: fi);
+			if { !fn:isExternal } then {
+				if { rewriteCallsInFunction(
+					fn: fn,
+					wrapCallee: wrapCallee,
+					wrapRetType: wrapRetType,
+					wrapHasDst: wrapHasDst,
+					wrapArgTypes: wrapArgTypes,
+					wrapParamIdx: wrapParamIdx,
+					wrapConstArg: wrapConstArg,
+					idParamIdx: idParamIdx
+				) } then {
+					changed: true;
 				}
-				fi++;
 			}
-			round++;
 		}
+		return changed;
+	}
+
+	local Function of Task of Boolean is spawnRewriteWorker(
+		ThreadScope is scope, IrModule is mod, Map of String is wrapCallee, Map of IrType is wrapRetType,
+		Map of Boolean is wrapHasDst, Map of [IrType] is wrapArgTypes, Map of [Int] is wrapParamIdx,
+		Map of [String] is wrapConstArg, Map of Int is idParamIdx, Int is sIdx, Int is eIdx
+	){
+		local >>IrModule<< is modQ: ();
+		local >>Map of String<< is wcQ: ();
+		local >>Map of IrType<< is wrQ: ();
+		local >>Map of Boolean<< is whQ: ();
+		local >>Map of [IrType]<< is waQ: ();
+		local >>Map of [Int]<< is wpQ: ();
+		local >>Map of [String]<< is wcaQ: ();
+		local >>Map of Int<< is idQ: ();
+		local >>WrapperUnwrapPass<< is passQ: ();
+		modQ:push(item: mod);
+		wcQ:push(item: wrapCallee);
+		wrQ:push(item: wrapRetType);
+		whQ:push(item: wrapHasDst);
+		waQ:push(item: wrapArgTypes);
+		wpQ:push(item: wrapParamIdx);
+		wcaQ:push(item: wrapConstArg);
+		idQ:push(item: idParamIdx);
+		passQ:push(item: :);
+		return scope:spawnTyped(task: local Function of Boolean(){
+			local WrapperUnwrapPass is p: passQ:pop(default: WrapperUnwrapPass());
+			return p:rewriteRange(
+				mod: modQ:pop(default: IrModule()),
+				wrapCallee: wcQ:pop(default: Map()),
+				wrapRetType: wrQ:pop(default: Map()),
+				wrapHasDst: whQ:pop(default: Map()),
+				wrapArgTypes: waQ:pop(default: Map()),
+				wrapParamIdx: wpQ:pop(default: Map()),
+				wrapConstArg: wcaQ:pop(default: Map()),
+				idParamIdx: idQ:pop(default: Map()),
+				sIdx: sIdx,
+				eIdx: eIdx
+			);
+		});
 	}
 
 	local Function of Boolean is sameIrType(IrType is a, IrType is b){

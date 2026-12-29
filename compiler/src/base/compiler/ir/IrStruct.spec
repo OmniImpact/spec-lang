@@ -6,7 +6,8 @@ Class is IrStruct{
 
 	merge [[String]] is using: [
 		['base', 'compiler', 'ir', IrType],
-		['base', 'struct', Map]
+		['base', 'struct', Map],
+		['base', 'sys', as Process()]
 	];
 
 	String is name: '';
@@ -142,6 +143,37 @@ Class is IrStruct{
 		itableFns:push(item: fns);
 		itableKeyMap:set(key: ifaceName, value: idx);
 		itableKeyCount: itableKeys:length();
+	}
+
+	## Populates and freezes internal lookup maps for lock-free concurrent reads.
+	Function is freezeLookupMaps(){
+		if { fieldIndexCount != fieldNames:length() } then {
+			fieldIndexMap: Map();
+			times fieldNames:length() { (Int is i)
+				fieldIndexMap:set(key: fieldNames:get(index: i), value: i);
+			}
+			fieldIndexCount: fieldNames:length();
+		}
+		if { vtableSlotCount != vtableMethodNames:length() } then {
+			vtableSlotMap: Map();
+			times vtableMethodNames:length() { (Int is i)
+				local String is mn: vtableMethodNames:get(index: i);
+				if { !vtableSlotMap:has(key: mn) } then {
+					vtableSlotMap:set(key: mn, value: i);
+				}
+			}
+			vtableSlotCount: vtableMethodNames:length();
+		}
+		if { itableKeyCount != itableKeys:length() } then {
+			itableKeyMap: Map();
+			times itableKeys:length() { (Int is i)
+				itableKeyMap:set(key: itableKeys:get(index: i), value: i);
+			}
+			itableKeyCount: itableKeys:length();
+		}
+		Process:mapFreeze(m: fieldIndexMap);
+		Process:mapFreeze(m: vtableSlotMap);
+		Process:mapFreeze(m: itableKeyMap);
 	}
 
 	## Resolves the concrete function symbol for static receiver [recvStruct] at [slot].
