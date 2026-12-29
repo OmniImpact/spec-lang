@@ -12,7 +12,9 @@ Class is VtableFamily{
 	merge [[String]] is using: [
 		['base', 'compiler', 'ir', [IrModule, IrStruct, IrFunction, IrBlock, IrInst, IrType]],
 		['base', 'struct', [Array, Map]],
-		['base', 'sys', as Process()]
+		['base', 'sys', as Process()],
+		['base', 'sys', 'thread', [ThreadScope, Task]],
+		['base', 'iterator']
 	];
 
 	Map of Array of String is slotTargets: Map();
@@ -95,19 +97,68 @@ Class is VtableFamily{
 	## an `IndirectCall` and freezes the table for lock-free concurrent worker reads.
 	Function is precomputeFnCalls(IrModule is mod){
 		if { fnCallsPrecomputed } then { return; }
+		precomputedFnCalls: computeCallsRange(mod: mod, sIdx: 0, eIdx: mod:functions:length());
+		Process:mapFreeze(m: precomputedFnCalls);
+		fnCallsPrecomputed: true;
+	}
+
+	## Parallelizes [precomputeFnCalls] across [threads] workers inside [scope].
+	Function is precomputeFnCallsScoped(IrModule is mod, ThreadScope is scope, Int is threads: 1){
+		if { fnCallsPrecomputed } then { return; }
+		local Int is nFn: mod:functions:length();
+		if { threads <= 1 || nFn <= 1 } then {
+			precomputeFnCalls(mod: mod);
+			return;
+		}
+		local Int is nWorkers: if({ threads < nFn }, { threads }, { nFn });
+		local Int is baseCount: nFn / nWorkers;
+		local Int is rem: nFn % nWorkers;
+		local [Task of Map of Map of String] is tasks: [];
+		local Int is curStart: 0;
+		times nWorkers { (Int is w)
+			local Int is cnt: baseCount + if({ w < rem }, { 1 }, { 0 });
+			local Int is sIdx: curStart;
+			local Int is eIdx: curStart + cnt;
+			curStart: eIdx;
+			tasks:push(item: spawnPrecomputeWorker(scope: scope, mod: mod, sIdx: sIdx, eIdx: eIdx));
+		}
 		precomputedFnCalls: Map();
-		times mod:functions:length() { (Int is fi)
+		times tasks:length() { (Int is wi)
+			local Map of Map of String is part: tasks:get(index: wi):await();
+			each part:keys() { (String is fnm)
+				precomputedFnCalls:set(key: fnm, value: part:get(key: fnm, default: emptyFnCalls));
+			}
+		}
+		Process:mapFreeze(m: precomputedFnCalls);
+		fnCallsPrecomputed: true;
+	}
+
+	local Function of Map of Map of String is computeCallsRange(IrModule is mod, Int is sIdx, Int is eIdx){
+		local Map of Map of String is out: Map();
+		range sIdx eIdx { (Int is fi)
 			local IrFunction is fn: mod:functions:get(index: fi);
 			if { !fn:isExternal && hasIndirectCall(fn: fn) } then {
 				local Map of String is resolved: computeVtableCalls(fn: fn);
 				if { resolved:length() > 0 } then {
 					Process:mapFreeze(m: resolved);
-					precomputedFnCalls:set(key: fn:name, value: resolved);
+					out:set(key: fn:name, value: resolved);
 				}
 			}
 		}
-		Process:mapFreeze(m: precomputedFnCalls);
-		fnCallsPrecomputed: true;
+		return out;
+	}
+
+	local Function of Task of Map of Map of String is spawnPrecomputeWorker(
+		ThreadScope is scope, IrModule is mod, Int is sIdx, Int is eIdx
+	){
+		local >>IrModule<< is modQ: ();
+		local >>VtableFamily<< is vtQ: ();
+		modQ:push(item: mod);
+		vtQ:push(item: :);
+		return scope:spawnTyped(task: local Function of Map of Map of String(){
+			local VtableFamily is vt: vtQ:pop(default: VtableFamily(mod: IrModule()));
+			return vt:computeCallsRange(mod: modQ:pop(default: IrModule()), sIdx: sIdx, eIdx: eIdx);
+		});
 	}
 
 	local Function of Boolean is hasIndirectCall(IrFunction is fn){

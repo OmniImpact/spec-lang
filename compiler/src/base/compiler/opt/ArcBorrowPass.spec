@@ -19,7 +19,7 @@ Class of SpecOptimizer is ArcBorrowPass{
 	replace [String] is namespace: ['base', 'compiler', 'opt'];
 
 	merge [[String]] is using: [
-		['base', 'compiler', 'opt', [SpecOptimizer, VtableFamily]],
+		['base', 'compiler', 'opt', [SpecOptimizer, VtableFamily, PanicAnalysis]],
 		['base', 'compiler', 'ir', [IrModule, IrFunction, IrBlock, IrInst, IrType, RuntimeSymbols]],
 		['base', 'struct', [Array, Map]],
 		['base', 'sys', as Process()],
@@ -140,6 +140,79 @@ Class of SpecOptimizer is ArcBorrowPass{
 		});
 	}
 
+	local Function of Map of [String] is scanReadOnlyRange(
+		IrModule is mod, VtableFamily is vtFam, Map of Boolean is definedFns, Map of Boolean is alwaysPanic,
+		Int is sIdx, Int is eIdx
+	){
+		local Map of [String] is out: Map();
+		range sIdx eIdx { (Int is fi)
+			local IrFunction is fn: mod:functions:get(index: fi);
+			if { !fn:isExternal && isLocallyReadOnly(fn: fn, vtFam: vtFam) } then {
+				local [String] is deps: [];
+				if { collectReadOnlyDeps(fn: fn, vtFam: vtFam, definedFns: definedFns, alwaysPanic: alwaysPanic, outDeps: deps) } then {
+					out:set(key: fn:name, value: deps);
+				}
+			}
+		}
+		return out;
+	}
+
+	local Function of Task of Map of [String] is spawnReadOnlyScanWorker(
+		ThreadScope is scope, IrModule is mod, VtableFamily is vtFam,
+		Map of Boolean is definedFns, Map of Boolean is alwaysPanic, Int is sIdx, Int is eIdx
+	){
+		local >>IrModule<< is modQ: ();
+		local >>VtableFamily<< is vtQ: ();
+		local >>Map of Boolean<< is defQ: ();
+		local >>Map of Boolean<< is panQ: ();
+		local >>ArcBorrowPass<< is passQ: ();
+		modQ:push(item: mod);
+		vtQ:push(item: vtFam);
+		defQ:push(item: definedFns);
+		panQ:push(item: alwaysPanic);
+		passQ:push(item: :);
+		return scope:spawnTyped(task: local Function of Map of [String](){
+			local ArcBorrowPass is p: passQ:pop(default: ArcBorrowPass());
+			return p:scanReadOnlyRange(
+				mod: modQ:pop(default: IrModule()),
+				vtFam: vtQ:pop(default: VtableFamily(mod: IrModule())),
+				definedFns: defQ:pop(default: Map()),
+				alwaysPanic: panQ:pop(default: Map()),
+				sIdx: sIdx,
+				eIdx: eIdx
+			);
+		});
+	}
+
+	local Function is propagateReadOnly(Map of [String] is depsByFn, Map of Boolean is readOnly){
+		local Array of String is candNames: depsByFn:keys();
+		times candNames:length() { (Int is ci)
+			readOnly:set(key: candNames:get(index: ci, default: ''), value: true);
+		}
+		local Boolean is changed: true;
+		while { changed } {
+			changed: false;
+			times candNames:length() { (Int is ci)
+				local String is fnm: candNames:get(index: ci, default: '');
+				if { readOnly:get(key: fnm, default: false) } then {
+					local [String] is deps: depsByFn:get(key: fnm, default: []);
+					local Int is di: 0;
+					local Boolean is ok: true;
+					while { di < deps:length() && ok } {
+						if { !readOnly:get(key: deps:get(index: di), default: false) } then {
+							ok: false;
+						}
+						di++;
+					}
+					if { !ok } then {
+						readOnly:set(key: fnm, value: false);
+						changed: true;
+					}
+				}
+			}
+		}
+	}
+
 	local Function is analyzeModule(
 		IrModule is mod, VtableFamily is vtFam,
 		Map of Boolean is definedFns, Map of Boolean is alwaysPanic, Map of Boolean is readOnly
@@ -149,39 +222,64 @@ Class of SpecOptimizer is ArcBorrowPass{
 			local IrFunction is fn: mod:functions:get(index: fi);
 			if { !fn:isExternal } then {
 				definedFns:set(key: fn:name, value: true);
-				readOnly:set(key: fn:name, value: isLocallyReadOnly(fn: fn, vtFam: vtFam));
 			}
 		}
+		local Map of Boolean is panics: PanicAnalysis:compute(mod: mod);
+		each panics:keys() { (String is pk)
+			alwaysPanic:set(key: pk, value: true);
+		}
+		local Map of [String] is depsByFn: scanReadOnlyRange(
+			mod: mod, vtFam: vtFam, definedFns: definedFns, alwaysPanic: alwaysPanic, sIdx: 0, eIdx: mod:functions:length()
+		);
+		propagateReadOnly(depsByFn: depsByFn, readOnly: readOnly);
+	}
 
-		# Fixed-point: identify noreturn functions whose every path panics.
-		local Boolean is panicChanged: true;
-		while { panicChanged } {
-			panicChanged: false;
-			times mod:functions:length() { (Int is fi)
-				local IrFunction is fn: mod:functions:get(index: fi);
-				if { !fn:isExternal && !alwaysPanic:has(key: fn:name) } then {
-					if { fnAlwaysPanics(fn: fn, alwaysPanic: alwaysPanic) } then {
-						alwaysPanic:set(key: fn:name, value: true);
-						panicChanged: true;
-					}
-				}
+	local Function is analyzeModuleScoped(
+		IrModule is mod, VtableFamily is vtFam, ThreadScope is scope, Int is threads,
+		Map of Boolean is definedFns, Map of Boolean is alwaysPanic, Map of Boolean is readOnly
+	){
+		local Int is nFn: mod:functions:length();
+		if { threads <= 1 || nFn <= 1 } then {
+			analyzeModule(mod: mod, vtFam: vtFam, definedFns: definedFns, alwaysPanic: alwaysPanic, readOnly: readOnly);
+			return;
+		}
+		vtFam:precomputeFnCallsScoped(mod: mod, scope: scope, threads: threads);
+		times nFn { (Int is fi)
+			local IrFunction is fn: mod:functions:get(index: fi);
+			if { !fn:isExternal } then {
+				definedFns:set(key: fn:name, value: true);
 			}
 		}
+		local Map of Boolean is panics: PanicAnalysis:computeScoped(mod: mod, scope: scope, threads: threads);
+		each panics:keys() { (String is pk)
+			alwaysPanic:set(key: pk, value: true);
+		}
+		Process:mapFreeze(m: definedFns);
+		Process:mapFreeze(m: alwaysPanic);
 
-		# Fixed-point: propagate non-read-only status from callees to callers.
-		local Boolean is changed: true;
-		while { changed } {
-			changed: false;
-			times mod:functions:length() { (Int is fi)
-				local IrFunction is fn: mod:functions:get(index: fi);
-				if { !fn:isExternal && readOnly:get(key: fn:name, default: false) } then {
-					if { !callsOnlyReadOnly(fn: fn, vtFam: vtFam, definedFns: definedFns, readOnly: readOnly, alwaysPanic: alwaysPanic) } then {
-						readOnly:set(key: fn:name, value: false);
-						changed: true;
-					}
-				}
+		local Int is nWorkers: if({ threads < nFn }, { threads }, { nFn });
+		local Int is baseCount: nFn / nWorkers;
+		local Int is rem: nFn % nWorkers;
+		local [Task of Map of [String]] is scanTasks: [];
+		local Int is curStart: 0;
+		times nWorkers { (Int is w)
+			local Int is cnt: baseCount + if({ w < rem }, { 1 }, { 0 });
+			local Int is sIdx: curStart;
+			local Int is eIdx: curStart + cnt;
+			curStart: eIdx;
+			scanTasks:push(item: spawnReadOnlyScanWorker(
+				scope: scope, mod: mod, vtFam: vtFam, definedFns: definedFns, alwaysPanic: alwaysPanic,
+				sIdx: sIdx, eIdx: eIdx
+			));
+		}
+		local Map of [String] is depsByFn: Map();
+		times scanTasks:length() { (Int is wi)
+			local Map of [String] is part: scanTasks:get(index: wi):await();
+			each part:keys() { (String is fnm)
+				depsByFn:set(key: fnm, value: part:get(key: fnm, default: []));
 			}
 		}
+		propagateReadOnly(depsByFn: depsByFn, readOnly: readOnly);
 	}
 
 	replace Function is runOnModuleScoped(IrModule is mod, ThreadScope is scope, Int is threads: 1){
@@ -189,7 +287,10 @@ Class of SpecOptimizer is ArcBorrowPass{
 		local Map of Boolean is definedFns: Map();
 		local Map of Boolean is alwaysPanic: Map();
 		local Map of Boolean is readOnly: Map();
-		analyzeModule(mod: mod, vtFam: vtFam, definedFns: definedFns, alwaysPanic: alwaysPanic, readOnly: readOnly);
+		analyzeModuleScoped(
+			mod: mod, vtFam: vtFam, scope: scope, threads: threads,
+			definedFns: definedFns, alwaysPanic: alwaysPanic, readOnly: readOnly
+		);
 
 		local Int is nFn: mod:functions:length();
 		local Map of Boolean is returnsClaimed: Map();
@@ -202,8 +303,6 @@ Class of SpecOptimizer is ArcBorrowPass{
 			dupClaimRange(mod: mod, returnsClaimed: returnsClaimed, sIdx: 0, eIdx: nFn);
 			return;
 		}
-		Process:mapFreeze(m: definedFns);
-		Process:mapFreeze(m: alwaysPanic);
 		Process:mapFreeze(m: readOnly);
 
 		local Int is nWorkers: if({ threads < nFn }, { threads }, { nFn });
@@ -536,74 +635,6 @@ Class of SpecOptimizer is ArcBorrowPass{
 		return safeAllocas;
 	}
 
-	## Returns true when every reachable path from entry in [fn] hits a noreturn
-	## panic call before reaching any Ret instruction.
-	local Function of Boolean is fnAlwaysPanics(IrFunction is fn, Map of Boolean is alwaysPanic){
-		if { fn:blocks:length() == 0 } then { return false; }
-		local Map of Int is blkByLabel: Map();
-		times fn:blocks:length() { (Int is bi)
-			blkByLabel:set(key: fn:blocks:get(index: bi):label, value: bi);
-		}
-		local Map of Boolean is visited: Map();
-		local [Int] is queue: [0];
-		visited:set(key: '0', value: true);
-		local Int is qi: 0;
-		local Boolean is sawPanic: false;
-		while { qi < queue:length() } {
-			local Int is bi: queue:get(index: qi);
-			qi++;
-			local IrBlock is blk: fn:blocks:get(index: bi);
-			local Int is ii: 0;
-			local Boolean is stopped: false;
-			while { ii < blk:insts:length() && !stopped } {
-				local IrInst is inst: blk:insts:get(index: ii);
-				local Int is status: match(on: inst, when: [
-					IrInst:IrCall: local Function of Int(
-						String is _d, Boolean is _hd, IrType is _rt, String is callee, [IrType] is _at, [String] is _args
-					){
-						if { RuntimeSymbols:isPanic(callee: callee) || alwaysPanic:has(key: callee) } then {
-							return 1;
-						}
-						return 0;
-					},
-					IrInst:Ret: { return 2; },
-					IrInst:Br: local Function of Int(String is target){
-						local Int is ti: blkByLabel:get(key: target, default: -1);
-						if { ti >= 0 && !visited:has(key: "{{ti}}") } then {
-							visited:set(key: "{{ti}}", value: true);
-							queue:push(item: ti);
-						}
-						return 0;
-					},
-					IrInst:CondBr: local Function of Int(String is _c, String is thenLabel, String is elseLabel){
-						local Int is ti: blkByLabel:get(key: thenLabel, default: -1);
-						if { ti >= 0 && !visited:has(key: "{{ti}}") } then {
-							visited:set(key: "{{ti}}", value: true);
-							queue:push(item: ti);
-						}
-						local Int is ei: blkByLabel:get(key: elseLabel, default: -1);
-						if { ei >= 0 && !visited:has(key: "{{ei}}") } then {
-							visited:set(key: "{{ei}}", value: true);
-							queue:push(item: ei);
-						}
-						return 0;
-					},
-					else: { return 0; }
-				]);
-				if { status == 1 } then {
-					sawPanic: true;
-					stopped: true;
-				} else {
-					if { status == 2 } then {
-						return false;
-					}
-				}
-				ii++;
-			}
-		}
-		return sawPanic;
-	}
-
 	local Function of Boolean is vtableCallIsReadOnly(
 		String is fnPtr, Map of String is vtableCalls, VtableFamily is vtFam,
 		Map of Boolean is definedFns, Map of Boolean is readOnly, Map of Boolean is alwaysPanic
@@ -667,12 +698,13 @@ Class of SpecOptimizer is ArcBorrowPass{
 		return true;
 	}
 
-	## Returns true when every direct or vtable call in [fn] targets a pool intrinsic,
-	## pure read-only/math intrinsic, noreturn panic helper, or Ptr-read-only defined function.
-	local Function of Boolean is callsOnlyReadOnly(
-		IrFunction is fn, VtableFamily is vtFam, Map of Boolean is definedFns, Map of Boolean is readOnly, Map of Boolean is alwaysPanic
+	## Extracts the defined non-panic callee dependencies of [fn] for fixed-point
+	## read-only propagation. Returns false immediately if any call cannot be read-only.
+	local Function of Boolean is collectReadOnlyDeps(
+		IrFunction is fn, VtableFamily is vtFam, Map of Boolean is definedFns, Map of Boolean is alwaysPanic, [String] is outDeps
 	){
 		local Map of String is vtableCalls: vtFam:resolveVtableCalls(fn: fn);
+		local Map of Boolean is seenDep: Map();
 		local Int is bi: 0;
 		while { bi < fn:blocks:length() } {
 			local IrBlock is blk: fn:blocks:get(index: bi);
@@ -688,17 +720,33 @@ Class of SpecOptimizer is ArcBorrowPass{
 						if { RuntimeSymbols:isPanic(callee: callee) } then { return true; }
 						if { alwaysPanic:has(key: callee) } then { return true; }
 						if { definedFns:has(key: callee) } then {
-							return readOnly:get(key: callee, default: false);
+							if { callee != fn:name && !seenDep:has(key: callee) } then {
+								seenDep:set(key: callee, value: true);
+								outDeps:push(item: callee);
+							}
+							return true;
 						}
 						return false;
 					},
 					IrInst:IndirectCall: local Function of Boolean(
 						String is _dst, Boolean is _hd, IrType is _rt, String is fnPtr, [IrType] is _at, [String] is _args
 					){
-						return vtableCallIsReadOnly(
-							fnPtr: fnPtr, vtableCalls: vtableCalls, vtFam: vtFam,
-							definedFns: definedFns, readOnly: readOnly, alwaysPanic: alwaysPanic
-						);
+						if { !vtableCalls:has(key: fnPtr) } then { return false; }
+						local Array of String is targets: vtFam:targetsFor(slotKey: vtableCalls:get(key: fnPtr, default: ''));
+						if { targets:length() == 0 } then { return false; }
+						local Int is ti: 0;
+						while { ti < targets:length() } {
+							local String is t: targets:get(index: ti, default: '');
+							if { !alwaysPanic:has(key: t) } then {
+								if { !definedFns:has(key: t) } then { return false; }
+								if { t != fn:name && !seenDep:has(key: t) } then {
+									seenDep:set(key: t, value: true);
+									outDeps:push(item: t);
+								}
+							}
+							ti++;
+						}
+						return true;
 					},
 					IrInst:IndirectCallVariadic: local Function of Boolean(
 						String is _dst, Boolean is _hd, IrType is _rt, String is _fnPtr,

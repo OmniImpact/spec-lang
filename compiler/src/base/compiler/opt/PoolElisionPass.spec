@@ -8,7 +8,7 @@ Class of SpecOptimizer is PoolElisionPass{
 	replace [String] is namespace: ['base', 'compiler', 'opt'];
 
 	merge [[String]] is using: [
-		['base', 'compiler', 'opt', [SpecOptimizer, VtableFamily]],
+		['base', 'compiler', 'opt', [SpecOptimizer, VtableFamily, PanicAnalysis, ClaimScanChunk]],
 		['base', 'compiler', 'ir', [IrModule, IrFunction, IrBlock, IrInst, IrType, RuntimeSymbols]],
 		['base', 'struct', [Array, Map]],
 		['base', 'sys', as Process()],
@@ -91,66 +91,149 @@ Class of SpecOptimizer is PoolElisionPass{
 	}
 
 	local Function of Boolean is isPanicInst(IrInst is inst, Map of Boolean is alwaysPanic){
-		return match(on: inst, when: [
-			IrInst:IrCall: local Function of Boolean(
-				String is _d, Boolean is _hd, IrType is _rt, String is callee, [IrType] is _at, [String] is _args
-			){
-				return RuntimeSymbols:isPanic(callee: callee) || alwaysPanic:has(key: callee);
-			},
-			else: { return false; }
-		]);
+		return PanicAnalysis:isPanicInst(inst: inst, alwaysPanic: alwaysPanic);
 	}
 
-	local Function of Boolean is fnAlwaysPanics(IrFunction is fn, Map of Boolean is alwaysPanic){
-		if { fn:blocks:length() == 0 } then { return false; }
-		local Map of Int is lblIdx: Map();
-		times fn:blocks:length() { (Int is bi)
-			lblIdx:set(key: fn:blocks:get(index: bi):label, value: bi);
-		}
-		local [Int] is work: [0];
-		local Map of Boolean is vis: Map();
-		vis:set(key: fn:blocks:get(index: 0):label, value: true);
-		local Int is wi: 0;
-		local Boolean is sawPanic: false;
-		while { wi < work:length() } {
-			local IrBlock is blk: fn:blocks:get(index: work:get(index: wi));
-			wi++;
-			local Boolean is blkPanicked: false;
+	local Function of Boolean is collectClaimDeps(
+		IrFunction is fn, VtableFamily is vtFam, Map of IrFunction is fnMap,
+		Map of Boolean is alwaysPanic, [String] is outDeps
+	){
+		local Map of String is vtableCalls: vtFam:resolveVtableCalls(fn: fn);
+		local Map of Boolean is seenDep: Map();
+		local Int is bi: 0;
+		while { bi < fn:blocks:length() } {
+			local IrBlock is blk: fn:blocks:get(index: bi);
 			local Int is ii: 0;
-			while { ii < blk:insts:length() && !blkPanicked } {
+			local Boolean is panicked: false;
+			while { ii < blk:insts:length() && !panicked } {
 				local IrInst is inst: blk:insts:get(index: ii);
 				if { isPanicInst(inst: inst, alwaysPanic: alwaysPanic) } then {
-					blkPanicked: true;
-					sawPanic: true;
+					panicked: true;
 				} else {
-					local Int is st: match(on: inst, when: [
-						IrInst:Ret: { return 1; },
-						IrInst:Br: local Function of Int(String is target){
-							if { lblIdx:has(key: target) && !vis:has(key: target) } then {
-								vis:set(key: target, value: true);
-								work:push(item: lblIdx:get(key: target, default: 0));
+					local Boolean is direct: match(on: inst, when: [
+						IrInst:AllocObj: { return true; },
+						IrInst:IndirectCall: local Function of Boolean(
+							String is _dst, Boolean is _hd, IrType is _rt, String is fnPtr, [IrType] is _at, [String] is _args
+						){
+							if { !vtableCalls:has(key: fnPtr) } then { return true; }
+							local Array of String is targets: vtFam:targetsFor(slotKey: vtableCalls:get(key: fnPtr, default: ''));
+							if { targets:length() == 0 } then { return true; }
+							local Int is ti: 0;
+							while { ti < targets:length() } {
+								local String is t: targets:get(index: ti, default: '');
+								if { !fnMap:has(key: t) } then { return true; }
+								if { t != fn:name && !seenDep:has(key: t) } then {
+									seenDep:set(key: t, value: true);
+									outDeps:push(item: t);
+								}
+								ti++;
 							}
-							return 0;
+							return false;
 						},
-						IrInst:CondBr: local Function of Int(String is _c, String is tLbl, String is eLbl){
-							if { lblIdx:has(key: tLbl) && !vis:has(key: tLbl) } then {
-								vis:set(key: tLbl, value: true);
-								work:push(item: lblIdx:get(key: tLbl, default: 0));
-							}
-							if { lblIdx:has(key: eLbl) && !vis:has(key: eLbl) } then {
-								vis:set(key: eLbl, value: true);
-								work:push(item: lblIdx:get(key: eLbl, default: 0));
-							}
-							return 0;
+						IrInst:IndirectCallVariadic: local Function of Boolean(
+							String is _dst, Boolean is _hd, IrType is _rt, String is _fnPtr,
+							[IrType] is _ft, [IrType] is _at, [String] is _args
+						){
+							return true;
 						},
-						else: { return 0; }
+						IrInst:IndirectCallAbi: local Function of Boolean(
+							String is _dst, Boolean is _hd, String is _ra, String is _ro,
+							String is _fnPtr, [String] is _aa, [String] is _args
+						){
+							return true;
+						},
+						IrInst:IrCall: local Function of Boolean(
+							String is _dst, Boolean is _hd, IrType is _rt, String is callee, [IrType] is _at, [String] is _args
+						){
+							if { RuntimeSymbols:isPoolClaim(callee: callee) } then { return true; }
+							if { RuntimeSymbols:isPoolFrameOrRelease(callee: callee) } then { return false; }
+							if { fnMap:has(key: callee) && callee != fn:name && !seenDep:has(key: callee) } then {
+								seenDep:set(key: callee, value: true);
+								outDeps:push(item: callee);
+							}
+							return false;
+						},
+						else: { return false; }
 					]);
-					if { st == 1 } then { return false; }
+					if { direct } then { return true; }
 				}
 				ii++;
 			}
+			bi++;
 		}
-		return sawPanic;
+		return false;
+	}
+
+	local Function of ClaimScanChunk is scanClaimRange(
+		IrModule is mod, VtableFamily is vtFam, Map of IrFunction is fnMap,
+		Map of Boolean is alwaysPanic, Int is sIdx, Int is eIdx
+	){
+		local ClaimScanChunk is out: ();
+		range sIdx eIdx { (Int is fi)
+			local IrFunction is fn: mod:functions:get(index: fi);
+			if { !fn:isExternal && !hasBalancedEntryFrame(fn: fn) } then {
+				local [String] is deps: [];
+				if { collectClaimDeps(fn: fn, vtFam: vtFam, fnMap: fnMap, alwaysPanic: alwaysPanic, outDeps: deps) } then {
+					out:directClaim:push(item: fn:name);
+				} else if { deps:length() > 0 } then {
+					out:condDeps:set(key: fn:name, value: deps);
+				}
+			}
+		}
+		return out;
+	}
+
+	local Function of Task of ClaimScanChunk is spawnClaimScanWorker(
+		ThreadScope is scope, IrModule is mod, VtableFamily is vtFam, Map of IrFunction is fnMap,
+		Map of Boolean is alwaysPanic, Int is sIdx, Int is eIdx
+	){
+		local >>IrModule<< is modQ: ();
+		local >>VtableFamily<< is vtQ: ();
+		local >>Map of IrFunction<< is fnMapQ: ();
+		local >>Map of Boolean<< is panicQ: ();
+		local >>PoolElisionPass<< is passQ: ();
+		modQ:push(item: mod);
+		vtQ:push(item: vtFam);
+		fnMapQ:push(item: fnMap);
+		panicQ:push(item: alwaysPanic);
+		passQ:push(item: :);
+		return scope:spawnTyped(task: local Function of ClaimScanChunk(){
+			local PoolElisionPass is p: passQ:pop(default: PoolElisionPass());
+			return p:scanClaimRange(
+				mod: modQ:pop(default: IrModule()),
+				vtFam: vtQ:pop(default: VtableFamily(mod: IrModule())),
+				fnMap: fnMapQ:pop(default: Map()),
+				alwaysPanic: panicQ:pop(default: Map()),
+				sIdx: sIdx,
+				eIdx: eIdx
+			);
+		});
+	}
+
+	local Function is propagateMayClaim(Map of [String] is condDeps, Map of Boolean is mayClaimToCaller){
+		local Array of String is candNames: condDeps:keys();
+		local Boolean is changed: true;
+		while { changed } {
+			changed: false;
+			times candNames:length() { (Int is ci)
+				local String is fnm: candNames:get(index: ci, default: '');
+				if { !mayClaimToCaller:get(key: fnm, default: false) } then {
+					local [String] is deps: condDeps:get(key: fnm, default: []);
+					local Int is di: 0;
+					local Boolean is hit: false;
+					while { di < deps:length() && !hit } {
+						if { mayClaimToCaller:get(key: deps:get(index: di), default: true) } then {
+							hit: true;
+						}
+						di++;
+					}
+					if { hit } then {
+						mayClaimToCaller:set(key: fnm, value: true);
+						changed: true;
+					}
+				}
+			}
+		}
 	}
 
 	local Function is analyzeModule(
@@ -158,47 +241,75 @@ Class of SpecOptimizer is PoolElisionPass{
 		Map of Boolean is mayClaimToCaller, Map of Boolean is alwaysPanic
 	){
 		vtFam:precomputeFnCalls(mod: mod);
-		local Map of Boolean is balancedFrame: Map();
 		times mod:functions:length() { (Int is fi)
 			local IrFunction is fn: mod:functions:get(index: fi);
 			if { !fn:isExternal } then {
 				fnMap:set(key: fn:name, value: fn);
-				balancedFrame:set(key: fn:name, value: hasBalancedEntryFrame(fn: fn));
 				mayClaimToCaller:set(key: fn:name, value: false);
 			}
 		}
+		local Map of Boolean is panics: PanicAnalysis:compute(mod: mod);
+		each panics:keys() { (String is pk)
+			alwaysPanic:set(key: pk, value: true);
+		}
+		local ClaimScanChunk is chunk: scanClaimRange(
+			mod: mod, vtFam: vtFam, fnMap: fnMap, alwaysPanic: alwaysPanic, sIdx: 0, eIdx: mod:functions:length()
+		);
+		each chunk:directClaim { (String is fnm)
+			mayClaimToCaller:set(key: fnm, value: true);
+		}
+		propagateMayClaim(condDeps: chunk:condDeps, mayClaimToCaller: mayClaimToCaller);
+	}
 
-		local Boolean is pChanged: true;
-		while { pChanged } {
-			pChanged: false;
-			times mod:functions:length() { (Int is fi)
-				local IrFunction is fn: mod:functions:get(index: fi);
-				if { !fn:isExternal && !alwaysPanic:has(key: fn:name) } then {
-					if { fnAlwaysPanics(fn: fn, alwaysPanic: alwaysPanic) } then {
-						alwaysPanic:set(key: fn:name, value: true);
-						pChanged: true;
-					}
-				}
+	local Function is analyzeModuleScoped(
+		IrModule is mod, VtableFamily is vtFam, ThreadScope is scope, Int is threads,
+		Map of IrFunction is fnMap, Map of Boolean is mayClaimToCaller, Map of Boolean is alwaysPanic
+	){
+		local Int is nFn: mod:functions:length();
+		if { threads <= 1 || nFn <= 1 } then {
+			analyzeModule(mod: mod, vtFam: vtFam, fnMap: fnMap, mayClaimToCaller: mayClaimToCaller, alwaysPanic: alwaysPanic);
+			return;
+		}
+		vtFam:precomputeFnCallsScoped(mod: mod, scope: scope, threads: threads);
+		times nFn { (Int is fi)
+			local IrFunction is fn: mod:functions:get(index: fi);
+			if { !fn:isExternal } then {
+				fnMap:set(key: fn:name, value: fn);
+				mayClaimToCaller:set(key: fn:name, value: false);
 			}
 		}
+		local Map of Boolean is panics: PanicAnalysis:computeScoped(mod: mod, scope: scope, threads: threads);
+		each panics:keys() { (String is pk)
+			alwaysPanic:set(key: pk, value: true);
+		}
+		Process:mapFreeze(m: fnMap);
+		Process:mapFreeze(m: alwaysPanic);
 
-		# Fixed-point: a defined function may leave items on the caller's pool if
-		# it lacks a balanced entry/exit pool frame AND can execute a claim/alloc.
-		local Boolean is changed: true;
-		while { changed } {
-			changed: false;
-			times mod:functions:length() { (Int is fi)
-				local IrFunction is fn: mod:functions:get(index: fi);
-				if { !fn:isExternal && !mayClaimToCaller:get(key: fn:name, default: false) } then {
-					if { !balancedFrame:get(key: fn:name, default: false) } then {
-						if { fnBodyMayClaim(fn: fn, vtFam: vtFam, fnMap: fnMap, mayClaimToCaller: mayClaimToCaller, alwaysPanic: alwaysPanic) } then {
-							mayClaimToCaller:set(key: fn:name, value: true);
-							changed: true;
-						}
-					}
-				}
+		local Int is nWorkers: if({ threads < nFn }, { threads }, { nFn });
+		local Int is baseCount: nFn / nWorkers;
+		local Int is rem: nFn % nWorkers;
+		local [Task of ClaimScanChunk] is scanTasks: [];
+		local Int is curStart: 0;
+		times nWorkers { (Int is w)
+			local Int is cnt: baseCount + if({ w < rem }, { 1 }, { 0 });
+			local Int is sIdx: curStart;
+			local Int is eIdx: curStart + cnt;
+			curStart: eIdx;
+			scanTasks:push(item: spawnClaimScanWorker(
+				scope: scope, mod: mod, vtFam: vtFam, fnMap: fnMap, alwaysPanic: alwaysPanic, sIdx: sIdx, eIdx: eIdx
+			));
+		}
+		local Map of [String] is condDeps: Map();
+		times scanTasks:length() { (Int is wi)
+			local ClaimScanChunk is part: scanTasks:get(index: wi):await();
+			each part:directClaim { (String is fnm)
+				mayClaimToCaller:set(key: fnm, value: true);
+			}
+			each part:condDeps:keys() { (String is fnm)
+				condDeps:set(key: fnm, value: part:condDeps:get(key: fnm, default: []));
 			}
 		}
+		propagateMayClaim(condDeps: condDeps, mayClaimToCaller: mayClaimToCaller);
 	}
 
 	replace Function is runOnModuleScoped(IrModule is mod, ThreadScope is scope, Int is threads: 1){
@@ -206,7 +317,10 @@ Class of SpecOptimizer is PoolElisionPass{
 		local Map of IrFunction is fnMap: Map();
 		local Map of Boolean is mayClaimToCaller: Map();
 		local Map of Boolean is alwaysPanic: Map();
-		analyzeModule(mod: mod, vtFam: vtFam, fnMap: fnMap, mayClaimToCaller: mayClaimToCaller, alwaysPanic: alwaysPanic);
+		analyzeModuleScoped(
+			mod: mod, vtFam: vtFam, scope: scope, threads: threads,
+			fnMap: fnMap, mayClaimToCaller: mayClaimToCaller, alwaysPanic: alwaysPanic
+		);
 
 		local Int is nFn: mod:functions:length();
 		if { threads <= 1 || nFn <= 1 } then {
@@ -216,9 +330,7 @@ Class of SpecOptimizer is PoolElisionPass{
 			);
 			return;
 		}
-		Process:mapFreeze(m: fnMap);
 		Process:mapFreeze(m: mayClaimToCaller);
-		Process:mapFreeze(m: alwaysPanic);
 		local Int is nWorkers: if({ threads < nFn }, { threads }, { nFn });
 		local Int is baseCount: nFn / nWorkers;
 		local Int is rem: nFn % nWorkers;

@@ -13,8 +13,10 @@ Class of SpecOptimizer is StackAllocPass{
 	merge [[String]] is using: [
 		['base', 'compiler', 'opt', SpecOptimizer],
 		['base', 'compiler', 'ir', [IrModule, IrFunction, IrBlock, IrInst, IrType, IrStruct, RuntimeSymbols]],
-		['base', 'struct', Map],
-		['base', 'sys', 'thread', ThreadScope]
+		['base', 'struct', [Array, Map]],
+		['base', 'sys', as Process()],
+		['base', 'sys', 'thread', [ThreadScope, Task]],
+		['base', 'iterator']
 	];
 
 	Int is passOrder: 31;
@@ -42,9 +44,35 @@ Class of SpecOptimizer is StackAllocPass{
 		return;
 	}
 
-	## Runs stack-allocation promotion across [mod] within [scope].
+	## Runs stack-allocation promotion across [mod] using [threads] workers inside [scope].
 	replace Function is runOnModuleScoped(IrModule is mod, ThreadScope is scope, Int is threads: 1){
-		runOnModule(mod: mod);
+		local Int is nFn: mod:functions:length();
+		if { threads <= 1 || nFn <= 1 } then {
+			runOnModule(mod: mod);
+			return;
+		}
+		local Map of Boolean is eligibleStructs: buildEligibleStructs(mod: mod);
+		local Map of Boolean is arcFreeFns: buildArcFreeFnsScoped(mod: mod, scope: scope, threads: threads);
+		Process:mapFreeze(m: eligibleStructs);
+		Process:mapFreeze(m: arcFreeFns);
+
+		local Int is nWorkers: if({ threads < nFn }, { threads }, { nFn });
+		local Int is baseCount: nFn / nWorkers;
+		local Int is rem: nFn % nWorkers;
+		local [Task of Int] is tasks: [];
+		local Int is curStart: 0;
+		times nWorkers { (Int is w)
+			local Int is cnt: baseCount + if({ w < rem }, { 1 }, { 0 });
+			local Int is sIdx: curStart;
+			local Int is eIdx: curStart + cnt;
+			curStart: eIdx;
+			tasks:push(item: spawnOptimizeWorker(
+				scope: scope, mod: mod, eligibleStructs: eligibleStructs, arcFreeFns: arcFreeFns, sIdx: sIdx, eIdx: eIdx
+			));
+		}
+		times tasks:length() { (Int is wi)
+			tasks:get(index: wi):await();
+		}
 	}
 
 	## Analyzes [mod] for eligible trivial structs and ARC-free callees, then promotes
@@ -52,11 +80,43 @@ Class of SpecOptimizer is StackAllocPass{
 	replace Function is runOnModule(IrModule is mod){
 		local Map of Boolean is eligibleStructs: buildEligibleStructs(mod: mod);
 		local Map of Boolean is arcFreeFns: buildArcFreeFns(mod: mod);
-		each mod:functions { (IrFunction is fn)
+		optimizeRange(mod: mod, eligibleStructs: eligibleStructs, arcFreeFns: arcFreeFns, sIdx: 0, eIdx: mod:functions:length());
+	}
+
+	local Function is optimizeRange(
+		IrModule is mod, Map of Boolean is eligibleStructs, Map of Boolean is arcFreeFns, Int is sIdx, Int is eIdx
+	){
+		range sIdx eIdx { (Int is fi)
+			local IrFunction is fn: mod:functions:get(index: fi);
 			if { !fn:isExternal && fn:blocks:length() > 0 } then {
 				optimizeFunction(fn: fn, eligibleStructs: eligibleStructs, arcFreeFns: arcFreeFns);
 			}
 		}
+	}
+
+	local Function of Task of Int is spawnOptimizeWorker(
+		ThreadScope is scope, IrModule is mod, Map of Boolean is eligibleStructs, Map of Boolean is arcFreeFns,
+		Int is sIdx, Int is eIdx
+	){
+		local >>IrModule<< is modQ: ();
+		local >>Map of Boolean<< is esQ: ();
+		local >>Map of Boolean<< is afQ: ();
+		local >>StackAllocPass<< is passQ: ();
+		modQ:push(item: mod);
+		esQ:push(item: eligibleStructs);
+		afQ:push(item: arcFreeFns);
+		passQ:push(item: :);
+		return scope:spawnTyped(task: local Function of Int(){
+			local StackAllocPass is p: passQ:pop(default: StackAllocPass());
+			p:optimizeRange(
+				mod: modQ:pop(default: IrModule()),
+				eligibleStructs: esQ:pop(default: Map()),
+				arcFreeFns: afQ:pop(default: Map()),
+				sIdx: sIdx,
+				eIdx: eIdx
+			);
+			return 0;
+		});
 	}
 
 	local Function of Map of Boolean is buildEligibleStructs(IrModule is mod){
@@ -114,7 +174,8 @@ Class of SpecOptimizer is StackAllocPass{
 		return ok;
 	}
 
-	local Function of Boolean is callsOnlyArcFree(IrFunction is fn, Map of Boolean is definedFns, Map of Boolean is arcFree){
+	local Function of Boolean is collectArcFreeDeps(IrFunction is fn, Map of Boolean is definedFns, [String] is outDeps){
+		local Map of Boolean is seenDep: Map();
 		local Boolean is ok: true;
 		each fn:blocks { (IrBlock is blk)
 			if { ok } then {
@@ -128,7 +189,11 @@ Class of SpecOptimizer is StackAllocPass{
 								if { callee == '__spec_mem_obj_to_addr' } then { return true; }
 								if { RuntimeSymbols:isPureReadIntrinsic(callee: callee) } then { return false; }
 								if { definedFns:has(key: callee) } then {
-									return !arcFree:get(key: callee, default: false);
+									if { callee != fn:name && !seenDep:has(key: callee) } then {
+										seenDep:set(key: callee, value: true);
+										outDeps:push(item: callee);
+									}
+									return false;
 								}
 								return true;
 							},
@@ -142,28 +207,111 @@ Class of SpecOptimizer is StackAllocPass{
 		return ok;
 	}
 
-	local Function of Map of Boolean is buildArcFreeFns(IrModule is mod){
-		local Map of Boolean is definedFns: Map();
-		local Map of Boolean is arcFree: Map();
-		each mod:functions { (IrFunction is fn)
-			if { !fn:isExternal } then {
-				definedFns:set(key: fn:name, value: true);
-				arcFree:set(key: fn:name, value: isLocallyArcFree(fn: fn));
+	local Function of Map of [String] is scanArcFreeRange(IrModule is mod, Map of Boolean is definedFns, Int is sIdx, Int is eIdx){
+		local Map of [String] is out: Map();
+		range sIdx eIdx { (Int is fi)
+			local IrFunction is fn: mod:functions:get(index: fi);
+			if { !fn:isExternal && isLocallyArcFree(fn: fn) } then {
+				local [String] is deps: [];
+				if { collectArcFreeDeps(fn: fn, definedFns: definedFns, outDeps: deps) } then {
+					out:set(key: fn:name, value: deps);
+				}
 			}
+		}
+		return out;
+	}
+
+	local Function of Task of Map of [String] is spawnArcFreeScanWorker(
+		ThreadScope is scope, IrModule is mod, Map of Boolean is definedFns, Int is sIdx, Int is eIdx
+	){
+		local >>IrModule<< is modQ: ();
+		local >>Map of Boolean<< is defQ: ();
+		local >>StackAllocPass<< is passQ: ();
+		modQ:push(item: mod);
+		defQ:push(item: definedFns);
+		passQ:push(item: :);
+		return scope:spawnTyped(task: local Function of Map of [String](){
+			local StackAllocPass is p: passQ:pop(default: StackAllocPass());
+			return p:scanArcFreeRange(
+				mod: modQ:pop(default: IrModule()),
+				definedFns: defQ:pop(default: Map()),
+				sIdx: sIdx,
+				eIdx: eIdx
+			);
+		});
+	}
+
+	local Function of Map of Boolean is propagateArcFree(Map of [String] is depsByFn){
+		local Map of Boolean is arcFree: Map();
+		local Array of String is candNames: depsByFn:keys();
+		times candNames:length() { (Int is ci)
+			arcFree:set(key: candNames:get(index: ci, default: ''), value: true);
 		}
 		local Boolean is changed: true;
 		while { changed } {
 			changed: false;
-			each mod:functions { (IrFunction is fn)
-				if { !fn:isExternal && arcFree:get(key: fn:name, default: false) } then {
-					if { !callsOnlyArcFree(fn: fn, definedFns: definedFns, arcFree: arcFree) } then {
-						arcFree:set(key: fn:name, value: false);
+			times candNames:length() { (Int is ci)
+				local String is fnm: candNames:get(index: ci, default: '');
+				if { arcFree:get(key: fnm, default: false) } then {
+					local [String] is deps: depsByFn:get(key: fnm, default: []);
+					local Int is di: 0;
+					local Boolean is ok: true;
+					while { di < deps:length() && ok } {
+						if { !arcFree:get(key: deps:get(index: di), default: false) } then {
+							ok: false;
+						}
+						di++;
+					}
+					if { !ok } then {
+						arcFree:set(key: fnm, value: false);
 						changed: true;
 					}
 				}
 			}
 		}
 		return arcFree;
+	}
+
+	local Function of Map of Boolean is buildArcFreeFns(IrModule is mod){
+		local Map of Boolean is definedFns: Map();
+		each mod:functions { (IrFunction is fn)
+			if { !fn:isExternal } then {
+				definedFns:set(key: fn:name, value: true);
+			}
+		}
+		local Map of [String] is depsByFn: scanArcFreeRange(mod: mod, definedFns: definedFns, sIdx: 0, eIdx: mod:functions:length());
+		return propagateArcFree(depsByFn: depsByFn);
+	}
+
+	local Function of Map of Boolean is buildArcFreeFnsScoped(IrModule is mod, ThreadScope is scope, Int is threads){
+		local Map of Boolean is definedFns: Map();
+		each mod:functions { (IrFunction is fn)
+			if { !fn:isExternal } then {
+				definedFns:set(key: fn:name, value: true);
+			}
+		}
+		Process:mapFreeze(m: definedFns);
+		local Int is nFn: mod:functions:length();
+		local Int is nWorkers: if({ threads < nFn }, { threads }, { nFn });
+		local Int is baseCount: nFn / nWorkers;
+		local Int is rem: nFn % nWorkers;
+		local [Task of Map of [String]] is tasks: [];
+		local Int is curStart: 0;
+		times nWorkers { (Int is w)
+			local Int is cnt: baseCount + if({ w < rem }, { 1 }, { 0 });
+			local Int is sIdx: curStart;
+			local Int is eIdx: curStart + cnt;
+			curStart: eIdx;
+			tasks:push(item: spawnArcFreeScanWorker(scope: scope, mod: mod, definedFns: definedFns, sIdx: sIdx, eIdx: eIdx));
+		}
+		local Map of [String] is depsByFn: Map();
+		times tasks:length() { (Int is wi)
+			local Map of [String] is part: tasks:get(index: wi):await();
+			each part:keys() { (String is fnm)
+				depsByFn:set(key: fnm, value: part:get(key: fnm, default: []));
+			}
+		}
+		return propagateArcFree(depsByFn: depsByFn);
 	}
 
 	local Function is markEscapedSlot(String is reg, Map of Boolean is slots, Map of Boolean is escaped){
