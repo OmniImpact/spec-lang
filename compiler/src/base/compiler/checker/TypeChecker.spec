@@ -426,6 +426,7 @@ Class is TypeChecker{
 	## and every instance field is structurally value-safe.
 	Function of Boolean is isImmutableClass(String is name, Map of Boolean is visited: Map()){
 		if { name == '' } then { return false; }
+		if { name == 'String' || name == 'Str' || name == 'StrView' } then { return true; }
 		if { isSimpleEnumName(name: name) } then { return true; }
 		local Boolean is topCall: visited:keys():length() == 0;
 		if { immutableClassCache:has(key: name) } then {
@@ -480,13 +481,11 @@ Class is TypeChecker{
 		if { !ok } then { return false; }
 		each cls:members { (Member is m)
 			if { ok && m:kind == MemberKind:METHOD && m:name != 'init' && !m:hasModifier(kw: Keyword:HELD) } then {
-				if { m:cachedPurity == 2 } then {
-					ok: false;
-				} else if { m:body:length() > 0 } then {
+				if { m:body:length() > 0 } then {
 					if { stmtsMutateInstanceField(stmts: m:body, instFields: instFields) } then {
 						ok: false;
 					}
-				} else if { cls:bodiesOmitted && m:cachedPurity == 0 && !m:isAbstract } then {
+				} else if { cls:bodiesOmitted && !m:isAbstract && (m:cachedPurity == 2 || m:cachedPurity == 0) } then {
 					ok: false;
 				}
 			}
