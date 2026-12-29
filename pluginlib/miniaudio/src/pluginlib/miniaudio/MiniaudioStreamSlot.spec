@@ -20,21 +20,19 @@ Class is MiniaudioStreamSlot{
 
 	## Reads up to [maxBytes] of S16LE PCM into [outPcm] using [fnRead].
 	Function of MediaAudioChunk is readPcm(Int is fnRead, List of Byte is outPcm, Int is maxBytes){
-		local MediaAudioChunk is chunk: ();
-		if { decoderPtr == 0 } then { return chunk; }
+		if { decoderPtr == 0 } then { return MediaAudioChunk(); }
 		local Int is bpf: channels * 2;
 		if { bpf <= 0 } then { bpf: 4; }
 		local Int is framesReq: maxBytes / bpf;
 		if { framesReq <= 0 } then {
-			chunk:bytesRead: 0;
-			return chunk;
+			return MediaAudioChunk(bytesRead: 0, ptsMs: 0);
 		}
 		if { pcmScratch == 0 || pcmScratchCap < maxBytes } then {
 			if { pcmScratch != 0 } then { Mem:free(ptr: pcmScratch); }
 			pcmScratch: Mem:alloc(bytes: maxBytes);
 			pcmScratchCap: maxBytes;
 		}
-		if { pcmScratch == 0 } then { return chunk; }
+		if { pcmScratch == 0 } then { return MediaAudioChunk(); }
 		local CStructBuf is readBuf: (bytes: 8);
 		local Int is rc: DynLib:callI32(
 			fnRead,
@@ -45,11 +43,10 @@ Class is MiniaudioStreamSlot{
 		);
 		local Int is framesRead: readBuf:getI64(offset: 0);
 		readBuf:free();
-		chunk:ptsMs: (cursorFrames * 1000) / sampleRate;
+		local Int is ptsMs: (cursorFrames * 1000) / sampleRate;
 		cursorFrames: cursorFrames + framesRead;
 		if { framesRead == 0 && rc == MiniaudioAbi:MA_AT_END } then {
-			chunk:bytesRead: 0;
-			return chunk;
+			return MediaAudioChunk(bytesRead: 0, ptsMs: ptsMs);
 		}
 		local Int is nBytes: framesRead * bpf;
 		local Int is bi: 0;
@@ -57,7 +54,6 @@ Class is MiniaudioStreamSlot{
 			outPcm:push(item: Mem:loadByte(ptr: pcmScratch, byteOffset: bi) as Byte);
 			bi++;
 		}
-		chunk:bytesRead: nBytes;
-		return chunk;
+		return MediaAudioChunk(bytesRead: nBytes, ptsMs: ptsMs);
 	}
 }

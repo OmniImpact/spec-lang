@@ -768,52 +768,9 @@ Class is GenericSpecializer{
 		}
 	}
 
-	Function is specialize(ProgramNode is program, [ClassInfo] is allClasses){
-		resetAndIndexClasses(program: program, allClasses: allClasses);
-
-		discoverGenericMethodTemplates(allClasses: allClasses);
-		if { templates:keys():length() == 0 && genericMethods:keys():length() == 0 } then {
-			return;
-		}
-
-		local Map of Type is emptySubst: Map();
-		local Map of Boolean is emptyTpl: Map();
-		local GenericAstTransformer is baseTx: (
-			gs: :,
-			subst: emptySubst,
-			tplParams: emptyTpl,
-			selfTemplateName: '',
-			selfSpecName: ''
-		);
-		local Int is ci: 0;
-		while { ci < allClasses:length() } {
-			local ClassInfo is cls: allClasses:get(index: ci);
-			if { cls:typeParams:length() == 0 && !bindings:isSysinternal(cls: cls) } then {
-				curOwnerClassName: cls:name;
-				curOwnerClass: cls;
-				local [Member] is newMembers: [];
-				times cls:members:length() { (Int is mi)
-					newMembers:push(item: baseTx:transformMember(m: cls:members:get(index: mi)));
-				}
-				cls:members: newMembers;
-				if { cls:baseTypeNodes:length() > 0 } then {
-					local [String] is newBases: [];
-					times cls:baseClasses:length() { (Int is bi)
-						if { bi < cls:baseTypeNodes:length() } then {
-							local Type is btNew: baseTx:transformType(t: cls:baseTypeNodes:get(index: bi));
-							newBases:push(item: btNew:name);
-						} else {
-							newBases:push(item: cls:baseClasses:get(index: bi));
-						}
-					}
-					cls:withBaseClasses(name: cls:name, baseClasses: newBases, members: cls:members);
-				}
-			}
-			ci++;
-		}
-
-		local Int is wi: 0;
-		local Int is mwi: 0;
+	local Function is drainPendingWaves(ProgramNode is program, [ClassInfo] is allClasses, [Int] is cursors, Map of Boolean is emptyTpl){
+		local Int is wi: cursors:get(index: 0);
+		local Int is mwi: cursors:get(index: 1);
 		while { wi < pendingMangledNames:length() || mwi < pendingMethodMangled:length() } {
 			while { wi < pendingMangledNames:length() } {
 				local Int is waveEnd: pendingMangledNames:length();
@@ -836,6 +793,131 @@ Class is GenericSpecializer{
 				mwi++;
 			}
 		}
+		cursors:set(index: 0, item: wi);
+		cursors:set(index: 1, item: mwi);
+	}
+
+	local Function of Boolean is retransformReparsedNonTemplates(
+		[ClassInfo] is allClasses,
+		GenericAstTransformer is baseTx,
+		[Int] is deferredIdx,
+		[Boolean] is deferredOrigOmitted,
+		[[Member]] is deferredNewMembers
+	){
+		local Boolean is changed: false;
+		times deferredIdx:length() { (Int is di)
+			if { deferredOrigOmitted:get(index: di) } then {
+				local ClassInfo is curCls: allClasses:get(index: deferredIdx:get(index: di));
+				if { !curCls:bodiesOmitted } then {
+					deferredOrigOmitted:set(index: di, item: false);
+					curOwnerClassName: curCls:name;
+					curOwnerClass: curCls;
+					local [Member] is freshMembers: [];
+					each curCls:members { (Member is fm)
+						if { !fm:isSpecializedGeneric } then {
+							freshMembers:push(item: baseTx:transformMember(m: fm));
+						}
+					}
+					deferredNewMembers:set(index: di, item: freshMembers);
+					changed: true;
+				}
+			}
+		}
+		return changed;
+	}
+
+	local Function is commitDeferredNonTemplateClasses(
+		[ClassInfo] is allClasses,
+		[Int] is deferredIdx,
+		[[Member]] is deferredNewMembers,
+		[Boolean] is deferredHasBases,
+		[[String]] is deferredNewBases
+	){
+		times deferredIdx:length() { (Int is di)
+			local ClassInfo is curCls: allClasses:get(index: deferredIdx:get(index: di));
+			local [Member] is targetMembers: deferredNewMembers:get(index: di);
+			each curCls:members { (Member is cm)
+				if { cm:isSpecializedGeneric } then {
+					targetMembers:push(item: cm);
+				}
+			}
+			curCls:members: targetMembers;
+			if { deferredHasBases:get(index: di) } then {
+				curCls:withBaseClasses(name: curCls:name, baseClasses: deferredNewBases:get(index: di), members: curCls:members);
+			}
+		}
+	}
+
+	Function is specialize(ProgramNode is program, [ClassInfo] is allClasses){
+		resetAndIndexClasses(program: program, allClasses: allClasses);
+
+		discoverGenericMethodTemplates(allClasses: allClasses);
+		if { templates:keys():length() == 0 && genericMethods:keys():length() == 0 } then {
+			return;
+		}
+
+		local Map of Type is emptySubst: Map();
+		local Map of Boolean is emptyTpl: Map();
+		local GenericAstTransformer is baseTx: (
+			gs: :,
+			subst: emptySubst,
+			tplParams: emptyTpl,
+			selfTemplateName: '',
+			selfSpecName: ''
+		);
+		# Defer mutating non-template classes' member/base types until after
+		# wave rehydration finishes so any re-typechecked omitted generic
+		# template (`reTc`) sees the pristine un-mangled AST.
+		local [Int] is deferredIdx: [];
+		local [Boolean] is deferredOrigOmitted: [];
+		local [[Member]] is deferredNewMembers: [];
+		local [Boolean] is deferredHasBases: [];
+		local [[String]] is deferredNewBases: [];
+		local Int is ci: 0;
+		while { ci < allClasses:length() } {
+			local ClassInfo is cls: allClasses:get(index: ci);
+			if { cls:typeParams:length() == 0 && !bindings:isSysinternal(cls: cls) } then {
+				curOwnerClassName: cls:name;
+				curOwnerClass: cls;
+				local [Member] is newMembers: [];
+				times cls:members:length() { (Int is mi)
+					newMembers:push(item: baseTx:transformMember(m: cls:members:get(index: mi)));
+				}
+				local [String] is newBases: [];
+				local Boolean is hasBases: cls:baseTypeNodes:length() > 0;
+				if { hasBases } then {
+					times cls:baseClasses:length() { (Int is bi)
+						if { bi < cls:baseTypeNodes:length() } then {
+							local Type is btNew: baseTx:transformType(t: cls:baseTypeNodes:get(index: bi));
+							newBases:push(item: btNew:name);
+						} else {
+							newBases:push(item: cls:baseClasses:get(index: bi));
+						}
+					}
+				}
+				deferredIdx:push(item: ci);
+				deferredOrigOmitted:push(item: cls:bodiesOmitted);
+				deferredNewMembers:push(item: newMembers);
+				deferredHasBases:push(item: hasBases);
+				deferredNewBases:push(item: newBases);
+			}
+			ci++;
+		}
+
+		local [Int] is cursors: [0, 0];
+		drainPendingWaves(program: program, allClasses: allClasses, cursors: cursors, emptyTpl: emptyTpl);
+		while {
+			retransformReparsedNonTemplates(
+				allClasses: allClasses, baseTx: baseTx, deferredIdx: deferredIdx,
+				deferredOrigOmitted: deferredOrigOmitted, deferredNewMembers: deferredNewMembers
+			)
+		} {
+			drainPendingWaves(program: program, allClasses: allClasses, cursors: cursors, emptyTpl: emptyTpl);
+		}
+		commitDeferredNonTemplateClasses(
+			allClasses: allClasses, deferredIdx: deferredIdx, deferredNewMembers: deferredNewMembers,
+			deferredHasBases: deferredHasBases, deferredNewBases: deferredNewBases
+		);
 		curOwnerClassName: '';
 	}
 }

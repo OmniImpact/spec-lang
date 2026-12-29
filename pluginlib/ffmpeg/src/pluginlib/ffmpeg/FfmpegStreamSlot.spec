@@ -207,22 +207,21 @@ Class is FfmpegStreamSlot{
 
 	## Decodes and resamples up to [maxBytes] of S16LE PCM into [outPcm].
 	Function of MediaAudioChunk is readAudio(List of Byte is outPcm, Int is maxBytes){
-		local MediaAudioChunk is chunk: ();
-		if { fmt == 0 || aCtx == 0 || swr == 0 || aFrm == 0 || maxBytes <= 0 } then { return chunk; }
+		if { fmt == 0 || aCtx == 0 || swr == 0 || aFrm == 0 || maxBytes <= 0 } then { return MediaAudioChunk(); }
 		ensureScratchBufs();
-		if { ptrBuf == 0 } then { return chunk; }
+		if { ptrBuf == 0 } then { return MediaAudioChunk(); }
 		if { pcmScratchCap < maxBytes } then {
 			if { pcmScratch != 0 } then { Mem:free(ptr: pcmScratch); }
 			pcmScratch: Mem:alloc(bytes: maxBytes);
 			if { pcmScratch == 0 } then {
 				pcmScratchCap: 0;
-				return chunk;
+				return MediaAudioChunk();
 			}
 			pcmScratchCap: maxBytes;
 		}
 		local Int is frameBytes: channels * 2;
 		local Int is maxOutSamples: maxBytes / frameBytes;
-		if { maxOutSamples <= 0 } then { return chunk; }
+		if { maxOutSamples <= 0 } then { return MediaAudioChunk(); }
 
 		# Drain any samples already buffered inside SwrContext before decoding more packets.
 		Mem:storeI64(ptr: ptrBuf, byteOffset: 0, val: pcmScratch);
@@ -234,9 +233,7 @@ Class is FfmpegStreamSlot{
 			copyPcmBytes(outPcm: outPcm, byteCount: drainedBytes);
 			local Int is sr: if({ sampleRate > 0 }, { sampleRate }, { 44100 });
 			lastAudioPtsMs: lastAudioPtsMs + (drained * 1000) / sr;
-			chunk:bytesRead: drainedBytes;
-			chunk:ptsMs: lastAudioPtsMs;
-			return chunk;
+			return MediaAudioChunk(bytesRead: drainedBytes, ptsMs: lastAudioPtsMs);
 		}
 
 		while { true } {
@@ -258,9 +255,7 @@ Class is FfmpegStreamSlot{
 					local Int is byteCount: converted * frameBytes;
 					copyPcmBytes(outPcm: outPcm, byteCount: byteCount);
 					lastAudioPtsMs: ptsMs;
-					chunk:bytesRead: byteCount;
-					chunk:ptsMs: ptsMs;
-					return chunk;
+					return MediaAudioChunk(bytesRead: byteCount, ptsMs: ptsMs);
 				}
 			} else {
 				local Int is qp: popAudioPkt();
@@ -268,9 +263,7 @@ Class is FfmpegStreamSlot{
 					DynLib:callI32(f:fnCodecSendPacket, aCtx as RawPtr, qp as RawPtr);
 					freePkt(pkt: qp);
 				} else if { eof } then {
-					chunk:bytesRead: 0;
-					chunk:ptsMs: 0;
-					return chunk;
+					return MediaAudioChunk(bytesRead: 0, ptsMs: 0);
 				} else if { DynLib:callI32(f:fnReadFrame, fmt as RawPtr, tmpPkt as RawPtr) < 0 } then {
 					eof: true;
 					DynLib:callI32(f:fnCodecSendPacket, aCtx as RawPtr, 0 as RawPtr);
@@ -287,20 +280,21 @@ Class is FfmpegStreamSlot{
 				}
 			}
 		}
-		return chunk;
+		return MediaAudioChunk();
 	}
 
 	## Decodes and scales the next video frame directly into [dstCanvas].
 	Function of MediaVideoResult is readVideo(PixelCanvas is dstCanvas){
-		local MediaVideoResult is res: (status: MediaFrameStatus:ERROR, ptsMs: 0);
 		local Int is dstW: dstCanvas:width;
 		local Int is dstH: dstCanvas:height;
 		local Int is outArgb: dstCanvas:pixelsAddr();
 		if { fmt == 0 || vCtx == 0 || vFrm == 0 || outArgb == 0 || dstW <= 0 || dstH <= 0 } then {
-			return res;
+			return MediaVideoResult(status: MediaFrameStatus:ERROR, ptsMs: 0);
 		}
 		ensureScratchBufs();
-		if { dstPtrsBuf == 0 || dstStrideBuf == 0 } then { return res; }
+		if { dstPtrsBuf == 0 || dstStrideBuf == 0 } then {
+			return MediaVideoResult(status: MediaFrameStatus:ERROR, ptsMs: 0);
+		}
 
 		while { true } {
 			if { DynLib:callI32(f:fnCodecReceiveFrame, vCtx as RawPtr, vFrm as RawPtr) >= 0 } then {
@@ -347,20 +341,17 @@ Class is FfmpegStreamSlot{
 						);
 					}
 				}
-				res:status: MediaFrameStatus:FRAME;
-				res:ptsMs: framePtsMs(stIdx: vIdx, frm: vFrm);
+				local Int is ptsMs: framePtsMs(stIdx: vIdx, frm: vFrm);
 				if { srcFrm == swFrm } then { DynLib:callVoid(f:fnFrameUnref, swFrm as RawPtr); }
 				DynLib:callVoid(f:fnFrameUnref, vFrm as RawPtr);
-				return res;
+				return MediaVideoResult(status: MediaFrameStatus:FRAME, ptsMs: ptsMs);
 			} else {
 				local Int is qp: popVideoPkt();
 				if { qp != 0 } then {
 					DynLib:callI32(f:fnCodecSendPacket, vCtx as RawPtr, qp as RawPtr);
 					freePkt(pkt: qp);
 				} else if { eof } then {
-					res:status: MediaFrameStatus:EOF;
-					res:ptsMs: 0;
-					return res;
+					return MediaVideoResult(status: MediaFrameStatus:EOF, ptsMs: 0);
 				} else if { DynLib:callI32(f:fnReadFrame, fmt as RawPtr, tmpPkt as RawPtr) < 0 } then {
 					eof: true;
 					DynLib:callI32(f:fnCodecSendPacket, vCtx as RawPtr, 0 as RawPtr);
@@ -377,7 +368,7 @@ Class is FfmpegStreamSlot{
 				}
 			}
 		}
-		return res;
+		return MediaVideoResult(status: MediaFrameStatus:ERROR, ptsMs: 0);
 	}
 
 	## Releases all FFmpeg contexts, queued packets, and native scratch buffers.

@@ -1,7 +1,7 @@
 #! Package base:media
 #! Result of reading an audio PCM chunk from a [MediaBackend].
 
-Class is MediaAudioChunk{
+Form is MediaAudioChunk{
 	replace [String] is namespace: ['base', 'media'];
 
 	## Positive byte count read, `0` on end-of-stream, or `-1` on error.

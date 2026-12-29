@@ -1,7 +1,7 @@
 #! Package base:media
 #! Result of reading a decoded video frame into a [PixelCanvas].
 
-Class is MediaVideoResult{
+Form is MediaVideoResult{
 	replace [String] is namespace: ['base', 'media'];
 
 	merge [[String]] is using: [
