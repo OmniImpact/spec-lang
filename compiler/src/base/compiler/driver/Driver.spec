@@ -412,8 +412,18 @@ Class is Driver{
 		times savedSkips:length() { (Int is si)
 			program:classes:get(index: si):skipBodyCheck: savedSkips:get(index: si);
 		}
+		local Map of Boolean is presentSpecs: Map();
+		each program:classes { (ClassInfo is pc2)
+			if { pc2:isSpecializedGeneric } then {
+				presentSpecs:set(key: "{{pc2:namespaceJoined()}}|{{pc2:qualifiedName()}}", value: true);
+			}
+		}
 		each savedSpecs { (ClassInfo is sp)
-			program:classes:push(item: sp);
+			local String is sk: "{{sp:namespaceJoined()}}|{{sp:qualifiedName()}}";
+			if { !presentSpecs:has(key: sk) } then {
+				presentSpecs:set(key: sk, value: true);
+				program:classes:push(item: sp);
+			}
 		}
 	}
 

@@ -54,21 +54,25 @@ Class is NamespaceMerkleHasher{
 		}
 	}
 
-	local Function is saveMerkleIndex(Map of String is sigByPath, Map of [String] is recsByPath){
+	local Function is saveMerkleIndex([String] is liveFiles, Map of String is sigByPath, Map of [String] is recsByPath){
 		local String is idxPath: merkleIndexPath();
 		if { idxPath == '' } then { return; }
 		Dir:makeDirAll(path: PackageCacheKey:irCacheDir());
+		local Map of Boolean is liveSet: Map();
+		each liveFiles { (String is lf) liveSet:set(key: lf, value: true); }
 		local Array of String is lines: Array();
 		local Array of String is fps: sigByPath:keys();
 		Sort:sortStrings(values: fps);
 		each fps { (String is fp)
-			local String is sig: sigByPath:get(key: fp, default: '');
-			local [String] is recs: recsByPath:get(key: fp, default: []);
-			each recs { (String is rec)
-				lines:add(item: "{{fp}}\t{{sig}}\t{{rec}}");
+			if { liveSet:has(key: fp) } then {
+				local String is sig: sigByPath:get(key: fp, default: '');
+				local [String] is recs: recsByPath:get(key: fp, default: []);
+				each recs { (String is rec)
+					lines:add(item: "{{fp}}\t{{sig}}\t{{rec}}");
+				}
 			}
 		}
-		local String is tmpPath: "{{idxPath}}.tmp.{{Process:clockMs()}}";
+		local String is tmpPath: "{{idxPath}}.tmp.{{Process:getPid()}}_{{Process:clockMs()}}";
 		if { File:fileWrite(path: tmpPath, content: lines:join(separator: "\n") . "\n") } then {
 			if { !File:fileRenameResult(src: tmpPath, dst: idxPath):isOk() } then {
 				File:fileRemove(path: tmpPath);
@@ -123,7 +127,7 @@ Class is NamespaceMerkleHasher{
 					recsByPath:set(key: dfp, value: fRecs);
 				}
 			}
-			saveMerkleIndex(sigByPath: sigByPath, recsByPath: recsByPath);
+			saveMerkleIndex(liveFiles: allFiles, sigByPath: sigByPath, recsByPath: recsByPath);
 		}
 		ingestFileRecords(recs: allRecs);
 		finalizeOwnHashes();
@@ -222,7 +226,7 @@ Class is NamespaceMerkleHasher{
 					}
 				}
 			}
-			saveMerkleIndex(sigByPath: sigByPath, recsByPath: recsByPath);
+			saveMerkleIndex(liveFiles: allFiles, sigByPath: sigByPath, recsByPath: recsByPath);
 		}
 		ingestFileRecords(recs: allRecs);
 		finalizeOwnHashes();
@@ -440,10 +444,10 @@ Class is NamespaceMerkleHasher{
 
 	local Function of Int is skipQuoted(String is src, Int is pos, Int is n){
 		local Int is q: src:byteAt(index: pos);
-		if { q == 39 && pos + 2 < n && src:byteAt(index: pos + 1) == 39 && src:byteAt(index: pos + 2) == 39 } then {
+		if { (q == 39 || q == 34) && pos + 2 < n && src:byteAt(index: pos + 1) == q && src:byteAt(index: pos + 2) == q } then {
 			local Int is ti: pos + 3;
 			while { ti + 2 < n } {
-				if { src:byteAt(index: ti) == 39 && src:byteAt(index: ti + 1) == 39 && src:byteAt(index: ti + 2) == 39 } then {
+				if { src:byteAt(index: ti) == q && src:byteAt(index: ti + 1) == q && src:byteAt(index: ti + 2) == q } then {
 					return ti + 3;
 				}
 				ti++;

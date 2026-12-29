@@ -650,6 +650,85 @@ Class is ThreadingChecker{
 		return false;
 	}
 
+	local Function of Boolean is stmtsReturnAliasedSelf([Statement] is stmts, Map of Int is mutableSelf, Map of Boolean is emptySh){
+		local Boolean is aliasesSelf: false;
+		times stmts:length() { (Int is si)
+			if { !aliasesSelf } then {
+				match stmts:get(index: si) when [
+					Statement:Return: local Function(Expression is re, Boolean is hr){
+						local Boolean is badRet: hr && (exprRefBorrowedDepth(expr: re, borrowed: mutableSelf, shadowed: emptySh) > 0
+							|| exprNestedReturnsAliasedSelf(expr: re, mutableSelf: mutableSelf, emptySh: emptySh));
+						if { badRet } then {
+							aliasesSelf: true;
+						}
+					},
+					Statement:VarDecl: local Function([String] is _m, Type is _t, String is vn, Expression is ie, Boolean is hi){
+						if { hi } then {
+							if { exprNestedReturnsAliasedSelf(expr: ie, mutableSelf: mutableSelf, emptySh: emptySh) } then {
+								aliasesSelf: true;
+							} else if { exprRefBorrowedDepth(expr: ie, borrowed: mutableSelf, shadowed: emptySh) > 0 } then {
+								mutableSelf:set(key: vn, value: 1);
+							}
+						}
+					},
+					Statement:Assign: local Function(Expression is tg, Expression is ve){
+						if { exprNestedReturnsAliasedSelf(expr: ve, mutableSelf: mutableSelf, emptySh: emptySh) } then {
+							aliasesSelf: true;
+						} else if { exprRefBorrowedDepth(expr: ve, borrowed: mutableSelf, shadowed: emptySh) > 0 } then {
+							match tg when [
+								Expression:Ident: local Function(String is vn){ mutableSelf:set(key: vn, value: 1); }
+							] default {}
+						}
+					},
+					Statement:Expr: local Function(Expression is e){
+						if { exprNestedReturnsAliasedSelf(expr: e, mutableSelf: mutableSelf, emptySh: emptySh) } then {
+							aliasesSelf: true;
+						}
+					}
+				] default {}
+			}
+		}
+		if { !aliasesSelf && stmts:length() > 0 } then {
+			local Statement is lastSt: stmts:get(index: stmts:length() - 1);
+			match lastSt when [
+				Statement:Expr: local Function(Expression is le){
+					if { exprRefBorrowedDepth(expr: le, borrowed: mutableSelf, shadowed: emptySh) > 0 } then {
+						aliasesSelf: true;
+					}
+				}
+			] default {}
+		}
+		return aliasesSelf;
+	}
+
+	local Function of Boolean is exprNestedReturnsAliasedSelf(Expression is expr, Map of Int is mutableSelf, Map of Boolean is emptySh){
+		return match(on: expr, when: [
+			Expression:AnonFn: local Function of Boolean(Type is _rt, [Parameter] is _ps, [Statement] is body){
+				return stmtsReturnAliasedSelf(stmts: body, mutableSelf: mutableSelf, emptySh: emptySh);
+			},
+			Expression:Call: local Function of Boolean(CallData is cd){
+				if { !cd:isBareCall && exprNestedReturnsAliasedSelf(expr: cd:target, mutableSelf: mutableSelf, emptySh: emptySh) } then { return true; }
+				local Boolean is hit: false;
+				times cd:args:length() { (Int is ai)
+					if { !hit && exprNestedReturnsAliasedSelf(expr: cd:args:get(index: ai):value, mutableSelf: mutableSelf, emptySh: emptySh) } then {
+						hit: true;
+					}
+				}
+				return hit;
+			},
+			Expression:MapLit: local Function of Boolean([Expression] is _ks, [Expression] is vs){
+				local Boolean is hit: false;
+				times vs:length() { (Int is i)
+					if { !hit && exprNestedReturnsAliasedSelf(expr: vs:get(index: i), mutableSelf: mutableSelf, emptySh: emptySh) } then {
+						hit: true;
+					}
+				}
+				return hit;
+			},
+			else: { false }
+		]);
+	}
+
 	## Structurally checks whether calling [cd] on a borrowed receiver is guaranteed to return
 	## a fresh object without aliasing `self` or any mutable field of `self`.
 	local Function of Boolean is calleeReturnsFreshUnaliased(CallData is cd){
@@ -669,33 +748,7 @@ Class is ThreadingChecker{
 				mutableSelf:set(key: fm:name, value: 1);
 			}
 		}
-		local Map of Boolean is emptySh: Map();
-		local Boolean is aliasesSelf: false;
-		times m:body:length() { (Int is si)
-			match m:body:get(index: si) when [
-				Statement:Return: local Function(Expression is re, Boolean is hr){
-					if { hr && exprRefBorrowedDepth(expr: re, borrowed: mutableSelf, shadowed: emptySh) > 0 } then {
-						aliasesSelf: true;
-					}
-				},
-				Statement:VarDecl: local Function([String] is _m, Type is _t, String is vn, Expression is ie, Boolean is hi){
-					if { hi && exprRefBorrowedDepth(expr: ie, borrowed: mutableSelf, shadowed: emptySh) > 0 } then {
-						mutableSelf:set(key: vn, value: 1);
-					}
-				}
-			] default {}
-		}
-		if { !aliasesSelf } then {
-			local Statement is lastSt: m:body:get(index: m:body:length() - 1);
-			match lastSt when [
-				Statement:Expr: local Function(Expression is le){
-					if { exprRefBorrowedDepth(expr: le, borrowed: mutableSelf, shadowed: emptySh) > 0 } then {
-						aliasesSelf: true;
-					}
-				}
-			] default {}
-		}
-		return !aliasesSelf;
+		return !stmtsReturnAliasedSelf(stmts: m:body, mutableSelf: mutableSelf, emptySh: Map());
 	}
 
 	local Function of Int is lockBorrowDepthInMap(Expression is expr, Map of Int is borrowed){

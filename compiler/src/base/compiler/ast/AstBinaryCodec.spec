@@ -13,7 +13,7 @@ Class is AstBinaryCodec{
 	];
 
 	String is magic: 'SPAC';
-	Int is version: 14;
+	Int is version: 15;
 	local Boolean is streamTruncated: false;
 
 	local Function of Int is readCount(BinaryReader is r){
@@ -694,6 +694,66 @@ Class is AstBinaryCodec{
 		return out;
 	}
 
+	local Function of Boolean is stmtsHaveCallerControl([Statement] is stmts){
+		local Boolean is hit: false;
+		times stmts:length() { (Int is i)
+			if { !hit } then {
+				match stmts:get(index: i) when [
+					Statement:VarDecl: local Function([String] is _m, Type is _t, String is _n, Expression is ie, Boolean is hi){
+						if { hi && exprHasCallerControl(expr: ie) } then { hit: true; }
+					},
+					Statement:Assign: local Function(Expression is tg, Expression is ve){
+						if { exprHasCallerControl(expr: tg) || exprHasCallerControl(expr: ve) } then { hit: true; }
+					},
+					Statement:Return: local Function(Expression is re, Boolean is hr){
+						if { hr && exprHasCallerControl(expr: re) } then { hit: true; }
+					},
+					Statement:Expr: local Function(Expression is e){
+						if { exprHasCallerControl(expr: e) } then { hit: true; }
+					},
+					else: {}
+				]
+			}
+		}
+		return hit;
+	}
+
+	local Function of Boolean is exprHasCallerControl(Expression is expr){
+		return match(on: expr, when: [
+			Expression:Call: local Function of Boolean(CallData is cd){
+				if { cd:name == 'returnCaller' || cd:name == 'breakLoop' || cd:name == 'continueLoop' } then {
+					return true;
+				}
+				if { !cd:isBareCall && exprHasCallerControl(expr: cd:target) } then { return true; }
+				local Boolean is hit: false;
+				times cd:args:length() { (Int is ai)
+					if { !hit && exprHasCallerControl(expr: cd:args:get(index: ai):value) } then { hit: true; }
+				}
+				return hit;
+			},
+			Expression:AnonFn: local Function of Boolean(Type is _rt, [Parameter] is _ps, [Statement] is body){
+				return stmtsHaveCallerControl(stmts: body);
+			},
+			Expression:MapLit: local Function of Boolean([Expression] is ks, [Expression] is vs){
+				local Boolean is hit: false;
+				times vs:length() { (Int is i)
+					if { !hit && exprHasCallerControl(expr: vs:get(index: i)) } then { hit: true; }
+				}
+				return hit;
+			},
+			Expression:Cast: local Function of Boolean(Expression is inner, String is _t, [Expression] is _a){
+				return exprHasCallerControl(expr: inner);
+			},
+			Expression:Binary: local Function of Boolean(String is _op, Expression is l, Expression is r){
+				return exprHasCallerControl(expr: l) || exprHasCallerControl(expr: r);
+			},
+			Expression:Unary: local Function of Boolean(String is _op, Expression is op){
+				return exprHasCallerControl(expr: op);
+			},
+			else: { false }
+		]);
+	}
+
 	local Function of Boolean is methodNeedsBodyForInterface(Member is m){
 		if { m:isScopeTemplate } then { return true; }
 		if { m:explicitTypeParams:length() > 0 } then { return true; }
@@ -702,7 +762,8 @@ Class is AstBinaryCodec{
 		each m:params { (Parameter is p)
 			if { p:paramType:name == 'Function' || p:paramType:hasFnParams } then { hasFnParam: true; }
 		}
-		return hasFnParam;
+		if { hasFnParam } then { return true; }
+		return m:body:length() > 0 && stmtsHaveCallerControl(stmts: m:body);
 	}
 
 	local Function is writeMember(BinaryWriter is w, Member is m, Boolean is includeBodies, [String] is atoms, Map of Int is atomIds){

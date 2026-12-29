@@ -447,6 +447,19 @@ Class is TypeChecker{
 			if { topCall } then { immutableClassCache:set(key: name, value: false); }
 			return false;
 		}
+		local Boolean is basesOk: true;
+		each cls:baseClasses { (String is bn)
+			if { basesOk && bn != '' && bn != 'Object' && bn != 'Class' && bn != 'Any' && bn != 'Form' } then {
+				local ClassInfo is bCls: findClass(name: bn);
+				if { bCls:name != '' && bCls:declKind != 'Interface' && bCls:declKind != 'Partial' && !isClassBodyImmutable(cls: bCls, visited: visited) } then {
+					basesOk: false;
+				}
+			}
+		}
+		if { !basesOk } then {
+			if { topCall } then { immutableClassCache:set(key: name, value: false); }
+			return false;
+		}
 		local Boolean is subsOk: true;
 		each programClasses { (ClassInfo is sub)
 			if { subsOk && sub:name != '' && sub:name != cls:name && isSubclassOf(subName: sub:name, baseName: cls:name) } then {

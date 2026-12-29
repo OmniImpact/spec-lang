@@ -95,12 +95,20 @@ Class is AliasingChecker{
 		return 1 << idx;
 	}
 
+	local Function of String is methodCacheKey(ClassInfo is cls, Member is m){
+		local Array of String is parts: Array(["{{cls:namespaceJoined()}}:{{cls:qualifiedName()}}:{{m:name}}({{m:params:length()}}"]);
+		times m:params:length() { (Int is pi)
+			parts:add(item: m:params:get(index: pi):paramType:name);
+		}
+		return "{{parts:join(separator: ',')}})";
+	}
+
 	## Computes the synchronous re-entrant callback parameter bitmask for [m] (memoized per checker thread).
 	Function of Int is syncReenterMaskFor(ClassInfo is cls, Member is m, Map of Boolean is visited: Map()){
 		if { m:kind != MemberKind:METHOD || m:params:length() == 0 } then { return 0; }
 		if { m:cachedSyncCbMask >= 0 } then { return m:cachedSyncCbMask; }
 		if { m:body:length() == 0 } then { return 0; }
-		local String is vKey: "{{cls:name}}:{{m:name}}:{{m:params:length()}}";
+		local String is vKey: methodCacheKey(cls: cls, m: m);
 		if { syncCbCache:has(key: vKey) } then { return syncCbCache:get(key: vKey, default: 0); }
 		if { visited:has(key: vKey) } then { return 0; }
 		visited:set(key: vKey, value: true);
@@ -147,7 +155,7 @@ Class is AliasingChecker{
 	local Function of Boolean is exprUsesRawMem(Expression is expr){
 		return match(on: expr, when: [
 			Expression:Call: local Function of Boolean(CallData is cd){
-				if { !cd:isBareCall && rootIdentName(expr: cd:target) == 'Mem' } then { return true; }
+				if { !cd:isBareCall && (rootIdentName(expr: cd:target) == 'Mem' || exprUsesRawMem(expr: cd:target)) } then { return true; }
 				local Boolean is hit: false;
 				times cd:args:length() { (Int is ai)
 					if { !hit && exprUsesRawMem(expr: cd:args:get(index: ai):value) } then { hit: true; }
@@ -156,6 +164,22 @@ Class is AliasingChecker{
 			},
 			Expression:AnonFn: local Function of Boolean(Type is _rt, [Parameter] is _ps, [Statement] is body){
 				return stmtsUseRawMem(stmts: body);
+			},
+			Expression:FieldAccess: local Function of Boolean(Expression is t, String is _f){ return exprUsesRawMem(expr: t); },
+			Expression:Index: local Function of Boolean(Expression is t, Expression is idx){ return exprUsesRawMem(expr: t) || exprUsesRawMem(expr: idx); },
+			Expression:Cast: local Function of Boolean(Expression is inner, String is _ty, [Expression] is _a){ return exprUsesRawMem(expr: inner); },
+			Expression:Binary: local Function of Boolean(String is _op, Expression is l, Expression is r){ return exprUsesRawMem(expr: l) || exprUsesRawMem(expr: r); },
+			Expression:Unary: local Function of Boolean(String is _op, Expression is op){ return exprUsesRawMem(expr: op); },
+			Expression:ArrayLit: local Function of Boolean([Expression] is items){
+				local Boolean is hit: false;
+				times items:length() { (Int is i) if { !hit && exprUsesRawMem(expr: items:get(index: i)) } then { hit: true; } }
+				return hit;
+			},
+			Expression:MapLit: local Function of Boolean([Expression] is ks, [Expression] is vs){
+				local Boolean is hit: false;
+				times ks:length() { (Int is i) if { !hit && exprUsesRawMem(expr: ks:get(index: i)) } then { hit: true; } }
+				times vs:length() { (Int is i) if { !hit && exprUsesRawMem(expr: vs:get(index: i)) } then { hit: true; } }
+				return hit;
 			},
 			else: { false }
 		]);
@@ -287,7 +311,7 @@ Class is AliasingChecker{
 		if { m:kind != MemberKind:METHOD || m:params:length() == 0 } then { return 0; }
 		if { m:cachedMutParamMask >= 0 } then { return m:cachedMutParamMask; }
 		if { m:body:length() == 0 } then { return 0; }
-		local String is mKey: "{{cls:name}}:{{m:name}}:{{m:params:length()}}";
+		local String is mKey: methodCacheKey(cls: cls, m: m);
 		if { mutParamCache:has(key: mKey) } then { return mutParamCache:get(key: mKey, default: 0); }
 		local Map of Int is paramIdx: Map();
 		local Map of SemType is paramSems: Map();
@@ -391,7 +415,7 @@ Class is AliasingChecker{
 			times m:params:length() { (Int is pi) allBits: allBits | bitFor(idx: pi); }
 			return allBits;
 		}
-		local String is eKey: "{{cls:name}}:{{m:name}}:{{m:params:length()}}";
+		local String is eKey: methodCacheKey(cls: cls, m: m);
 		if { escapeParamCache:has(key: eKey) } then { return escapeParamCache:get(key: eKey, default: 0); }
 		local Map of Boolean is selfFields: Map();
 		collectSelfFields(cls: cls, out: selfFields, visited: Map());
@@ -441,6 +465,14 @@ Class is AliasingChecker{
 			},
 			Expression:AnonFn: local Function of Boolean(Type is _rt, [Parameter] is _ps, [Statement] is body){
 				return stmtsRefTracked(stmts: body, tracked: tracked);
+			},
+			Expression:Call: local Function of Boolean(CallData is cd){
+				if { !cd:isBareCall && exprRefsTracked(expr: cd:target, tracked: tracked) } then { return true; }
+				local Boolean is hit: false;
+				times cd:args:length() { (Int is ai)
+					if { !hit && exprRefsTracked(expr: cd:args:get(index: ai):value, tracked: tracked) } then { hit: true; }
+				}
+				return hit;
 			},
 			else: { false }
 		]);
@@ -535,6 +567,40 @@ Class is AliasingChecker{
 				}
 				return esc;
 			},
+			Expression:FieldAccess: local Function of Boolean(Expression is t, String is _f){
+				return exprEscapesTracked(expr: t, tracked: tracked, selfFields: selfFields);
+			},
+			Expression:Index: local Function of Boolean(Expression is t, Expression is idx){
+				return exprEscapesTracked(expr: t, tracked: tracked, selfFields: selfFields)
+					|| exprEscapesTracked(expr: idx, tracked: tracked, selfFields: selfFields);
+			},
+			Expression:Cast: local Function of Boolean(Expression is inner, String is _ty, [Expression] is _a){
+				return exprEscapesTracked(expr: inner, tracked: tracked, selfFields: selfFields);
+			},
+			Expression:Binary: local Function of Boolean(String is _op, Expression is l, Expression is r){
+				return exprEscapesTracked(expr: l, tracked: tracked, selfFields: selfFields)
+					|| exprEscapesTracked(expr: r, tracked: tracked, selfFields: selfFields);
+			},
+			Expression:Unary: local Function of Boolean(String is _op, Expression is op){
+				return exprEscapesTracked(expr: op, tracked: tracked, selfFields: selfFields);
+			},
+			Expression:ArrayLit: local Function of Boolean([Expression] is items){
+				local Boolean is esc: false;
+				times items:length() { (Int is i)
+					if { !esc && exprEscapesTracked(expr: items:get(index: i), tracked: tracked, selfFields: selfFields) } then { esc: true; }
+				}
+				return esc;
+			},
+			Expression:MapLit: local Function of Boolean([Expression] is ks, [Expression] is vs){
+				local Boolean is esc: false;
+				times ks:length() { (Int is i)
+					if { !esc && exprEscapesTracked(expr: ks:get(index: i), tracked: tracked, selfFields: selfFields) } then { esc: true; }
+				}
+				times vs:length() { (Int is i)
+					if { !esc && exprEscapesTracked(expr: vs:get(index: i), tracked: tracked, selfFields: selfFields) } then { esc: true; }
+				}
+				return esc;
+			},
 			else: { false }
 		]);
 	}
@@ -604,6 +670,11 @@ Class is AliasingChecker{
 					Statement:Expr: local Function(Expression is e){
 						if { exprMutatesPath(expr: e, targetPath: targetPath, shadowed: shadowed) } then { hit: true; }
 					},
+					Statement:Forward: local Function([NamedArg] is fargs){
+						times fargs:length() { (Int is fi)
+							if { !hit && exprMutatesPath(expr: fargs:get(index: fi):value, targetPath: targetPath, shadowed: shadowed) } then { hit: true; }
+						}
+					},
 					else: {}
 				]
 			}
@@ -654,6 +725,26 @@ Class is AliasingChecker{
 			},
 			Expression:Cast: local Function of Boolean(Expression is inner, String is _t, [Expression] is _a){
 				return exprMutatesPath(expr: inner, targetPath: targetPath, shadowed: shadowed);
+			},
+			Expression:FieldAccess: local Function of Boolean(Expression is t, String is _f){
+				return exprMutatesPath(expr: t, targetPath: targetPath, shadowed: shadowed);
+			},
+			Expression:Index: local Function of Boolean(Expression is t, Expression is idx){
+				return exprMutatesPath(expr: t, targetPath: targetPath, shadowed: shadowed)
+					|| exprMutatesPath(expr: idx, targetPath: targetPath, shadowed: shadowed);
+			},
+			Expression:ArrayLit: local Function of Boolean([Expression] is items){
+				local Boolean is hit: false;
+				times items:length() { (Int is i)
+					if { !hit && exprMutatesPath(expr: items:get(index: i), targetPath: targetPath, shadowed: shadowed) } then { hit: true; }
+				}
+				return hit;
+			},
+			Expression:MapLit: local Function of Boolean([Expression] is ks, [Expression] is vs){
+				local Boolean is hit: false;
+				times ks:length() { (Int is i) if { !hit && exprMutatesPath(expr: ks:get(index: i), targetPath: targetPath, shadowed: shadowed) } then { hit: true; } }
+				times vs:length() { (Int is i) if { !hit && exprMutatesPath(expr: vs:get(index: i), targetPath: targetPath, shadowed: shadowed) } then { hit: true; } }
+				return hit;
 			},
 			else: { false }
 		]);

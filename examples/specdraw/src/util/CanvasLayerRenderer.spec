@@ -256,8 +256,24 @@ Class is CanvasLayerRenderer{
 		local Int is boxX: ox + shape:x;
 		local Int is boxY: oy + shape:y;
 		local Boolean is clipBox: shape:kind == ShapeKind:TEXT_BOX && shape:w > 0 && shape:h > 0;
+		local Boolean is prevHasClip: ctx:hasClip;
+		local Int is prevClipX: ctx:clipX;
+		local Int is prevClipY: ctx:clipY;
+		local Int is prevClipW: ctx:clipW;
+		local Int is prevClipH: ctx:clipH;
 		if { clipBox } then {
-			ctx:setClip(x: boxX, y: boxY, w: shape:w, h: shape:h);
+			local Int is cx0: boxX;
+			local Int is cy0: boxY;
+			local Int is cx1: boxX + shape:w;
+			local Int is cy1: boxY + shape:h;
+			if { prevHasClip } then {
+				if { prevClipX > cx0 } then { cx0: prevClipX; }
+				if { prevClipY > cy0 } then { cy0: prevClipY; }
+				if { prevClipX + prevClipW < cx1 } then { cx1: prevClipX + prevClipW; }
+				if { prevClipY + prevClipH < cy1 } then { cy1: prevClipY + prevClipH; }
+			}
+			if { cx1 <= cx0 || cy1 <= cy0 } then { return; }
+			ctx:setClip(x: cx0, y: cy0, w: cx1 - cx0, h: cy1 - cy0);
 		}
 		local Int is curY: boxY;
 		lines:each(action: local Function(String is lineStr){
@@ -273,7 +289,11 @@ Class is CanvasLayerRenderer{
 			curY: curY + lh;
 		});
 		if { clipBox } then {
-			ctx:clearClip();
+			if { prevHasClip } then {
+				ctx:setClip(x: prevClipX, y: prevClipY, w: prevClipW, h: prevClipH);
+			} else {
+				ctx:clearClip();
+			}
 		}
 	}
 }
