@@ -40,8 +40,13 @@ Class of SystemStatsAbi is MacOsSystemStatsAbi{
 	local Int is OFF_IFM_TYPE: 3;
 	local Int is OFF_IFM_FLAGS: 8;
 	local Int is OFF_IFM_BAUDRATE: 48;
+	local Int is OFF_IFM_IPACKETS: 64;
+	local Int is OFF_IFM_IERRORS: 72;
+	local Int is OFF_IFM_OPACKETS: 80;
+	local Int is OFF_IFM_OERRORS: 88;
 	local Int is OFF_IFM_IBYTES: 96;
 	local Int is OFF_IFM_OBYTES: 104;
+	local Int is OFF_IFM_IQDROPS: 128;
 	local Int is AF_LINK: 18;
 	local Int is IFF_UP: 1;
 	local Int is IFF_LOOPBACK: 8;
@@ -568,6 +573,22 @@ Class of SystemStatsAbi is MacOsSystemStatsAbi{
 		return writeLine(line: "{{uptimeSec}}\t{{l1}}\t{{l5}}\t{{l15}}", outBuf: outBuf, outCap: outCap);
 	}
 
+	local Function of String is formatHexByte(Int is v){
+		local String is digits: '0123456789abcdef';
+		local Int is hi: (v >> 4) & 15;
+		local Int is lo: v & 15;
+		return "{{digits:substring(start: hi, end: hi + 1)}}{{digits:substring(start: lo, end: lo + 1)}}";
+	}
+
+	local Function of String is formatMac(Int is ptr, Int is aLen){
+		if { aLen != 6 } then { return ''; }
+		local Array of String is parts: Array();
+		times 6 { (Int is i)
+			parts:add(item: formatHexByte(v: Mem:loadByte(ptr: ptr, byteOffset: i)));
+		}
+		return parts:join(separator: ':');
+	}
+
 	local Function of String is formatIfInfo2(Int is base, Int is msgLen){
 		if { msgLen < SIZE_IF_MSGHDR2 + 8 } then { return ''; }
 		local Int is msgType: Mem:loadByte(ptr: base, byteOffset: OFF_IFM_TYPE);
@@ -577,15 +598,22 @@ Class of SystemStatsAbi is MacOsSystemStatsAbi{
 		local Int is sdl: base + SIZE_IF_MSGHDR2;
 		local Int is fam: Mem:loadByte(ptr: sdl, byteOffset: 1);
 		local Int is nLen: Mem:loadByte(ptr: sdl, byteOffset: 5);
+		local Int is aLen: Mem:loadByte(ptr: sdl, byteOffset: 6);
 		if { fam != AF_LINK || nLen <= 0 || nLen >= 64 || SIZE_IF_MSGHDR2 + 8 + nLen > msgLen } then { return ''; }
 		local String is name: Mem:strFromBytes(srcAddr: sdl + 8, len: nLen);
 		if { name == 'lo0' } then { return ''; }
 		local Int is rxBytes: Mem:loadI64(ptr: base, byteOffset: OFF_IFM_IBYTES);
 		local Int is txBytes: Mem:loadI64(ptr: base, byteOffset: OFF_IFM_OBYTES);
+		local Int is rxPkts: Mem:loadI64(ptr: base, byteOffset: OFF_IFM_IPACKETS);
+		local Int is txPkts: Mem:loadI64(ptr: base, byteOffset: OFF_IFM_OPACKETS);
+		local Int is rxErrs: Mem:loadI64(ptr: base, byteOffset: OFF_IFM_IERRORS);
+		local Int is txErrs: Mem:loadI64(ptr: base, byteOffset: OFF_IFM_OERRORS);
+		local Int is rxDrops: Mem:loadI64(ptr: base, byteOffset: OFF_IFM_IQDROPS);
 		local Int is baud: Mem:loadI64(ptr: base, byteOffset: OFF_IFM_BAUDRATE);
 		local Int is speedMbps: if({ baud > 0 }, { baud / 1000000 }, { 0 });
 		local Int is isUp: if({ (flags & IFF_UP) != 0 && (flags & IFF_RUNNING) != 0 }, { 1 }, { 0 });
-		return "{{name}}\t{{rxBytes}}\t{{txBytes}}\t{{isUp}}\t{{speedMbps}}";
+		local String is mac: if({ SIZE_IF_MSGHDR2 + 8 + nLen + aLen <= msgLen }, { formatMac(ptr: sdl + 8 + nLen, aLen: aLen) }, { '' });
+		return "{{name}}\t{{rxBytes}}\t{{txBytes}}\t{{isUp}}\t{{speedMbps}}\t{{rxPkts}}\t{{txPkts}}\t{{rxErrs}}\t{{txErrs}}\t{{rxDrops}}\t0\t{{mac}}\t\t";
 	}
 
 	local Function is parseIfList(Int is buf, Int is filled, Array of String is rows){

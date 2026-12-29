@@ -21,6 +21,7 @@ Class of Label is Label{
 		Boolean | BoolEmitter is useTextStyle: false,
 		Boolean | BoolEmitter is wrap: false,
 		Float | FloatEmitter is maxWidthPt: 0.0,
+		Boolean | BoolEmitter is underline: false,
 		Boolean | BoolEmitter is visible: true,
 		String | TextEmitter is tooltip: ''
 	){
@@ -32,7 +33,8 @@ Class of Label is Label{
 			StitchBind:textStyle(bag: signals(), prop: style, onUpdate: local Function(TextStyle is v){ :style: v; invalidate(); }),
 			StitchBind:bool(bag: signals(), prop: useTextStyle, onUpdate: local Function(Boolean is v){ :useTextStyle: v; invalidate(); }),
 			StitchBind:bool(bag: signals(), prop: wrap, onUpdate: local Function(Boolean is v){ :wrap: v; invalidate(); }),
-			StitchBind:float(bag: signals(), prop: maxWidthPt, onUpdate: local Function(Float is v){ :maxWidthPt: v; invalidate(); })
+			StitchBind:float(bag: signals(), prop: maxWidthPt, onUpdate: local Function(Float is v){ :maxWidthPt: v; invalidate(); }),
+			StitchBind:bool(bag: signals(), prop: underline, onUpdate: local Function(Boolean is v){ :underline: v; invalidate(); })
 		);
 		bindCommon(visible: visible, tooltip: tooltip);
 	}

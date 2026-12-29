@@ -92,12 +92,7 @@ Class of Node is Clickable{
 		}
 		local EffectConfig is fx: blendInteractiveEffect(effects: activeTheme:effects, active: selected);
 		if { focused && !hovered && !pressed } then {
-			fx: EffectConfig(
-				brightness: fx:brightness + activeTheme:effects:focus:brightness,
-				saturationShift: fx:saturationShift + activeTheme:effects:focus:saturationShift,
-				tintShiftDeg: fx:tintShiftDeg + activeTheme:effects:focus:tintShiftDeg,
-				glowBoostPt: fx:glowBoostPt + activeTheme:effects:focus:glowBoostPt
-			);
+			fx: fx:combine(other: activeTheme:effects:focus);
 		}
 		return fx;
 	}

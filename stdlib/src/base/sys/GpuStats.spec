@@ -9,4 +9,6 @@ Class is GpuStats{
 	Float is usagePct: 0.0;
 	Int is vramUsedBytes: 0;
 	Int is vramTotalBytes: 0;
+	Float is tempC: -1.0;
+	Int is clockMhz: -1;
 }

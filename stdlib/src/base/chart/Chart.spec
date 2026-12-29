@@ -8,6 +8,7 @@ Class of Node is Chart{
 	merge [[String]] is using: [
 		['base', 'chart', [ChartViewport, IChartLayer]],
 		['base', 'fabric', DrawContext],
+		['base', 'math', as Math()],
 		['base', 'scrap', ParsedEvent],
 		['base', 'struct', Array],
 		['base', 'suit', [AccessibleRole, InputEvent]],
@@ -26,10 +27,14 @@ Class of Node is Chart{
 	Float is widthPt: -1.0;
 	Float is heightPt: -1.0;
 	Boolean is showOverlay: true;
+	Boolean is animate: true;
 	Function is onHover: local Function(Int is _relX, ChartViewport is _vp){};
 
 	local Int is hoverX: -1;
 	local Boolean is isHovered: false;
+	local Float is displayMaxY: 100.0;
+	local Boolean is hasDisplayMaxY: false;
+	local Int is lastAnimMs: 0;
 
 	## Returns the semantic accessibility role (`CONTAINER`).
 	replace Function of AccessibleRole is accessibleRole(){ return AccessibleRole:CONTAINER; }
@@ -48,6 +53,7 @@ Class of Node is Chart{
 		Float is widthPt: -1.0,
 		Float is heightPt: -1.0,
 		Boolean is showOverlay: true,
+		Boolean is animate: true,
 		Function is onHover: local Function(Int is _relX, ChartViewport is _vp){}
 	){
 		:layers: layers;
@@ -62,7 +68,10 @@ Class of Node is Chart{
 		:widthPt: widthPt;
 		:heightPt: heightPt;
 		:showOverlay: showOverlay;
+		:animate: animate;
 		:onHover: onHover;
+		displayMaxY: maxY;
+		hasDisplayMaxY: true;
 		wireLayers();
 	}
 
@@ -149,8 +158,49 @@ Class of Node is Chart{
 			plotW: pw,
 			plotH: ph,
 			minY: minY,
-			maxY: maxY
+			maxY: if({ animate && hasDisplayMaxY }, { displayMaxY }, { maxY })
 		);
+	}
+
+	## Advances Y-axis ceiling damping and layer animations to [nowMs], returning `true` while active.
+	replace Function of Boolean is stepAnimations(Int is nowMs){
+		if { !visible || !animate } then {
+			displayMaxY: maxY;
+			hasDisplayMaxY: true;
+			lastAnimMs: 0;
+			return false;
+		}
+		local Boolean is busy: false;
+		local Int is dtMs: if({ lastAnimMs > 0 }, { nowMs - lastAnimMs }, { 16 });
+		if { dtMs < 1 } then { dtMs: 1; }
+		if { dtMs > 100 } then { dtMs: 100; }
+		lastAnimMs: nowMs;
+
+		if { !hasDisplayMaxY } then {
+			displayMaxY: maxY;
+			hasDisplayMaxY: true;
+		} else {
+			local Float is diff: maxY - displayMaxY;
+			local Float is absDiff: if({ diff < 0.0 }, { 0.0 - diff }, { diff });
+			local Float is scaleRef: if({ maxY > 1.0 }, { maxY }, { 1.0 });
+			if { absDiff > scaleRef * 0.004 } then {
+				local Float is tau: if({ diff > 0.0 }, { 80.0 }, { 320.0 });
+				local Float is alpha: 1.0 - Math:exp(value: -(dtMs as Float) / tau);
+				displayMaxY: displayMaxY + diff * alpha;
+				busy: true;
+			} else {
+				displayMaxY: maxY;
+			}
+		}
+
+		times layers:length() { (Int is i)
+			local IChartLayer is l: layers:get(index: i);
+			if { l:isVisible() && l:stepAnimation(nowMs: nowMs) } then {
+				busy: true;
+			}
+		}
+		if { busy } then { invalidate(); }
+		return busy;
 	}
 
 	replace Function of Size is onMeasure(Constraints is c){

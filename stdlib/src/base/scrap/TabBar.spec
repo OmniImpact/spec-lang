@@ -1130,6 +1130,24 @@ Class of Node is TabBar{
 		onReorder(fromIdx, toIdx);
 	}
 
+	local Function of Boolean is clearHoverOnLeave(InputEvent is ev){
+		local Boolean is leftWindow: false;
+		match ev when [
+			InputEvent:PointerEnter: local Function(Boolean is entered, Int is _x, Int is _y){
+				if { !entered } then { leftWindow: true; }
+			},
+			else: {}
+		]
+		if { !leftWindow } then { return false; }
+		if { hoverIndex != -1 || hoverControl != 0 || hoverCloseIndex != -1 } then {
+			hoverIndex: -1;
+			hoverControl: 0;
+			hoverCloseIndex: -1;
+			invalidate();
+		}
+		return true;
+	}
+
 	## Handles the handle event callback with [ev].
 	replace Function of Boolean is onHandleEvent(InputEvent is ev){
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
@@ -1140,6 +1158,7 @@ Class of Node is TabBar{
 			handleTabHover(pe: pe);
 			return false;
 		}
+		if { clearHoverOnLeave(ev: ev) } then { return false; }
 
 		if { pe:kind == 3 && overflowing && containsPoint(x: pe:x, y: pe:y) } then {
 			scrollBy(delta: if({ pe:delta > 0 }, { step / 2 }, { -(step / 2) }));

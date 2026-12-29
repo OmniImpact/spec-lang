@@ -79,13 +79,20 @@ Class is Disk{
 			if { line:length() > 0 } then {
 				local Array of String is parts: line:split(delimiter: "\t");
 				if { parts:length() >= 6 } then {
+					local Boolean is isMounted: if({ parts:length() >= 11 }, { parts:get(index: 10, default: '1') != '0' }, { true });
 					out:add(item: DiskPartition(
 						device: parts:get(index: 0, default: ''),
 						mount: parts:get(index: 1, default: ''),
 						fsType: parts:get(index: 2, default: ''),
 						totalBytes: parseDecimalInt(s: parts:get(index: 3, default: '0')),
 						usedBytes: parseDecimalInt(s: parts:get(index: 4, default: '0')),
-						availBytes: parseDecimalInt(s: parts:get(index: 5, default: '0'))
+						availBytes: parseDecimalInt(s: parts:get(index: 5, default: '0')),
+						parentDisk: if({ parts:length() >= 7 }, { parts:get(index: 6, default: '') }, { '' }),
+						diskModel: if({ parts:length() >= 8 }, { parts:get(index: 7, default: '') }, { '' }),
+						mediaType: if({ parts:length() >= 9 }, { parts:get(index: 8, default: '') }, { '' }),
+						diskTotalBytes: if({ parts:length() >= 10 }, { parseDecimalInt(s: parts:get(index: 9, default: '0')) }, { 0 }),
+						mounted: isMounted,
+						devMajorMinor: if({ parts:length() >= 12 }, { parts:get(index: 11, default: '') }, { '' })
 					));
 				}
 			}

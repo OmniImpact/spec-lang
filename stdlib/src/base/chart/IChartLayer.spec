@@ -31,4 +31,7 @@ Interface is IChartLayer{
 
 	## Returns optional tooltip text for hover position [relX] relative to the plot, or `''`.
 	Function of String is hoverText(Int is relX, ChartViewport is vp);
+
+	## Advances any layer-local animation to [nowMs], returning `true` while still animating.
+	Function of Boolean is stepAnimation(Int is nowMs);
 }

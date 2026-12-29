@@ -11,6 +11,12 @@ Class is DiskPartition{
 	Int is totalBytes: 0;
 	Int is usedBytes: 0;
 	Int is availBytes: 0;
+	String is parentDisk: '';
+	String is diskModel: '';
+	String is mediaType: '';
+	Int is diskTotalBytes: 0;
+	Boolean is mounted: true;
+	String is devMajorMinor: '';
 
 	## Returns used fraction clamped to `0.0..1.0`.
 	Function of Float is usedRatio(){

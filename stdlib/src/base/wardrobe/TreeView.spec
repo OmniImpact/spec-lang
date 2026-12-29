@@ -450,7 +450,7 @@ Class of Node is TreeView{
 		local Float is sf: activeScale:factor * uiSf;
 		local Int is ins: insetPx();
 		if { showBackground && showBorder } then {
-			local EffectConfig is fx: if({ focused }, { activeTheme:effects:focus }, { EffectConfig() });
+			local EffectConfig is fx: if({ focused }, { activeTheme:effects:containerFocus }, { EffectConfig() });
 			activeTheme:surface:render(ctx: ctx, x: bounds:x, y: bounds:y, w: bounds:width, h: bounds:height, scaleFactor: sf, effect: fx);
 		} else if { showBorder } then {
 			local Int is edgeCol: activeTheme:surface:resolvedEdge():color:toArgb();

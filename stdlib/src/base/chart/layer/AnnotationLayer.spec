@@ -49,6 +49,7 @@ Class of IChartLayer is AnnotationLayer{
 		dirtyCb: local Function(){};
 	}
 	replace Function of String is hoverText(Int is _relX, ChartViewport is _vp){ return ''; }
+	replace Function of Boolean is stepAnimation(Int is _nowMs){ return false; }
 
 	replace Function is draw(DrawContext is ctx, ChartViewport is vp, Theme is theme){
 		if { !visible || vp:plotW <= 0 || vp:plotH <= 0 } then { return; }

@@ -109,8 +109,8 @@ Class of DropdownBase is Popover{
 		:padPt: padPt;
 		:maxWidthPt: maxWidthPt;
 		:maxHeightPt: maxHeightPt;
-		:minWidthPt: if({ minWidthPt < 100.0 }, { 100.0 }, { minWidthPt });
-		:minHeightPt: if({ minHeightPt < 80.0 }, { 80.0 }, { minHeightPt });
+		:minWidthPt: if({ minWidthPt < 48.0 }, { 48.0 }, { minWidthPt });
+		:minHeightPt: if({ minHeightPt < 24.0 }, { 24.0 }, { minHeightPt });
 		:draggable: draggable;
 		:resizable: resizable;
 		:showCloseButton: showCloseButton;

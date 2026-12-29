@@ -30,7 +30,7 @@ Class of LineLayer is LineLayer{
 		(
 			name: name,
 			visible: StitchBind:bool(bag: bag, prop: visible, onUpdate: local Function(Boolean is v){ setVisible(next: v); }),
-			series: StitchBind:chartSeriesList(bag: bag, prop: series, onUpdate: local Function(Array of ChartSeries is v){ :series: v; markDirty(); }),
+			series: StitchBind:chartSeriesList(bag: bag, prop: series, onUpdate: local Function(Array of ChartSeries is v){ :series: v; onDataUpdated(); }),
 			colorRule: colorRule,
 			useSeriesColor: useSeriesColor,
 			fillAlpha: fillAlpha,

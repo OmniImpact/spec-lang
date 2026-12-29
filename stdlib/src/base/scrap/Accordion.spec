@@ -155,9 +155,8 @@ Class of Node is Accordion{
 		if { !visible } then { return; }
 		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
 		local Float is sf: activeScale:factor * uiSf;
-		local EffectConfig is fx: if({ hovered }, { activeTheme:effects:hover }, {
-			if({ focused }, { activeTheme:effects:focus }, { EffectConfig() })
-		});
+		local EffectConfig is fx: if({ hovered }, { activeTheme:effects:hover }, { EffectConfig() });
+		if { focused && !hovered } then { fx: fx:combine(other: activeTheme:effects:focus); }
 		activeTheme:button:render(
 			ctx: ctx,
 			x: headerBounds:x,

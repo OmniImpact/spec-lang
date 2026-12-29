@@ -7,7 +7,7 @@ Class is Theme{
 
 	merge [[String]] is using: [
 		['base', 'fabric', [Color, ThemePreset, StrokeStyle, LineStyle, SolidFill]],
-		['base', 'suit', [Material, MaterialBackground, MaterialEdge, MaterialLayer, EffectConfig, ThemeEffects, ThemeSizes, ThemeTextStyles, ThemeTints]]
+		['base', 'suit', [Material, MaterialBackground, MaterialEdge, MaterialLayer, EffectConfig, ThemeEffects, ThemeScroll, ThemeSizes, ThemeTextStyles, ThemeTints]]
 	];
 
 	Material is background: (name: 'background');
@@ -22,6 +22,7 @@ Class is Theme{
 
 	ThemeEffects is effects: ();
 	ThemeSizes is sizes: ();
+	ThemeScroll is scroll: ();
 	ThemeTextStyles is textStyles: ();
 	LineStyle is cursor: (widthPt: 1.0, color: Color(r: 28, g: 28, b: 28));
 	ThemeTints is tints: ();
@@ -60,9 +61,11 @@ Class is Theme{
 		match preset when [
 			ThemePreset:LIGHT: {
 				sizes: ThemeSizes(baseTextPt: 10.0, uiScaleFactor: 1.0, containerPaddingPt: 8.0, containerSpacingPt: 6.0);
+				scroll: ThemeScroll();
 				effects: ThemeEffects(
 					hover: EffectConfig(brightness: -0.08),
-					focus: EffectConfig(brightness: -0.10),
+					focus: EffectConfig(brightness: -0.04),
+					containerFocus: EffectConfig(brightness: -0.02),
 					press: EffectConfig(brightness: -0.18),
 					active: EffectConfig(brightness: -0.16)
 				);
@@ -120,9 +123,11 @@ Class is Theme{
 			},
 			ThemePreset:DARK: {
 				sizes: ThemeSizes(baseTextPt: 10.0, uiScaleFactor: 1.0, containerPaddingPt: 8.0, containerSpacingPt: 6.0);
+				scroll: ThemeScroll();
 				effects: ThemeEffects(
 					hover: EffectConfig(brightness: 0.12),
-					focus: EffectConfig(brightness: 0.14),
+					focus: EffectConfig(brightness: 0.05),
+					containerFocus: EffectConfig(brightness: 0.03),
 					press: EffectConfig(brightness: 0.24),
 					active: EffectConfig(brightness: 0.22)
 				);

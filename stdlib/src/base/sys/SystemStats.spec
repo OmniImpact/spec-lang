@@ -119,11 +119,16 @@ Class is SystemStats{
 		if { raw:length() == 0 } then { return GpuStats(); }
 		local Array of String is f: raw:split(delimiter: "\t");
 		if { f:length() < 3 } then { return GpuStats(); }
+		local Int is tempMc: if({ f:length() >= 4 }, { parseDecimalInt(s: f:get(index: 3, default: '-1')) }, { -1 });
+		local Float is tempC: if({ tempMc >= 0 }, { (tempMc as Float) / 1000.0 }, { -1.0 });
+		local Int is clockMhz: if({ f:length() >= 5 }, { parseDecimalInt(s: f:get(index: 4, default: '-1')) }, { -1 });
 		return GpuStats(
 			present: true,
 			usagePct: parseDecimalInt(s: f:get(index: 0, default: '0')) as Float,
 			vramUsedBytes: parseDecimalInt(s: f:get(index: 1, default: '0')),
-			vramTotalBytes: parseDecimalInt(s: f:get(index: 2, default: '0'))
+			vramTotalBytes: parseDecimalInt(s: f:get(index: 2, default: '0')),
+			tempC: tempC,
+			clockMhz: clockMhz
 		);
 	}
 
@@ -211,7 +216,16 @@ Class is SystemStats{
 						rxBytes: parseDecimalInt(s: f:get(index: 1, default: '0')),
 						txBytes: parseDecimalInt(s: f:get(index: 2, default: '0')),
 						isUp: f:get(index: 3, default: '0') == '1',
-						speedMbps: parseDecimalInt(s: f:get(index: 4, default: '0'))
+						speedMbps: parseDecimalInt(s: f:get(index: 4, default: '0')),
+						rxPackets: parseDecimalInt(s: f:get(index: 5, default: '0')),
+						txPackets: parseDecimalInt(s: f:get(index: 6, default: '0')),
+						rxErrors: parseDecimalInt(s: f:get(index: 7, default: '0')),
+						txErrors: parseDecimalInt(s: f:get(index: 8, default: '0')),
+						rxDrops: parseDecimalInt(s: f:get(index: 9, default: '0')),
+						txDrops: parseDecimalInt(s: f:get(index: 10, default: '0')),
+						mac: f:get(index: 11, default: ''),
+						ipv4: f:get(index: 12, default: ''),
+						ipv6: f:get(index: 13, default: '')
 					));
 				}
 			}

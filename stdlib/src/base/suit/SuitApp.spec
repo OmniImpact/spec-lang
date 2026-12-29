@@ -520,6 +520,9 @@ Class is SuitApp{
 					if { entered } then {
 						curShape: rootNode:cursorOverlayAt(x: x, y: y);
 						if { curShape == 0 } then { curShape: rootNode:cursorAt(x: x, y: y); }
+					} else {
+						local Boolean is _ignored: rootNode:onEvent(ev: InputEvent:PointerMotion(x: -100000, y: -100000));
+						requestUiRedraw();
 					}
 					state:setTargetCursor(shape: curShape, force: true);
 				},

@@ -70,6 +70,7 @@ Class of IChartLayer is GridLayer{
 		dirtyCb: local Function(){};
 	}
 	replace Function of String is hoverText(Int is _relX, ChartViewport is _vp){ return ''; }
+	replace Function of Boolean is stepAnimation(Int is _nowMs){ return false; }
 
 	local held Function of String is formatTickValue(Float is val){
 		local Boolean is neg: val < 0.0;

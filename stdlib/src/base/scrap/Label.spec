@@ -25,6 +25,7 @@ Class of Node is Label{
 	Boolean is useTextStyle: false;
 	Boolean is wrap: false;
 	Float is maxWidthPt: 0.0;
+	Boolean is underline: false;
 
 	## Initializes a new [Label] instance with [text], [sizeMultiplier], [bold], [muted], ....
 	replace Function is init(
@@ -35,7 +36,8 @@ Class of Node is Label{
 		TextStyle is style: TextStyle:BODY,
 		Boolean is useTextStyle: false,
 		Boolean is wrap: false,
-		Float is maxWidthPt: 0.0
+		Float is maxWidthPt: 0.0,
+		Boolean is underline: false
 	){
 		:text: text;
 		:sizeMultiplier: sizeMultiplier;
@@ -45,6 +47,7 @@ Class of Node is Label{
 		:useTextStyle: useTextStyle;
 		:wrap: wrap;
 		:maxWidthPt: maxWidthPt;
+		:underline: underline;
 		pointerTransparent: true;
 	}
 
@@ -210,5 +213,10 @@ Class of Node is Label{
 			return;
 		}
 		ctx:drawText(x: bounds:x, y: bounds:y, text: text, color: fgArgb, pixelHeight: ph, bold: effectiveBold(), italic: effectiveItalic(), mono: effectiveMono());
+		if { underline } then {
+			local Int is tw: DrawContext:measureWidth(text: text, pixelHeight: ph, bold: effectiveBold(), italic: effectiveItalic(), mono: effectiveMono());
+			local Int is lineY: bounds:y + DrawContext:measureHeight(pixelHeight: ph) - 1;
+			if { tw > 0 } then { ctx:fillRect(x: bounds:x, y: lineY, w: tw, h: 1, color: fgArgb); }
+		}
 	}
 }

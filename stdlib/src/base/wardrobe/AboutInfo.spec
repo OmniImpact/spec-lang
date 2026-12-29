@@ -5,7 +5,9 @@ Class of JsonModel is AboutInfo{
 	replace [String] is namespace: ['base', 'wardrobe'];
 
 	merge [[String]] is using: [
-		['base', 'data', [JsonMapOptions, JsonMapper, JsonModel]],
+		['base', 'core', Result],
+		['base', 'data', [Json, JsonError, JsonMapOptions, JsonMapper, JsonModel]],
+		['base', 'struct', [Array, Map]],
 		['base', 'sys', [Bundle, DateTime]]
 	];
 
@@ -34,8 +36,21 @@ Class of JsonModel is AboutInfo{
 	held Function of AboutInfo is fromJson(String is raw){
 		local AboutInfo is info: ();
 		if { raw:trim() == '' } then { return info; }
-		local Boolean is _ok: JsonMapper():deserializeInto(
-			text: raw,
+		local Json is j: ();
+		local Result[Map of Any, JsonError] is parsed: j:parseMapResult(text: raw);
+		if { parsed:isErr() } then { return info; }
+		local Map of Any is src: parsed:unwrapOr(default: Map());
+		local Map of Any is filtered: Map();
+		local Array of String is ks: src:keys();
+		times ks:length() { (Int is i)
+			local String is k: ks:get(index: i, default: '');
+			local Any is v: src:get(key: k, default: j:nullValue());
+			if { !j:isNull(value: v) } then {
+				filtered:set(key: k, value: v);
+			}
+		}
+		local Boolean is _ok: JsonMapper():deserializeMapInto(
+			obj: filtered,
 			target: info,
 			options: JsonMapOptions(strict: false)
 		):isOk();

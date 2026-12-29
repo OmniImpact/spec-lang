@@ -735,7 +735,7 @@ Class of Node is TableView{
 		if { needsBodyArrange } then { :onArrange(bounds: bounds); }
 		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
 		local Float is sf: activeScale:factor * uiSf;
-		local EffectConfig is fx: if({ focused }, { activeTheme:effects:focus }, { EffectConfig() });
+		local EffectConfig is fx: if({ focused }, { activeTheme:effects:containerFocus }, { EffectConfig() });
 		activeTheme:surface:render(ctx: ctx, x: bounds:x, y: bounds:y, w: bounds:width, h: bounds:height, scaleFactor: sf, effect: fx);
 
 		local Int is ins: 1;

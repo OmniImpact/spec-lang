@@ -176,7 +176,7 @@ Class of Node is ListView{
 		if { bounds:width <= 0 || bounds:height <= 0 } then { return; }
 		if { showBorder } then {
 			local Float is sf: activeScale:factor * activeTheme:sizes:uiScaleFactor;
-			local EffectConfig is fx: if({ focused }, { activeTheme:effects:focus }, { EffectConfig() });
+			local EffectConfig is fx: if({ focused }, { activeTheme:effects:containerFocus }, { EffectConfig() });
 			activeTheme:surface:render(ctx: ctx, x: bounds:x, y: bounds:y, w: bounds:width, h: bounds:height, scaleFactor: sf, effect: fx);
 		}
 	}

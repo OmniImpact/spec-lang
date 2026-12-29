@@ -8,6 +8,7 @@ Class of IChartLayer is BarLayer{
 	merge [[String]] is using: [
 		['base', 'chart', [ChartColor, ChartColorRule, ChartViewport, IChartLayer]],
 		['base', 'fabric', [Color, DrawContext]],
+		['base', 'math', as Math()],
 		['base', 'struct', Array],
 		['base', 'suit', Theme]
 	];
@@ -24,6 +25,8 @@ Class of IChartLayer is BarLayer{
 	Boolean is showBarLabels: false;
 	Array of String is barLabels: Array();
 	local Function() is dirtyCb: local Function(){};
+	local Array of Float is displayValues: Array();
+	local Int is lastStepMs: 0;
 
 	## Initializes a [BarLayer] with static [values] and styling.
 	replace Function is init(
@@ -94,6 +97,35 @@ Class of IChartLayer is BarLayer{
 		return "#{{idx}}: {{whole}}.{{frac}}%";
 	}
 
+	replace Function of Boolean is stepAnimation(Int is nowMs){
+		local Int is n: values:length();
+		if { n == 0 } then {
+			displayValues: Array();
+			return false;
+		}
+		local Int is dtMs: if({ lastStepMs > 0 }, { nowMs - lastStepMs }, { 16 });
+		if { dtMs < 1 } then { dtMs: 1; }
+		if { dtMs > 100 } then { dtMs: 100; }
+		lastStepMs: nowMs;
+		local Float is alpha: 1.0 - Math:exp(value: -(dtMs as Float) / 110.0);
+		while { displayValues:length() < n } { displayValues:add(item: values:get(index: displayValues:length(), default: 0.0)); }
+		while { displayValues:length() > n } { displayValues:removeAt(index: displayValues:length() - 1); }
+		local Boolean is busy: false;
+		times n { (Int is i)
+			local Float is target: values:get(index: i, default: 0.0);
+			local Float is cur: displayValues:get(index: i, default: target);
+			local Float is diff: target - cur;
+			local Float is absDiff: if({ diff < 0.0 }, { 0.0 - diff }, { diff });
+			if { absDiff > 0.05 } then {
+				displayValues:set(index: i, item: cur + diff * alpha);
+				busy: true;
+			} else {
+				displayValues:set(index: i, item: target);
+			}
+		}
+		return busy;
+	}
+
 	replace Function is draw(DrawContext is ctx, ChartViewport is vp, Theme is theme){
 		if { !visible || vp:plotW <= 0 || vp:plotH <= 0 } then { return; }
 		if { showBackground } then {
@@ -117,7 +149,11 @@ Class of IChartLayer is BarLayer{
 			local Int is lblCol: theme:foreground:background:fill:baseColorA():withAlphaByte(a: 175):toArgb();
 			local Boolean is drawLbls: showBarLabels && (vp:plotY + vp:plotH + 2 + th <= vp:originY + vp:heightPx);
 			times n { (Int is i)
-				local Float is v: values:get(index: i, default: 0.0);
+				local Float is v: if({ i < displayValues:length() }, {
+					displayValues:get(index: i, default: 0.0)
+				}, {
+					values:get(index: i, default: 0.0)
+				});
 				local Int is topY: (vp:yForValue(value: v) + 0.5) as Int;
 				local Int is h: baseY - topY;
 				if { h < 1 && v > 0.0 } then { h: 1; }

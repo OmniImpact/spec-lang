@@ -19,6 +19,17 @@ Class is EffectConfig{
 		return brightness == 0.0 && saturationShift == 0.0 && tintShiftDeg == 0.0 && glowBoostPt == 0.0 && accentColor:alpha() == 0;
 	}
 
+	## Returns a new [EffectConfig] combining this effect with [other].
+	Function of EffectConfig is combine(EffectConfig is other){
+		return EffectConfig(
+			brightness: brightness + other:brightness,
+			saturationShift: saturationShift + other:saturationShift,
+			tintShiftDeg: tintShiftDeg + other:tintShiftDeg,
+			glowBoostPt: glowBoostPt + other:glowBoostPt,
+			accentColor: if({ other:accentColor:alpha() > 0 }, { other:accentColor }, { accentColor })
+		);
+	}
+
 	## Applies this effect's brightness, saturation, and tint shifts to [c].
 	Function of Color is applyToColor(Color is c){
 		if { brightness == 0.0 && saturationShift == 0.0 && tintShiftDeg == 0.0 } then { return c; }

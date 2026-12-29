@@ -114,10 +114,9 @@ Class of Node is Slider{
 		if { thumbH < 8 } then { thumbH: 8; }
 		local Int is thumbX: trackX + fillW - (thumbW / 2);
 		local EffectConfig is fx: if({ dragging }, { activeTheme:effects:press }, {
-			if({ hovered }, { activeTheme:effects:hover }, {
-				if({ focused }, { activeTheme:effects:focus }, { EffectConfig() })
-			})
+			if({ hovered }, { activeTheme:effects:hover }, { EffectConfig() })
 		});
+		if { focused && !hovered && !dragging } then { fx: fx:combine(other: activeTheme:effects:focus); }
 		activeTheme:button:render(ctx: ctx, x: thumbX, y: bounds:y + 1, w: thumbW, h: thumbH, scaleFactor: sf, effect: fx);
 	}
 

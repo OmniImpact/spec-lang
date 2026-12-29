@@ -120,9 +120,8 @@ Class of Node is DropdownBase{
 
 	## Subclasses override to paint the inline trigger button/control.
 	Function is onPaintTrigger(DrawContext is ctx){
-		local EffectConfig is fx: if({ hovered || isOpen }, { activeTheme:effects:hover }, {
-			if({ focused }, { activeTheme:effects:focus }, { EffectConfig() })
-		});
+		local EffectConfig is fx: if({ hovered || isOpen }, { activeTheme:effects:hover }, { EffectConfig() });
+		if { focused && !hovered && !isOpen } then { fx: fx:combine(other: activeTheme:effects:focus); }
 		activeTheme:button:render(
 			ctx: ctx, x: bounds:x, y: bounds:y, w: bounds:width, h: bounds:height,
 			scaleFactor: activeScale:factor * activeTheme:sizes:uiScaleFactor, effect: fx

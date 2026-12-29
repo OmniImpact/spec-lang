@@ -23,6 +23,9 @@ Class of IChartLayer is ArcGaugeLayer{
 	Float is strokeWidthPt: 9.0;
 	Float is cornerRadiusPt: 2.0;
 	local Function() is dirtyCb: local Function(){};
+	local Float is displayValue: 0.0;
+	local Boolean is hasDisplay: false;
+	local Int is lastStepMs: 0;
 
 	## Initializes an [ArcGaugeLayer] with static geometry, value, and labels.
 	replace Function is init(
@@ -69,6 +72,28 @@ Class of IChartLayer is ArcGaugeLayer{
 		dirtyCb: local Function(){};
 	}
 	replace Function of String is hoverText(Int is _relX, ChartViewport is _vp){ return ''; }
+
+	replace Function of Boolean is stepAnimation(Int is nowMs){
+		if { !hasDisplay } then {
+			displayValue: value;
+			hasDisplay: true;
+			lastStepMs: nowMs;
+			return false;
+		}
+		local Int is dtMs: if({ lastStepMs > 0 }, { nowMs - lastStepMs }, { 16 });
+		if { dtMs < 1 } then { dtMs: 1; }
+		if { dtMs > 100 } then { dtMs: 100; }
+		lastStepMs: nowMs;
+		local Float is diff: value - displayValue;
+		local Float is absDiff: if({ diff < 0.0 }, { 0.0 - diff }, { diff });
+		if { absDiff <= 0.05 } then {
+			displayValue: value;
+			return false;
+		}
+		local Float is alpha: 1.0 - Math:exp(value: -(dtMs as Float) / 120.0);
+		displayValue: displayValue + diff * alpha;
+		return true;
+	}
 
 	local Function is pushPolar(
 		Float is cx, Float is cy,
@@ -185,12 +210,13 @@ Class of IChartLayer is ArcGaugeLayer{
 		);
 		ctx:fillPolygonStyledF(xs: trackXs, ys: trackYs, fill: SolidFill(colorA: trackBgColor) as FillStyle);
 
+		local Float is drawVal: if({ hasDisplay }, { displayValue }, { value });
 		local Float is span: vp:maxY - vp:minY;
-		local Float is frac: if({ span > 0.0 }, { (value - vp:minY) / span }, { 0.0 });
+		local Float is frac: if({ span > 0.0 }, { (drawVal - vp:minY) / span }, { 0.0 });
 		if { frac < 0.0 } then { frac: 0.0; }
 		if { frac > 1.0 } then { frac: 1.0; }
 		if { frac > 0.005 } then {
-			local Color is fillCol: colorRule:resolve(value: value, theme: theme):withAlphaByte(a: 215);
+			local Color is fillCol: colorRule:resolve(value: drawVal, theme: theme):withAlphaByte(a: 215);
 			local Int is segs: ((64.0 * frac) + 0.5) as Int;
 			if { segs < 2 } then { segs: 2; }
 			local Array of Float is fillXs: Array();

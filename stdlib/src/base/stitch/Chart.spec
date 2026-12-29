@@ -25,6 +25,7 @@ Class of Chart is Chart{
 		Float is widthPt: -1.0,
 		Float is heightPt: -1.0,
 		Boolean | BoolEmitter is showOverlay: true,
+		Boolean is animate: true,
 		Boolean | BoolEmitter is visible: true,
 		String | TextEmitter is tooltip: '',
 		Function is onHover: local Function(Int is _relX, ChartViewport is _vp){}
@@ -42,6 +43,7 @@ Class of Chart is Chart{
 			widthPt: widthPt,
 			heightPt: heightPt,
 			showOverlay: StitchBind:bool(bag: signals(), prop: showOverlay, onUpdate: local Function(Boolean is v){ :showOverlay: v; invalidate(); }),
+			animate: animate,
 			onHover: onHover
 		);
 		bindCommon(visible: visible, tooltip: tooltip);

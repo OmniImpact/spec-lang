@@ -279,10 +279,10 @@ Class of Node is ScrollView{
 		local Boolean is xWas: anim:offsetX:active;
 		local Boolean is yWas: anim:offsetY:active;
 		local Boolean is busy: anim:step(nowMs: nowMs);
-		local Boolean is pxWas: physX:active;
-		local Boolean is pyWas: physY:active;
-		if { physX:step(nowMs: nowMs) } then { busy: true; }
-		if { physY:step(nowMs: nowMs) } then { busy: true; }
+		local Boolean is pxWas: physX:isMoving();
+		local Boolean is pyWas: physY:isMoving();
+		if { physX:step(nowMs: nowMs, cfg: activeTheme:scroll) } then { busy: true; }
+		if { physY:step(nowMs: nowMs, cfg: activeTheme:scroll) } then { busy: true; }
 		local Int is i: 0;
 		while { i < children:length() } {
 			if { children:get(index: i):stepAnimations(nowMs: nowMs) } then {
@@ -293,8 +293,8 @@ Class of Node is ScrollView{
 		if { xWas || yWas || pxWas || pyWas } then {
 			if { xWas && anim:offsetX:active } then { scrollX: (anim:offsetX:current + 0.5) as Int; }
 			if { yWas && anim:offsetY:active } then { scrollY: (anim:offsetY:current + 0.5) as Int; }
-			if { pxWas } then { scrollX: physX:currentInt(); }
-			if { pyWas } then { scrollY: physY:currentInt(); }
+			if { pxWas } then { scrollX: physX:currentInt(); targetScrollX: scrollX; }
+			if { pyWas } then { scrollY: physY:currentInt(); targetScrollY: scrollY; }
 			clampScroll();
 			repositionChild();
 		}
@@ -695,17 +695,30 @@ Class of Node is ScrollView{
 		local Int is nowMs: currentMs();
 		if { needsHScrollbar() && (pe:axis == 1 || !needsScrollbar()) } then {
 			if { pe:precise } then {
-				local Int is stepDelta: physX:applyPrecise(delta: pe:delta, nowMs: nowMs);
+				local Int is stepDelta: physX:applyPrecise(delta: pe:delta, nowMs: nowMs, cfg: activeTheme:scroll);
 				local Int is nextX: clampX(x: scrollX + stepDelta);
 				if { nextX != scrollX } then {
 					stickyEndMs: nowMs;
-					scrollToX(x: nextX, animate: false);
+					anim:offsetX:stop(snapVal: nextX as Float);
+					scrollX: nextX;
+					targetScrollX: nextX;
+					physX:trackPrecise(pos: nextX, maxScroll: maxScrollX(), nowMs: nowMs, cfg: activeTheme:scroll);
+					repositionChild();
 					return true;
+				} else {
+					physX:sync(pos: scrollX);
 				}
 			} else {
 				local Int is prevTargetX: if({ physX:active }, { targetScrollX }, { scrollX });
 				anim:offsetX:stop(snapVal: :scrollX as Float);
-				local Int is nextX: physX:applyWheel(currentPos: scrollX, rawDelta: pe:delta * wheelStep, maxScroll: maxScrollX(), nowMs: nowMs, smooth: smoothScroll);
+				local Int is nextX: physX:applyWheel(
+					currentPos: scrollX,
+					rawDelta: pe:delta * wheelStep,
+					maxScroll: maxScrollX(),
+					nowMs: nowMs,
+					smooth: smoothScroll,
+					cfg: activeTheme:scroll
+				);
 				targetScrollX: nextX;
 				if { nextX != prevTargetX || nextX != scrollX } then {
 					stickyEndMs: nowMs;
@@ -720,17 +733,30 @@ Class of Node is ScrollView{
 		}
 		if { needsScrollbar() && pe:axis == 0 } then {
 			if { pe:precise } then {
-				local Int is stepDelta: physY:applyPrecise(delta: pe:delta, nowMs: nowMs);
+				local Int is stepDelta: physY:applyPrecise(delta: pe:delta, nowMs: nowMs, cfg: activeTheme:scroll);
 				local Int is nextY: clampY(y: scrollY + stepDelta);
 				if { nextY != scrollY } then {
 					stickyEndMs: nowMs;
-					scrollToY(y: nextY, animate: false);
+					anim:offsetY:stop(snapVal: nextY as Float);
+					scrollY: nextY;
+					targetScrollY: nextY;
+					physY:trackPrecise(pos: nextY, maxScroll: maxScrollY(), nowMs: nowMs, cfg: activeTheme:scroll);
+					repositionChild();
 					return true;
+				} else {
+					physY:sync(pos: scrollY);
 				}
 			} else {
 				local Int is prevTargetY: if({ physY:active }, { targetScrollY }, { scrollY });
 				anim:offsetY:stop(snapVal: :scrollY as Float);
-				local Int is nextY: physY:applyWheel(currentPos: scrollY, rawDelta: pe:delta * wheelStep, maxScroll: maxScrollY(), nowMs: nowMs, smooth: smoothScroll);
+				local Int is nextY: physY:applyWheel(
+					currentPos: scrollY,
+					rawDelta: pe:delta * wheelStep,
+					maxScroll: maxScrollY(),
+					nowMs: nowMs,
+					smooth: smoothScroll,
+					cfg: activeTheme:scroll
+				);
 				targetScrollY: nextY;
 				if { nextY != prevTargetY || nextY != scrollY } then {
 					stickyEndMs: nowMs;
@@ -775,6 +801,7 @@ Class of Node is ScrollView{
 			if { pe:pressed } then {
 				if { th:contains(px: pe:x, py: pe:y) } then {
 					thumbDragging: true;
+					physY:sync(pos: scrollY);
 					dragStartY: pe:y;
 					dragStartScrollY: scrollY;
 					return true;
@@ -859,6 +886,7 @@ Class of Node is ScrollView{
 			if { pe:pressed } then {
 				if { hth:contains(px: pe:x, py: pe:y) } then {
 					hThumbDragging: true;
+					physX:sync(pos: scrollX);
 					dragStartX: pe:x;
 					dragStartScrollX: scrollX;
 					return true;

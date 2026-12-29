@@ -129,7 +129,7 @@ Class of Dialog is AboutDialog{
 	local Function is emitProcessStats(Int is pid, Int is cpuMs, Int is cpuPct, Int is memKb){
 		local Int is memMb: memKb / 1024;
 		local Int is memTenths: ((memKb % 1024) * 10) / 1024;
-		local String is line: "PID {{pid}} | CPU {{cpuMs}} ms ({{cpuPct}}%) | Mem {{memMb}}.{{memTenths}} MB";
+		local String is line: "PID {{pid}} · CPU {{cpuMs}} ms ({{cpuPct}}%) · Mem {{memMb}}.{{memTenths}} MB";
 		lastStatsText: line;
 		statsLabel:setText(next: line);
 		statsLabel:invalidate();

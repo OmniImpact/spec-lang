@@ -22,6 +22,8 @@ Class is ChartViewport{
 	Int is plotH: 0;
 	Float is minY: 0.0;
 	Float is maxY: 100.0;
+	Float is shiftPhase: 0.0;
+	Boolean is slidingX: false;
 
 	local held Function of Color is boostTintForContrast(Color is tint, Color is surface){
 		local Int is r: tint:red();
@@ -81,10 +83,12 @@ Class is ChartViewport{
 	## Returns the horizontal pixel coordinate for sample [index] out of [total].
 	Function of Float is xForIndex(Int is index, Int is total){
 		if { total <= 1 || plotW <= 0 } then { return (plotX + plotW) as Float; }
-		local Float is t: (index as Float) / ((total - 1) as Float);
-		if { t < 0.0 } then { t: 0.0; }
-		if { t > 1.0 } then { t: 1.0; }
-		return (plotX as Float) + t * (plotW as Float);
+		if { slidingX && total >= 3 } then {
+			local Float is stepS: (plotW as Float) / ((total - 2) as Float);
+			return (plotX as Float) + ((index as Float) + shiftPhase - 1.0) * stepS;
+		}
+		local Float is step: (plotW as Float) / ((total - 1) as Float);
+		return (plotX as Float) + (index as Float) * step;
 	}
 
 	## Returns the nearest sample index for horizontal pixel [x] relative to the plot origin.

@@ -15,4 +15,22 @@ Class is NetInterfaceStats{
 	Boolean is isUp: false;
 	## Link speed in Mbps, or `0` if unavailable.
 	Int is speedMbps: 0;
+	## Cumulative packets received since boot.
+	Int is rxPackets: 0;
+	## Cumulative packets transmitted since boot.
+	Int is txPackets: 0;
+	## Cumulative receive errors since boot.
+	Int is rxErrors: 0;
+	## Cumulative transmit errors since boot.
+	Int is txErrors: 0;
+	## Cumulative received packets dropped since boot.
+	Int is rxDrops: 0;
+	## Cumulative transmitted packets dropped since boot.
+	Int is txDrops: 0;
+	## Hardware MAC address (`''` if unavailable).
+	String is mac: '';
+	## Primary IPv4 address (`''` if unavailable).
+	String is ipv4: '';
+	## Primary IPv6 address (`''` if unavailable).
+	String is ipv6: '';
 }

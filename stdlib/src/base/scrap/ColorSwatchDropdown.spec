@@ -155,9 +155,8 @@ Class of DropdownBase is ColorSwatchDropdown{
 	replace Function is onPaintTrigger(DrawContext is ctx){
 		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
 		local Float is sf: activeScale:factor * uiSf;
-		local EffectConfig is fx: if({ hovered || isOpen }, { activeTheme:effects:hover }, {
-			if({ focused }, { activeTheme:effects:focus }, { EffectConfig() })
-		});
+		local EffectConfig is fx: if({ hovered || isOpen }, { activeTheme:effects:hover }, { EffectConfig() });
+		if { focused && !hovered && !isOpen } then { fx: fx:combine(other: activeTheme:effects:focus); }
 		activeTheme:button:render(ctx: ctx, x: bounds:x, y: bounds:y, w: bounds:width, h: bounds:height, scaleFactor: sf, effect: fx);
 
 		local MaterialEdge is ed: activeTheme:button:resolvedEdge();

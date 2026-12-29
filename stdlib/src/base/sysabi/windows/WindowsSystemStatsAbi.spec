@@ -46,13 +46,23 @@ Class of SystemStatsAbi is WindowsSystemStatsAbi{
 	local Int is OFF_IFTABLE_TABLE: 8;
 	local Int is SIZE_MIB_IF_ROW2: 1352;
 	local Int is OFF_IFROW_ALIAS: 28;
+	local Int is OFF_IFROW_PHYS_ADDR_LEN: 1068;
+	local Int is OFF_IFROW_PHYS_ADDR: 1072;
 	local Int is OFF_IFROW_TYPE: 1128;
 	local Int is OFF_IFROW_FLAGS: 1152;
 	local Int is OFF_IFROW_OPER_STATUS: 1156;
 	local Int is OFF_IFROW_TX_SPEED: 1192;
 	local Int is OFF_IFROW_RX_SPEED: 1200;
 	local Int is OFF_IFROW_IN_OCTETS: 1208;
+	local Int is OFF_IFROW_IN_UCAST_PKTS: 1216;
+	local Int is OFF_IFROW_IN_NUCAST_PKTS: 1224;
+	local Int is OFF_IFROW_IN_DISCARDS: 1232;
+	local Int is OFF_IFROW_IN_ERRORS: 1240;
 	local Int is OFF_IFROW_OUT_OCTETS: 1280;
+	local Int is OFF_IFROW_OUT_UCAST_PKTS: 1288;
+	local Int is OFF_IFROW_OUT_NUCAST_PKTS: 1296;
+	local Int is OFF_IFROW_OUT_DISCARDS: 1304;
+	local Int is OFF_IFROW_OUT_ERRORS: 1312;
 	local Int is IF_TYPE_SOFTWARE_LOOPBACK: 24;
 	local Int is IF_TYPE_TUNNEL: 131;
 	local Int is IF_OPER_STATUS_UP: 1;
@@ -665,6 +675,13 @@ Class of SystemStatsAbi is WindowsSystemStatsAbi{
 		return writeLine(line: "{{uptimeSec}}\t0.00\t0.00\t0.00", outBuf: outBuf, outCap: outCap);
 	}
 
+	local Function of String is formatHexByte(Int is v){
+		local String is digits: '0123456789abcdef';
+		local Int is hi: (v >> 4) & 15;
+		local Int is lo: v & 15;
+		return "{{digits:substring(start: hi, end: hi + 1)}}{{digits:substring(start: lo, end: lo + 1)}}";
+	}
+
 	local Function of String is formatIfRow(Int is row){
 		local Int is ifType: Mem:loadU32(ptr: row, byteOffset: OFF_IFROW_TYPE);
 		local Int is flags: Mem:loadByte(ptr: row, byteOffset: OFF_IFROW_FLAGS);
@@ -673,6 +690,12 @@ Class of SystemStatsAbi is WindowsSystemStatsAbi{
 		if { name:length() == 0 } then { return ''; }
 		local Int is rxBytes: Mem:loadI64(ptr: row, byteOffset: OFF_IFROW_IN_OCTETS);
 		local Int is txBytes: Mem:loadI64(ptr: row, byteOffset: OFF_IFROW_OUT_OCTETS);
+		local Int is rxPkts: Mem:loadI64(ptr: row, byteOffset: OFF_IFROW_IN_UCAST_PKTS) + Mem:loadI64(ptr: row, byteOffset: OFF_IFROW_IN_NUCAST_PKTS);
+		local Int is txPkts: Mem:loadI64(ptr: row, byteOffset: OFF_IFROW_OUT_UCAST_PKTS) + Mem:loadI64(ptr: row, byteOffset: OFF_IFROW_OUT_NUCAST_PKTS);
+		local Int is rxDrops: Mem:loadI64(ptr: row, byteOffset: OFF_IFROW_IN_DISCARDS);
+		local Int is txDrops: Mem:loadI64(ptr: row, byteOffset: OFF_IFROW_OUT_DISCARDS);
+		local Int is rxErrs: Mem:loadI64(ptr: row, byteOffset: OFF_IFROW_IN_ERRORS);
+		local Int is txErrs: Mem:loadI64(ptr: row, byteOffset: OFF_IFROW_OUT_ERRORS);
 		local Int is operStatus: Mem:loadU32(ptr: row, byteOffset: OFF_IFROW_OPER_STATUS);
 		local Int is isUp: if({ operStatus == IF_OPER_STATUS_UP }, { 1 }, { 0 });
 		local Int is rxSpeed: Mem:loadI64(ptr: row, byteOffset: OFF_IFROW_RX_SPEED);
@@ -681,7 +704,22 @@ Class of SystemStatsAbi is WindowsSystemStatsAbi{
 		local Int is speedMbps: if({ rawSpeed > 0 && rawSpeed < 1000000000000000 }, { rawSpeed / 1000000 }, { 0 });
 		if { rxBytes < 0 } then { rxBytes: 0; }
 		if { txBytes < 0 } then { txBytes: 0; }
-		return "{{name}}\t{{rxBytes}}\t{{txBytes}}\t{{isUp}}\t{{speedMbps}}";
+		if { rxPkts < 0 } then { rxPkts: 0; }
+		if { txPkts < 0 } then { txPkts: 0; }
+		if { rxDrops < 0 } then { rxDrops: 0; }
+		if { txDrops < 0 } then { txDrops: 0; }
+		if { rxErrs < 0 } then { rxErrs: 0; }
+		if { txErrs < 0 } then { txErrs: 0; }
+		local Int is macLen: Mem:loadU32(ptr: row, byteOffset: OFF_IFROW_PHYS_ADDR_LEN);
+		local String is mac: '';
+		if { macLen == 6 } then {
+			local Array of String is parts: Array();
+			times 6 { (Int is mi)
+				parts:add(item: formatHexByte(v: Mem:loadByte(ptr: row, byteOffset: OFF_IFROW_PHYS_ADDR + mi)));
+			}
+			mac: parts:join(separator: ':');
+		}
+		return "{{name}}\t{{rxBytes}}\t{{txBytes}}\t{{isUp}}\t{{speedMbps}}\t{{rxPkts}}\t{{txPkts}}\t{{rxErrs}}\t{{txErrs}}\t{{rxDrops}}\t{{txDrops}}\t{{mac}}\t\t";
 	}
 
 	replace Function of Int is readNetworkStats(Int is outBuf, Int is outCap){

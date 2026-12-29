@@ -5,7 +5,7 @@ Class of SystemStatsAbi is LinuxSystemStatsAbi{
 	replace [String] is namespace: ['base', 'sysabi', 'linux'];
 
 	merge [[String]] is using: [
-		['base', 'struct', Array],
+		['base', 'struct', [Array, Table]],
 		['base', 'sys', [CStructBuf, as DynLib(), as Mem()]],
 		['base', 'sysabi', 'interfaces', SystemStatsAbi],
 		['base', 'sysabi', 'linux', [LinuxLibcProcess, LinuxProcessLayout]]
@@ -163,6 +163,18 @@ Class of SystemStatsAbi is LinuxSystemStatsAbi{
 		return writeLine(line: out, outBuf: outBuf, outCap: outCap);
 	}
 
+	local Function of String is findGpuHwmonDir(LinuxLibcProcess is lc, String is base){
+		local Int is idx: 0;
+		while { idx < 32 } {
+			local String is dir: "{{base}}/hwmon/hwmon{{idx}}";
+			if { readProcText(lc: lc, path: "{{dir}}/name"):trim():length() > 0 } then {
+				return dir;
+			}
+			idx++;
+		}
+		return '';
+	}
+
 	replace Function of Int is readGpuStats(Int is outBuf, Int is outCap){
 		local LinuxLibcProcess is lc: ();
 		if { !lc:load() } then { return writeLine(line: '', outBuf: outBuf, outCap: outCap); }
@@ -174,7 +186,22 @@ Class of SystemStatsAbi is LinuxSystemStatsAbi{
 		local Int is busy: if({ busyStr:length() > 0 }, { parseUInt(s: busyStr) }, { 0 });
 		local Int is used: if({ usedStr:length() > 0 }, { parseUInt(s: usedStr) }, { 0 });
 		local Int is total: if({ totalStr:length() > 0 }, { parseUInt(s: totalStr) }, { 0 });
-		local String is out: "{{busy}}\t{{used}}\t{{total}}";
+		local Int is tempMc: -1;
+		local Int is clockMhz: -1;
+		local String is hwmonDir: findGpuHwmonDir(lc: lc, base: base);
+		if { hwmonDir:length() > 0 } then {
+			local String is tempStr: readProcText(lc: lc, path: "{{hwmonDir}}/temp1_input"):trim();
+			if { tempStr:length() > 0 } then {
+				local Int is parsedT: parseUInt(s: tempStr);
+				if { parsedT > 0 } then { tempMc: parsedT; }
+			}
+			local String is freqStr: readProcText(lc: lc, path: "{{hwmonDir}}/freq1_input"):trim();
+			if { freqStr:length() > 0 } then {
+				local Int is hz: parseUInt(s: freqStr);
+				if { hz > 0 } then { clockMhz: hz / 1000000; }
+			}
+		}
+		local String is out: "{{busy}}\t{{used}}\t{{total}}\t{{tempMc}}\t{{clockMhz}}";
 		return writeLine(line: out, outBuf: outBuf, outCap: outCap);
 	}
 
@@ -396,7 +423,70 @@ Class of SystemStatsAbi is LinuxSystemStatsAbi{
 		return writeLine(line: "{{uptimeSec}}\t{{l1}}\t{{l5}}\t{{l15}}", outBuf: outBuf, outCap: outCap);
 	}
 
-	local Function of String is formatNetLine(LinuxLibcProcess is lc, String is rawLine){
+	local Function of String is readCStr(Int is addr){
+		if { addr == 0 } then { return ''; }
+		local Int is n: Mem:cstrLen(cstrAddr: addr);
+		if { n <= 0 } then { return ''; }
+		return Mem:strFromBytes(srcAddr: addr, len: n);
+	}
+
+	local Function is recordIfAddr(
+		Int is cur,
+		Int is family,
+		Int is addrOff,
+		Int is fnNtop,
+		CStructBuf is txtBuf,
+		[String: String] is out
+	){
+		local Int is namePtr: Mem:loadI64(ptr: cur, byteOffset: 8);
+		local Int is saPtr: Mem:loadI64(ptr: cur, byteOffset: 24);
+		if { namePtr == 0 || saPtr == 0 } then { return; }
+		local Int is fam: Mem:loadByte(ptr: saPtr, byteOffset: 0) | (Mem:loadByte(ptr: saPtr, byteOffset: 1) << 8);
+		if { fam != family } then { return; }
+		local String is name: readCStr(addr: namePtr);
+		if { name:length() == 0 || name == 'lo' || out:has(key: name) } then { return; }
+		local Int is res: DynLib:callI64(fnNtop, family, (saPtr + addrOff) as RawPtr, txtBuf:addr() as RawPtr, 64);
+		if { res != 0 } then {
+			out:set(key: name, value: readCStr(addr: txtBuf:addr()));
+		}
+	}
+
+	local Function of [String: String] is readIfAddrs(Int is family){
+		local [String: String] is out: ();
+		local Int is lib: DynLib:open(path: 'libc.so.6');
+		if { lib == 0 } then { return out; }
+		local Int is fnGet: DynLib:sym(handle: lib, name: 'getifaddrs');
+		local Int is fnFree: DynLib:sym(handle: lib, name: 'freeifaddrs');
+		local Int is fnNtop: DynLib:sym(handle: lib, name: 'inet_ntop');
+		if { fnGet == 0 || fnFree == 0 || fnNtop == 0 } then { return out; }
+		local CStructBuf is headBox: (bytes: 8);
+		local CStructBuf is txtBuf: (bytes: 64);
+		if { headBox:addr() == 0 || txtBuf:addr() == 0 } then {
+			txtBuf:free();
+			headBox:free();
+			return out;
+		}
+		if { DynLib:callI32(fnGet, headBox:addr() as RawPtr) == 0 } then {
+			local Int is head: headBox:getI64(offset: 0);
+			local Int is cur: head;
+			local Int is addrOff: if({ family == 2 }, { 4 }, { 8 });
+			while { cur != 0 } {
+				recordIfAddr(cur: cur, family: family, addrOff: addrOff, fnNtop: fnNtop, txtBuf: txtBuf, out: out);
+				cur: Mem:loadI64(ptr: cur, byteOffset: 0);
+			}
+			if { head != 0 } then { DynLib:callVoid(fnFree, head as RawPtr); }
+		}
+		txtBuf:free();
+		headBox:free();
+		return out;
+	}
+
+	local Function of String is formatNetLine(
+		LinuxLibcProcess is lc,
+		String is rawLine,
+		[String: String] is ipv4ByName,
+		[String: String] is ipv6ByName
+	){
 		local String is line: rawLine:trim();
 		local Int is colon: line:indexOf(search: ':');
 		if { colon <= 0 } then { return ''; }
@@ -405,12 +495,21 @@ Class of SystemStatsAbi is LinuxSystemStatsAbi{
 		local Array of String is f: splitWhitespace(line: line:substring(start: colon + 1, end: line:length()));
 		if { f:length() < 9 } then { return ''; }
 		local Int is rxBytes: parseUInt(s: f:get(index: 0, default: '0'));
+		local Int is rxPackets: parseUInt(s: f:get(index: 1, default: '0'));
+		local Int is rxErrors: parseUInt(s: f:get(index: 2, default: '0'));
+		local Int is rxDrops: parseUInt(s: f:get(index: 3, default: '0'));
 		local Int is txBytes: parseUInt(s: f:get(index: 8, default: '0'));
+		local Int is txPackets: if({ f:length() > 9 }, { parseUInt(s: f:get(index: 9, default: '0')) }, { 0 });
+		local Int is txErrors: if({ f:length() > 10 }, { parseUInt(s: f:get(index: 10, default: '0')) }, { 0 });
+		local Int is txDrops: if({ f:length() > 11 }, { parseUInt(s: f:get(index: 11, default: '0')) }, { 0 });
 		local String is state: readProcText(lc: lc, path: "/sys/class/net/{{iface}}/operstate"):trim();
 		local Int is isUp: if { state == 'up' } then { 1 } else { 0 };
 		local String is spRaw: readProcText(lc: lc, path: "/sys/class/net/{{iface}}/speed"):trim();
 		local Int is speed: if { spRaw:length() > 0 && !spRaw:startsWith(prefix: '-') } then { parseUInt(s: spRaw) } else { 0 };
-		return "{{iface}}\t{{rxBytes}}\t{{txBytes}}\t{{isUp}}\t{{speed}}";
+		local String is mac: readProcText(lc: lc, path: "/sys/class/net/{{iface}}/address"):trim();
+		local String is ip4: ipv4ByName:get(key: iface, default: '');
+		local String is ip6: ipv6ByName:get(key: iface, default: '');
+		return "{{iface}}\t{{rxBytes}}\t{{txBytes}}\t{{isUp}}\t{{speed}}\t{{rxPackets}}\t{{txPackets}}\t{{rxErrors}}\t{{txErrors}}\t{{rxDrops}}\t{{txDrops}}\t{{mac}}\t{{ip4}}\t{{ip6}}";
 	}
 
 	replace Function of Int is readNetworkStats(Int is outBuf, Int is outCap){
@@ -418,11 +517,15 @@ Class of SystemStatsAbi is LinuxSystemStatsAbi{
 		if { !lc:load() } then { return writeLine(line: '', outBuf: outBuf, outCap: outCap); }
 		local String is raw: readProcText(lc: lc, path: '/proc/net/dev');
 		if { raw:length() == 0 } then { return writeLine(line: '', outBuf: outBuf, outCap: outCap); }
+		local [String: String] is ipv4ByName: readIfAddrs(family: 2);
+		local [String: String] is ipv6ByName: readIfAddrs(family: 10);
 		local Array of String is rows: Array();
 		local Array of String is lines: raw:split(delimiter: "\n");
 		times lines:length() { (Int is i)
 			if { i >= 2 } then {
-				local String is row: formatNetLine(lc: lc, rawLine: lines:get(index: i, default: ''));
+				local String is row: formatNetLine(
+					lc: lc, rawLine: lines:get(index: i, default: ''), ipv4ByName: ipv4ByName, ipv6ByName: ipv6ByName
+				);
 				if { row:length() > 0 } then { rows:add(item: row); }
 			}
 		}
