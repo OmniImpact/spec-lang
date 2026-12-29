@@ -27,7 +27,7 @@ Class is LlvmEmitter{
 		return instEm:llvmType(ty: ty);
 	}
 
-	local Function of String is emitExternalSpecDecls(IrModule is mod){
+	local Function of Map of String is buildExternalSpecDeclMap(IrModule is mod){
 		local Map of Boolean is known: Map();
 		local Array of String is preludeSyms: LlvmRuntimePrelude:definedSymbols();
 		times preludeSyms:length() { (Int is pi)
@@ -36,7 +36,7 @@ Class is LlvmEmitter{
 		times mod:functions:length() { (Int is fi)
 			known:set(key: mod:functions:get(index: fi):name, value: true);
 		}
-		local Array of String is out: Array();
+		local Map of String is out: Map();
 		times mod:functions:length() { (Int is fi)
 			local IrFunction is fn: mod:functions:get(index: fi);
 			times fn:blocks:length() { (Int is bi)
@@ -51,12 +51,21 @@ Class is LlvmEmitter{
 									sigParts:add(item: instEm:llvmType(ty: argTypes:get(index: ai)));
 								}
 								local String is sig: sigParts:join(separator: ', ');
-								out:add(item: "declare {{instEm:llvmType(ty: retType)}} @{{callee}}({{sig}})\n");
+								out:set(key: callee, value: "declare {{instEm:llvmType(ty: retType)}} @{{callee}}({{sig}})\n");
 							}
 						}
 					] default {}
 				}
 			}
+		}
+		return out;
+	}
+
+	local Function of String is emitExternalSpecDecls(IrModule is mod){
+		local Map of String is declMap: buildExternalSpecDeclMap(mod: mod);
+		local Array of String is out: Array();
+		each declMap:keys() { (String is k)
+			out:add(item: declMap:get(key: k, default: ''));
 		}
 		return out:join(separator: '');
 	}
@@ -929,10 +938,287 @@ Class is LlvmEmitter{
 		return bucket;
 	}
 
+	local Function is recordSliceRefSym(
+		String is raw,
+		Map of Boolean is calledInShard,
+		Map of Boolean is usedGlobals,
+		Map of Boolean is usedTypenames,
+		Map of Boolean is usedVtables
+	){
+		if { !raw:startsWith(prefix: '@') || raw:length() <= 1 } then { return; }
+		local String is sym: raw:substring(start: 1, end: raw:length());
+		if { sym:startsWith(prefix: '.typename.') } then {
+			usedTypenames:set(key: sym:substring(start: 10, end: sym:length()), value: true);
+		} else if { sym:startsWith(prefix: '.vtable.') } then {
+			usedVtables:set(key: sym:substring(start: 8, end: sym:length()), value: true);
+		} else {
+			calledInShard:set(key: sym, value: true);
+			usedGlobals:set(key: sym, value: true);
+		}
+	}
+
+	local Function is addRuntimeBuiltinsToCalled(Map of Boolean is calledInShard){
+		calledInShard:set(key: 'Arc_allocObj', value: true);
+		calledInShard:set(key: 'Arc_allocObjAcyclic', value: true);
+		calledInShard:set(key: 'Arc_retain', value: true);
+		calledInShard:set(key: 'Arc_release', value: true);
+		calledInShard:set(key: 'Arc_destroyObj', value: true);
+		calledInShard:set(key: 'Arc_onVisitEdge', value: true);
+		calledInShard:set(key: 'Arc_visitByDestroy', value: true);
+		calledInShard:set(key: 'Arc_addPossibleRoot', value: true);
+		calledInShard:set(key: 'Arc_recordPruneRescue', value: true);
+		calledInShard:set(key: 'Arc_prune', value: true);
+		calledInShard:set(key: 'Buf_bufAppendBuf', value: true);
+		calledInShard:set(key: 'Cleanup_threadCleanup', value: true);
+		calledInShard:set(key: 'Heap_allocMem', value: true);
+		calledInShard:set(key: 'Heap_freeMem', value: true);
+		calledInShard:set(key: 'Heap_reallocMem', value: true);
+		calledInShard:set(key: 'Intern_internCstr', value: true);
+		calledInShard:set(key: 'Pool_poolFrame', value: true);
+		calledInShard:set(key: 'Pool_poolReleaseTo', value: true);
+		calledInShard:set(key: 'Pool_releaseToTransferring', value: true);
+		calledInShard:set(key: 'Pool_threadCleanup', value: true);
+		calledInShard:set(key: 'Pool_unclaimAddr', value: true);
+		calledInShard:set(key: 'Pool_claimPool', value: true);
+	}
+
+	local Function is recordSliceArgSyms(
+		[String] is vals,
+		Map of Boolean is calledInShard,
+		Map of Boolean is usedGlobals,
+		Map of Boolean is usedTypenames,
+		Map of Boolean is usedVtables
+	){
+		each vals { (String is v)
+			recordSliceRefSym(
+				raw: v, calledInShard: calledInShard, usedGlobals: usedGlobals,
+				usedTypenames: usedTypenames, usedVtables: usedVtables
+			);
+		}
+	}
+
+	local Function is collectSliceRefs(
+		IrModule is modLocal,
+		[Int] is myFnsLocal,
+		Map of Boolean is calledInShard,
+		Map of Boolean is usedStructs,
+		Map of Boolean is usedTypenames,
+		Map of Boolean is usedVtables,
+		Map of Boolean is usedGlobals
+	){
+		range 0 myFnsLocal:length() { (Int is k)
+			local IrFunction is scanFn: modLocal:functions:get(index: myFnsLocal:get(index: k));
+			times scanFn:blocks:length() { (Int is bi)
+				local IrBlock is blk: scanFn:blocks:get(index: bi);
+				times blk:insts:length() { (Int is ii)
+					match blk:insts:get(index: ii) when [
+						IrInst:IrCall: local Function(String is _d, Boolean is _hd, IrType is _rt, String is callee, [IrType] is _at, [String] is av){
+							local String is clean: if({ callee:startsWith(prefix: '@') }, { callee:substring(start: 1, end: callee:length()) }, { callee });
+							calledInShard:set(key: clean, value: true);
+							recordSliceArgSyms(vals: av, calledInShard: calledInShard, usedGlobals: usedGlobals, usedTypenames: usedTypenames, usedVtables: usedVtables);
+						},
+						IrInst:IrCallVariadic: local Function(
+							String is _d, Boolean is _hd, IrType is _rt, String is callee,
+							[IrType] is _ft, [IrType] is _at, [String] is av
+						){
+							local String is clean: if({ callee:startsWith(prefix: '@') }, { callee:substring(start: 1, end: callee:length()) }, { callee });
+							calledInShard:set(key: clean, value: true);
+							recordSliceArgSyms(vals: av, calledInShard: calledInShard, usedGlobals: usedGlobals, usedTypenames: usedTypenames, usedVtables: usedVtables);
+						},
+						IrInst:IndirectCall: local Function(String is _d, Boolean is _hd, IrType is _rt, String is fp, [IrType] is _at, [String] is av){
+							recordSliceRefSym(raw: fp, calledInShard: calledInShard, usedGlobals: usedGlobals, usedTypenames: usedTypenames, usedVtables: usedVtables);
+							recordSliceArgSyms(vals: av, calledInShard: calledInShard, usedGlobals: usedGlobals, usedTypenames: usedTypenames, usedVtables: usedVtables);
+						},
+						IrInst:IndirectCallVariadic: local Function(String is _d, Boolean is _hd, IrType is _rt, String is fp, [IrType] is _ft, [IrType] is _at, [String] is av){
+							recordSliceRefSym(raw: fp, calledInShard: calledInShard, usedGlobals: usedGlobals, usedTypenames: usedTypenames, usedVtables: usedVtables);
+							recordSliceArgSyms(vals: av, calledInShard: calledInShard, usedGlobals: usedGlobals, usedTypenames: usedTypenames, usedVtables: usedVtables);
+						},
+						IrInst:IndirectCallAbi: local Function(String is _d, Boolean is _hd, String is _ra, String is _ro, String is fp, [String] is _aa, [String] is av){
+							recordSliceRefSym(raw: fp, calledInShard: calledInShard, usedGlobals: usedGlobals, usedTypenames: usedTypenames, usedVtables: usedVtables);
+							recordSliceArgSyms(vals: av, calledInShard: calledInShard, usedGlobals: usedGlobals, usedTypenames: usedTypenames, usedVtables: usedVtables);
+						},
+						IrInst:AllocObj: local Function(String is _d, String is sn, String is df){
+							usedStructs:set(key: sn, value: true);
+							usedTypenames:set(key: sn, value: true);
+							usedVtables:set(key: sn, value: true);
+							if { df != '' && df != 'null' } then {
+								local String is cleanDf: if({ df:startsWith(prefix: '@') }, { df:substring(start: 1, end: df:length()) }, { df });
+								calledInShard:set(key: cleanDf, value: true);
+							}
+						},
+						IrInst:InitStackObj: local Function(String is _d, String is sn){
+							usedStructs:set(key: sn, value: true);
+							usedTypenames:set(key: sn, value: true);
+							usedVtables:set(key: sn, value: true);
+						},
+						IrInst:AllocaStruct: local Function(String is _sl, String is sn){ usedStructs:set(key: sn, value: true); },
+						IrInst:FieldPtr: local Function(String is _d, String is op, String is sn, Int is _fi){
+							usedStructs:set(key: sn, value: true);
+							recordSliceRefSym(raw: op, calledInShard: calledInShard, usedGlobals: usedGlobals, usedTypenames: usedTypenames, usedVtables: usedVtables);
+						},
+						IrInst:PtrElem: local Function(String is _d, String is bp, Int is _idx){
+							recordSliceRefSym(raw: bp, calledInShard: calledInShard, usedGlobals: usedGlobals, usedTypenames: usedTypenames, usedVtables: usedVtables);
+						},
+						IrInst:GlobalAddr: local Function(String is _d, String is gn){
+							local String is rawGn: if({ gn:startsWith(prefix: '@') }, { gn }, { "@{{gn}}" });
+							recordSliceRefSym(raw: rawGn, calledInShard: calledInShard, usedGlobals: usedGlobals, usedTypenames: usedTypenames, usedVtables: usedVtables);
+						},
+						IrInst:IrCast: local Function(String is _d, String is val, IrType is _ft, IrType is _tt){
+							recordSliceRefSym(raw: val, calledInShard: calledInShard, usedGlobals: usedGlobals, usedTypenames: usedTypenames, usedVtables: usedVtables);
+						},
+						IrInst:IrCastU: local Function(String is _d, String is val, IrType is _ft, IrType is _tt){
+							recordSliceRefSym(raw: val, calledInShard: calledInShard, usedGlobals: usedGlobals, usedTypenames: usedTypenames, usedVtables: usedVtables);
+						},
+						IrInst:Load: local Function(String is _d, String is sl, IrType is _ty){
+							recordSliceRefSym(raw: sl, calledInShard: calledInShard, usedGlobals: usedGlobals, usedTypenames: usedTypenames, usedVtables: usedVtables);
+						},
+						IrInst:Store: local Function(String is sl, String is val, IrType is _ty){
+							recordSliceArgSyms(vals: [sl, val], calledInShard: calledInShard, usedGlobals: usedGlobals, usedTypenames: usedTypenames, usedVtables: usedVtables);
+						},
+						IrInst:UnaryOp: local Function(String is _d, String is _op, String is operand, IrType is _ty){
+							recordSliceRefSym(raw: operand, calledInShard: calledInShard, usedGlobals: usedGlobals, usedTypenames: usedTypenames, usedVtables: usedVtables);
+						},
+						IrInst:Retain: local Function(String is val){
+							recordSliceRefSym(raw: val, calledInShard: calledInShard, usedGlobals: usedGlobals, usedTypenames: usedTypenames, usedVtables: usedVtables);
+						},
+						IrInst:Release: local Function(String is val){
+							recordSliceRefSym(raw: val, calledInShard: calledInShard, usedGlobals: usedGlobals, usedTypenames: usedTypenames, usedVtables: usedVtables);
+						},
+						IrInst:Ret: local Function(Boolean is _hv, String is val, IrType is _ty){
+							recordSliceRefSym(raw: val, calledInShard: calledInShard, usedGlobals: usedGlobals, usedTypenames: usedTypenames, usedVtables: usedVtables);
+						},
+						IrInst:Cmp: local Function(String is _d, String is _op, String is lhs, String is rhs, IrType is _ty){
+							recordSliceArgSyms(vals: [lhs, rhs], calledInShard: calledInShard, usedGlobals: usedGlobals, usedTypenames: usedTypenames, usedVtables: usedVtables);
+						},
+						IrInst:BinOp: local Function(String is _d, String is _op, String is lhs, String is rhs, IrType is _ty){
+							recordSliceArgSyms(vals: [lhs, rhs], calledInShard: calledInShard, usedGlobals: usedGlobals, usedTypenames: usedTypenames, usedVtables: usedVtables);
+						}
+					] default {}
+				}
+			}
+		}
+		addRuntimeBuiltinsToCalled(calledInShard: calledInShard);
+	}
+
+	local Function of String is buildSliceBaseHeader(Boolean is includeSimd, Boolean is includeDynLib){
+		local LlvmRuntimePrelude is prelude: ();
+		local Str is preText: prelude:emitAllForShard(
+			isPrimary: false, enablePrune: true, includeSimd: includeSimd, includeDynLib: includeDynLib
+		);
+		local String is regDecls: "@spec_class_registry = external dso_local constant i8\n@spec_held_registry = external dso_local constant i8\n@__spec_rtti_pairs = external dso_local constant i8\ndeclare i32 @spec_class_registry_count()\n";
+		return "; Spec LLVM IR (slice)\n{{preText}}\n{{regDecls}}{{emitVtableForHelper()}}\n";
+	}
+
+	local Function of Task of String is spawnSliceWorker(
+		ThreadScope is scope,
+		String is baseHdr,
+		Boolean is comdatFlag,
+		[Int] is myBucket,
+		IrModule is mod,
+		Map of String is fnDeclByName,
+		Map of String is structDefByName,
+		Map of String is globalDeclByName,
+		Map of String is extSpecDeclByName
+	){
+		local >>[Int]<< is myFnsQ: ();
+		myFnsQ:push(item: myBucket);
+		local >>IrModule<< is modQ: ();
+		modQ:push(item: mod);
+		local >>Map of String<< is fnDeclQ: ();
+		fnDeclQ:push(item: fnDeclByName);
+		local >>Map of String<< is structDefQ: ();
+		structDefQ:push(item: structDefByName);
+		local >>Map of String<< is globalDeclQ: ();
+		globalDeclQ:push(item: globalDeclByName);
+		local >>Map of String<< is extDeclQ: ();
+		extDeclQ:push(item: extSpecDeclByName);
+		return scope:spawnTyped(task: local Function of String(){
+			local LlvmEmitter is wEm: ();
+			wEm:instEm:useComdatWeakOdr: comdatFlag;
+			local IrModule is modLocal: modQ:pop(default: IrModule());
+			local [Int] is myFnsLocal: myFnsQ:pop(default: []);
+			local Map of String is fnDeclsMap: fnDeclQ:pop(default: Map());
+			local Map of String is structDefsMap: structDefQ:pop(default: Map());
+			local Map of String is globalDeclsMap: globalDeclQ:pop(default: Map());
+			local Map of String is extDeclsMap: extDeclQ:pop(default: Map());
+			wEm:instEm:initAcyclicStructs(structs: modLocal:structs);
+			local Array of String is out: Array([baseHdr]);
+			local Map[Int, Boolean] is usedStrIds: Map();
+			local Map of Boolean is ownedFns: Map();
+			range 0 myFnsLocal:length() { (Int is k0)
+				local IrFunction is ownFn: modLocal:functions:get(index: myFnsLocal:get(index: k0));
+				ownedFns:set(key: ownFn:name, value: true);
+				wEm:collectFnStrIds(sFn: ownFn, usedStrIds: usedStrIds);
+			}
+			local Map of Boolean is calledInShard: Map();
+			local Map of Boolean is usedStructs: Map();
+			local Map of Boolean is usedTypenames: Map();
+			local Map of Boolean is usedVtables: Map();
+			local Map of Boolean is usedGlobals: Map();
+			times modLocal:visitDestroyFns:length() { (Int is vi)
+				local String is vdName: modLocal:visitDestroyFns:get(index: vi);
+				local String is vfName: modLocal:visitFns:get(index: vi);
+				if { ownedFns:has(key: vfName) } then {
+					calledInShard:set(key: vdName, value: true);
+				}
+			}
+			wEm:collectSliceRefs(
+				modLocal: modLocal, myFnsLocal: myFnsLocal,
+				calledInShard: calledInShard, usedStructs: usedStructs,
+				usedTypenames: usedTypenames, usedVtables: usedVtables, usedGlobals: usedGlobals
+			);
+			each usedGlobals:keys() { (String is gn)
+				if { globalDeclsMap:has(key: gn) } then {
+					out:add(item: globalDeclsMap:get(key: gn, default: ''));
+				}
+			}
+			each usedStructs:keys() { (String is sn)
+				if { structDefsMap:has(key: sn) } then {
+					out:add(item: structDefsMap:get(key: sn, default: ''));
+				}
+			}
+			each usedTypenames:keys() { (String is tn)
+				out:add(item: "@.typename.{{tn}} = external hidden constant i8\n");
+			}
+			each usedVtables:keys() { (String is vn)
+				out:add(item: "@.vtable.{{vn}} = external hidden constant i8\n");
+			}
+			local Array of Int is strIdKeys: usedStrIds:keys();
+			range 0 strIdKeys:length() { (Int is ski)
+				local Int is sid: strIdKeys:get(index: ski, default: -1);
+				if { sid >= 0 && sid < modLocal:stringLiterals:length() } then {
+					out:add(item: wEm:instEm:emitCStrGlobal(sym: "@.str.{{sid}}", val: modLocal:stringLiterals:get(index: sid), linkage: 'private'));
+					out:add(item: "@.str.cache.{{sid}} = internal global ptr null, align 8\n");
+				}
+			}
+			if { strIdKeys:length() > 0 } then { out:add(item: "\n"); }
+			each calledInShard:keys() { (String is cname)
+				if { !ownedFns:has(key: cname) } then {
+					if { fnDeclsMap:has(key: cname) } then {
+						out:add(item: fnDeclsMap:get(key: cname, default: ''));
+					} else if { extDeclsMap:has(key: cname) } then {
+						out:add(item: extDeclsMap:get(key: cname, default: ''));
+					}
+				}
+			}
+			out:add(item: "\n");
+			local Map of Boolean is emittedOwned: Map();
+			range 0 myFnsLocal:length() { (Int is k)
+				local IrFunction is myFn: modLocal:functions:get(index: myFnsLocal:get(index: k));
+				if { !emittedOwned:has(key: myFn:name) } then {
+					emittedOwned:set(key: myFn:name, value: true);
+					out:add(item: "{{wEm:instEm:emitFunction(fn: myFn)}}\n");
+				}
+			}
+			out:add(item: wEm:emitVisitCtor(mod: modLocal, ownedFns: ownedFns, matchAll: false, includeBuiltins: false));
+			return out:join(separator: '');
+		});
+	}
+
 	## Emits one secondary shard per entry in [sliceFnSets] in bounded parallel waves
-	## of at most [threads] tasks, using minimal external declarations (`myShard: 1`)
-	## and invoking [onSlice](index, llText) after each wave so callers can stream
-	## `.ll` files to disk without buffering all slices in RAM.
+	## of at most [threads] tasks, using minimal per-slice headers and external
+	## declarations and invoking [onSlice](index, llText) after each wave so callers
+	## can stream `.ll` files to disk without buffering all slices in RAM.
 	Function is emitSlicesStreamScoped(
 		IrModule is mod,
 		[Map of Boolean] is sliceFnSets,
@@ -944,24 +1230,38 @@ Class is LlvmEmitter{
 		local Int is nSlices: sliceFnSets:length();
 		if { nSlices == 0 } then { return; }
 		local Int is nFn: mod:functions:length();
-		local [String] is fnDecls: [];
-		local [String] is fnAvailExt: [];
+		local Map of String is fnDeclByName: Map();
 		local Map of Boolean is specGenFns: Map();
 		local Map of Int is fnIdxByName: Map();
 		times nFn { (Int is i)
 			local IrFunction is f0: mod:functions:get(index: i);
-			fnDecls:push(item: emitFunctionDecl(fn: f0));
-			fnAvailExt:push(item: '');
+			fnDeclByName:set(key: f0:name, value: emitFunctionDecl(fn: f0));
 			fnIdxByName:set(key: f0:name, value: i);
 			if { f0:isSpecializedGeneric && !f0:isExternal && !ownedBySlices:has(key: f0:name) } then {
 				specGenFns:set(key: f0:name, value: true);
 			}
 		}
-		local Int is pMask: scanPreludeUsageMask(mod: mod);
-		local String is secondaryHdr: emitShardHeader(
-			mod: mod, isPrimary: false, emitStrings: false,
-			includeSimd: (pMask & 1) != 0, includeDynLib: (pMask & 2) != 0
-		);
+		local Map of String is structDefByName: Map();
+		times mod:structs:length() { (Int is esi)
+			local IrStruct is est: mod:structs:get(index: esi);
+			local Array of String is eParts: Array();
+			range 0 est:fieldTypes:length() { (Int is efi)
+				eParts:add(item: instEm:llvmType(ty: est:fieldTypes:get(index: efi)));
+			}
+			structDefByName:set(key: est:name, value: "%struct.{{est:name}} = type { {{eParts:join(separator: ', ')}} }\n");
+		}
+		local Map of String is globalDeclByName: Map();
+		range 0 mod:globalNames:length() { (Int is egi)
+			local String is egn: mod:globalNames:get(index: egi);
+			local IrType is egt: mod:globalTypes:get(index: egi);
+			local Boolean is eTls: mod:globalThreadLocal:get(index: egi, default: false);
+			local Int is eArr: mod:globalArrayLen:get(index: egi, default: 0);
+			local String is eTlsKw: if({ eTls }, { 'thread_local ' }, { '' });
+			local String is eTyStr: if({ eArr > 0 }, { "[{{eArr}} x {{instEm:llvmType(ty: egt)}}]" }, { instEm:llvmType(ty: egt) });
+			globalDeclByName:set(key: egn, value: "@{{egn}} = external hidden {{eTlsKw}}global {{eTyStr}}\n");
+		}
+		local Map of String is extSpecDeclByName: buildExternalSpecDeclMap(mod: mod);
+		local [String] is baseHdrCache: ['', '', '', ''];
 		local Boolean is comdatFlag: effectiveComdatWeakOdr(mod: mod);
 		local Int is waveSize: if({ threads > 1 }, { threads }, { 1 });
 		local Int is baseIdx: 0;
@@ -976,13 +1276,22 @@ Class is LlvmEmitter{
 					mod: mod, fnNames: sliceFnSets:get(index: si), fnIdxByName: fnIdxByName, specGenFns: specGenFns
 				);
 				if { bucket:length() > 0 } then {
-					local [Int] is ownerShard: [];
-					times nFn { (Int is _oi) ownerShard:push(item: -1); }
-					each bucket { (Int is bi) ownerShard:set(index: bi, item: 1); }
-					tasks:push(item: spawnShardWorker(
-						scope: scope, myShard: 1, myHdr: secondaryHdr, dbgFlag: false, comdatFlag: comdatFlag,
-						includeBuiltins: false, myBucket: bucket, mod: mod, ownerShard: ownerShard,
-						fnDecls: fnDecls, fnAvailExt: fnAvailExt
+					local Int is sMask: 0;
+					each bucket { (Int is bi)
+						if { sMask != 3 } then {
+							sMask: scanFnPreludeUsage(fn: mod:functions:get(index: bi), curMask: sMask);
+						}
+					}
+					local String is baseHdr: baseHdrCache:get(index: sMask);
+					if { baseHdr == '' } then {
+						baseHdr: buildSliceBaseHeader(includeSimd: (sMask & 1) != 0, includeDynLib: (sMask & 2) != 0);
+						baseHdrCache:set(index: sMask, item: baseHdr);
+					}
+					tasks:push(item: spawnSliceWorker(
+						scope: scope, baseHdr: baseHdr, comdatFlag: comdatFlag,
+						myBucket: bucket, mod: mod, fnDeclByName: fnDeclByName,
+						structDefByName: structDefByName, globalDeclByName: globalDeclByName,
+						extSpecDeclByName: extSpecDeclByName
 					));
 					taskSliceIdx:push(item: si);
 				} else {
