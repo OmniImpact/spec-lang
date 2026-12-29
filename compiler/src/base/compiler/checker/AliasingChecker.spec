@@ -466,14 +466,6 @@ Class is AliasingChecker{
 			Expression:AnonFn: local Function of Boolean(Type is _rt, [Parameter] is _ps, [Statement] is body){
 				return stmtsRefTracked(stmts: body, tracked: tracked);
 			},
-			Expression:Call: local Function of Boolean(CallData is cd){
-				if { !cd:isBareCall && exprRefsTracked(expr: cd:target, tracked: tracked) } then { return true; }
-				local Boolean is hit: false;
-				times cd:args:length() { (Int is ai)
-					if { !hit && exprRefsTracked(expr: cd:args:get(index: ai):value, tracked: tracked) } then { hit: true; }
-				}
-				return hit;
-			},
 			else: { false }
 		]);
 	}
