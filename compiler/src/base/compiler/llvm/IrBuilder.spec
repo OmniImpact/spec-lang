@@ -155,6 +155,8 @@ Class is IrBuilder{
 	Map of String is emittedMethodRefThunks: Map();
 	String is targetOs: '';
 	Boolean is preserveAllOsBodies: false;
+	local [ClassInfo] is lastAllClasses: [];
+	local Map of Boolean is lastReachableClassMethods: Map();
 	[Error] is errors: [];
 	[String] is warnings: [];
 	Map of Boolean is seenWarnings: Map();
@@ -1558,6 +1560,8 @@ Class is IrBuilder{
 		computeCanUnwind(allClasses: allClasses);
 		computeNonEscapingFnParams(allClasses: allClasses);
 		local Map of Boolean is reachableClassMethods: computeReachableMethods(allClasses: allClasses, clsMap: clsMap, entryClass: entryClass);
+		lastAllClasses: allClasses;
+		lastReachableClassMethods: reachableClassMethods;
 		mod:emitMethodMeta: entryClass == ''
 			|| reachableClassMethods:has(key: 'Introspection:functions')
 			|| reachableClassMethods:has(key: 'Introspection:hasMethod')
@@ -1613,6 +1617,110 @@ Class is IrBuilder{
 		buildRttiHelpers(allClasses: allClasses);
 		if { entryClass != '' } then { buildMainEntry(entryClass: entryClass); }
 		return mod;
+	}
+
+	## Lowers only `SysAbi` methods for [osName] into a standalone OS-shard [IrModule],
+	## reusing the specialized classes, struct layouts, globals, and non-OS function
+	## signatures already computed by `buildProgram` for [mainMod].
+	Function of IrModule is buildOsShardModule(String is osName, IrModule is mainMod, String is entryClass){
+		local IrModule is osMod: ();
+		osMod:entryFunction: entryClass;
+		osMod:splitOsShards: true;
+		osMod:isOsShardOnly: true;
+
+		each mainMod:structs { (IrStruct is st)
+			osMod:addStruct(s: st);
+		}
+		times mainMod:globalNames:length() { (Int is gi)
+			local String is gn: mainMod:globalNames:get(index: gi);
+			local IrType is gt: mainMod:globalTypes:get(index: gi);
+			local String is gInit: mainMod:globalInits:get(index: gi);
+			if { mainMod:globalThreadLocal:get(index: gi, default: false) } then {
+				osMod:addThreadLocalGlobal(name: gn, ty: gt, arrayLen: mainMod:globalArrayLen:get(index: gi, default: 0), initVal: gInit);
+			} else {
+				osMod:addGlobal(name: gn, ty: gt, initVal: gInit);
+			}
+		}
+		each mainMod:functions { (IrFunction is fn)
+			if { fn:sysAbiOs == '' } then {
+				local IrFunction is stub: (name: fn:name, retType: fn:retType);
+				stub:isExternal: true;
+				stub:isVariadic: fn:isVariadic;
+				stub:isCAbi: fn:isCAbi;
+				stub:params: fn:params;
+				osMod:addFunction(fn: stub);
+			}
+		}
+
+		local IrModule is savedMod: mod;
+		local String is savedTargetOs: targetOs;
+		local Boolean is savedPreserve: preserveAllOsBodies;
+		mod: osMod;
+		targetOs: osName;
+		preserveAllOsBodies: false;
+		tmpCounter: 0;
+		lblCounter: 0;
+		anonCounter: 0;
+		fnAnonCounters: Map();
+		pendingUnitVariants: [];
+		emittedMethodRefThunks: Map();
+		hCallLowerer:resetSysAbiExterns();
+
+		local Map of Boolean is seenFns: Map();
+		each lastAllClasses { (ClassInfo is cls)
+			if { cls:sysAbiTargetOs() != '' } then {
+				emitSysAbiMethodsForClass(cls: cls, entryClass: entryClass, seenFns: seenFns);
+			}
+		}
+
+		isUnmanagedClass: false;
+		currentClass: '';
+		currentClassInfo: ClassInfo(name: '', baseClass: '', members: []);
+		currentMethod: '';
+		currentSourceFile: '';
+		currentLine: 0;
+		currentCol: 1;
+		mod: savedMod;
+		targetOs: savedTargetOs;
+		preserveAllOsBodies: savedPreserve;
+		return osMod;
+	}
+
+	local Function is emitSysAbiMethodsForClass(ClassInfo is cls, String is entryClass, Map of Boolean is seenFns){
+		if { LibCachePolicy:isNoEmitBuiltin(cls: cls) } then { return; }
+		local Boolean is isSysCls: bindings:isSysinternal(cls: cls);
+		isUnmanagedClass: isSysCls;
+		local String is sname: irStructNameForClass(cls: cls);
+		if { !isSysCls && mod:findStruct(name: sname):name == '' } then {
+			isUnmanagedClass: false;
+			return;
+		}
+		currentClass: sname;
+		currentClassInfo: cls;
+		currentSourceFile: cls:sourceFile;
+		curClassTypeParams: Map();
+		times cls:typeParams:length() { (Int is tpi)
+			curClassTypeParams:set(key: cls:typeParams:get(index: tpi), value: true);
+		}
+		local Map of Int is mCounts2: Map();
+		times cls:members:length() { (Int is mi)
+			local Member is m: cls:members:get(index: mi);
+			if { m:kind == MemberKind:METHOD } then {
+				local Int is ovIdx: mCounts2:get(key: m:name, default: 0);
+				mCounts2:set(key: m:name, value: ovIdx + 1);
+				local String is fnName: if({ ovIdx > 0 }, { "{{sname}}_{{m:name}}_{{ovIdx + 1}}" }, { "{{sname}}_{{m:name}}" });
+				local Boolean is isKeepMethod: entryClass == '' || isSysCls
+					|| lastReachableClassMethods:has(key: "{{sname}}:{{m:name}}");
+				local Boolean is skipSysAbiDecl: cls:isSysAbi() && m:hasModifier(kw: Keyword:HELD)
+					&& (m:isAbstract || (cls:sysAbiTargetOs() != '' && cls:sysAbiTargetOs() != effectiveTargetOs()));
+				local Boolean is hasBodyOrOmitted: !isSysCls || m:body:length() > 0 || (cls:bodiesOmitted && !m:isAbstract);
+				if { !m:isScopeTemplate && !skipSysAbiDecl && isKeepMethod && hasBodyOrOmitted && !seenFns:has(key: fnName) } then {
+					seenFns:set(key: fnName, value: true);
+					buildMethod(cls: cls, m: m, fnName: fnName);
+				}
+			}
+		}
+		isUnmanagedClass: false;
 	}
 
 	local Function is nullUnemittedStructFns(Map of Boolean is seenFns, Map of Boolean is reachableClassMethods, String is entryClass){

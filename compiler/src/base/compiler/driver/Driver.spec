@@ -156,7 +156,7 @@ Class is Driver{
 	}
 
 	local Function is buildOsShardModules(
-		ProgramNode is program,
+		IrBuilder is irb,
 		String is entryName,
 		IrModule is mainMod,
 		String is mainOs,
@@ -168,13 +168,7 @@ Class is Driver{
 			if { osNm == mainOs } then {
 				br:osShardMods:set(key: osNm, value: mainMod);
 			} else {
-				local IrBuilder is osIrb: ();
-				osIrb:targetOs: osNm;
-				osIrb:entryInitOwner: entryInitOwner;
-				osIrb:entryInitOverloadIndex: entryInitOverloadIndex;
-				osIrb:entryInitTakesMap: entryInitTakesMap;
-				local IrModule is osMod: osIrb:buildProgram(program: program, entryClass: entryName);
-				osMod:splitOsShards: true;
+				local IrModule is osMod: irb:buildOsShardModule(osName: osNm, mainMod: mainMod, entryClass: entryName);
 				br:osShardMods:set(key: osNm, value: osMod);
 			}
 		}
@@ -479,7 +473,7 @@ Class is Driver{
 		local IrModule is irMod: irb:buildProgram(program: program, entryClass: entryName);
 		if { emitOsShardsDir != '' } then {
 			buildOsShardModules(
-				program: program, entryName: entryName, mainMod: irMod,
+				irb: irb, entryName: entryName, mainMod: irMod,
 				mainOs: irb:effectiveTargetOs(), br: br
 			);
 		}
@@ -2481,9 +2475,9 @@ Class is Driver{
 		local Boolean is useShardsCfg: emitLlvmPath == '' && outputPath != ''
 			&& outputPath != '/dev/null' && outputPath != 'nul' && outputPath != 'NUL';
 		local Boolean is isReleaseOpt: useThinLto || optFlag == '-O2' || optFlag == '-O3' || optFlag == '-Os' || optFlag == '-Oz';
-		local Boolean is useLibCache: useShardsCfg && !cli:getBool(name: 'debug') && !cli:getBool(name: 'no-cache') && !isReleaseOpt;
 		local String is targetOs: args:getString(key: 'target-os');
 		local String is emitOsShardsDir: args:getString(key: 'emit-os-shards');
+		local Boolean is useLibCache: useShardsCfg && !cli:getBool(name: 'debug') && !cli:getBool(name: 'no-cache') && !isReleaseOpt && emitOsShardsDir == '';
 		local String is effOs: if({ targetOs != '' }, { targetOs }, { Process:osName() });
 		local String is libFlagsKey: LibCachePolicy:formatLibFlagsKey(
 			optFlag: optFlag, useThinLto: useThinLto, debugMode: debugMode,

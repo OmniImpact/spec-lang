@@ -271,41 +271,43 @@ Class is LlvmEmitter{
 
 		times mod:structs:length() { (Int is si)
 			local IrStruct is st: mod:structs:get(index: si);
-			local Array of String is fieldParts: Array();
-			range 0 st:fieldTypes:length() { (Int is fi)
-				fieldParts:add(item: instEm:llvmType(ty: st:fieldTypes:get(index: fi)));
-			}
-			out:add(item: "%struct.{{st:name}} = type { {{fieldParts:join(separator: ', ')}} }\n");
-			local String is qn: if({ st:qualifiedName != '' }, { st:qualifiedName }, { st:name });
-			out:add(item: instEm:emitCStrGlobal(sym: "@.typename.{{st:name}}", val: qn, linkage: strLink, significantAddr: true));
-			local String is fnStr: if({ st:fullName != '' }, { st:fullName }, { qn });
-			out:add(item: instEm:emitCStrGlobal(sym: "@.fullname.{{st:name}}", val: fnStr, linkage: strLink));
-			local Int is vtLen: st:vtableFns:length();
-			if { vtLen > 0 } then {
-				local Boolean is hasItable: st:itableKeys:length() > 0;
-				if { hasItable } then {
-					out:add(item: emitStructItables(st: st));
+			if { !mod:splitOsShards || st:sysAbiOs == '' } then {
+				local Array of String is fieldParts: Array();
+				range 0 st:fieldTypes:length() { (Int is fi)
+					fieldParts:add(item: instEm:llvmType(ty: st:fieldTypes:get(index: fi)));
 				}
-				local Array of String is vtParts: Array();
-				range 0 vtLen { (Int is vi)
-					if { vi == 2 && hasItable } then {
-						vtParts:add(item: "ptr @.itable.{{st:name}}");
-					} else {
-						local String is vfn: st:vtableFns:get(index: vi);
-						vtParts:add(item: if({ vfn == 'null' }, { 'ptr null' }, { "ptr @{{vfn}}" }));
+				out:add(item: "%struct.{{st:name}} = type { {{fieldParts:join(separator: ', ')}} }\n");
+				local String is qn: if({ st:qualifiedName != '' }, { st:qualifiedName }, { st:name });
+				out:add(item: instEm:emitCStrGlobal(sym: "@.typename.{{st:name}}", val: qn, linkage: strLink, significantAddr: true));
+				local String is fnStr: if({ st:fullName != '' }, { st:fullName }, { qn });
+				out:add(item: instEm:emitCStrGlobal(sym: "@.fullname.{{st:name}}", val: fnStr, linkage: strLink));
+				local Int is vtLen: st:vtableFns:length();
+				if { vtLen > 0 } then {
+					local Boolean is hasItable: st:itableKeys:length() > 0;
+					if { hasItable } then {
+						out:add(item: emitStructItables(st: st));
 					}
+					local Array of String is vtParts: Array();
+					range 0 vtLen { (Int is vi)
+						if { vi == 2 && hasItable } then {
+							vtParts:add(item: "ptr @.itable.{{st:name}}");
+						} else {
+							local String is vfn: st:vtableFns:get(index: vi);
+							vtParts:add(item: if({ vfn == 'null' }, { 'ptr null' }, { "ptr @{{vfn}}" }));
+						}
+					}
+					out:add(item: "@.vtable.{{st:name}} = {{vtLink}}constant [{{vtLen}} x ptr] [{{vtParts:join(separator: ', ')}}]\n");
+				} else {
+					out:add(item: "@.vtable.{{st:name}} = {{vtLink}}constant [1 x ptr] zeroinitializer\n");
 				}
-				out:add(item: "@.vtable.{{st:name}} = {{vtLink}}constant [{{vtLen}} x ptr] [{{vtParts:join(separator: ', ')}}]\n");
-			} else {
-				out:add(item: "@.vtable.{{st:name}} = {{vtLink}}constant [1 x ptr] zeroinitializer\n");
-			}
-			if { !st:isAnonymous } then {
-				emitStructReflectionMeta(
-					st: st, emitMethodMeta: mod:emitMethodMeta, out: out, classMetaRefs: classMetaRefs,
-					heldEntryItems: heldEntryItems, methodMetaLayout: methodMetaLayout,
-					fieldMetaLayout: fieldMetaLayout, classMetaLayout: classMetaLayout,
-					heldEntryLayout: heldEntryLayout
-				);
+				if { !st:isAnonymous } then {
+					emitStructReflectionMeta(
+						st: st, emitMethodMeta: mod:emitMethodMeta, out: out, classMetaRefs: classMetaRefs,
+						heldEntryItems: heldEntryItems, methodMetaLayout: methodMetaLayout,
+						fieldMetaLayout: fieldMetaLayout, classMetaLayout: classMetaLayout,
+						heldEntryLayout: heldEntryLayout
+					);
+				}
 			}
 		}
 		if { mod:structs:length() > 0 } then { out:add(item: "\n"); }
@@ -1129,8 +1131,14 @@ Class is LlvmEmitter{
 				eParts:add(item: instEm:llvmType(ty: est:fieldTypes:get(index: efi)));
 			}
 			out:add(item: "%struct.{{est:name}} = type { {{eParts:join(separator: ', ')}} }\n");
-			out:add(item: "@.typename.{{est:name}} = external hidden constant i8\n");
-			out:add(item: "@.vtable.{{est:name}} = external hidden constant i8\n");
+			if { est:sysAbiOs != '' } then {
+				local String is eqn: if({ est:qualifiedName != '' }, { est:qualifiedName }, { est:name });
+				out:add(item: instEm:emitCStrGlobal(sym: "@.typename.{{est:name}}", val: eqn, linkage: 'internal', significantAddr: true));
+				out:add(item: "@.vtable.{{est:name}} = internal constant [1 x ptr] zeroinitializer\n");
+			} else {
+				out:add(item: "@.typename.{{est:name}} = external hidden constant i8\n");
+				out:add(item: "@.vtable.{{est:name}} = external hidden constant i8\n");
+			}
 		}
 		out:add(item: "@spec_class_registry = external dso_local constant i8\n@spec_held_registry = external dso_local constant i8\n@__spec_rtti_pairs = external dso_local constant i8\ndeclare i32 @spec_class_registry_count()\n\n");
 		out:add(item: emitVtableForHelper());

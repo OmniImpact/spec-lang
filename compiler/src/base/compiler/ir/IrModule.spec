@@ -31,6 +31,7 @@ Class is IrModule{
 	[String] is knownIntToStrFns: [];
 	String is entryFunction: '';
 	Boolean is splitOsShards: false;
+	Boolean is isOsShardOnly: false;
 	Boolean is isLibCacheBuild: false;
 	Boolean is emitMethodMeta: true;
 

@@ -38,7 +38,7 @@ Class of SpecOptimizer is ConstFieldPass{
 	}
 
 	replace Function is runOnModule(IrModule is mod){
-		if { mod:isLibCacheBuild } then { return; }
+		if { mod:isLibCacheBuild || mod:isOsShardOnly } then { return; }
 		local Map of Boolean is addrTaken: collectAddrTakenFns(mod: mod);
 		local Map of Boolean is externStructs: collectExternStructs(mod: mod);
 		local Map of Boolean is polyStructs: collectPolymorphicStructs(mod: mod, externStructs: externStructs);

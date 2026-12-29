@@ -84,7 +84,7 @@ Class is OptimizerPipeline{
 
 	local Function of [IrFunction] is detachExternFunctions(IrModule is mod){
 		local [IrFunction] is externs: [];
-		if { !mod:isLibCacheBuild } then { return externs; }
+		if { !mod:isLibCacheBuild && !mod:isOsShardOnly } then { return externs; }
 		local [IrFunction] is defined: [];
 		each mod:functions { (IrFunction is fn)
 			if { fn:isExternal } then {

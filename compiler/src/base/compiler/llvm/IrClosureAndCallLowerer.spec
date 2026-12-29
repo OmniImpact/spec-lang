@@ -19,6 +19,12 @@ Class is IrClosureAndCallLowerer{
 
 	replace Function is init(IrBuilder is b){
 		:b: b;
+		resetSysAbiExterns();
+	}
+
+	## Resets declared sysabi C-ABI externs back to the runtime prelude baseline.
+	Function is resetSysAbiExterns(){
+		seenSysAbiExterns: Map();
 		local Array of String is preC: LlvmRuntimePrelude:declaredCSymbols();
 		times preC:length() { (Int is pi)
 			seenSysAbiExterns:set(key: preC:get(index: pi, default: ''), value: true);
@@ -32,10 +38,12 @@ Class is IrClosureAndCallLowerer{
 		local Type is retTypeNode: returnType;
 		local IrType is retTy: b:irTypeForNode(t: returnType);
 
+		local String is ownerOs: b:curFn:sysAbiOs;
 		local Array of String is captures: collectAnonCaptures(params: params, body: body);
 		local String is envStructName: "__env_{{ownerPrefix}}_{{anonId}}";
 		if { captures:length() > 0 } then {
 			local IrStruct is envSt: (name: envStructName);
+			envSt:sysAbiOs: ownerOs;
 			envSt:addField(name: '_type_name', ty: IrType:Ptr);
 			envSt:addField(name: '_vtable', ty: IrType:Ptr);
 			times captures:length() { (Int is ci)
@@ -52,7 +60,7 @@ Class is IrClosureAndCallLowerer{
 
 		emitAnonFnBody(
 			fnName: fnName, envStructName: envStructName, srcFile: saved:curFn:sourceFile,
-			retTypeNode: retTypeNode, retTy: retTy, params: params, body: body, captures: captures,
+			ownerOs: ownerOs, retTypeNode: retTypeNode, retTy: retTy, params: params, body: body, captures: captures,
 			savedTypes: saved:localTypes, savedIsArc: saved:localIsArc, savedSemTypes: saved:localSemTypes,
 			savedBoxed: saved:boxedLocals, savedByVal: saved:byValCapturedNames
 		);
@@ -60,7 +68,7 @@ Class is IrClosureAndCallLowerer{
 		if { captures:length() > 0 } then {
 			emitAnonEnvHelpers(
 				envStructName: envStructName, destroyName: destroyName, srcFile: saved:curFn:sourceFile,
-				captures: captures, savedIsArc: saved:localIsArc, savedBoxed: saved:boxedLocals,
+				ownerOs: ownerOs, captures: captures, savedIsArc: saved:localIsArc, savedBoxed: saved:boxedLocals,
 				savedByVal: saved:byValCapturedNames
 			);
 		}
@@ -637,6 +645,7 @@ Class is IrClosureAndCallLowerer{
 		String is fnName,
 		String is envStructName,
 		String is srcFile,
+		String is ownerOs,
 		Type is retTypeNode,
 		IrType is retTy,
 		[Parameter] is params,
@@ -656,6 +665,7 @@ Class is IrClosureAndCallLowerer{
 		b:curFnRetSem: SemTypes:fromAstType(t: retTypeNode);
 
 		local IrFunction is fn: (name: fnName, retType: retTy);
+		fn:sysAbiOs: ownerOs;
 		fn:sourceFile: srcFile;
 		fn:line: b:currentLine;
 		fn:addParam(name: '%env', ty: IrType:Ptr);
@@ -739,12 +749,14 @@ Class is IrClosureAndCallLowerer{
 		String is envStructName,
 		String is destroyName,
 		String is srcFile,
+		String is ownerOs,
 		Array of String is captures,
 		Map of Boolean is savedIsArc,
 		Map of Boolean is savedBoxed,
 		Map of Boolean is savedByVal
 	){
 		local IrFunction is dFn: (name: destroyName, retType: IrType:Void);
+		dFn:sysAbiOs: ownerOs;
 		dFn:sourceFile: srcFile;
 		dFn:line: b:currentLine;
 		dFn:addParam(name: '%env', ty: IrType:Ptr);
@@ -770,6 +782,7 @@ Class is IrClosureAndCallLowerer{
 
 		local String is visitName: envStructName . '_visit';
 		local IrFunction is vFn: (name: visitName, retType: IrType:Void);
+		vFn:sysAbiOs: ownerOs;
 		vFn:sourceFile: srcFile;
 		vFn:line: b:currentLine;
 		vFn:addParam(name: '%env', ty: IrType:Ptr);
@@ -805,7 +818,9 @@ Class is IrClosureAndCallLowerer{
 		}
 		b:terminate(inst: IrInst:Ret(hasVal: false, val: '', ty: IrType:Void));
 		b:mod:addFunction(fn: vFn);
-		b:mod:addVisitEntry(destroyFn: destroyName, visitFn: visitName);
+		if { ownerOs == '' } then {
+			b:mod:addVisitEntry(destroyFn: destroyName, visitFn: visitName);
+		}
 	}
 
 	local Function of String is emitAnonClosureAlloc(

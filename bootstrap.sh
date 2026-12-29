@@ -275,9 +275,11 @@ elif [ "$OS_NAME" = "Darwin" ]; then
 	rm -f "$_lto_probe_c" "$_lto_probe_bin"
 fi
 
-BS_JOBS="$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4)"
-if [ "$BS_JOBS" -gt 8 ]; then
-	BS_JOBS=8
+if [ -z "${BS_JOBS:-}" ]; then
+	BS_JOBS="$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4)"
+	if [ "$BS_JOBS" -gt 16 ]; then
+		BS_JOBS=16
+	fi
 fi
 
 compile_seed() {

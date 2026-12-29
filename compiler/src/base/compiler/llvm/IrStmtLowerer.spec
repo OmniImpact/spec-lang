@@ -74,7 +74,7 @@ Class is IrStmtLowerer{
 		}
 
 		local String is osScope: cls:osScopedNamespaceTarget();
-		if { !b:preserveAllOsBodies && osScope != '' && osScope != b:effectiveTargetOs() } then {
+		if { (!b:preserveAllOsBodies || cls:sysAbiTargetOs() != '') && osScope != '' && osScope != b:effectiveTargetOs() } then {
 			emitWrongOsStub(fn: fn, retTy: retTy);
 			return;
 		}

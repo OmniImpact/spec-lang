@@ -36,6 +36,7 @@ Class is IrStruct{
 	[String] is heldGetters: [];
 	Boolean is isAnonymous: false;
 	Boolean is isInterface: false;
+	String is sysAbiOs: '';
 	local Map of Int is fieldIndexMap: Map();
 	local Int is fieldIndexCount: 0;
 	local Map of Int is vtableSlotMap: Map();
