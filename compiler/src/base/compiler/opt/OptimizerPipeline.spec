@@ -19,10 +19,21 @@ Class is OptimizerPipeline{
 
 	[SpecOptimizer] is passes: [];
 
-	replace Function is init(Boolean is assumeSimd: false, Boolean is debugMode: false){
+	replace Function is init(Boolean is assumeSimd: false, Boolean is debugMode: false, Boolean is devFast: false){
 		local ConstantFoldPass is foldPass: ();
 		if { assumeSimd } then {
 			foldPass:foldSimdTrue: true;
+		}
+		if { devFast } then {
+			local [SpecOptimizer] is fastPasses: [
+				foldPass,
+				ArcPeepholePass(),
+				AllocaPromoPass(preserveDebugVars: debugMode)
+			];
+			times fastPasses:length() { (Int is fi)
+				register(pass: fastPasses:get(index: fi));
+			}
+			return;
 		}
 		local [SpecOptimizer] is defaults: [
 			foldPass,

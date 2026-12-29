@@ -2168,12 +2168,13 @@ Class is Driver{
 		IrModule is irMod,
 		ThreadScope is scope,
 		Int is threadCount,
-		CompilationReport is report
+		CompilationReport is report,
+		Boolean is devFast: false
 	){
 		report:stageStart(n: 4, total: 6, phase: 'opt', label: 'optimizing IR');
 		local Int is optT0: Process:clockMs();
 		if { !args:has(key: 'no-opt') } then {
-			local OptimizerPipeline is optPipe: (assumeSimd: nativeCpu, debugMode: debugMode);
+			local OptimizerPipeline is optPipe: (assumeSimd: nativeCpu, debugMode: debugMode, devFast: devFast);
 			optPipe:runScoped(
 				mod: irMod,
 				scope: scope,
@@ -2200,7 +2201,19 @@ Class is Driver{
 		Array of String is shardLlPaths
 	){
 		local Int is llLines: 0;
-		local Int is nShards: if({ threadCount > 8 }, { 8 }, { threadCount });
+		local Int is definedFns: 0;
+		each br:irMod:functions { (IrFunction is fn0)
+			if { !fn0:isExternal && !br:pendingLibFnNames:has(key: fn0:name) } then {
+				definedFns: definedFns + 1;
+			}
+		}
+		local Int is maxShards: if({ definedFns <= 40 }, { 1 }, {
+			if({ definedFns <= 120 }, { 2 }, {
+				if({ definedFns <= 250 }, { 4 }, { 8 })
+			})
+		});
+		local Int is nShards: if({ threadCount > maxShards }, { maxShards }, { threadCount });
+		if { nShards < 1 } then { nShards: 1; }
 		if { br:pendingLibSlices:length() > 0 } then {
 			emitter:skipEmitFnNames: br:pendingLibFnNames;
 		}
@@ -2372,7 +2385,12 @@ Class is Driver{
 		}
 
 		# 4. IR optimization passes.
-		runIrOptimization(args: args, debugMode: debugMode, nativeCpu: nativeCpu, irMod: br:irMod, scope: scope, threadCount: threadCount, report: report);
+		local Boolean is devFastOpt: !isReleaseOpt && optFlag != '-O1' && emitLlvmPath == ''
+			&& br:pendingLibSlices:length() == 0 && br:cachedLibObjPaths:length() > 0;
+		runIrOptimization(
+			args: args, debugMode: debugMode, nativeCpu: nativeCpu, irMod: br:irMod,
+			scope: scope, threadCount: threadCount, report: report, devFast: devFastOpt
+		);
 		if { report:isCancelled() } then {
 			return failPipeline(report: report, inputPath: inputPath, outputPath: outputPath, exitCode: 130, t0: t0, isCancelled: true);
 		}
