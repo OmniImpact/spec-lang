@@ -383,27 +383,29 @@ Class is GenericSpecializer{
 		}
 	}
 
+	local Function is extractGenericMethodsFromClass(ClassInfo is cls){
+		if { bindings:isSysinternal(cls: cls) } then { return; }
+		local [Member] is kept: [];
+		times cls:members:length() { (Int is mi)
+			local Member is m: cls:members:get(index: mi);
+			if { m:kind == MemberKind:METHOD && !m:isSpecializedGeneric } then {
+				local [String] is mtps: detectMethodTypeParams(m: m, cls: cls);
+				if { mtps:length() > 0 } then {
+					registerGenericMethod(cls: cls, m: m, mtps: mtps);
+				} else {
+					kept:push(item: m);
+				}
+			} else {
+				kept:push(item: m);
+			}
+		}
+		cls:members: kept;
+	}
+
 	local Function is discoverGenericMethodTemplates([ClassInfo] is allClasses){
 		local Int is ci: 0;
 		while { ci < allClasses:length() } {
-			local ClassInfo is cls: allClasses:get(index: ci);
-			if { !bindings:isSysinternal(cls: cls) } then {
-				local [Member] is kept: [];
-				times cls:members:length() { (Int is mi)
-					local Member is m: cls:members:get(index: mi);
-					if { m:kind == MemberKind:METHOD } then {
-						local [String] is mtps: detectMethodTypeParams(m: m, cls: cls);
-						if { mtps:length() > 0 } then {
-							registerGenericMethod(cls: cls, m: m, mtps: mtps);
-						} else {
-							kept:push(item: m);
-						}
-					} else {
-						kept:push(item: m);
-					}
-				}
-				cls:members: kept;
-			}
+			extractGenericMethodsFromClass(cls: allClasses:get(index: ci));
 			ci++;
 		}
 	}
@@ -547,13 +549,21 @@ Class is GenericSpecializer{
 					templates:set(key: pc:name, value: pc);
 				}
 			}
+			extractGenericMethodsFromClass(cls: pc);
 		}
 		local Map of Boolean is seenAll: Map();
 		range 0 allClasses:length() { (Int is ai)
 			local ClassInfo is oldC: allClasses:get(index: ai);
 			local String is k: "{{oldC:sourceFile}}|{{oldC:namespaceJoined()}}|{{oldC:qualifiedName()}}";
 			if { freshByKey:has(key: k) } then {
-				allClasses:set(index: ai, item: freshByKey:get(key: k, default: oldC));
+				local ClassInfo is freshC: freshByKey:get(key: k, default: oldC);
+				each oldC:members { (Member is om)
+					if { om:isSpecializedGeneric } then {
+						freshC:hasGenericMethods: true;
+						freshC:members:push(item: om);
+					}
+				}
+				allClasses:set(index: ai, item: freshC);
 			}
 			seenAll:set(key: k, value: true);
 		}
@@ -582,7 +592,7 @@ Class is GenericSpecializer{
 			local Boolean is hit: false;
 			if { tpl:name != '' } then {
 				hit: tryProbeCachedSpec(tpl: tpl, mangledName: mName, tArgs: tArgs);
-				if { !hit && tpl:bodiesOmitted && tpl:sourceFile != '' && !seenRp:has(key: tpl:sourceFile) } then {
+				if { !hit && (tpl:bodiesOmitted || tpl:skipBodyCheck) && tpl:sourceFile != '' && !seenRp:has(key: tpl:sourceFile) } then {
 					seenRp:set(key: tpl:sourceFile, value: true);
 					needReparse:push(item: tpl:sourceFile);
 				}
@@ -768,6 +778,39 @@ Class is GenericSpecializer{
 		}
 	}
 
+	local Function is batchRehydratePendingMethodWave(
+		Int is startIdx,
+		Int is endIdx,
+		ProgramNode is program,
+		[ClassInfo] is allClasses
+	){
+		local [String] is needReparse: [];
+		local Map of Boolean is seenRp: Map();
+		range startIdx endIdx { (Int is mwi)
+			local String is mOwner: pendingMethodOwners:get(index: mwi, default: '');
+			local String is mName: pendingMethodNames:get(index: mwi, default: '');
+			local String is gmKey: "{{mOwner}}:{{mName}}";
+			local ClassInfo is ownerCls: ClassInfo:EMPTY;
+			if { genericMethodOwners:has(key: gmKey) } then {
+				ownerCls: genericMethodOwners:get(key: gmKey, default: ClassInfo:EMPTY);
+			} else if { specBaseMap:has(key: mOwner) } then {
+				local String is bOwner: specBaseMap:get(key: mOwner, default: '');
+				local String is bKey: "{{bOwner}}:{{mName}}";
+				if { genericMethodOwners:has(key: bKey) } then {
+					ownerCls: genericMethodOwners:get(key: bKey, default: ClassInfo:EMPTY);
+				}
+			}
+			if { ownerCls:name != '' && (ownerCls:bodiesOmitted || ownerCls:skipBodyCheck) && ownerCls:sourceFile != '' && !seenRp:has(key: ownerCls:sourceFile) } then {
+				seenRp:set(key: ownerCls:sourceFile, value: true);
+				needReparse:push(item: ownerCls:sourceFile);
+			}
+		}
+		if { needReparse:length() > 0 } then {
+			onNeedReparseFiles(needReparse);
+			refreshReparsedTemplates(program: program, allClasses: allClasses, paths: needReparse);
+		}
+	}
+
 	local Function is drainPendingWaves(ProgramNode is program, [ClassInfo] is allClasses, [Int] is cursors, Map of Boolean is emptyTpl){
 		local Int is wi: cursors:get(index: 0);
 		local Int is mwi: cursors:get(index: 1);
@@ -788,9 +831,15 @@ Class is GenericSpecializer{
 					waveIdx++;
 				}
 			}
-			while { mwi < pendingMethodMangled:length() } {
-				instantiatePendingMethod(mwi: mwi, emptyTpl: emptyTpl);
-				mwi++;
+			if { mwi < pendingMethodMangled:length() } then {
+				local Int is mWaveEnd: pendingMethodMangled:length();
+				batchRehydratePendingMethodWave(
+					startIdx: mwi, endIdx: mWaveEnd, program: program, allClasses: allClasses
+				);
+				while { mwi < mWaveEnd } {
+					instantiatePendingMethod(mwi: mwi, emptyTpl: emptyTpl);
+					mwi++;
+				}
 			}
 		}
 		cursors:set(index: 0, item: wi);
@@ -808,7 +857,7 @@ Class is GenericSpecializer{
 		times deferredIdx:length() { (Int is di)
 			if { deferredOrigOmitted:get(index: di) } then {
 				local ClassInfo is curCls: allClasses:get(index: deferredIdx:get(index: di));
-				if { !curCls:bodiesOmitted } then {
+				if { !curCls:bodiesOmitted && !curCls:skipBodyCheck } then {
 					deferredOrigOmitted:set(index: di, item: false);
 					curOwnerClassName: curCls:name;
 					curOwnerClass: curCls;
@@ -896,7 +945,7 @@ Class is GenericSpecializer{
 					}
 				}
 				deferredIdx:push(item: ci);
-				deferredOrigOmitted:push(item: cls:bodiesOmitted);
+				deferredOrigOmitted:push(item: cls:bodiesOmitted || cls:skipBodyCheck);
 				deferredNewMembers:push(item: newMembers);
 				deferredHasBases:push(item: hasBases);
 				deferredNewBases:push(item: newBases);

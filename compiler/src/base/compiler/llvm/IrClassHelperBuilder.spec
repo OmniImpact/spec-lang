@@ -553,9 +553,85 @@ Class is IrClassHelperBuilder{
 		buildPtrCheckHelper(nullScalarStrId: nullScalarStrId);
 	}
 
+	local Function of String is structRttiName(IrStruct is st){
+		return if({ st:qualifiedName != '' }, { st:qualifiedName }, { st:name });
+	}
+
+	local Function of String is leafAfterColon(String is s){
+		local Int is i: s:length() - 1;
+		while { i >= 0 } {
+			if { s:byteAt(index: i) == 58 } then {
+				return s:substring(start: i + 1, end: s:length());
+			}
+			i--;
+		}
+		return s;
+	}
+
+	local Function is collectStructAncestors(
+		IrStruct is st, Map of IrStruct is structByKey, Map of Boolean is seen, Array of String is out
+	){
+		times st:baseNames:length() { (Int is bi)
+			local String is bn: st:baseNames:get(index: bi);
+			if { bn != '' } then {
+				local IrStruct is pSt: structByKey:get(key: bn, default: IrStruct(name: ''));
+				local ClassInfo is pCls: if({ pSt:name == '' && b:clsMap:has(key: bn) }, {
+					b:clsMap:get(key: bn, default: ClassInfo:EMPTY)
+				}, { ClassInfo:EMPTY });
+				local String is ancName: if({ pSt:name != '' }, {
+					structRttiName(st: pSt)
+				}, {
+					if({ pCls:name != '' }, { pCls:qualifiedName() }, { leafAfterColon(s: bn) })
+				});
+				if { ancName != '' && !seen:has(key: ancName) } then {
+					seen:set(key: ancName, value: true);
+					out:add(item: ancName);
+					if { pSt:name != '' } then {
+						collectStructAncestors(st: pSt, structByKey: structByKey, seen: seen, out: out);
+					} else if { pCls:name != '' } then {
+						collectAncestors(cls: pCls, seen: seen, out: out);
+					} else if { b:clsMap:has(key: ancName) } then {
+						collectAncestors(cls: b:clsMap:get(key: ancName, default: ClassInfo:EMPTY), seen: seen, out: out);
+					}
+				}
+			}
+		}
+	}
+
+	local Function of Int is emitCachedStructRttiPairs(Map of Boolean is emittedRtti){
+		local Int is added: 0;
+		if { !b:useLibCache || b:mod:structs:length() == 0 } then { return 0; }
+		local Map of IrStruct is structByKey: Map();
+		times b:mod:structs:length() { (Int is si)
+			local IrStruct is st0: b:mod:structs:get(index: si);
+			if { st0:fullName != '' } then { structByKey:set(key: st0:fullName, value: st0); }
+			if { st0:qualifiedName != '' } then { structByKey:set(key: st0:qualifiedName, value: st0); }
+			if { st0:name != '' } then { structByKey:set(key: st0:name, value: st0); }
+		}
+		times b:mod:structs:length() { (Int is si)
+			local IrStruct is st: b:mod:structs:get(index: si);
+			local String is stQn: structRttiName(st: st);
+			if { !st:isAnonymous && st:baseNames:length() > 0 && stQn != '' && !emittedRtti:has(key: stQn) } then {
+				emittedRtti:set(key: stQn, value: true);
+				local Array of String is sAncs: Array();
+				collectStructAncestors(st: st, structByKey: structByKey, seen: Map(), out: sAncs);
+				if { sAncs:length() > 0 } then {
+					local Int is sQnId: b:mod:internStringLiteral(value: stQn);
+					times sAncs:length() { (Int is sai)
+						local Int is sAId: b:mod:internStringLiteral(value: sAncs:get(index: sai, default: ''));
+						b:mod:addRttiPair(actualStrId: sQnId, targetStrId: sAId);
+						added++;
+					}
+				}
+			}
+		}
+		return added;
+	}
+
 	local Function is buildIsSubclassOfHelper([ClassInfo] is allClasses){
 		# Register all (class, ancestor) string-id pairs into @__spec_rtti_pairs
 		local Int is pairCount: 0;
+		local Map of Boolean is emittedRtti: Map();
 		times allClasses:length() { (Int is ci)
 			local ClassInfo is cls: allClasses:get(index: ci);
 			local Boolean is skipClass: b:isStdlibClass(cls: cls) && cls:baseClasses:length() == 0 && !b:specBaseMap:has(key: cls:qualifiedName());
@@ -569,7 +645,9 @@ Class is IrClassHelperBuilder{
 					}
 				}
 				if { ancs:length() > 0 } then {
-					local Int is qnId: b:mod:internStringLiteral(value: cls:qualifiedName());
+					local String is qn: cls:qualifiedName();
+					emittedRtti:set(key: qn, value: true);
+					local Int is qnId: b:mod:internStringLiteral(value: qn);
 					times ancs:length() { (Int is ai)
 						local Int is aId: b:mod:internStringLiteral(value: ancs:get(index: ai, default: ''));
 						b:mod:addRttiPair(actualStrId: qnId, targetStrId: aId);
@@ -578,6 +656,7 @@ Class is IrClassHelperBuilder{
 				}
 			}
 		}
+		pairCount: pairCount + emitCachedStructRttiPairs(emittedRtti: emittedRtti);
 
 		# spec_is_subclass_of(ptr %actual, ptr %target) -> i1
 		local IrFunction is subFn: (name: 'spec_is_subclass_of', retType: IrType:I1);

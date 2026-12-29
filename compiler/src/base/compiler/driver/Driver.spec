@@ -404,7 +404,12 @@ Class is Driver{
 		reTc:checkProgramScoped(program: program, scope: scope, threads: threads);
 		reTc:cleanup();
 		times savedSkips:length() { (Int is si)
-			program:classes:get(index: si):skipBodyCheck: savedSkips:get(index: si);
+			local ClassInfo is sc: program:classes:get(index: si);
+			if { pathSet:has(key: sc:sourceFile) } then {
+				sc:skipBodyCheck: false;
+			} else {
+				sc:skipBodyCheck: savedSkips:get(index: si);
+			}
 		}
 		local Map of Boolean is presentSpecs: Map();
 		each program:classes { (ClassInfo is pc2)
