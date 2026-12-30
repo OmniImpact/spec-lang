@@ -4,17 +4,13 @@
   "description": "Minimal core Spec app using only Any (zero specobj/specstruct), interoperating with stdlib",
   "source": "src/HelloWorldCore.spec",
   "sourceDirs": [
-    "src",
-    "../../stdlib/src"
+    "src"
+  ],
+  "libraries": [
+    "../../stdlib/stdlib.json"
   ],
   "includeDefaultPlugins": false,
   "plugins": [],
-  "flags": [
-    "--dir-plugin",
-    "stdlib/src=specobj,specstruct",
-    "--dir-plugin",
-    "compiler/src=specobj,specstruct"
-  ],
   "output": "../../bin/helloworld-core",
   "tests": {
     "dirs": [

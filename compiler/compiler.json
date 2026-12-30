@@ -2,6 +2,10 @@
   "name": "spec",
   "version": "0.1.0",
   "description": "Self-hosted Spec compiler and runtime floor",
+  "plugins": [
+    "specobj",
+    "specstruct"
+  ],
   "source": "src/base/compiler/driver/Driver.spec",
   "sourceDirs": [
     "src",

@@ -2,6 +2,10 @@
   "name": "stdlib",
   "version": "0.1.0",
   "description": "Spec standard library (base:*, dependency-free from compiler)",
+  "plugins": [
+    "specobj",
+    "specstruct"
+  ],
   "sourceDirs": [
     "src"
   ],

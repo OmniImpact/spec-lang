@@ -1832,7 +1832,13 @@ Class is Driver{
 			if { compDir == '' && Dir:isDir(path: 'compiler/src/base/sysinternal') } then {
 				compDir: 'compiler/src/base/sysinternal';
 			}
-			if { compDir != '' } then { sourceDirs:add(item: compDir); }
+			if { compDir != '' } then {
+				sourceDirs:add(item: compDir);
+				local PluginRegistry is sysIntReg: PluginRegistry:coreOnly();
+				sysIntReg:register(plugin: SpecObjPlugin());
+				sysIntReg:register(plugin: SpecStructPlugin());
+				pluginScopes:addRoot(dir: compDir, reg: sysIntReg);
+			}
 		}
 	}
 

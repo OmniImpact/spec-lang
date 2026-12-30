@@ -191,7 +191,7 @@ Class is PluginDriverBuilder{
 		local String is src: "Class is PluginDriver{\n\tmerge [[String]] is using: [\n{{usingBlock}}\n\t];\n\n\treplace Function is init(Map[String, String] is args){\n\t\tlocal PluginRegistry is reg: ();\n{{regBlock}}\n\t\tlocal Driver is d: ();\n\t\td:setPlugins(plugins: reg);\n\t\td:run(args: args);\n\t}\n}\n";
 		File:fileWrite(path: driverSrc, content: src);
 
-		local Array of String is cArgs: Array(['--quiet']);
+		local Array of String is cArgs: Array(['--quiet', '--plugin', 'specobj', '--plugin', 'specstruct']);
 		appendStandardCompilerDirs(baseCompiler: baseCompiler, args: cArgs);
 		times pluginSrcDirs:length() { (Int is sdi)
 			cArgs:add(item: '-s');

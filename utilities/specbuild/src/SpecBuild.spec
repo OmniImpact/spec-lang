@@ -15,7 +15,7 @@ Class is SpecBuild{
 		['base', 'sys', as Process()],
 		['base', 'sys', ProcessPipe],
 		['base', 'sys', as Stderr()],
-		['base', 'tooling', 'build', PluginDriverBuilder],
+		['base', 'tooling', 'build', [ManifestPluginResolver, PluginDriverBuilder, ResolvedManifestGraph]],
 		['specbuild', 'coordinator', [AppInstaller, AssetBundler, BindingsBuilder, InstallerPackager, ThirdPartyLibsBuilder]],
 		['specbuild', 'model', BuildManifest],
 		['specbuild', 'util', [BuildPaths, CleoBuildReporter, IBuildReporter, JsonBuildReporter]]
@@ -193,7 +193,7 @@ Class is SpecBuild{
 		String is resolvedSource,
 		String is output,
 		String is configDir,
-		Array of String is sourceDirs,
+		ResolvedManifestGraph is graph,
 		Array of String is libDirs,
 		Array of String is flags,
 		String is winResObj
@@ -226,11 +226,19 @@ Class is SpecBuild{
 		if { cli:getBool(name: 'no-cache') } then {
 			specArgs:add(item: '--no-cache');
 		}
-		times sourceDirs:length() { (Int is si)
-			local String is sd: sourceDirs:get(index: si, default: '');
+		times graph:builtinPlugins:length() { (Int is pi)
+			specArgs:add(item: '--plugin');
+			specArgs:add(item: graph:builtinPlugins:get(index: pi));
+		}
+		times graph:dirPluginSpecs:length() { (Int is di)
+			specArgs:add(item: '--dir-plugin');
+			specArgs:add(item: graph:dirPluginSpecs:get(index: di));
+		}
+		times graph:sourceDirs:length() { (Int is si)
+			local String is sd: graph:sourceDirs:get(index: si, default: '');
 			if { sd != '' } then {
 				specArgs:add(item: '-s');
-				specArgs:add(item: paths:resolvePath(baseDir: configDir, relPath: sd));
+				specArgs:add(item: sd);
 			}
 		}
 		times libDirs:length() { (Int is li)
@@ -464,17 +472,18 @@ Class is SpecBuild{
 		String is customCompiler,
 		String is configDir,
 		BuildManifest is manifest,
+		ResolvedManifestGraph is graph,
 		String is command,
 		String is targetOut,
 		IBuildReporter is reporter,
 		Int is t0
 	){
 		local String is compiler: paths:resolveCompiler(custom: customCompiler);
-		if { manifest:plugins:length() == 0 } then { return compiler; }
+		if { graph:externalPlugins:length() == 0 } then { return compiler; }
 		reporter:stageStart(phase: 'plugins', label: 'Building compiler plugins');
 		local PluginDriverBuilder is pdb: ();
 		local String is customBin: pdb:buildForPlugins(
-			configDir: configDir, plugins: manifest:plugins,
+			configDir: configDir, plugins: graph:externalPlugins,
 			includeDefaultPlugins: manifest:includeDefaultPlugins, baseCompiler: compiler
 		);
 		if { customBin == '' } then {
@@ -485,6 +494,39 @@ Class is SpecBuild{
 		}
 		reporter:stageDone(phase: 'plugins', label: 'Compiler plugins ready');
 		return customBin;
+	}
+
+	local Function of ThirdPartyLibsBuilder is prepareThirdPartyLibs(
+		String is configDir,
+		BuildManifest is manifest,
+		String is command,
+		String is targetOut,
+		IBuildReporter is reporter,
+		Int is t0
+	){
+		local ThirdPartyLibsBuilder is libsBuilder: ();
+		if { manifest:libs:length() > 0 } then {
+			reporter:stageStart(phase: 'third_party', label: 'Preparing third-party libraries');
+			times manifest:libs:length() { (Int is li)
+				reporter:libStep(lib: libsBuilder:libNameAt(libs: manifest:libs, index: li), step: 'recipe', status: 'start');
+			}
+		}
+		if { !libsBuilder:prepare(configDir: configDir, libs: manifest:libs) } then {
+			:failBuild(
+				reporter: reporter, command: command, output: targetOut, bundlePath: '',
+				message: libsBuilder:errorMessage, diagMsg: "[specbuild] Error: {{libsBuilder:errorMessage}}", t0: t0
+			);
+		}
+		if { manifest:libs:length() > 0 } then {
+			times manifest:libs:length() { (Int is li)
+				reporter:libStep(lib: libsBuilder:libNameAt(libs: manifest:libs, index: li), step: 'recipe', status: 'done');
+			}
+			reporter:stageDone(phase: 'third_party', label: 'Third-party libraries ready');
+		}
+		times libsBuilder:bundledAssets:length() { (Int is bi)
+			manifest:bundled:add(item: libsBuilder:bundledAssets:get(index: bi));
+		}
+		return libsBuilder;
 	}
 
 	local Function is runBuildFlow(
@@ -521,32 +563,21 @@ Class is SpecBuild{
 			Process:execute(command: 'mkdir', args: Array(['-p', outParent]));
 		}
 
+		local ResolvedManifestGraph is graph: ManifestPluginResolver():resolve(
+			configDir: configDir,
+			sourceDirs: manifest:sourceDirs,
+			libraries: manifest:libraries,
+			plugins: manifest:plugins,
+			sourcePlugins: manifest:sourcePlugins,
+			includeDefaultPlugins: manifest:includeDefaultPlugins
+		);
 		local String is compiler: :resolveCompilerWithPlugins(
 			customCompiler: customCompiler, configDir: configDir, manifest: manifest,
-			command: command, targetOut: targetOut, reporter: reporter, t0: t0
+			graph: graph, command: command, targetOut: targetOut, reporter: reporter, t0: t0
 		);
-		local ThirdPartyLibsBuilder is libsBuilder: ();
-		if { manifest:libs:length() > 0 } then {
-			reporter:stageStart(phase: 'third_party', label: 'Preparing third-party libraries');
-			times manifest:libs:length() { (Int is li)
-				reporter:libStep(lib: libsBuilder:libNameAt(libs: manifest:libs, index: li), step: 'recipe', status: 'start');
-			}
-		}
-		if { !libsBuilder:prepare(configDir: configDir, libs: manifest:libs) } then {
-			:failBuild(
-				reporter: reporter, command: command, output: targetOut, bundlePath: '',
-				message: libsBuilder:errorMessage, diagMsg: "[specbuild] Error: {{libsBuilder:errorMessage}}", t0: t0
-			);
-		}
-		if { manifest:libs:length() > 0 } then {
-			times manifest:libs:length() { (Int is li)
-				reporter:libStep(lib: libsBuilder:libNameAt(libs: manifest:libs, index: li), step: 'recipe', status: 'done');
-			}
-			reporter:stageDone(phase: 'third_party', label: 'Third-party libraries ready');
-		}
-		times libsBuilder:bundledAssets:length() { (Int is bi)
-			manifest:bundled:add(item: libsBuilder:bundledAssets:get(index: bi));
-		}
+		local ThirdPartyLibsBuilder is libsBuilder: :prepareThirdPartyLibs(
+			configDir: configDir, manifest: manifest, command: command, targetOut: targetOut, reporter: reporter, t0: t0
+		);
 
 		local BindingsBuilder is bindingsBuilder: ();
 		if { !bindingsBuilder:prepare(
@@ -569,7 +600,7 @@ Class is SpecBuild{
 		local String is winResObj: installer:buildWindowsIconResource(iconPath: resolvedIcon);
 		local Array of String is specArgs: :buildCompilerArgs(
 			cli: cli, resolvedSource: resolvedSource, output: targetOut,
-			configDir: configDir, sourceDirs: manifest:sourceDirs, libDirs: manifest:libDirs, flags: manifest:flags, winResObj: winResObj
+			configDir: configDir, graph: graph, libDirs: manifest:libDirs, flags: manifest:flags, winResObj: winResObj
 		);
 		times bindingsBuilder:generatedSourceDirs:length() { (Int is gdi)
 			specArgs:add(item: '-s');

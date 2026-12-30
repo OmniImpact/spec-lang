@@ -11,7 +11,7 @@ Class is BuildRunner{
 		['base', 'sys', as Dir()],
 		['base', 'sys', as File()],
 		['base', 'sys', as Process()],
-		['base', 'tooling', 'build', [BuildManifest, BuildResult, PluginDriverBuilder]]
+		['base', 'tooling', 'build', [BuildManifest, BuildResult, ManifestPluginResolver, PluginDriverBuilder, ResolvedManifestGraph]]
 	];
 
 	local Function of String is resolveCompiler(BuildManifest is m, String is compilerOverride){
@@ -58,21 +58,31 @@ Class is BuildRunner{
 		local String is outPath: m:resolvePath(relPath: m:output);
 		res:outputPath: outPath;
 
+		local ResolvedManifestGraph is graph: ManifestPluginResolver():resolve(
+			configDir: m:configDir,
+			sourceDirs: m:sourceDirs,
+			libraries: m:libraries,
+			plugins: m:plugins,
+			sourcePlugins: m:sourcePlugins,
+			includeDefaultPlugins: m:includeDefaultPlugins
+		);
 		local Array of String is args: Array();
 		if { quiet } then { args:add(item: '--quiet'); }
 		if { debug } then { args:add(item: '--debug'); }
-		if { m:includeDefaultPlugins && m:plugins:length() == 0 } then {
+		times graph:builtinPlugins:length() { (Int is bi)
 			args:add(item: '--plugin');
-			args:add(item: 'specobj');
-			args:add(item: '--plugin');
-			args:add(item: 'specstruct');
+			args:add(item: graph:builtinPlugins:get(index: bi));
+		}
+		times graph:dirPluginSpecs:length() { (Int is di)
+			args:add(item: '--dir-plugin');
+			args:add(item: graph:dirPluginSpecs:get(index: di));
 		}
 		times m:flags:length() { (Int is i)
 			args:add(item: m:flags:get(index: i));
 		}
-		times m:sourceDirs:length() { (Int is i)
+		times graph:sourceDirs:length() { (Int is i)
 			args:add(item: '-s');
-			args:add(item: m:resolvePath(relPath: m:sourceDirs:get(index: i)));
+			args:add(item: graph:sourceDirs:get(index: i));
 		}
 		args:add(item: '-i');
 		args:add(item: resolvedSource);
@@ -80,9 +90,14 @@ Class is BuildRunner{
 		args:add(item: outPath);
 
 		local String is compilerBin: resolveCompiler(m: m, compilerOverride: compilerOverride);
-		if { m:plugins:length() > 0 } then {
+		if { graph:externalPlugins:length() > 0 } then {
 			local PluginDriverBuilder is pdb: ();
-			local String is customBin: pdb:buildOrReuse(m: m, baseCompiler: compilerBin);
+			local String is customBin: pdb:buildForPlugins(
+				configDir: m:configDir,
+				plugins: graph:externalPlugins,
+				includeDefaultPlugins: m:includeDefaultPlugins,
+				baseCompiler: compilerBin
+			);
 			if { customBin == '' } then {
 				res:exitCode: 1;
 				res:errorMessage: pdb:errorMessage;

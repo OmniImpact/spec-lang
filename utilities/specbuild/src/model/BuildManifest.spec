@@ -6,7 +6,7 @@ Class of JsonModel is BuildManifest{
 
 	merge [[String]] is using: [
 		['base', 'data', JsonModel],
-		['base', 'struct', Array],
+		['base', 'struct', [Array, Map]],
 		['specbuild', 'model', [BindingSpec, BundledAsset, TestsManifest]]
 	];
 
@@ -17,10 +17,12 @@ Class of JsonModel is BuildManifest{
 	String is source: '';
 	String is output: '';
 	Array of String is sourceDirs: Array();
+	Array of String is libraries: Array();
 	Array of String is libDirs: Array();
 	Array of String is flags: Array();
 	Array is libs: Array();
 	Array of String is plugins: Array();
+	Map of Any is sourcePlugins: Map();
 	Boolean is includeDefaultPlugins: true;
 	Array of BundledAsset is bundled: Array();
 	Array of BindingSpec is bindings: Array();
