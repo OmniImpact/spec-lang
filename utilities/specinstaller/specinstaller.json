@@ -3,6 +3,10 @@
   "displayName": "Spec Installer",
   "version": "0.1.0",
   "description": "Self-contained GUI installer and standalone extractor for Spec applications",
+  "plugins": [
+    "specobj",
+    "specstruct"
+  ],
   "source": "src/Main.spec",
   "sourceDirs": [
     "src",

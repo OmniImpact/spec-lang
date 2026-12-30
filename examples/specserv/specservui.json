@@ -2,6 +2,10 @@
   "name": "specservui",
   "version": "0.1.0",
   "description": "Theo TUI manager to configure and control specserv",
+  "plugins": [
+    "specobj",
+    "specstruct"
+  ],
   "source": "src/SpecServUi.spec",
   "sourceDirs": [
     "src",

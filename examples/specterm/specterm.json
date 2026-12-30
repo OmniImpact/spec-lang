@@ -5,6 +5,10 @@
   "description": "Interactive VT100/ANSI terminal emulator built with Suit, Scrap, and POSIX Pty",
   "icon": "resources/icons/app-icon.svg",
   "category": "System",
+  "plugins": [
+    "specobj",
+    "specstruct"
+  ],
   "source": "src/SpecTerm.spec",
   "output": "../../bin/specterm",
   "physicalPixelDimensions": false,

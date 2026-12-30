@@ -2,6 +2,10 @@
   "name": "cleoweather",
   "version": "0.1.0",
   "description": "Interactive US NWS weather forecast viewer using Cleo + CIMV",
+  "plugins": [
+    "specobj",
+    "specstruct"
+  ],
   "source": "src/CleoWeather.spec",
   "sourceDirs": [
     "src",

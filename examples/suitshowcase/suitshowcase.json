@@ -5,6 +5,10 @@
   "description": "18-route Suit + Scrap + Wardrobe desktop widget gallery with MenuBar, NavStack, and theme switching",
   "icon": "resources/icons/app-icon.svg",
   "category": "Development",
+  "plugins": [
+    "specobj",
+    "specstruct"
+  ],
   "source": "src/SuitShowcase.spec",
   "sourceDirs": [
     "src",

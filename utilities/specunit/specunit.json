@@ -1,6 +1,10 @@
 {
   "name": "specunit",
   "version": "0.1.0",
+  "plugins": [
+    "specobj",
+    "specstruct"
+  ],
   "source": "src/SpecUnit.spec",
   "sourceDirs": [
     "src",

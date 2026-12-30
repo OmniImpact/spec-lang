@@ -3,6 +3,10 @@
   "version": "0.1.0",
   "description": "SpecMedia - Third-party media library and codec inspector",
   "category": "AudioVideo",
+  "plugins": [
+    "specobj",
+    "specstruct"
+  ],
   "source": "src/SpecMedia.spec",
   "sourceDirs": [
     "src",
@@ -16,7 +20,10 @@
   "libs": [
     "stb_image",
     "miniaudio",
-    { "name": "ffmpeg", "external": true }
+    {
+      "name": "ffmpeg",
+      "external": true
+    }
   ],
   "tests": {
     "dirs": [

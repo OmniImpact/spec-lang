@@ -2,6 +2,10 @@
   "name": "theofractal",
   "version": "0.1.0",
   "description": "Interactive terminal fractal explorer built with Theo and SIMD",
+  "plugins": [
+    "specobj",
+    "specstruct"
+  ],
   "source": "src/TheoFractal.spec",
   "sourceDirs": [
     "src",

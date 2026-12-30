@@ -91,6 +91,7 @@ Class is ProjectScaffolder{
 		local Map of Any is manifest: Map();
 		manifest['name']: projectName;
 		manifest['version']: '0.1.0';
+		manifest['plugins']: Array(['specobj', 'specstruct']);
 		manifest['source']: entrySource;
 		manifest['sourceDirs']: sourceDirs;
 		manifest['output']: outputBin;

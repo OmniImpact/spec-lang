@@ -2,6 +2,10 @@
   "name": "cleodbg",
   "version": "0.1.0",
   "description": "Cleo rich-terminal CIMV debugger frontend built on base:tooling:debug",
+  "plugins": [
+    "specobj",
+    "specstruct"
+  ],
   "source": "src/CleoDbg.spec",
   "output": "../../bin/cleodbg",
   "physicalPixelDimensions": false,

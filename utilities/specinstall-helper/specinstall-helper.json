@@ -2,6 +2,10 @@
   "name": "specinstall-helper",
   "version": "0.1.0",
   "description": "Headless elevated install worker for SpecInstaller",
+  "plugins": [
+    "specobj",
+    "specstruct"
+  ],
   "source": "src/Main.spec",
   "sourceDirs": [
     "src",

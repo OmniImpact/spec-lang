@@ -2,6 +2,10 @@
   "name": "cleopi",
   "version": "0.1.0",
   "description": "Monte Carlo Pi benchmark with live Cleo CIMV dashboard",
+  "plugins": [
+    "specobj",
+    "specstruct"
+  ],
   "source": "src/CleoPi.spec",
   "sourceDirs": [
     "src",

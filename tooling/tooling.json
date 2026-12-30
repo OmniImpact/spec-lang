@@ -1,7 +1,11 @@
 {
   "name": "tooling",
   "version": "0.1.0",
-  "description": "Pure-Spec developer tooling library (base:tooling:* — build, init, lint, lsp, unit, debug)",
+  "description": "Pure-Spec developer tooling library (base:tooling:* \u2014 build, init, lint, lsp, unit, debug)",
+  "plugins": [
+    "specobj",
+    "specstruct"
+  ],
   "sourceDirs": [
     "src",
     "../stdlib/src",

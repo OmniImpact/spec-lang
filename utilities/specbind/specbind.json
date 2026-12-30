@@ -2,6 +2,10 @@
   "name": "specbind",
   "version": "0.1.0",
   "description": "Template-filling C header layout and symbol extractor for Spec pluginlib bindings",
+  "plugins": [
+    "specobj",
+    "specstruct"
+  ],
   "source": "src/SpecBind.spec",
   "sourceDirs": [
     "src",

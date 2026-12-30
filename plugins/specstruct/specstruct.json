@@ -3,6 +3,10 @@
   "version": "0.1.0",
   "description": "Collection shorthand compiler plugin for Spec ([T] -> List, [K: V] -> Table)",
   "pluginClass": "base:plugin:specstruct:SpecStructPlugin",
+  "plugins": [
+    "specobj",
+    "specstruct"
+  ],
   "sourceDirs": [
     "src",
     "../../compiler/src",

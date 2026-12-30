@@ -2,6 +2,10 @@
   "name": "speclsp",
   "version": "0.1.0",
   "description": "Language Server Protocol (LSP) server for Spec",
+  "plugins": [
+    "specobj",
+    "specstruct"
+  ],
   "source": "src/SpecLsp.spec",
   "sourceDirs": [
     "src",

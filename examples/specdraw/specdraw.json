@@ -5,6 +5,10 @@
   "description": "SpecDraw - CIMV 2D vector drawing application",
   "category": "Graphics",
   "icon": "resources/icons/app-icon.svg",
+  "plugins": [
+    "specobj",
+    "specstruct"
+  ],
   "source": "src/SpecDraw.spec",
   "sourceDirs": [
     "src",
@@ -16,7 +20,10 @@
   "output": "../../bin/specdraw",
   "libs": [
     "stb_image",
-    { "name": "ffmpeg", "external": true }
+    {
+      "name": "ffmpeg",
+      "external": true
+    }
   ],
   "physicalPixelDimensions": false,
   "tests": {

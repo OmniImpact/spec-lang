@@ -3,6 +3,10 @@
   "version": "0.1.0",
   "description": "Standard OOP compiler plugin for Spec (Any, Object, Class, Partial, Interface, Enum)",
   "pluginClass": "base:plugin:specobj:SpecObjPlugin",
+  "plugins": [
+    "specobj",
+    "specstruct"
+  ],
   "sourceDirs": [
     "src",
     "../../compiler/src",

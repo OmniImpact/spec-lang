@@ -37,6 +37,10 @@
     ".xml",
     ".svg"
   ],
+  "plugins": [
+    "specobj",
+    "specstruct"
+  ],
   "source": "src/SpecEdit.spec",
   "sourceDirs": [
     "src",

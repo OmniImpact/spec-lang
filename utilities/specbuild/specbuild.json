@@ -2,6 +2,10 @@
   "name": "specbuild",
   "version": "0.1.0",
   "description": "Project build orchestrator for Spec",
+  "plugins": [
+    "specobj",
+    "specstruct"
+  ],
   "source": "src/SpecBuild.spec",
   "sourceDirs": [
     "src",
