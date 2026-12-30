@@ -5,7 +5,7 @@ Class of SpecUnitTest is TestMetaSoundness{
 	merge [[String]] is using: [
 		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'compiler', 'ir', [IrModule, IrStruct, IrFunction, IrBlock, IrInst, IrType, LibCachePolicy, SpecDepRecord, as IrBinaryCodec()]],
-		['base', 'compiler', 'llvm', LlvmEmitter],
+		['base', 'plugin', 'specllvm', LlvmEmitter],
 		['base', 'struct', Map],
 		['base', 'sys', 'thread', ThreadScope]
 	];

@@ -1,28 +1,28 @@
-#! Package base:compiler:llvm
-#! Pure-LLVM macOS runtime floor (`spec_runtime_macos.ll`): replaces `spec_runtime.c`
-#! on macOS with direct `libSystem.B.dylib` declarations and zero C compilation.
+#! Package base:plugin:specllvm
+#! Pure-LLVM Linux runtime floor (`spec_runtime_linux.ll`): replaces `spec_runtime.c`
+#! on Linux with direct glibc `libc.so.6` declarations and zero C compilation.
 
-Class is LlvmMacOsRuntime{
-	replace [String] is namespace: ['base', 'compiler', 'llvm'];
+Class is LlvmLinuxRuntime{
+	replace [String] is namespace: ['base', 'plugin', 'specllvm'];
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'compiler', 'llvm', LlvmRuntimeShared]
+		['base', 'plugin', 'specllvm', LlvmRuntimeShared]
 	];
 
-	## Emits the complete standalone LLVM IR runtime module for macOS.
+	## Emits the complete standalone LLVM IR runtime module for Linux.
 	held Function of String is emit(){
 		local Array of String is parts: Array();
-		parts:add(item: '; Spec Pure-LLVM macOS OS Floor (0-C)');
-		parts:add(item: LlvmMacOsRuntime:emitDeclarations());
-		parts:add(item: LlvmRuntimeShared:emitPosixVmAndSlab(mapFlags: 4098));
-		parts:add(item: LlvmRuntimeShared:emitPosixDynLibAndOsError(errnoFn: '__error', dlopenFlags: 5));
-		parts:add(item: LlvmRuntimeShared:emitOsName(osGlobal: '@.str.macos'));
-		parts:add(item: LlvmMacOsRuntime:emitPlatformAndRng());
+		parts:add(item: '; Spec Pure-LLVM Linux OS Floor (0-C)');
+		parts:add(item: LlvmLinuxRuntime:emitDeclarations());
+		parts:add(item: LlvmRuntimeShared:emitPosixVmAndSlab(mapFlags: 34));
+		parts:add(item: LlvmRuntimeShared:emitPosixDynLibAndOsError(errnoFn: '__errno_location', dlopenFlags: 1));
+		parts:add(item: LlvmRuntimeShared:emitOsName(osGlobal: '@.str.linux'));
+		parts:add(item: LlvmLinuxRuntime:emitPlatformAndRng());
 		parts:add(item: LlvmRuntimeShared:emitPosixErrorLine());
 		parts:add(item: LlvmRuntimeShared:emitPosixAsyncTasks());
-		parts:add(item: LlvmMacOsRuntime:emitWaitWake());
-		parts:add(item: LlvmMacOsRuntime:emitBacktrace());
+		parts:add(item: LlvmLinuxRuntime:emitWaitWake());
+		parts:add(item: LlvmLinuxRuntime:emitBacktrace());
 		parts:add(item: LlvmRuntimeShared:emitPanics(exitFn: 'exit'));
 		return parts:join(separator: "\n");
 	}
@@ -31,13 +31,14 @@ Class is LlvmMacOsRuntime{
 		return '''
 @g_spec_active_threads = external dso_local global i32
 @_spec_in_flight_tasks = internal global i32 0, align 4
-@_spec_task_mutex = internal global { i64, [56 x i8] } { i64 850045863, [56 x i8] zeroinitializer }, align 8
-@_spec_task_cond = internal global { i64, [40 x i8] } { i64 1018212795, [40 x i8] zeroinitializer }, align 8
-@_spec_park_mutex = internal global { i64, [56 x i8] } { i64 850045863, [56 x i8] zeroinitializer }, align 8
-@_spec_park_cond = internal global { i64, [40 x i8] } { i64 1018212795, [40 x i8] zeroinitializer }, align 8
+@_spec_task_mutex = internal global [64 x i8] zeroinitializer, align 8
+@_spec_task_cond = internal global [64 x i8] zeroinitializer, align 8
+@_spec_park_mutexes = internal global [64 x [64 x i8]] zeroinitializer, align 8
+@_spec_park_conds = internal global [64 x [64 x i8]] zeroinitializer, align 8
 
-@.str.macos = private unnamed_addr constant [6 x i8] c"macos\00"
-@.str.avx2_key = private unnamed_addr constant [19 x i8] c"hw.optional.avx2_0\00"
+@.str.linux = private unnamed_addr constant [6 x i8] c"linux\00"
+@.str.cpuinfo = private unnamed_addr constant [14 x i8] c"/proc/cpuinfo\00"
+@.str.avx2 = private unnamed_addr constant [6 x i8] c" avx2\00"
 @.str.dlopen_fail = private unnamed_addr constant [14 x i8] c"dlopen failed\00"
 @.str.dlsym_fail = private unnamed_addr constant [13 x i8] c"dlsym failed\00"
 @.str.no_bt = private unnamed_addr constant [18 x i8] c"SPEC_NO_BACKTRACE\00"
@@ -62,10 +63,13 @@ declare ptr @dlopen(ptr, i32) nounwind
 declare ptr @dlsym(ptr, ptr) nounwind
 declare i32 @dlclose(ptr) nounwind
 declare ptr @dlerror() nounwind
-declare ptr @__error() nounwind
+declare ptr @__errno_location() nounwind
 declare ptr @strerror(i32) nounwind
-declare i32 @sysctlbyname(ptr, ptr, ptr, ptr, i64) nounwind
-declare void @arc4random_buf(ptr, i64) nounwind
+declare i64 @getrandom(ptr, i64, i32) nounwind
+declare i32 @open(ptr, i32, ...) nounwind
+declare i64 @read(i32, ptr, i64) nounwind
+declare i32 @close(i32) nounwind
+declare ptr @strstr(ptr, ptr) nounwind
 declare i32 @snprintf(ptr, i64, ptr, ...) nounwind
 declare i64 @write(i32, ptr, i64) nounwind
 declare void @exit(i32) noreturn nounwind
@@ -81,7 +85,6 @@ declare i32 @clock_gettime(i32, ptr) nounwind
 declare void @free(ptr) nounwind
 declare ptr @memcpy(ptr, ptr, i64) nounwind
 declare i64 @strlen(ptr) nounwind
-declare void @llvm.trap() nounwind
 declare void @spec_os_set_error(i64, ptr) nounwind
 ''';
 	}
@@ -94,17 +97,21 @@ define i64 @spec_rt_cpu_has_simd() nounwind {
 
 define i64 @spec_rt_cpu_has_avx2() nounwind {
 entry:
-  %val = alloca i32, align 4
-  %sz = alloca i64, align 8
-  store i32 0, ptr %val, align 4
-  store i64 4, ptr %sz, align 8
-  %rc = call i32 @sysctlbyname(ptr @.str.avx2_key, ptr %val, ptr %sz, ptr null, i64 0)
-  %ok = icmp eq i32 %rc, 0
-  br i1 %ok, label %chk, label %ret0
+  %buf = alloca [4096 x i8], align 1
+  %fd = call i32 (ptr, i32, ...) @open(ptr @.str.cpuinfo, i32 0)
+  %bad = icmp slt i32 %fd, 0
+  br i1 %bad, label %ret0, label %rd
+rd:
+  %n = call i64 @read(i32 %fd, ptr %buf, i64 4095)
+  call i32 @close(i32 %fd)
+  %pos = icmp sgt i64 %n, 0
+  br i1 %pos, label %chk, label %ret0
 chk:
-  %v = load i32, ptr %val, align 4
-  %nz = icmp ne i32 %v, 0
-  %res = zext i1 %nz to i64
+  %endp = getelementptr inbounds i8, ptr %buf, i64 %n
+  store i8 0, ptr %endp, align 1
+  %found = call ptr @strstr(ptr %buf, ptr @.str.avx2)
+  %has = icmp ne ptr %found, null
+  %res = zext i1 %has to i64
   ret i64 %res
 ret0:
   ret i64 0
@@ -115,13 +122,30 @@ entry:
   %zd = icmp eq i64 %dst_addr, 0
   %zl = icmp sle i64 %len, 0
   %bad = or i1 %zd, %zl
-  br i1 %bad, label %fail, label %ok
+  br i1 %bad, label %fail, label %loop
+loop:
+  %off = phi i64 [ 0, %entry ], [ %off1, %adv ], [ %off, %chk_eintr ]
+  %more = icmp slt i64 %off, %len
+  br i1 %more, label %body, label %ok
+body:
+  %cur = add i64 %dst_addr, %off
+  %ptr = inttoptr i64 %cur to ptr
+  %rem = sub i64 %len, %off
+  %n = call i64 @getrandom(ptr %ptr, i64 %rem, i32 0)
+  %gt0 = icmp sgt i64 %n, 0
+  br i1 %gt0, label %adv, label %chk_eintr
+adv:
+  %off1 = add i64 %off, %n
+  br label %loop
+chk_eintr:
+  %ep = call ptr @__errno_location()
+  %err = load i32, ptr %ep, align 4
+  %eintr = icmp eq i32 %err, 4
+  br i1 %eintr, label %loop, label %fail
+ok:
+  ret i64 0
 fail:
   ret i64 -1
-ok:
-  %dst = inttoptr i64 %dst_addr to ptr
-  call void @arc4random_buf(ptr %dst, i64 %len)
-  ret i64 0
 }
 
 ''';
@@ -137,7 +161,11 @@ ret_now:
   ret void
 do_lock:
   %p = inttoptr i64 %addr to ptr
-  call i32 @pthread_mutex_lock(ptr @_spec_park_mutex)
+  %sh = lshr i64 %addr, 4
+  %idx = and i64 %sh, 63
+  %mtx = getelementptr inbounds [64 x [64 x i8]], ptr @_spec_park_mutexes, i64 0, i64 %idx
+  %cnd = getelementptr inbounds [64 x [64 x i8]], ptr @_spec_park_conds, i64 0, i64 %idx
+  call i32 @pthread_mutex_lock(ptr %mtx)
   %cur = load atomic i64, ptr %p seq_cst, align 8
   %eq = icmp eq i64 %cur, %expected
   br i1 %eq, label %do_wait, label %unlock
@@ -159,18 +187,22 @@ do_wait:
   %final_sec = add i64 %sec1, %carry_s
   store i64 %final_sec, ptr %ts, align 8
   store i64 %final_ns, ptr %nsec_ptr, align 8
-  call i32 @pthread_cond_timedwait(ptr @_spec_park_cond, ptr @_spec_park_mutex, ptr %ts)
+  call i32 @pthread_cond_timedwait(ptr %cnd, ptr %mtx, ptr %ts)
   br label %unlock
 unlock:
-  call i32 @pthread_mutex_unlock(ptr @_spec_park_mutex)
+  call i32 @pthread_mutex_unlock(ptr %mtx)
   ret void
 }
 
 define void @spec_rt_wake_word(i64 %addr) nounwind {
 entry:
-  call i32 @pthread_mutex_lock(ptr @_spec_park_mutex)
-  call i32 @pthread_cond_broadcast(ptr @_spec_park_cond)
-  call i32 @pthread_mutex_unlock(ptr @_spec_park_mutex)
+  %sh = lshr i64 %addr, 4
+  %idx = and i64 %sh, 63
+  %mtx = getelementptr inbounds [64 x [64 x i8]], ptr @_spec_park_mutexes, i64 0, i64 %idx
+  %cnd = getelementptr inbounds [64 x [64 x i8]], ptr @_spec_park_conds, i64 0, i64 %idx
+  call i32 @pthread_mutex_lock(ptr %mtx)
+  call i32 @pthread_cond_broadcast(ptr %cnd)
+  call i32 @pthread_mutex_unlock(ptr %mtx)
   ret void
 }
 ''';

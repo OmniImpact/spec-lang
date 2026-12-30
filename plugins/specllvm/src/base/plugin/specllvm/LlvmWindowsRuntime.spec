@@ -1,13 +1,13 @@
-#! Package base:compiler:llvm
+#! Package base:plugin:specllvm
 #! Pure-LLVM Windows runtime floor (`spec_runtime_windows.ll`): replaces `spec_runtime.c`
 #! on Windows with direct Win32 `kernel32.dll` / `ucrtbase` declarations and zero C compilation.
 
 Class is LlvmWindowsRuntime{
-	replace [String] is namespace: ['base', 'compiler', 'llvm'];
+	replace [String] is namespace: ['base', 'plugin', 'specllvm'];
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'compiler', 'llvm', LlvmRuntimeShared]
+		['base', 'plugin', 'specllvm', LlvmRuntimeShared]
 	];
 
 	## Emits the complete standalone LLVM IR runtime module for Windows.

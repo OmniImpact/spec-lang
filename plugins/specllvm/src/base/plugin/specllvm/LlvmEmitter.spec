@@ -1,13 +1,13 @@
-#! Package base:compiler:llvm
+#! Package base:plugin:specllvm
 #! Emits target-agnostic LLVM IR (.ll text with opaque ptr) from an IrModule,
 #! supporting single-file and parallel sharded compilation.
 
 Class is LlvmEmitter{
-	replace [String] is namespace: ['base', 'compiler', 'llvm'];
+	replace [String] is namespace: ['base', 'plugin', 'specllvm'];
 
 	merge [[String]] is using: [
 		['base', 'compiler', 'ir', [IrType, IrInst, IrBlock, IrParam, IrStruct, IrFunction, IrModule]],
-		['base', 'compiler', 'llvm', [LlvmRuntimePrelude, LlvmStructLayout, LlvmInstEmitter]],
+		['base', 'plugin', 'specllvm', [LlvmRuntimePrelude, LlvmStructLayout, LlvmInstEmitter]],
 		['base', 'struct', [Array, Map]],
 		['base', 'sys', as Process()],
 		['base', 'sys', 'thread', [ThreadScope, Task]]

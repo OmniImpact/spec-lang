@@ -17,7 +17,7 @@ Class of SpecUnitTest is TestLlvmIrAndOpt{
 		['base', 'compiler', 'opt', SpecOptimizer],
 		['base', 'compiler', 'opt', OptimizerPipeline],
 		['base', 'compiler', 'lower', [IrBuilder, CallLowerer, CallLowererRegistry]],
-		['base', 'compiler', 'llvm', [LlvmEmitter, LlvmStructLayout]],
+		['base', 'plugin', 'specllvm', [LlvmEmitter, LlvmStructLayout]],
 		['base', 'sys', as Dir()],
 		['base', 'sys', as Introspection()]
 	];

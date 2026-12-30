@@ -95,6 +95,10 @@ Class is PluginDriverBuilder{
 			args:add(item: '--lib-dir');
 			args:add(item: "{{repoRoot}}/plugins/specstruct/src");
 		}
+		if { File:fileExists(path: "{{repoRoot}}/plugins/specllvm/src/base/plugin/specllvm/SpecLlvmPlugin.spec") } then {
+			args:add(item: '--lib-dir');
+			args:add(item: "{{repoRoot}}/plugins/specllvm/src");
+		}
 	}
 
 	## Builds (or reuses from `.specbuild/cache/`) a custom compiler binary linking

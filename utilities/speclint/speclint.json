@@ -13,6 +13,7 @@
     "../../compiler/src",
     "../../plugins/specobj/src",
     "../../plugins/specstruct/src",
+    "../../plugins/specllvm/src",
     "../../tooling/src"
   ],
   "output": "../../bin/speclint",

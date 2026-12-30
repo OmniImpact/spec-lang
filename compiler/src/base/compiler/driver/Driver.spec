@@ -21,9 +21,10 @@ Class is Driver{
 		['base', 'compiler', 'ast', [AstBinaryCodec, ProgramNode, ClassInfo, Member, MemberKind, Parameter, Type, Expression, CallData, NamedArg]],
 		['base', 'compiler', 'checker', [TypeChecker, TypeError]],
 		['base', 'compiler', 'loader', Loader],
-		['base', 'compiler', 'plugin', [PluginRegistry, PluginScopeMap]],
+		['base', 'compiler', 'plugin', [BackendRegistry, IBackendPlugin, PluginRegistry, PluginScopeMap]],
 		['base', 'plugin', 'specobj', SpecObjPlugin],
 		['base', 'plugin', 'specstruct', SpecStructPlugin],
+		['base', 'plugin', 'specllvm', SpecLlvmPlugin],
 		['base', 'compiler', 'driver', [BuildResult, CompilationReport, OsLinkFlags]],
 		['base', 'compiler', 'ir', [
 			ClassAbiHash, IrModule, LibCachePolicy, LibCacheProbeJob, LibCacheProbeResult,
@@ -31,7 +32,6 @@ Class is Driver{
 		]],
 		['base', 'compiler', 'opt', OptimizerPipeline],
 		['base', 'compiler', 'lower', IrBuilder],
-		['base', 'compiler', 'llvm', [LlvmEmitter, LlvmLinuxRuntime, LlvmMacOsRuntime, LlvmWindowsRuntime]],
 		['base', 'struct', [Array, Map, as Sort()]],
 		['base', 'iterator'],
 		['base', 'sys', as Ansi()],
@@ -67,6 +67,8 @@ Class is Driver{
 	local Boolean is entryInitSawAny: false;
 	PluginRegistry is plugins: ();
 	PluginScopeMap is pluginScopes: ();
+	BackendRegistry is backends: ();
+	String is activeBackendName: 'specllvm';
 	local Boolean is hasExplicitPlugins: false;
 
 	## Sets the [PluginRegistry] forwarded to [Loader] and [TypeChecker].
@@ -81,6 +83,23 @@ Class is Driver{
 		pluginScopes: scopes;
 		plugins: scopes:defaultPlugins;
 		hasExplicitPlugins: true;
+	}
+
+	## Registers a custom [IBackendPlugin] and selects it as the active backend.
+	Function is setBackend(IBackendPlugin is backend){
+		backends:register(plugin: backend);
+		activeBackendName: backend:name();
+	}
+
+	local Function of IBackendPlugin is activeBackend(){
+		if { backends:isEmpty() } then {
+			backends:register(plugin: SpecLlvmPlugin());
+		}
+		if { !backends:has(name: activeBackendName) } then {
+			Stderr:line("Error: Unknown backend '{{activeBackendName}}'. Registered: {{backends:names():join(separator: ', ')}}");
+			Process:exit(status: 2);
+		}
+		return backends:get(name: activeBackendName);
 	}
 
 	local Function is registerBuiltinPlugin(PluginRegistry is reg, String is name){
@@ -589,7 +608,7 @@ Class is Driver{
 			fileRemove(path: runtimeO);
 			fileRemove(path: runtimeLl);
 		}
-		local String is rtText: LlvmLinuxRuntime:emit();
+		local String is rtText: activeBackend():emitRuntimeText(targetOs: 'linux');
 		if { !fileExists(path: runtimeO) || Dir:fileSize(path: runtimeLl) != rtText:length() || cleanCache } then {
 			local Int is rtT0: Process:clockMs();
 			local String is rtTok: "{{Process:getPid()}}_{{rtT0}}";
@@ -637,7 +656,7 @@ Class is Driver{
 			fileRemove(path: runtimeLl);
 			fileRemove(path: runtimeVer);
 		}
-		local String is rtText: LlvmMacOsRuntime:emit();
+		local String is rtText: activeBackend():emitRuntimeText(targetOs: 'macos');
 		local Boolean is verStale: fileRead(path: runtimeVer, default: '') != minVer;
 		if { !fileExists(path: runtimeO) || Dir:fileSize(path: runtimeLl) != rtText:length() || verStale || cleanCache } then {
 			local Int is rtT0: Process:clockMs();
@@ -689,7 +708,7 @@ Class is Driver{
 			fileRemove(path: runtimeO);
 			fileRemove(path: runtimeLl);
 		}
-		local String is rtText: LlvmWindowsRuntime:emit();
+		local String is rtText: activeBackend():emitRuntimeText(targetOs: 'windows');
 		if { !fileExists(path: runtimeO) || Dir:fileSize(path: runtimeLl) != rtText:length() || cleanCache } then {
 			local Int is rtT0: Process:clockMs();
 			local String is rtTok: "{{Process:getPid()}}_{{rtT0}}";
@@ -2374,11 +2393,8 @@ Class is Driver{
 			Process:exit(status: 2);
 		}
 		if { emitRuntimePath != '' } then {
-			local String is rtIr: if({ Process:isLinux }, {
-				LlvmLinuxRuntime:emit()
-			}, {
-				if({ Process:isMacOs }, { LlvmMacOsRuntime:emit() }, { LlvmWindowsRuntime:emit() })
-			});
+			local String is rtOs: if({ Process:isLinux }, { 'linux' }, { if({ Process:isMacOs }, { 'macos' }, { 'windows' }) });
+			local String is rtIr: activeBackend():emitRuntimeText(targetOs: rtOs);
 			fileWrite(path: emitRuntimePath, content: rtIr);
 		}
 		if { outputPath == '' && emitLlvmPath == '' && emitRuntimePath != '' && !checkOnly } then { return; }
@@ -2450,7 +2466,8 @@ Class is Driver{
 	}
 
 	local Function of Int is emitShardsAndPendingSlices(
-		LlvmEmitter is emitter,
+		IBackendPlugin is backend,
+		Boolean is debugMode,
 		BuildResult is br,
 		String is tmpTok,
 		Int is threadCount,
@@ -2472,11 +2489,12 @@ Class is Driver{
 		});
 		local Int is nShards: if({ threadCount > maxShards }, { maxShards }, { threadCount });
 		if { nShards < 1 } then { nShards: 1; }
-		if { br:pendingLibSlices:length() > 0 } then {
-			emitter:skipEmitFnNames: br:pendingLibFnNames;
-		}
+		local Map of Boolean is skipFns: if({ br:pendingLibSlices:length() > 0 }, { br:pendingLibFnNames }, { Map() });
 		local Boolean is allowSingle: br:cachedLibObjPaths:length() == 0 && br:pendingLibSlices:length() == 0;
-		local [String] is shardTexts: emitter:emitShardsScoped(mod: br:irMod, scope: scope, shards: nShards, allowSingleModule: allowSingle);
+		local [String] is shardTexts: backend:emitShardsScoped(
+			mod: br:irMod, skipFnNames: skipFns, scope: scope, shards: nShards,
+			allowSingleModule: allowSingle, debugMode: debugMode
+		);
 		local String is shardPrefix: "{{Uri:systemTempDir()}}/_spec_shard_{{tmpTok}}_";
 		range 0 shardTexts:length() { (Int is si)
 			local String is sText: shardTexts:get(index: si);
@@ -2495,7 +2513,7 @@ Class is Driver{
 		}
 		local [Int] is sliceCounts: [];
 		times br:pendingLibSlices:length() { (Int is _si) sliceCounts:push(item: 0); }
-		emitter:emitSlicesStreamScoped(
+		backend:emitSlicesStreamScoped(
 			mod: br:irMod, sliceFnSets: sliceFnSets, scope: scope, threads: threadCount, ownedBySlices: br:pendingLibFnNames,
 			onSlice: local Function(Int is sli, String is stText){
 				if { stText != '' } then {
@@ -2509,7 +2527,8 @@ Class is Driver{
 					sl:saveLls:push(item: sLlPath);
 					sl:saveObjs:push(item: sObjPath);
 				}
-			}
+			},
+			debugMode: debugMode
 		);
 		range 0 br:pendingLibSlices:length() { (Int is sli)
 			local LibCacheSlice is sl: br:pendingLibSlices:get(index: sli);
@@ -2544,7 +2563,7 @@ Class is Driver{
 	}
 
 	local Function is emitOsShardFiles(
-		LlvmEmitter is emitter,
+		IBackendPlugin is backend,
 		BuildResult is br,
 		String is emitOsShardsDir,
 		String is effOs,
@@ -2561,14 +2580,9 @@ Class is Driver{
 			if { osNm != effOs } then {
 				runIrOptimization(args: args, debugMode: debugMode, nativeCpu: nativeCpu, irMod: osMod, scope: scope, threadCount: threadCount, report: report);
 			}
-			local String is osLl: emitter:emitOsShard(mod: osMod);
+			local String is osLl: backend:emitOsShardText(mod: osMod, debugMode: debugMode);
 			fileWrite(path: "{{emitOsShardsDir}}/sysabi-{{osNm}}.ll", content: osLl);
-			if { osNm == 'linux' } then {
-				fileWrite(path: "{{emitOsShardsDir}}/runtime-linux.ll", content: LlvmLinuxRuntime:emit());
-			} else if { osNm == 'macos' } then {
-				fileWrite(path: "{{emitOsShardsDir}}/runtime-macos.ll", content: LlvmMacOsRuntime:emit());
-				fileWrite(path: "{{emitOsShardsDir}}/runtime-windows.ll", content: LlvmWindowsRuntime:emit());
-			}
+			fileWrite(path: "{{emitOsShardsDir}}/runtime-{{osNm}}.ll", content: backend:emitRuntimeText(targetOs: osNm));
 		}
 	}
 
@@ -2653,11 +2667,10 @@ Class is Driver{
 			return failPipeline(report: report, inputPath: inputPath, outputPath: outputPath, exitCode: 130, t0: t0, isCancelled: true);
 		}
 
-		# 5. LLVM IR emission.
+		# 5. Backend IR emission.
+		local IBackendPlugin is backend: activeBackend();
 		report:stageStart(n: 5, total: 6, phase: 'emit', label: 'emitting LLVM IR');
 		local Int is emitT0: Process:clockMs();
-		local LlvmEmitter is emitter: ();
-		emitter:debugMode: debugMode;
 		local Boolean is useShards: useShardsCfg
 			&& (br:irMod:functions:length() >= 32 || br:cachedLibObjPaths:length() > 0 || br:pendingLibSlices:length() > 0);
 		local Int is llLines: 0;
@@ -2666,18 +2679,18 @@ Class is Driver{
 		local String is tmpTok: makePipelineTmpToken(outputPath: outputPath);
 		if { useShards } then {
 			llLines: emitShardsAndPendingSlices(
-				emitter: emitter, br: br, tmpTok: tmpTok, threadCount: threadCount,
+				backend: backend, debugMode: debugMode, br: br, tmpTok: tmpTok, threadCount: threadCount,
 				scope: scope, report: report, shardLlPaths: shardLlPaths
 			);
 		} else {
-			local String is llText: emitter:emitModuleScoped(mod: br:irMod, scope: scope, threads: threadCount);
+			local String is llText: backend:emitModuleScoped(mod: br:irMod, scope: scope, threads: threadCount, debugMode: debugMode);
 			llLines: llText:countByte(byteVal: 10);
 			if { tempLlPath == '' } then { tempLlPath: "{{Uri:systemTempDir()}}/_spec_stage_{{tmpTok}}.ll"; }
 			fileWrite(path: tempLlPath, content: llText);
 		}
 		if { emitOsShardsDir != '' } then {
 			emitOsShardFiles(
-				emitter: emitter, br: br, emitOsShardsDir: emitOsShardsDir, effOs: effOs,
+				backend: backend, br: br, emitOsShardsDir: emitOsShardsDir, effOs: effOs,
 				args: args, debugMode: debugMode, nativeCpu: nativeCpu, threadCount: threadCount,
 				scope: scope, report: report
 			);

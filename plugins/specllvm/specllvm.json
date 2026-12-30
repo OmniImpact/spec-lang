@@ -1,0 +1,18 @@
+{
+  "name": "specllvm",
+  "version": "0.1.0",
+  "description": "Spec LLVM IR and clang native code-generation backend plugin",
+  "plugins": [
+    "specobj",
+    "specstruct"
+  ],
+  "sourceDirs": [
+    "src"
+  ],
+  "tests": {
+    "dirs": [
+      "tests"
+    ],
+    "runner": "specunit"
+  }
+}

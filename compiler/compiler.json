@@ -11,7 +11,8 @@
     "src",
     "../stdlib/src",
     "../plugins/specobj/src",
-    "../plugins/specstruct/src"
+    "../plugins/specstruct/src",
+    "../plugins/specllvm/src"
   ],
   "output": "../bin/spec",
   "bundled": [

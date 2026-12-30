@@ -1,9 +1,9 @@
-#! Package base:compiler:llvm
+#! Package base:plugin:specllvm
 #! Shared LLVM IR fragments for the pure-LLVM OS runtime emitters
 #! (`LlvmLinuxRuntime`, `LlvmMacOsRuntime`, `LlvmWindowsRuntime`).
 
 Class is LlvmRuntimeShared{
-	replace [String] is namespace: ['base', 'compiler', 'llvm'];
+	replace [String] is namespace: ['base', 'plugin', 'specllvm'];
 
 	## Emits `spec_rt_os_name` returning a pointer to [osGlobal] (e.g. `'@.str.linux'`).
 	held Function of String is emitOsName(String is osGlobal){

@@ -1,13 +1,13 @@
-#! Package base:compiler:llvm
+#! Package base:plugin:specllvm
 #! Emits LLVM IR types, casts, instructions, functions, C-string globals,
 #! and DWARF debug metadata nodes for an IrModule.
 
 Class is LlvmInstEmitter{
-	replace [String] is namespace: ['base', 'compiler', 'llvm'];
+	replace [String] is namespace: ['base', 'plugin', 'specllvm'];
 
 	merge [[String]] is using: [
 		['base', 'compiler', 'ir', [IrType, IrInst, IrBlock, IrParam, IrFunction, IrStruct, IrDebugVar]],
-		['base', 'compiler', 'llvm', LlvmStructLayout],
+		['base', 'plugin', 'specllvm', LlvmStructLayout],
 		['base', 'struct', [Array, Map]]
 	];
 

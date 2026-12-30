@@ -1,4 +1,4 @@
-#! Package base:compiler:llvm
+#! Package base:plugin:specllvm
 #! Canonical field layouts for C-ABI runtime structs emitted by LlvmEmitter.
 ##
 ## Centralizes field order, LLVM types, constant aggregate formatting, and
@@ -6,7 +6,7 @@
 ## '{ ptr, ptr, i32 }' literals or magic GEP offsets.
 
 Class is LlvmStructLayout{
-	replace [String] is namespace: ['base', 'compiler', 'llvm'];
+	replace [String] is namespace: ['base', 'plugin', 'specllvm'];
 
 	String is structName: '';
 	[String] is fieldNames: [];

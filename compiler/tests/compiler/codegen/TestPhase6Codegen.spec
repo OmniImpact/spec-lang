@@ -23,7 +23,7 @@ Class of SpecUnitTest is TestPhase6Codegen{
 		['base', 'compiler', 'driver', Driver],
 		['base', 'compiler', 'ir', IrModule],
 		['base', 'compiler', 'lower', IrBuilder],
-		['base', 'compiler', 'llvm', LlvmEmitter],
+		['base', 'plugin', 'specllvm', LlvmEmitter],
 		['base', 'sys', as File()],
 		['base', 'sys', as Output()],
 		['base', 'sys', as Process()],

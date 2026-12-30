@@ -67,6 +67,7 @@ Class is ProjectSourceResolver{
 		addScopedRootIfExists(loader: loader, scopes: scopes, dirPath: "{{root}}/compiler/src", reg: defReg);
 		addScopedRootIfExists(loader: loader, scopes: scopes, dirPath: "{{root}}/plugins/specobj/src", reg: defReg);
 		addScopedRootIfExists(loader: loader, scopes: scopes, dirPath: "{{root}}/plugins/specstruct/src", reg: defReg);
+		addScopedRootIfExists(loader: loader, scopes: scopes, dirPath: "{{root}}/plugins/specllvm/src", reg: defReg);
 		addScopedRootIfExists(loader: loader, scopes: scopes, dirPath: "{{root}}/tooling/src", reg: defReg);
 		addScopedRootIfExists(loader: loader, scopes: scopes, dirPath: "{{root}}/utilities/specunit/src", reg: defReg);
 	}

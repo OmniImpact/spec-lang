@@ -453,10 +453,10 @@ for cycle in 1 2 3; do
 	if bin/spec --help 2>&1 | grep -q -- '--plugin'; then
 		BS_PLUGINS=(--plugin specobj --plugin specstruct)
 	fi
-	step_cmd "bin/spec ${BS_PLUGINS[*]} -i ${DRIVER} -s compiler/src -s stdlib/src -s plugins/specobj/src -s plugins/specstruct/src --emit-llvm /tmp/spec_fixedpoint_verify.ll --emit-os-shards ${OS_SHARDS_VERIFY_DIR} --quiet"
+	step_cmd "bin/spec ${BS_PLUGINS[*]} -i ${DRIVER} -s compiler/src -s stdlib/src -s plugins/specobj/src -s plugins/specstruct/src -s plugins/specllvm/src --emit-llvm /tmp/spec_fixedpoint_verify.ll --emit-os-shards ${OS_SHARDS_VERIFY_DIR} --quiet"
 	rm -rf "$OS_SHARDS_VERIFY_DIR"
 	mkdir -p "$OS_SHARDS_VERIFY_DIR"
-	bin/spec "${BS_PLUGINS[@]}" -i "$DRIVER" -s compiler/src -s stdlib/src -s plugins/specobj/src -s plugins/specstruct/src --emit-llvm /tmp/spec_fixedpoint_verify.ll --emit-os-shards "$OS_SHARDS_VERIFY_DIR" --quiet
+	bin/spec "${BS_PLUGINS[@]}" -i "$DRIVER" -s compiler/src -s stdlib/src -s plugins/specobj/src -s plugins/specstruct/src -s plugins/specllvm/src --emit-llvm /tmp/spec_fixedpoint_verify.ll --emit-os-shards "$OS_SHARDS_VERIFY_DIR" --quiet
 	shards_match=1
 	for os_nm in linux macos windows; do
 		if [ ! -f "bootstrap/sysabi-${os_nm}.ll" ] || ! file_cmp "${OS_SHARDS_VERIFY_DIR}/sysabi-${os_nm}.ll" "bootstrap/sysabi-${os_nm}.ll"; then

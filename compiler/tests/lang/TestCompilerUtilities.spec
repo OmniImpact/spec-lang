@@ -16,7 +16,7 @@ Class of SpecUnitTest is TestCompilerUtilities{
 		['base', 'compiler', 'checker', as SemTypes()],
 		['base', 'compiler', 'ir', [ClassAbiHash, IrType]],
 		['base', 'compiler', 'lower', [IrBuilder, IrFnState, ControlFlowCallLowerer, InlineScopeSnapshot, GenericSpecializer]],
-		['base', 'compiler', 'llvm', [LlvmInstEmitter, LlvmStructLayout, LlvmRuntimePrelude]],
+		['base', 'plugin', 'specllvm', [LlvmInstEmitter, LlvmStructLayout, LlvmRuntimePrelude]],
 		['base', 'compiler', 'opt', OptimizerPipeline],
 		['base', 'sys', [DateTime, SourceLocation]],
 		['base', 'sys', [as DateTime(), as File()]]

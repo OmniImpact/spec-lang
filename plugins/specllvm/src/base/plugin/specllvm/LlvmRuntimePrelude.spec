@@ -1,10 +1,10 @@
-#! Package base:compiler:llvm
+#! Package base:plugin:specllvm
 #! Emits the target-agnostic LLVM IR runtime prelude (ARC, claim pool,
 #! closures, boxes, Mem intrinsics, LoopControl, string/container constructors,
 #! math intrinsics, CLI arguments, and atomic slots).
 
 Class is LlvmRuntimePrelude{
-	replace [String] is namespace: ['base', 'compiler', 'llvm'];
+	replace [String] is namespace: ['base', 'plugin', 'specllvm'];
 
 	merge [[String]] is using: [
 		['base', 'struct', Array]

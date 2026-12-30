@@ -83,6 +83,9 @@ Class is AssertHelper{
 		if { File:fileExists(path: 'plugins/specstruct/src/base/plugin/specstruct/SpecStructPlugin.spec') } then {
 			flags: flags . ' -s "plugins/specstruct/src"';
 		}
+		if { File:fileExists(path: 'plugins/specllvm/src/base/plugin/specllvm/SpecLlvmPlugin.spec') } then {
+			flags: flags . ' -s "plugins/specllvm/src"';
+		}
 		if { File:fileExists(path: 'tooling/src/base/tooling/build/BuildManifest.spec') } then {
 			flags: flags . ' -s "tooling/src"';
 		}
