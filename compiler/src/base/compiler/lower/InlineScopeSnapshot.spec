@@ -1,12 +1,12 @@
-#! Package base:compiler:llvm
+#! Package base:compiler:lower
 #! Captures and restores IrBuilder's active or caller lexical scope during
 #! structural loop inlining (zero closure allocation).
 
 Class is InlineScopeSnapshot{
-	replace [String] is namespace: ['base', 'compiler', 'llvm'];
+	replace [String] is namespace: ['base', 'compiler', 'lower'];
 
 	merge [[String]] is using: [
-		['base', 'compiler', 'llvm', IrBuilder],
+		['base', 'compiler', 'lower', IrBuilder],
 		['base', 'compiler', 'ast', [ClassInfo, Expression, SemType]],
 		['base', 'compiler', 'ir', IrType],
 		['base', 'struct', [Array, Map]],

@@ -1,11 +1,11 @@
-#! Package base:compiler:llvm
+#! Package base:compiler:lower
 #! Extracted helper class for IrBuilder (IrStaticAnalysis).
 
 Class is IrStaticAnalysis{
-	replace [String] is namespace: ['base', 'compiler', 'llvm'];
+	replace [String] is namespace: ['base', 'compiler', 'lower'];
 
 	merge [[String]] is using: [
-		['base', 'compiler', 'llvm', [IrBuilder, UnwindCallEdge]],
+		['base', 'compiler', 'lower', [IrBuilder, UnwindCallEdge]],
 		['base', 'compiler', 'ast', [ClassInfo, Member, MemberKind, Parameter, Type, SemType, Statement, Expression, CallData, NamedArg]],
 		['base', 'compiler', 'lexer', Keyword],
 		['base', 'compiler', 'ir', [IrBinaryCodec, IrType, IrInst, IrBlock, IrStruct, LibCachePolicy, LibMetaSummary, PackageCacheKey, RuntimeSymbols, SpecDepRecord]],

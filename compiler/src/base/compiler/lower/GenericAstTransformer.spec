@@ -1,12 +1,12 @@
-#! Package base:compiler:llvm
+#! Package base:compiler:lower
 #! Clones and type-substitutes AST nodes (Type, SemType, Statement, Expression, Member)
 #! during generic monomorphization.
 
 Class is GenericAstTransformer{
-	replace [String] is namespace: ['base', 'compiler', 'llvm'];
+	replace [String] is namespace: ['base', 'compiler', 'lower'];
 
 	merge [[String]] is using: [
-		['base', 'compiler', 'llvm', GenericSpecializer],
+		['base', 'compiler', 'lower', GenericSpecializer],
 		['base', 'compiler', 'ast', [ClassInfo, Member, MemberKind, Parameter, Primitive, Type, SemType, Statement, Expression, CallData, NamedArg]],
 		['base', 'compiler', 'checker', as SemTypes()],
 		['base', 'struct', Map]

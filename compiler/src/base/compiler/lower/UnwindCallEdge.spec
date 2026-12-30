@@ -1,8 +1,8 @@
-#! Package base:compiler:llvm
+#! Package base:compiler:lower
 #! Structural call-graph edge for static error-unwind reachability analysis.
 
 Enum is UnwindCallEdge {
-	replace [String] is namespace: ['base', 'compiler', 'llvm'];
+	replace [String] is namespace: ['base', 'compiler', 'lower'];
 
 	Direct(String is sym),
 	Dynamic(String is methodName),

@@ -1,13 +1,13 @@
-#! Package base:compiler:llvm
+#! Package base:compiler:lower
 #! Lowers Array:init() and batch ArrayLit add (arr:add([a, b])) to Spec IR.
 #! All regular Array and List methods lower directly through their monomorphized
 #! or bare Spec declarations in base:struct:Array and base:struct:List.
 
 Class of CallLowerer is ArrayCallLowerer{
-	replace [String] is namespace: ['base', 'compiler', 'llvm'];
+	replace [String] is namespace: ['base', 'compiler', 'lower'];
 
 	merge [[String]] is using: [
-		['base', 'compiler', 'llvm', [CallLowerer, IrBuilder]],
+		['base', 'compiler', 'lower', [CallLowerer, IrBuilder]],
 		['base', 'compiler', 'ast', [Expression, CallData, NamedArg, Type, SemType]],
 		['base', 'compiler', 'checker', as SemTypes()],
 		['base', 'compiler', 'ir', [IrType, IrInst]]

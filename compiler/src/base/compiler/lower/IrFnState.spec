@@ -1,4 +1,4 @@
-#! Package base:compiler:llvm
+#! Package base:compiler:lower
 #! Snapshot of per-function lowering state owned by [IrBuilder].
 ##
 ## Centralizes every per-function field saved/restored when lowering nested
@@ -6,7 +6,7 @@
 ## per-function field to [IrBuilder] cannot silently corrupt outer codegen.
 
 Class is IrFnState{
-	replace [String] is namespace: ['base', 'compiler', 'llvm'];
+	replace [String] is namespace: ['base', 'compiler', 'lower'];
 
 	merge [[String]] is using: [
 		['base', 'compiler', 'ast', [Expression, SemType]],

@@ -1,11 +1,11 @@
-#! Package base:compiler:llvm
+#! Package base:compiler:lower
 #! Lowers Reflection and Any:typeName calls to Spec IR.
 
 Class of SysinternalCallLowerer is IntrospectionCallLowerer{
-	replace [String] is namespace: ['base', 'compiler', 'llvm'];
+	replace [String] is namespace: ['base', 'compiler', 'lower'];
 
 	merge [[String]] is using: [
-		['base', 'compiler', 'llvm', [SysinternalCallLowerer, IrBuilder]],
+		['base', 'compiler', 'lower', [SysinternalCallLowerer, IrBuilder]],
 		['base', 'compiler', 'ast', [Expression, SemType, CallData]],
 		['base', 'compiler', 'ir', [IrType, IrInst]]
 	];

@@ -1,12 +1,12 @@
-#! Package base:compiler:llvm
+#! Package base:compiler:lower
 #! Extracted library-cache tiering, slice loading, slice emission, and dependency
 #! finalization helper for [IrBuilder].
 
 Class is IrLibCacheEmitter{
-	replace [String] is namespace: ['base', 'compiler', 'llvm'];
+	replace [String] is namespace: ['base', 'compiler', 'lower'];
 
 	merge [[String]] is using: [
-		['base', 'compiler', 'llvm', IrBuilder],
+		['base', 'compiler', 'lower', IrBuilder],
 		['base', 'compiler', 'ast', [ClassInfo, Type, TypeKind]],
 		['base', 'compiler', 'ir', [
 			ClassAbiHash, DecodedLibMeta, IrType, IrInst, IrBlock, IrFunction, IrStruct,

@@ -19,9 +19,10 @@ Class of SpecUnitTest is TestPhase6Codegen{
 		['base', 'compiler', 'checker', TypeChecker],
 		['base', 'compiler', 'plugin', PluginRegistry],
 		['base', 'plugin', 'specobj', SpecObjPlugin],
+		['base', 'plugin', 'specstruct', SpecStructPlugin],
 		['base', 'compiler', 'driver', Driver],
 		['base', 'compiler', 'ir', IrModule],
-		['base', 'compiler', 'llvm', IrBuilder],
+		['base', 'compiler', 'lower', IrBuilder],
 		['base', 'compiler', 'llvm', LlvmEmitter],
 		['base', 'sys', as File()],
 		['base', 'sys', as Output()],
@@ -54,6 +55,7 @@ Class of SpecUnitTest is TestPhase6Codegen{
 		fileWrite(path: '/tmp/pure_spec_fixture.spec', content: :fixtureSource());
 		local PluginRegistry is plugins: ();
 		plugins:register(plugin: SpecObjPlugin());
+		plugins:register(plugin: SpecStructPlugin());
 		local Loader is loader: ();
 		loader:setPlugins(plugins: plugins);
 		local ProgramNode is prog: loader:loadProgram(rootPath: '/tmp/pure_spec_fixture.spec');
@@ -69,6 +71,7 @@ Class of SpecUnitTest is TestPhase6Codegen{
 		fileWrite(path: '/tmp/pure_spec_fixture.spec', content: :fixtureSource());
 		local PluginRegistry is plugins: ();
 		plugins:register(plugin: SpecObjPlugin());
+		plugins:register(plugin: SpecStructPlugin());
 		local Loader is loader: ();
 		loader:setPlugins(plugins: plugins);
 		local ProgramNode is prog: loader:loadProgram(rootPath: '/tmp/pure_spec_fixture.spec');
@@ -97,6 +100,7 @@ Class of SpecUnitTest is TestPhase6Codegen{
 		local Map of String is cli: Map();
 		cli:set(key: 'i', value: '/tmp/pure_spec_fixture.spec');
 		cli:set(key: 'o', value: binPath);
+		cli:set(key: 'plugin', value: 'specobj,specstruct');
 		cli:set(key: 'quiet', value: 'true');
 		Driver(args: cli);
 		local Int is runCode: Process:execute(command: binPath, args: Array());

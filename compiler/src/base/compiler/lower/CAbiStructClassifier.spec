@@ -1,4 +1,4 @@
-#! Package base:compiler:llvm
+#! Package base:compiler:lower
 #! Target-aware C-ABI struct-by-value classifier for `DynLib:callStruct`,
 #! `DynLib:structVal`, `DynLib:callSret`, and `DynLib:byVal`.
 ##
@@ -8,7 +8,7 @@
 ## for System V x86-64 (Linux/macOS), AAPCS64/Darwin ARM64, and Win64.
 
 Class is CAbiStructClassifier{
-	replace [String] is namespace: ['base', 'compiler', 'llvm'];
+	replace [String] is namespace: ['base', 'compiler', 'lower'];
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],

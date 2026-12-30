@@ -546,7 +546,7 @@ Class is SpecUnit{
 		local String is batchBody: batchLines:join(separator: "\n");
 		File:fileWrite(path: batchFile, content: "{{batchBody}}\n");
 
-		local Array of String is args: Array(['--quiet', '--threads', "{{compilerThreads}}"]);
+		local Array of String is args: Array(['--quiet', '--threads', "{{compilerThreads}}", '--plugin', 'specobj', '--plugin', 'specstruct']);
 		if { useLlvm } then { args:add(item: '--llvm'); }
 		each srcDirsList { (String is sd)
 			if { :isCacheableLibDir(dir: sd) } then {
@@ -813,7 +813,7 @@ Class is SpecUnit{
 		local String is bin: :workPath(suffix: exeSuffix, idx: idx, stem: :fileStem(path: item:path));
 		local String is compileOut: bin . '.compile';
 		local String is compileCmd: :withTimeout(
-			cmd: "\"{{specBin}}\" --quiet --threads {{compilerThreads}}{{srcDirFlags}} -i \"{{src}}\" -o \"{{bin}}\"",
+			cmd: "\"{{specBin}}\" --quiet --threads {{compilerThreads}} --plugin specobj --plugin specstruct{{srcDirFlags}} -i \"{{src}}\" -o \"{{bin}}\"",
 			timeoutSec: timeoutSec
 		);
 		local String is cShellCmd: 'cd "' . root . '" && ' . compileCmd . ' > "' . compileOut . '" 2>&1';
@@ -959,7 +959,7 @@ Class is SpecUnit{
 		}
 		local String is compileOut: :workPath(suffix: '.compile', idx: idx, stem: :fileStem(path: item:path));
 		local String is compileCmd: :withTimeout(
-			cmd: "\"{{specBin}}\" --quiet --threads {{compilerThreads}}{{srcDirFlags}} -i \"{{src}}\" -o \"/dev/null\"",
+			cmd: "\"{{specBin}}\" --quiet --threads {{compilerThreads}} --plugin specobj --plugin specstruct{{srcDirFlags}} -i \"{{src}}\" -o \"/dev/null\"",
 			timeoutSec: timeoutSec
 		);
 		local String is cShellCmd: 'cd "' . root . '" && ' . compileCmd . ' > "' . compileOut . '" 2>&1';

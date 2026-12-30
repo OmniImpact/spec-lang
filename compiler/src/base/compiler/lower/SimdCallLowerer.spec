@@ -1,11 +1,11 @@
-#! Package base:compiler:llvm
+#! Package base:compiler:lower
 #! Lowers base:sysinternal:Simd calls to portable LLVM `<4 x double>` runtime helpers.
 
 Class of SysinternalCallLowerer is SimdCallLowerer{
-	replace [String] is namespace: ['base', 'compiler', 'llvm'];
+	replace [String] is namespace: ['base', 'compiler', 'lower'];
 
 	merge [[String]] is using: [
-		['base', 'compiler', 'llvm', [SysinternalCallLowerer, IrBuilder]],
+		['base', 'compiler', 'lower', [SysinternalCallLowerer, IrBuilder]],
 		['base', 'compiler', 'ast', [Expression, CallData]],
 		['base', 'compiler', 'ir', IrType]
 	];

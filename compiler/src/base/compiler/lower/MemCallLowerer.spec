@@ -1,11 +1,11 @@
-#! Package base:compiler:llvm
+#! Package base:compiler:lower
 #! Lowers base:sysinternal:Mem and base:sys:Mem calls directly to LLVM IR intrinsics.
 
 Class of SysinternalCallLowerer is MemCallLowerer{
-	replace [String] is namespace: ['base', 'compiler', 'llvm'];
+	replace [String] is namespace: ['base', 'compiler', 'lower'];
 
 	merge [[String]] is using: [
-		['base', 'compiler', 'llvm', [SysinternalCallLowerer, IrBuilder]],
+		['base', 'compiler', 'lower', [SysinternalCallLowerer, IrBuilder]],
 		['base', 'compiler', 'ast', [Expression, CallData, NamedArg]],
 		['base', 'compiler', 'ir', [IrType, RuntimeSymbols]]
 	];

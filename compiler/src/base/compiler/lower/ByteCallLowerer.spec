@@ -1,13 +1,13 @@
-#! Package base:compiler:llvm
+#! Package base:compiler:lower
 #! Lowers data-optimal methods on the Byte primitive directly to native i8 IR.
 #! Byte shares UInt8's zero-overhead 1-byte native representation while providing
 #! convenience methods for binary data, bit manipulation, and ASCII classification.
 
 Class of CallLowerer is ByteCallLowerer{
-	replace [String] is namespace: ['base', 'compiler', 'llvm'];
+	replace [String] is namespace: ['base', 'compiler', 'lower'];
 
 	merge [[String]] is using: [
-		['base', 'compiler', 'llvm', [CallLowerer, IrBuilder]],
+		['base', 'compiler', 'lower', [CallLowerer, IrBuilder]],
 		['base', 'compiler', 'ast', [Expression, CallData, NamedArg, Primitive]],
 		['base', 'compiler', 'ir', [IrType, IrInst]]
 	];

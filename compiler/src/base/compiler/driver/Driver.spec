@@ -30,7 +30,8 @@ Class is Driver{
 			LibCacheSlice, LibCacheVerifier, LibMetaSummary, NamespaceMerkleHasher, as IrBinaryCodec(), as PackageCacheKey()
 		]],
 		['base', 'compiler', 'opt', OptimizerPipeline],
-		['base', 'compiler', 'llvm', [IrBuilder, LlvmEmitter, LlvmLinuxRuntime, LlvmMacOsRuntime, LlvmWindowsRuntime]],
+		['base', 'compiler', 'lower', IrBuilder],
+		['base', 'compiler', 'llvm', [LlvmEmitter, LlvmLinuxRuntime, LlvmMacOsRuntime, LlvmWindowsRuntime]],
 		['base', 'struct', [Array, Map, as Sort()]],
 		['base', 'iterator'],
 		['base', 'sys', as Ansi()],
@@ -144,7 +145,7 @@ Class is Driver{
 		local [ClassInfo] is rootClasses: [];
 		times program:classes:length() { (Int is rci)
 			local ClassInfo is c: program:classes:get(index: rci);
-			if { c:sourceFile == inputPath } then {
+			if { c:sourceFile == inputPath && c:baseClass != 'Enum' } then {
 				rootClasses:push(item: c);
 			}
 		}

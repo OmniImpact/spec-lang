@@ -1,11 +1,11 @@
-#! Package base:compiler:llvm
+#! Package base:compiler:lower
 #! Lowers loop calls (while, repeat, until, loop) and inline structural loop methods to Spec IR.
 
 Class is LoopCallLowererHelper{
-	replace [String] is namespace: ['base', 'compiler', 'llvm'];
+	replace [String] is namespace: ['base', 'compiler', 'lower'];
 
 	merge [[String]] is using: [
-		['base', 'compiler', 'llvm', [ControlFlowCallLowerer, IrBuilder, InlineScopeSnapshot]],
+		['base', 'compiler', 'lower', [ControlFlowCallLowerer, IrBuilder, InlineScopeSnapshot]],
 		['base', 'compiler', 'ast', [ClassInfo, Member, MemberKind, Expression, Statement, Parameter, Type, SemType, CallData, NamedArg]],
 		['base', 'compiler', 'checker', as SemTypes()],
 		['base', 'compiler', 'ir', [IrType, IrInst]],

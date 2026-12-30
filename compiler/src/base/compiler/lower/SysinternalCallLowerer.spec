@@ -1,14 +1,14 @@
-#! Package base:compiler:llvm
+#! Package base:compiler:lower
 #! Base plugin class for lowering base:sys / sysinternal calls to Spec IR.
 ##
 ## Subclasses register automatically via CallLowerer introspection discovery.
 ## Each subclass owns one sysinternal domain (Mem, DynLib, Math, Simd, etc.).
 
 Class of CallLowerer is SysinternalCallLowerer{
-	replace [String] is namespace: ['base', 'compiler', 'llvm'];
+	replace [String] is namespace: ['base', 'compiler', 'lower'];
 
 	merge [[String]] is using: [
-		['base', 'compiler', 'llvm', [CallLowerer, IrBuilder]],
+		['base', 'compiler', 'lower', [CallLowerer, IrBuilder]],
 		['base', 'compiler', 'ast', [ClassInfo, Member, MemberKind, Parameter, Expression, SemType, CallData, NamedArg]],
 		['base', 'compiler', 'ir', [IrType, IrInst]],
 		['base', 'struct', Array]

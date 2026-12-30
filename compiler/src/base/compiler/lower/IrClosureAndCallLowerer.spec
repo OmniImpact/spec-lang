@@ -1,11 +1,11 @@
-#! Package base:compiler:llvm
+#! Package base:compiler:lower
 #! Extracted helper class for IrBuilder (IrClosureAndCallLowerer).
 
 Class is IrClosureAndCallLowerer{
-	replace [String] is namespace: ['base', 'compiler', 'llvm'];
+	replace [String] is namespace: ['base', 'compiler', 'lower'];
 
 	merge [[String]] is using: [
-		['base', 'compiler', 'llvm', [IrBuilder, IrFnState, CallLowerer]],
+		['base', 'compiler', 'lower', [IrBuilder, IrFnState, CallLowerer]],
 		['base', 'compiler', 'ast', [ClassInfo, Member, MemberKind, Parameter, Primitive, Type, SemType, Statement, Expression, CallData, NamedArg]],
 		['base', 'compiler', 'lexer', Keyword],
 		['base', 'compiler', 'checker', as SemTypes()],

@@ -1,12 +1,12 @@
-#! Package base:compiler:llvm
+#! Package base:compiler:lower
 #! Monomorphizes generic classes (`Class is C of T`, `Class is P of A to B`) and
 #! generic methods into distinct concrete specializations per used type argument.
 
 Class is GenericSpecializer{
-	replace [String] is namespace: ['base', 'compiler', 'llvm'];
+	replace [String] is namespace: ['base', 'compiler', 'lower'];
 
 	merge [[String]] is using: [
-		['base', 'compiler', 'llvm', GenericAstTransformer],
+		['base', 'compiler', 'lower', GenericAstTransformer],
 		['base', 'compiler', 'ast', [ProgramNode, ClassInfo, Member, MemberKind, Parameter, Type, SemType, ClassBindings]],
 		['base', 'compiler', 'checker', as SemTypes()],
 		['base', 'compiler', 'ir', [IrBinaryCodec, LibCachePolicy, LibCacheVerifier, LibMetaSummary, NamespaceMerkleHasher, PackageCacheKey]],

@@ -1,11 +1,11 @@
-#! Package base:compiler:llvm
+#! Package base:compiler:lower
 #! Lowers control-flow calls (if, while) to Spec IR.
 
 Class of CallLowerer is ControlFlowCallLowerer{
-	replace [String] is namespace: ['base', 'compiler', 'llvm'];
+	replace [String] is namespace: ['base', 'compiler', 'lower'];
 
 	merge [[String]] is using: [
-		['base', 'compiler', 'llvm', [CallLowerer, IrBuilder, IrStmtLowerer, LoopCallLowererHelper]],
+		['base', 'compiler', 'lower', [CallLowerer, IrBuilder, IrStmtLowerer, LoopCallLowererHelper]],
 		['base', 'compiler', 'ast', [ClassInfo, Member, MemberKind, Expression, Statement, Parameter, Type, CallData, NamedArg]],
 		['base', 'compiler', 'lexer', Keyword],
 		['base', 'compiler', 'checker', as SemTypes()],

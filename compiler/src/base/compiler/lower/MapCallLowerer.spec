@@ -1,13 +1,13 @@
-#! Package base:compiler:llvm
+#! Package base:compiler:lower
 #! Lowers Map:init() / Map__K__V:init() construction to Spec IR with compile-time
 #! key/value storage kind tags. All regular Map methods lower directly through
 #! their monomorphized or bare Spec declarations in base:struct:Map.
 
 Class of CallLowerer is MapCallLowerer{
-	replace [String] is namespace: ['base', 'compiler', 'llvm'];
+	replace [String] is namespace: ['base', 'compiler', 'lower'];
 
 	merge [[String]] is using: [
-		['base', 'compiler', 'llvm', [CallLowerer, IrBuilder]],
+		['base', 'compiler', 'lower', [CallLowerer, IrBuilder]],
 		['base', 'compiler', 'ast', [Expression, CallData, SemType]],
 		['base', 'compiler', 'ir', [IrType, IrInst]]
 	];

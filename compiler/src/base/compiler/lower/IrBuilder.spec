@@ -1,8 +1,8 @@
-#! Package base:compiler:llvm
+#! Package base:compiler:lower
 #! Lowers a type-checked Spec ProgramNode AST into backend-agnostic Spec IR.
 
 Class is IrBuilder{
-	replace [String] is namespace: ['base', 'compiler', 'llvm'];
+	replace [String] is namespace: ['base', 'compiler', 'lower'];
 
 	merge [[String]] is using: [
 		['base', 'compiler', 'ast', [ProgramNode, ClassInfo, Member, MemberKind, Parameter, Primitive, Type, SemType, Statement, Expression, CallData, NamedArg, ClassBindings, ContractMethod]],
@@ -12,7 +12,7 @@ Class is IrBuilder{
 			IrBinaryCodec, IrType, IrInst, IrBlock, IrFunction, IrStruct, IrModule,
 			LibCachePolicy, LibCacheSlice, LibMetaSummary, NamespaceMerkleHasher
 		]],
-		['base', 'compiler', 'llvm', [CallLowerer, CallLowererRegistry, GenericSpecializer, InlineScopeSnapshot, IrFnState, PathFieldTarget, IrReachabilityAnalyzer, IrClassHelperBuilder, IrHeldAndLazyBuilder, IrLibCacheEmitter, IrStaticAnalysis, IrStmtLowerer, IrExprLowerer, IrClosureAndCallLowerer]],
+		['base', 'compiler', 'lower', [CallLowerer, CallLowererRegistry, GenericSpecializer, InlineScopeSnapshot, IrFnState, PathFieldTarget, IrReachabilityAnalyzer, IrClassHelperBuilder, IrHeldAndLazyBuilder, IrLibCacheEmitter, IrStaticAnalysis, IrStmtLowerer, IrExprLowerer, IrClosureAndCallLowerer]],
 		['base', 'compiler', [Error, ErrorCode]],
 		['base', 'struct', [Array, Map, as Sort()]],
 		['base', 'sys', [SourceLocation, as File(), as Uri(), as Path(), as Process()]],

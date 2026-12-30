@@ -16,7 +16,8 @@ Class of SpecUnitTest is TestLlvmIrAndOpt{
 		['base', 'compiler', 'ir', IrModule],
 		['base', 'compiler', 'opt', SpecOptimizer],
 		['base', 'compiler', 'opt', OptimizerPipeline],
-		['base', 'compiler', 'llvm', [IrBuilder, LlvmEmitter, CallLowerer, CallLowererRegistry, LlvmStructLayout]],
+		['base', 'compiler', 'lower', [IrBuilder, CallLowerer, CallLowererRegistry]],
+		['base', 'compiler', 'llvm', [LlvmEmitter, LlvmStructLayout]],
 		['base', 'sys', as Dir()],
 		['base', 'sys', as Introspection()]
 	];
@@ -59,7 +60,7 @@ Class of SpecUnitTest is TestLlvmIrAndOpt{
 			li++;
 		}
 
-		local Array of String is entries: Dir:dirList(path: 'compiler/src/base/compiler/llvm');
+		local Array of String is entries: Dir:dirList(path: 'compiler/src/base/compiler/lower');
 		local Int is ei: 0;
 		local Int is checked: 0;
 		while { ei < entries:length() } {

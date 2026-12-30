@@ -1,12 +1,12 @@
-#! Package base:compiler:llvm
+#! Package base:compiler:lower
 #! Plugin manifest and type-safe loader for CallLowerer subclasses.
 
 Class is CallLowererRegistry{
-	replace [String] is namespace: ['base', 'compiler', 'llvm'];
+	replace [String] is namespace: ['base', 'compiler', 'lower'];
 
 	merge [[String]] is using: [
 		['base', 'compiler', PluginOrder],
-		['base', 'compiler', 'llvm', [
+		['base', 'compiler', 'lower', [
 			CallLowerer,
 			ControlFlowCallLowerer,
 			SysinternalCallLowerer,

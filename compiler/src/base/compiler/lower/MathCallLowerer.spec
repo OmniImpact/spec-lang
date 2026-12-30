@@ -1,11 +1,11 @@
-#! Package base:compiler:llvm
+#! Package base:compiler:lower
 #! Lowers Math sysinternal calls to Spec IR.
 
 Class of SysinternalCallLowerer is MathCallLowerer{
-	replace [String] is namespace: ['base', 'compiler', 'llvm'];
+	replace [String] is namespace: ['base', 'compiler', 'lower'];
 
 	merge [[String]] is using: [
-		['base', 'compiler', 'llvm', [SysinternalCallLowerer, IrBuilder]],
+		['base', 'compiler', 'lower', [SysinternalCallLowerer, IrBuilder]],
 		['base', 'compiler', 'ast', [Expression, CallData]],
 		['base', 'compiler', 'ir', [IrType, IrInst]]
 	];

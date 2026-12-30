@@ -1,4 +1,4 @@
-#! Package base:compiler:llvm
+#! Package base:compiler:lower
 #! Base class for pluggable call lowering handlers in IrBuilder.
 ##
 ## Subclasses are discovered via Introspection, sorted deterministically by
@@ -6,12 +6,12 @@
 ## back to general method/constructor dispatch.
 
 Class is CallLowerer{
-	replace [String] is namespace: ['base', 'compiler', 'llvm'];
+	replace [String] is namespace: ['base', 'compiler', 'lower'];
 
 	replace [[String]] is using: [
 		['base', 'compiler', 'ast', Expression],
 		['base', 'compiler', 'ast', CallData],
-		['base', 'compiler', 'llvm', IrBuilder]
+		['base', 'compiler', 'lower', IrBuilder]
 	];
 
 	replace Function is init(){

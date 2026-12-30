@@ -1,12 +1,12 @@
-#! Package base:compiler:llvm
+#! Package base:compiler:lower
 #! Lowers base:sys:DynLib and base:sysinternal:DynLib calls directly to LLVM IR
 #! indirect C-ABI calls with zero trampoline or boxing overhead.
 
 Class of SysinternalCallLowerer is DynLibCallLowerer{
-	replace [String] is namespace: ['base', 'compiler', 'llvm'];
+	replace [String] is namespace: ['base', 'compiler', 'lower'];
 
 	merge [[String]] is using: [
-		['base', 'compiler', 'llvm', [CAbiStructClassifier, SysinternalCallLowerer, IrBuilder]],
+		['base', 'compiler', 'lower', [CAbiStructClassifier, SysinternalCallLowerer, IrBuilder]],
 		['base', 'compiler', 'ast', [ClassInfo, Expression, CallData, Member, MemberKind, NamedArg, SemType]],
 		['base', 'compiler', 'ir', [IrInst, IrType, RuntimeSymbols]]
 	];
