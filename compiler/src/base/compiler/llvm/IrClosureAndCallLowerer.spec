@@ -5,11 +5,11 @@ Class is IrClosureAndCallLowerer{
 	replace [String] is namespace: ['base', 'compiler', 'llvm'];
 
 	merge [[String]] is using: [
-		['base', 'compiler', 'llvm', [IrBuilder, IrFnState, CallLowerer, LlvmRuntimePrelude]],
+		['base', 'compiler', 'llvm', [IrBuilder, IrFnState, CallLowerer]],
 		['base', 'compiler', 'ast', [ClassInfo, Member, MemberKind, Parameter, Primitive, Type, SemType, Statement, Expression, CallData, NamedArg]],
 		['base', 'compiler', 'lexer', Keyword],
 		['base', 'compiler', 'checker', as SemTypes()],
-		['base', 'compiler', 'ir', [IrType, IrInst, IrBlock, IrFunction, IrStruct]],
+		['base', 'compiler', 'ir', [IrType, IrInst, IrBlock, IrFunction, IrStruct, RuntimeSymbols]],
 		['base', 'struct', [Array, Map]],
 		['base', 'sys', as Process()]
 	];
@@ -25,7 +25,7 @@ Class is IrClosureAndCallLowerer{
 	## Resets declared sysabi C-ABI externs back to the runtime prelude baseline.
 	Function is resetSysAbiExterns(){
 		seenSysAbiExterns: Map();
-		local Array of String is preC: LlvmRuntimePrelude:declaredCSymbols();
+		local Array of String is preC: RuntimeSymbols:declaredCSymbols();
 		times preC:length() { (Int is pi)
 			seenSysAbiExterns:set(key: preC:get(index: pi, default: ''), value: true);
 		}

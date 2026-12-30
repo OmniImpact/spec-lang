@@ -5,6 +5,10 @@
 Class is RuntimeSymbols{
 	replace [String] is namespace: ['base', 'compiler', 'ir'];
 
+	merge [[String]] is using: [
+		['base', 'struct', Array]
+	];
+
 	held String is POOL_FRAME: 'spec_pool_frame';
 	held String is POOL_RELEASE: 'spec_pool_release_to';
 	held String is POOL_RELEASE_TRANSFER: 'spec_pool_release_to_transfer';
@@ -104,5 +108,16 @@ Class is RuntimeSymbols{
 			|| callee == 'spec_math_log2'
 			|| callee == 'spec_math_log10'
 			|| callee == RuntimeSymbols:RT_CPU_HAS_SIMD;
+	}
+
+	## Returns standard C library symbols pre-declared by every Spec runtime prelude.
+	held Function of Array of String is declaredCSymbols(){
+		return Array([
+			'strcmp', 'strlen', 'strstr', 'snprintf', 'malloc', 'calloc', 'realloc', 'free',
+			'memcpy', 'memmove', 'memset', 'memcmp',
+			'sqrt', 'round', 'ceil', 'floor', 'fabs', 'fmin', 'fmax', 'fma',
+			'sin', 'cos', 'tan', 'atan2', 'log', 'log2', 'pow', 'exp',
+			'log10', 'cbrt', 'asin', 'acos', 'atan'
+		]);
 	}
 }
