@@ -86,6 +86,7 @@ Class is AssertHelper{
 		if { File:fileExists(path: 'tooling/src/base/tooling/build/BuildManifest.spec') } then {
 			flags: flags . ' -s "tooling/src"';
 		}
+		flags: flags . ' --plugin specobj --plugin specstruct';
 		return flags;
 	}
 

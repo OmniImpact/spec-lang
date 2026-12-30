@@ -38,6 +38,18 @@
       "description": "Library package source directory cached across builds (repeatable)"
     },
     {
+      "long": "plugin",
+      "type": "list",
+      "arg": "name",
+      "description": "Built-in compiler plugin to enable for the entry project (repeatable; e.g. specobj, specstruct)"
+    },
+    {
+      "long": "dir-plugin",
+      "type": "list",
+      "arg": "dir=plugins",
+      "description": "Scope comma-separated built-in plugins to a source directory (repeatable; e.g. stdlib/src=specobj,specstruct)"
+    },
+    {
       "short": "j",
       "long": "threads",
       "type": "int",

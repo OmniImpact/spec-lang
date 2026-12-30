@@ -61,6 +61,12 @@ Class is BuildRunner{
 		local Array of String is args: Array();
 		if { quiet } then { args:add(item: '--quiet'); }
 		if { debug } then { args:add(item: '--debug'); }
+		if { m:includeDefaultPlugins && m:plugins:length() == 0 } then {
+			args:add(item: '--plugin');
+			args:add(item: 'specobj');
+			args:add(item: '--plugin');
+			args:add(item: 'specstruct');
+		}
 		times m:flags:length() { (Int is i)
 			args:add(item: m:flags:get(index: i));
 		}

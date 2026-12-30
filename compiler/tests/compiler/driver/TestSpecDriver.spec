@@ -94,14 +94,14 @@ Class is DriverE2E{
 
 		local Int is okRc: Process:execute(
 			command: 'bin/spec',
-			args: Array(['--check-only', '--quiet', '-i', validPath, '-o', outBin])
+			args: Array(['--plugin', 'specobj', '--plugin', 'specstruct', '--check-only', '--quiet', '-i', validPath, '-o', outBin])
 		);
 		Assert:areEqualInt(0, okRc);
 		Assert:isFalse(fileExists(path: outBin));
 
 		local Int is badRc: Process:execute(
 			command: 'bin/spec',
-			args: Array(['--check-only', '--quiet', '-i', invalidPath, '-o', outBin])
+			args: Array(['--plugin', 'specobj', '--plugin', 'specstruct', '--check-only', '--quiet', '-i', invalidPath, '-o', outBin])
 		);
 		Assert:areEqualInt(1, badRc);
 		Assert:isFalse(fileExists(path: outBin));
@@ -160,7 +160,7 @@ Class is DriverE2E{
 
 		local Int is mixRc: Process:execute(
 			command: 'sh',
-			args: Array(['-c', "bin/spec --check-batch {{listPath}} --lib-dir {{libRoot}} --no-cache > {{outLog}} 2>&1"])
+			args: Array(['-c', "bin/spec --plugin specobj --plugin specstruct --check-batch {{listPath}} --lib-dir {{libRoot}} --no-cache > {{outLog}} 2>&1"])
 		);
 		local String is logText: fileRead(path: outLog, default: '');
 		Assert:areEqualInt(1, mixRc);
@@ -174,7 +174,7 @@ Class is DriverE2E{
 
 		local Int is passRc: Process:execute(
 			command: 'bin/spec',
-			args: Array(['--check-batch', "{{b1Path}},{{b2Path}}", '--lib-dir', libRoot, '--no-cache', '--quiet'])
+			args: Array(['--plugin', 'specobj', '--plugin', 'specstruct', '--check-batch', "{{b1Path}},{{b2Path}}", '--lib-dir', libRoot, '--no-cache', '--quiet'])
 		);
 		Assert:areEqualInt(0, passRc);
 

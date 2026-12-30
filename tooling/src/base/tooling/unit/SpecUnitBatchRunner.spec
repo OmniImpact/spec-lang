@@ -358,7 +358,7 @@ Class is SpecUnitBatchRunner{
 		SpecUnitBatchListener is listener,
 		String is compileOut
 	){
-		local Array of String is args: Array(['--output-format', 'json', '--threads', '1']);
+		local Array of String is args: Array(['--output-format', 'json', '--threads', '1', '--plugin', 'specobj', '--plugin', 'specstruct']);
 		times effectiveDirs:length() { (Int is di)
 			args:add(item: '-s');
 			args:add(item: effectiveDirs:get(index: di));
@@ -508,7 +508,7 @@ Class is SpecUnitBatchRunner{
 			}
 			local String is bin: workPath(suffix: '.neg', idx: idx, stem: 'neg');
 			local String is outPath: "{{bin}}.out";
-			local String is cmd: withTimeout(cmd: "\"{{effectiveSpecBin}}\" --quiet --threads 1{{srcDirFlags}} -i \"{{src}}\" -o \"{{bin}}\"", timeoutSec: compileTimeoutSec);
+			local String is cmd: withTimeout(cmd: "\"{{effectiveSpecBin}}\" --quiet --threads 1 --plugin specobj --plugin specstruct{{srcDirFlags}} -i \"{{src}}\" -o \"{{bin}}\"", timeoutSec: compileTimeoutSec);
 			local Map of String is res: Process:measure(command: 'sh', args: Array(['-c', "cd \"{{root}}\" && {{cmd}} > \"{{outPath}}\" 2>&1"]));
 			local Int is status: res:getInt(key: 'exit', default: -1);
 			local String is diag: fileRead(path: outPath, default: '');
@@ -553,7 +553,7 @@ Class is SpecUnitBatchRunner{
 				compileOut: compileOut
 			);
 		} else {
-			local String is compileCmd: withTimeout(cmd: "\"{{effectiveSpecBin}}\" --quiet --threads 1{{srcDirFlags}} -i \"{{src}}\" -o \"{{bin}}\"", timeoutSec: compileTimeoutSec);
+			local String is compileCmd: withTimeout(cmd: "\"{{effectiveSpecBin}}\" --quiet --threads 1 --plugin specobj --plugin specstruct{{srcDirFlags}} -i \"{{src}}\" -o \"{{bin}}\"", timeoutSec: compileTimeoutSec);
 			local Map of String is cRes: Process:measure(command: 'sh', args: Array(['-c', "cd \"{{root}}\" && {{compileCmd}} > \"{{compileOut}}\" 2>&1"]));
 			cStatus: cRes:getInt(key: 'exit', default: -1);
 		}

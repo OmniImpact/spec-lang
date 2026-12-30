@@ -191,8 +191,8 @@ Class is StabProg {
 		Assert:isTrue(File:fileWriteResult(path: specPath, content: optimizerTestSource):isOk());
 		local String is specBin: Process:getEnv(key: 'SPEC_BIN', default: 'bin/spec');
 
-		Assert:areEqualInt(0, Process:execute(command: specBin, args: Array(['--quiet', '-j', '1', '--emit-llvm', llJ1, '-i', specPath])));
-		Assert:areEqualInt(0, Process:execute(command: specBin, args: Array(['--quiet', '-j', '4', '--emit-llvm', llJ4, '-i', specPath])));
+		Assert:areEqualInt(0, Process:execute(command: specBin, args: Array(['--plugin', 'specobj', '--plugin', 'specstruct', '--quiet', '-j', '1', '--emit-llvm', llJ1, '-i', specPath])));
+		Assert:areEqualInt(0, Process:execute(command: specBin, args: Array(['--plugin', 'specobj', '--plugin', 'specstruct', '--quiet', '-j', '4', '--emit-llvm', llJ4, '-i', specPath])));
 
 		local String is ir1: File:fileReadResult(path: llJ1):unwrapOr(default: '');
 		local String is ir4: File:fileReadResult(path: llJ4):unwrapOr(default: '');
@@ -225,9 +225,9 @@ Class is StabProg {
 		Assert:isTrue(File:fileWriteResult(path: specPath, content: optimizerTestSource):isOk());
 		local String is specBin: Process:getEnv(key: 'SPEC_BIN', default: 'bin/spec');
 
-		Assert:areEqualInt(0, Process:execute(command: specBin, args: Array(['--no-opt', '-O', '0', '--quiet', '-i', specPath, '-o', binNoOpt])));
-		Assert:areEqualInt(0, Process:execute(command: specBin, args: Array(['--quiet', '-i', specPath, '-o', binDef])));
-		Assert:areEqualInt(0, Process:execute(command: specBin, args: Array(['-O', 's', '--lto', '--quiet', '-i', specPath, '-o', binRel])));
+		Assert:areEqualInt(0, Process:execute(command: specBin, args: Array(['--plugin', 'specobj', '--plugin', 'specstruct', '--no-opt', '-O', '0', '--quiet', '-i', specPath, '-o', binNoOpt])));
+		Assert:areEqualInt(0, Process:execute(command: specBin, args: Array(['--plugin', 'specobj', '--plugin', 'specstruct', '--quiet', '-i', specPath, '-o', binDef])));
+		Assert:areEqualInt(0, Process:execute(command: specBin, args: Array(['--plugin', 'specobj', '--plugin', 'specstruct', '-O', 's', '--lto', '--quiet', '-i', specPath, '-o', binRel])));
 
 		Assert:areEqualInt(0, Process:execute(command: binNoOpt, args: Array()));
 		Assert:areEqualInt(0, Process:execute(command: binDef, args: Array()));

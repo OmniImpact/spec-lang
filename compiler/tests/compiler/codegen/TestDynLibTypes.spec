@@ -78,7 +78,7 @@ Class is NullDynLibDbg{
 	}
 }
 ''');
-		local Int is rc: Process:execute(command: 'bin/spec', args: Array(['--quiet', '--debug', '--emit-llvm', llPath, '-i', srcPath, '-s', 'stdlib/src']));
+		local Int is rc: Process:execute(command: 'bin/spec', args: Array(['--plugin', 'specobj', '--plugin', 'specstruct', '--quiet', '--debug', '--emit-llvm', llPath, '-i', srcPath, '-s', 'stdlib/src']));
 		Assert:areEqualInt(0, rc);
 		local String is irText: File:fileRead(path: llPath, default: '');
 		Assert:isTrue(irText:contains(needle: '@__spec_dynlib_check_fn'));
@@ -101,7 +101,7 @@ Class is VarDynLibTest{
 	}
 }
 ''');
-		local Int is rc: Process:execute(command: 'bin/spec', args: Array(['--quiet', '--emit-llvm', llPath, '-i', srcPath, '-s', 'stdlib/src']));
+		local Int is rc: Process:execute(command: 'bin/spec', args: Array(['--plugin', 'specobj', '--plugin', 'specstruct', '--quiet', '--emit-llvm', llPath, '-i', srcPath, '-s', 'stdlib/src']));
 		Assert:areEqualInt(0, rc);
 		local String is irText: File:fileRead(path: llPath, default: '');
 		Assert:isTrue(irText:contains(needle: 'call i32 (i32, i64, ...)'));

@@ -66,17 +66,74 @@ Class is Driver{
 	local Boolean is entryInitSawAny: false;
 	PluginRegistry is plugins: ();
 	PluginScopeMap is pluginScopes: ();
+	local Boolean is hasExplicitPlugins: false;
 
 	## Sets the [PluginRegistry] forwarded to [Loader] and [TypeChecker].
 	Function is setPlugins(PluginRegistry is plugins){
 		:plugins: plugins;
 		pluginScopes:setDefault(reg: plugins);
+		hasExplicitPlugins: true;
 	}
 
 	## Sets the per-source-root [PluginScopeMap] forwarded to [Loader] and [TypeChecker].
 	Function is setPluginScopes(PluginScopeMap is scopes){
 		pluginScopes: scopes;
 		plugins: scopes:defaultPlugins;
+		hasExplicitPlugins: true;
+	}
+
+	local Function is registerBuiltinPlugin(PluginRegistry is reg, String is name){
+		local String is nm: name:trim();
+		if { nm == '' } then { return; }
+		if { nm == 'specobj' } then {
+			reg:register(plugin: SpecObjPlugin());
+			return;
+		}
+		if { nm == 'specstruct' } then {
+			reg:register(plugin: SpecStructPlugin());
+			return;
+		}
+		Stderr:line("Error: Unknown built-in plugin '{{nm}}'. Available: specobj, specstruct");
+		Process:exit(status: 2);
+	}
+
+	local Function is configurePluginsFromCli(Cli is cli){
+		if { !hasExplicitPlugins } then {
+			local PluginRegistry is projReg: PluginRegistry:coreOnly();
+			local String is rawPlugins: cli:getString(name: 'plugin');
+			if { rawPlugins != '' } then {
+				rawPlugins:split(delimiter: "\n"):each(action: local Function(String is line){
+					line:split(delimiter: ','):each(action: local Function(String is item){
+						registerBuiltinPlugin(reg: projReg, name: item);
+					});
+				});
+			}
+			plugins: projReg;
+			pluginScopes:setDefault(reg: projReg);
+			hasExplicitPlugins: true;
+		}
+		local String is rawDirPlugins: cli:getString(name: 'dir-plugin');
+		if { rawDirPlugins != '' } then {
+			rawDirPlugins:split(delimiter: "\n"):each(action: local Function(String is entry){
+				local String is trimmed: entry:trim();
+				if { trimmed != '' } then {
+					local Int is eqIdx: trimmed:indexOf(search: '=', default: -1);
+					if { eqIdx <= 0 } then {
+						Stderr:line("Error: Invalid --dir-plugin '{{trimmed}}'; expected <dir>=<plugin1,plugin2>.");
+						Process:exit(status: 2);
+					}
+					local String is dirPath: trimmed:substring(start: 0, end: eqIdx):trim();
+					local String is pCsv: trimmed:substring(start: eqIdx + 1, end: trimmed:length()):trim();
+					local PluginRegistry is dirReg: PluginRegistry:coreOnly();
+					if { pCsv != '' } then {
+						pCsv:split(delimiter: ','):each(action: local Function(String is item){
+							registerBuiltinPlugin(reg: dirReg, name: item);
+						});
+					}
+					pluginScopes:addRoot(dir: dirPath, reg: dirReg);
+				}
+			});
+		}
 	}
 
 	local Function of String is resolveEntryClass(ProgramNode is program, String is inputPath){
@@ -113,6 +170,22 @@ Class is Driver{
 				mi++;
 			}
 			eci++;
+		}
+		if { entryName == '' } then {
+			eci: 0;
+			while { entryName == '' && eci < rootClasses:length() } {
+				local ClassInfo is c: rootClasses:get(index: eci);
+				local Int is mi: 0;
+				while { entryName == '' && mi < c:members:length() } {
+					local Member is m: c:members:get(index: mi);
+					if { m:name == 'init' && m:kind == MemberKind:METHOD && m:params:length() == 0 && !m:isAbstract } then {
+						entryName: c:name;
+						entryClassInfo: c;
+					}
+					mi++;
+				}
+				eci++;
+			}
 		}
 		if { entryName == '' } then {
 			eci: 0;
@@ -236,9 +309,8 @@ Class is Driver{
 		Boolean is debugMode: false
 	){
 		local BuildResult is br: ();
-		if { plugins:isEmpty() && !plugins:explicitEmpty && !pluginScopes:hasScopedRoots() } then {
-			plugins:register(plugin: SpecObjPlugin());
-			plugins:register(plugin: SpecStructPlugin());
+		if { !hasExplicitPlugins && plugins:isEmpty() && !plugins:explicitEmpty && !pluginScopes:hasScopedRoots() } then {
+			plugins: PluginRegistry:coreOnly();
 			pluginScopes:setDefault(reg: plugins);
 		}
 
@@ -2041,9 +2113,8 @@ Class is Driver{
 		ThreadScope is scope,
 		CompilationReport is report
 	){
-		if { plugins:isEmpty() && !plugins:explicitEmpty && !pluginScopes:hasScopedRoots() } then {
-			plugins:register(plugin: SpecObjPlugin());
-			plugins:register(plugin: SpecStructPlugin());
+		if { !hasExplicitPlugins && plugins:isEmpty() && !plugins:explicitEmpty && !pluginScopes:hasScopedRoots() } then {
+			plugins: PluginRegistry:coreOnly();
 			pluginScopes:setDefault(reg: plugins);
 		}
 		local Boolean is useDiskCache: !cli:getBool(name: 'no-cache');
@@ -2089,9 +2160,8 @@ Class is Driver{
 			Stderr:line("Error: No input files specified for --check-batch: {{batchArg}}");
 			return 2;
 		}
-		if { plugins:isEmpty() && !plugins:explicitEmpty && !pluginScopes:hasScopedRoots() } then {
-			plugins:register(plugin: SpecObjPlugin());
-			plugins:register(plugin: SpecStructPlugin());
+		if { !hasExplicitPlugins && plugins:isEmpty() && !plugins:explicitEmpty && !pluginScopes:hasScopedRoots() } then {
+			plugins: PluginRegistry:coreOnly();
 			pluginScopes:setDefault(reg: plugins);
 		}
 		local Boolean is useDiskCache: !cli:getBool(name: 'no-cache');
@@ -2170,9 +2240,8 @@ Class is Driver{
 			Stderr:line("Error: No input<TAB>output entries specified for --compile-batch: {{batchArg}}");
 			return 2;
 		}
-		if { plugins:isEmpty() && !plugins:explicitEmpty && !pluginScopes:hasScopedRoots() } then {
-			plugins:register(plugin: SpecObjPlugin());
-			plugins:register(plugin: SpecStructPlugin());
+		if { !hasExplicitPlugins && plugins:isEmpty() && !plugins:explicitEmpty && !pluginScopes:hasScopedRoots() } then {
+			plugins: PluginRegistry:coreOnly();
 			pluginScopes:setDefault(reg: plugins);
 		}
 		local String is optFlag: resolveOptFlag(cli: cli, debugMode: debugMode);
@@ -2264,6 +2333,7 @@ Class is Driver{
 		local Array of String is sourceDirs: Array();
 		local [String] is libDirs: [];
 		collectSourceDirs(cli: cli, sourceDirs: sourceDirs, libDirs: libDirs);
+		configurePluginsFromCli(cli: cli);
 
 		local String is emitLlvmPath: args:getString(key: 'emit-llvm');
 		local String is emitRuntimePath: args:getString(key: 'emit-runtime');
