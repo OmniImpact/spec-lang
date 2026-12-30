@@ -24,6 +24,7 @@ Class of JsonModel is BuildManifest{
 	Array of String is plugins: Array();
 	Map of Any is sourcePlugins: Map();
 	Boolean is includeDefaultPlugins: false;
+	String is backend: 'specllvm';
 	Array of BundledAsset is bundled: Array();
 	Array of BindingSpec is bindings: Array();
 	Boolean is physicalPixelDimensions: false;

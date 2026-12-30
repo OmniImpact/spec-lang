@@ -118,6 +118,10 @@ Class is Driver{
 	}
 
 	local Function is configurePluginsFromCli(Cli is cli){
+		local String is rawBackend: cli:getString(name: 'backend'):trim();
+		if { rawBackend != '' } then {
+			activeBackendName: rawBackend;
+		}
 		if { !hasExplicitPlugins } then {
 			local PluginRegistry is projReg: PluginRegistry:coreOnly();
 			local String is rawPlugins: cli:getString(name: 'plugin');

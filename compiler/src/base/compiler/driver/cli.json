@@ -50,6 +50,12 @@
       "description": "Scope comma-separated built-in plugins to a source directory (repeatable; e.g. stdlib/src=specobj,specstruct)"
     },
     {
+      "long": "backend",
+      "type": "string",
+      "arg": "name",
+      "description": "Code generation backend plugin name (default: specllvm)"
+    },
+    {
       "short": "j",
       "long": "threads",
       "type": "int",

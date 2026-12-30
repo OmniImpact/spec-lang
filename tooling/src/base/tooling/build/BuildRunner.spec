@@ -69,6 +69,10 @@ Class is BuildRunner{
 		local Array of String is args: Array();
 		if { quiet } then { args:add(item: '--quiet'); }
 		if { debug } then { args:add(item: '--debug'); }
+		if { m:backend != '' } then {
+			args:add(item: '--backend');
+			args:add(item: m:backend);
+		}
 		times graph:builtinPlugins:length() { (Int is bi)
 			args:add(item: '--plugin');
 			args:add(item: graph:builtinPlugins:get(index: bi));

@@ -194,6 +194,7 @@ Class is SpecBuild{
 		String is output,
 		String is configDir,
 		ResolvedManifestGraph is graph,
+		String is backend,
 		Array of String is libDirs,
 		Array of String is flags,
 		String is winResObj
@@ -225,6 +226,10 @@ Class is SpecBuild{
 		}
 		if { cli:getBool(name: 'no-cache') } then {
 			specArgs:add(item: '--no-cache');
+		}
+		if { backend != '' } then {
+			specArgs:add(item: '--backend');
+			specArgs:add(item: backend);
 		}
 		times graph:builtinPlugins:length() { (Int is pi)
 			specArgs:add(item: '--plugin');
@@ -600,7 +605,7 @@ Class is SpecBuild{
 		local String is winResObj: installer:buildWindowsIconResource(iconPath: resolvedIcon);
 		local Array of String is specArgs: :buildCompilerArgs(
 			cli: cli, resolvedSource: resolvedSource, output: targetOut,
-			configDir: configDir, graph: graph, libDirs: manifest:libDirs, flags: manifest:flags, winResObj: winResObj
+			configDir: configDir, graph: graph, backend: manifest:backend, libDirs: manifest:libDirs, flags: manifest:flags, winResObj: winResObj
 		);
 		times bindingsBuilder:generatedSourceDirs:length() { (Int is gdi)
 			specArgs:add(item: '-s');

@@ -5,6 +5,7 @@ Self-contained example applications demonstrating Spec across CLI tools, debugge
 | Example | Category | Highlights | Manifest |
 | --- | --- | --- | --- |
 | [`helloworld`](helloworld/) | CLI | Minimal entry point, `base:cli`, `base:sys:Output`, `specunit` | `helloworld/helloworld.json` |
+| [`helloworld-core`](helloworld-core/) | Core Spec CLI | Zero `specobj`/`specstruct` — uses only `Any`, multiple inheritance, bare abstract methods, `init()`, and long-hand `List(...)`, interoperating with `stdlib` via `"libraries"` | `helloworld-core/helloworld-core.json` |
 | [`cleodbg`](cleodbg/) | CLI Debugger | Pure-Spec terminal debugger built on `base:tooling:debug` + `base:cli:cleo` | `cleodbg/cleodbg.json` |
 | [`cleopi`](cleopi/) | Terminal Dashboard | Multi-threaded Monte Carlo π benchmark, `Parallel`, `ThreadScope`, `base:cli:cleo` | `cleopi/cleopi.json` |
 | [`cleoweather`](cleoweather/) | Terminal / HTTP | Async `base:net:Http` NWS forecast viewer, `Json`, `Result`/`SpecError`, `base:cli:cleo` | `cleoweather/cleoweather.json` |

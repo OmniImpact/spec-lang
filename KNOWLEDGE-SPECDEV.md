@@ -145,7 +145,7 @@ check, and emit the NEXT generation's sources. Consequences:
   bin/specunit -t compiler/tests -g lang:closures   # targeted group filter
   ```
 
-  *(Note: all compiler-linked binaries — `spec`, `specbuild`, `speclint`, `speclsp`, `specunit` — include `-s plugins/specobj/src` for the default `SpecObjPlugin` (`plugins/specobj/`). Prefer `bin/specbuild utilities/<tool>/<tool>.json` so `cli.json` assets are bundled.)*
+  *(Note: all compiler-linked binaries — `spec`, `specbuild`, `speclint`, `speclsp`, `specunit` — include `-s plugins/specobj/src -s plugins/specstruct/src -s plugins/specllvm/src`, and raw `bin/spec` requires explicit `--plugin specobj --plugin specstruct` (or `--dir-plugin <dir=plugins>`). Prefer `bin/specbuild utilities/<tool>/<tool>.json` so plugins and `cli.json` assets are handled automatically.)*
 
   `-s` is the compiler executable the tests are compiled with (default
   `bin/spec`); `-t` is a test directory, repeatable or comma-separated,
@@ -248,7 +248,7 @@ check, and emit the NEXT generation's sources. Consequences:
       -fno-omit-frame-pointer bootstrap/spec.ll bootstrap/sysabi-linux.ll /tmp/spec_rt_asan.o -o bin/spec-asan -pthread -lm -ldl -no-pie
   ASAN_OPTIONS=detect_leaks=0 bin/spec-asan --quiet \
       -i utilities/specunit/src/SpecUnit.spec \
-      -s utilities/specunit/src -s tooling/src -s compiler/src -s plugins/specobj/src -s stdlib/src \
+      -s utilities/specunit/src -s tooling/src -s compiler/src -s plugins/specobj/src -s plugins/specstruct/src -s plugins/specllvm/src -s stdlib/src \
       -o bin/specunit-asan
   ASAN_OPTIONS=detect_leaks=0 \
   UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1 \
