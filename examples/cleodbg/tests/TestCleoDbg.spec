@@ -34,7 +34,7 @@ Class of SpecUnitTest is TestCleoDbg{
 		local String is targetSrc: 'utilities/specdbg/tests/DebugTarget.spec';
 		local Int is rc: Process:execute(
 			command: specCompilerBin(),
-			args: Array(['--quiet', '--debug', '-i', targetSrc, '-o', outPath])
+			args: Array(['--quiet', '--debug', '--plugin', 'specobj', '--plugin', 'specstruct', '-i', targetSrc, '-o', outPath])
 		);
 		Assert:areEqualInt(0, rc);
 		return targetSrc;

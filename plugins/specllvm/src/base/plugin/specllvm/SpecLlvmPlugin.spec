@@ -23,9 +23,6 @@ Class of IBackendPlugin is SpecLlvmPlugin{
 
 	replace Function of String is emitText(IrModule is mod, String is targetOs: ''){
 		local LlvmEmitter is emitter: ();
-		if { targetOs != '' } then {
-			return emitter:emitModule(mod: mod);
-		}
 		return emitter:emitModule(mod: mod);
 	}
 

@@ -17,7 +17,7 @@ Class of SpecUnitTest is TestSpecUnitRunner{
 
 	local Function of String is compileFixture(String is srcPath, String is binPath){
 		local String is specBin: Assert:specBin();
-		local String is cmd: "\"{{specBin}}\" --quiet -s utilities/specunit/src -i \"{{srcPath}}\" -o \"{{binPath}}\" 2>&1";
+		local String is cmd: "\"{{specBin}}\" --quiet --plugin specobj --plugin specstruct -s utilities/specunit/src -i \"{{srcPath}}\" -o \"{{binPath}}\" 2>&1";
 		local Map of String is res: Process:measure(command: 'sh', args: Array(['-c', cmd]));
 		Assert:areEqualInt(0, res:getInt(key: 'exit', default: -1));
 		return binPath;

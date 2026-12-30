@@ -8,6 +8,9 @@ Class of SpecUnitTest is TestSpecLoader{
 		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()],
 		['base', 'compiler', 'loader', Loader],
+		['base', 'compiler', 'plugin', PluginRegistry],
+		['base', 'plugin', 'specobj', SpecObjPlugin],
+		['base', 'plugin', 'specstruct', SpecStructPlugin],
 		['base', 'compiler', 'ast', ProgramNode],
 		['base', 'sys', as File()]
 	];
@@ -52,7 +55,11 @@ Class is LoaderE2E{
 	Function is testMultiFileLoadWithZeroErrors(){
 		fileWrite(path: 'compiler/tests/compiler/semantic/.loader_app_tmp.spec', content: :sampleAppSource());
 
+		local PluginRegistry is plugins: ();
+		plugins:register(plugin: SpecObjPlugin());
+		plugins:register(plugin: SpecStructPlugin());
 		local Loader is loader: ();
+		loader:setPlugins(plugins: plugins);
 		loader:loadProgram(rootPath: 'compiler/tests/compiler/semantic/.loader_app_tmp.spec');
 
 		Assert:isTrue(loader:loadedFileCount() >= 6);
@@ -64,7 +71,11 @@ Class is LoaderE2E{
 	Function is testRootLatticeAndImplicitAny(){
 		fileWrite(path: 'compiler/tests/compiler/semantic/.loader_app_tmp.spec', content: :sampleAppSource());
 
+		local PluginRegistry is plugins: ();
+		plugins:register(plugin: SpecObjPlugin());
+		plugins:register(plugin: SpecStructPlugin());
 		local Loader is probe: ();
+		probe:setPlugins(plugins: plugins);
 		local ProgramNode is classes: probe:loadProgram(rootPath: 'compiler/tests/compiler/semantic/.loader_app_tmp.spec');
 		local LoaderE2EHelper is h: ();
 
@@ -91,7 +102,11 @@ Class is LoaderE2E{
 		['base', 'sys', as Output()]
 	];
 }");
+		local PluginRegistry is plugins: ();
+		plugins:register(plugin: SpecObjPlugin());
+		plugins:register(plugin: SpecStructPlugin());
 		local Loader is bloader: ();
+		bloader:setPlugins(plugins: plugins);
 		bloader:loadProgram(rootPath: 'compiler/tests/compiler/semantic/.loader_bad_tmp.spec');
 
 		Assert:isTrue(bloader:getParseErrors():length() > 0);

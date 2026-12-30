@@ -10,6 +10,9 @@ Class of SpecUnitTest is TestSpecLintFix{
 		['base', 'text', [TextEdit, Patch]],
 		['base', 'compiler', 'lexer', Lexer],
 		['base', 'compiler', 'parser', Parser],
+		['base', 'compiler', 'plugin', PluginRegistry],
+		['base', 'plugin', 'specobj', SpecObjPlugin],
+		['base', 'plugin', 'specstruct', SpecStructPlugin],
 		['base', 'compiler', 'ast', ProgramNode],
 		['base', 'tooling', 'lint', [Linter, LintIssue, LintFixFileResult]],
 		['base', 'struct', Array],
@@ -22,7 +25,11 @@ Class of SpecUnitTest is TestSpecLintFix{
 
 	local Function of ProgramNode is parseStrict(String is src){
 		local Lexer is lexer: (source: src);
+		local PluginRegistry is plugins: ();
+		plugins:register(plugin: SpecObjPlugin());
+		plugins:register(plugin: SpecStructPlugin());
 		local Parser is parser: (tokens: []);
+		parser:setPlugins(plugins: plugins);
 		parser:setLexer(lexer: lexer);
 		local ProgramNode is prog: parser:parseProgram();
 		Assert:isFalse(lexer:hasErrors());

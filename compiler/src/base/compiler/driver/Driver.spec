@@ -160,14 +160,53 @@ Class is Driver{
 		}
 	}
 
+	local Function of Boolean is classHasMapInit(ClassInfo is c){
+		local Int is mi: 0;
+		while { mi < c:members:length() } {
+			local Member is m: c:members:get(index: mi);
+			if { m:name == 'init' && m:kind == MemberKind:METHOD && m:params:length() == 1 } then {
+				local Parameter is p: m:params:get(index: 0);
+				if { p:paramType:name == 'Map' && !p:isVariadic } then { return true; }
+			}
+			mi++;
+		}
+		return false;
+	}
+
+	local Function of Boolean is inheritsMapInit(ClassInfo is c, Map of ClassInfo is byName){
+		local Array of String is queue: Array();
+		local Map of Boolean is seen: Map();
+		if { c:baseClass != '' } then { queue:add(item: c:baseClass); }
+		each c:baseClasses { (String is pn) queue:add(item: pn); }
+		local Int is qi: 0;
+		while { qi < queue:length() } {
+			local String is curName: queue:get(index: qi, default: '');
+			qi++;
+			if { curName != '' && !seen:has(key: curName) } then {
+				seen:set(key: curName, value: true);
+				if { byName:has(key: curName) } then {
+					local ClassInfo is pCls: byName:get(key: curName, default: c);
+					if { classHasMapInit(c: pCls) } then { return true; }
+					if { pCls:baseClass != '' } then { queue:add(item: pCls:baseClass); }
+					each pCls:baseClasses { (String is gp) queue:add(item: gp); }
+				}
+			}
+		}
+		return false;
+	}
+
 	local Function of String is resolveEntryClass(ProgramNode is program, String is inputPath){
 		if { program:classes:length() == 0 } then {
 			Stderr:line('Error: No class definitions found in source file.');
 			return '';
 		}
+		local Map of ClassInfo is byName: Map();
 		local [ClassInfo] is rootClasses: [];
 		times program:classes:length() { (Int is rci)
 			local ClassInfo is c: program:classes:get(index: rci);
+			if { c:name != '' && !byName:has(key: c:name) } then {
+				byName:set(key: c:name, value: c);
+			}
 			if { c:sourceFile == inputPath && c:baseClass != 'Enum' } then {
 				rootClasses:push(item: c);
 			}
@@ -181,19 +220,22 @@ Class is Driver{
 		local Int is eci: 0;
 		while { entryName == '' && eci < rootClasses:length() } {
 			local ClassInfo is c: rootClasses:get(index: eci);
-			local Int is mi: 0;
-			while { entryName == '' && mi < c:members:length() } {
-				local Member is m: c:members:get(index: mi);
-				if { m:name == 'init' && m:kind == MemberKind:METHOD && m:params:length() == 1 } then {
-					local Parameter is p: m:params:get(index: 0);
-					if { p:paramType:name == 'Map' && !p:isVariadic } then {
-						entryName: c:name;
-						entryClassInfo: c;
-					}
-				}
-				mi++;
+			if { classHasMapInit(c: c) } then {
+				entryName: c:name;
+				entryClassInfo: c;
 			}
 			eci++;
+		}
+		if { entryName == '' } then {
+			eci: 0;
+			while { entryName == '' && eci < rootClasses:length() } {
+				local ClassInfo is c: rootClasses:get(index: eci);
+				if { inheritsMapInit(c: c, byName: byName) } then {
+					entryName: c:name;
+					entryClassInfo: c;
+				}
+				eci++;
+			}
 		}
 		if { entryName == '' } then {
 			eci: 0;

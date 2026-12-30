@@ -12,6 +12,9 @@ Class of SpecUnitTest is TestSpecDriver{
 		['base', 'compiler', 'driver', Driver],
 		['base', 'compiler', 'ast', [AstBinaryCodec, ProgramNode, ClassInfo]],
 		['base', 'compiler', 'loader', Loader],
+		['base', 'compiler', 'plugin', PluginRegistry],
+		['base', 'plugin', 'specobj', SpecObjPlugin],
+		['base', 'plugin', 'specstruct', SpecStructPlugin],
 		['base', 'struct', [Array, Map]],
 		['base', 'sys', as Dir()],
 		['base', 'sys', as File()],
@@ -59,6 +62,7 @@ Class is DriverE2E{
 		local Map of String is cli: Map();
 		cli:set(key: 'i', value: 'compiler/tests/compiler/driver/.driver_app_tmp.spec');
 		cli:set(key: 'emit-llvm', value: 'compiler/tests/compiler/driver/.driver_app_tmp.ll');
+		cli:set(key: 'plugin', value: 'specobj,specstruct');
 		cli:set(key: 'quiet', value: 'true');
 		Driver(args: cli);
 
@@ -179,7 +183,11 @@ Class is DriverE2E{
 		Assert:areEqualInt(0, passRc);
 
 		# Verify Loader's in-memory cache decodes both stdlib and custom --lib-dir with zero disk read on hit.
+		local PluginRegistry is plugins: ();
+		plugins:register(plugin: SpecObjPlugin());
+		plugins:register(plugin: SpecStructPlugin());
 		local Loader is loader: ();
+		loader:setPlugins(plugins: plugins);
 		loader:addSourceDir(dir: 'stdlib/src');
 		loader:addSourceDir(dir: libRoot);
 		loader:setLibDirs(dirs: [libRoot]);

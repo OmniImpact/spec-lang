@@ -75,7 +75,7 @@ Class of SpecUnitTest is TestSpecDbg{
 		local String is targetBin: tempTargetBin(stem: 'specdbg_test_target');
 		local Int is rc: Process:execute(
 			command: specCompilerBin(),
-			args: Array(['--quiet', '--debug', '-i', targetSrc, '-o', targetBin])
+			args: Array(['--quiet', '--debug', '--plugin', 'specobj', '--plugin', 'specstruct', '-i', targetSrc, '-o', targetBin])
 		);
 		Assert:areEqualInt(0, rc);
 
@@ -137,7 +137,7 @@ Class of SpecUnitTest is TestSpecDbg{
 		local String is targetBin: tempTargetBin(stem: 'specdbg_batch_target');
 		local Int is rc: Process:execute(
 			command: specCompilerBin(),
-			args: Array(['--quiet', '--debug', '-i', targetSrc, '-o', targetBin])
+			args: Array(['--quiet', '--debug', '--plugin', 'specobj', '--plugin', 'specstruct', '-i', targetSrc, '-o', targetBin])
 		);
 		Assert:areEqualInt(0, rc);
 
@@ -178,7 +178,7 @@ Class of SpecUnitTest is TestSpecDbg{
 		local String is targetBin: tempTargetBin(stem: 'specdbg_ide_target');
 		local Int is rc: Process:execute(
 			command: specCompilerBin(),
-			args: Array(['--quiet', '--debug', '-i', targetSrc, '-o', targetBin])
+			args: Array(['--quiet', '--debug', '--plugin', 'specobj', '--plugin', 'specstruct', '-i', targetSrc, '-o', targetBin])
 		);
 		Assert:areEqualInt(0, rc);
 
@@ -222,7 +222,7 @@ Class of SpecUnitTest is TestSpecDbg{
 		local String is targetBin: tempTargetBin(stem: 'specdbg_coord_target');
 		local Int is rc: Process:execute(
 			command: specCompilerBin(),
-			args: Array(['--quiet', '--debug', '-i', targetSrc, '-o', targetBin])
+			args: Array(['--quiet', '--debug', '--plugin', 'specobj', '--plugin', 'specstruct', '-i', targetSrc, '-o', targetBin])
 		);
 		Assert:areEqualInt(0, rc);
 
@@ -249,7 +249,7 @@ Class of SpecUnitTest is TestSpecDbg{
 		local String is targetBin: tempTargetBin(stem: 'specdbg_threaded_target');
 		local Int is rc: Process:execute(
 			command: specCompilerBin(),
-			args: Array(['--quiet', '--debug', '-i', targetSrc, '-o', targetBin])
+			args: Array(['--quiet', '--debug', '--plugin', 'specobj', '--plugin', 'specstruct', '-i', targetSrc, '-o', targetBin])
 		);
 		Assert:areEqualInt(0, rc);
 

@@ -9,6 +9,9 @@ Class of SpecUnitTest is TestPhase6Loader{
 		['specunit', as Assert()],
 		['base', 'iterator'],
 		['base', 'compiler', 'loader', Loader],
+		['base', 'compiler', 'plugin', PluginRegistry],
+		['base', 'plugin', 'specobj', SpecObjPlugin],
+		['base', 'plugin', 'specstruct', SpecStructPlugin],
 		['base', 'sys', as Output()],
 		['base', 'compiler', 'ast', ProgramNode]
 	];
@@ -20,7 +23,11 @@ Class of SpecUnitTest is TestPhase6Loader{
 	# resolution — the hello program's array-form using pulled the io
 	# package through the resolver cascade (spec/lib stdlib first).
 	Function is testLoadHelloWorldProgram(){
+		local PluginRegistry is plugins: ();
+		plugins:register(plugin: SpecObjPlugin());
+		plugins:register(plugin: SpecStructPlugin());
 		local Loader is loader: ();
+		loader:setPlugins(plugins: plugins);
 		local ProgramNode is helloProg: loader:loadProgram(rootPath: 'examples/helloworld/src/HelloWorld.spec');
 		Assert:isTrue(helloProg:classes:length() >= 1);
 		Assert:isTrue(loader:loadedFileCount() >= 1);

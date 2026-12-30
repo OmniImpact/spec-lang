@@ -10,6 +10,9 @@ Class of SpecUnitTest is TestTwoPassParser{
 		['base', 'compiler', 'lexer', Lexer],
 		['base', 'compiler', 'parser', [Parser, InfixRegistry, InfixSignature]],
 		['base', 'compiler', 'loader', [Loader, Pass2BodyParser]],
+		['base', 'compiler', 'plugin', PluginRegistry],
+		['base', 'plugin', 'specobj', SpecObjPlugin],
+		['base', 'plugin', 'specstruct', SpecStructPlugin],
 		['base', 'compiler', 'ast', [ProgramNode, ClassInfo, Member, MemberKind]],
 		['base', 'sys', as File()],
 		['base', 'sys', 'thread', ThreadScope]
@@ -114,7 +117,11 @@ Class is Delta{
 		local Int is errCount: -1;
 		local Int is foundBodies: 0;
 		ThreadScope:open(body: local Function(ThreadScope is scope){
+			local PluginRegistry is plugins: ();
+			plugins:register(plugin: SpecObjPlugin());
+			plugins:register(plugin: SpecStructPlugin());
 			local Loader is loader: ();
+			loader:setPlugins(plugins: plugins);
 			local ProgramNode is prog: loader:loadProgramScoped(rootPath: tmpPath, scope: scope, threads: 4);
 			errCount: loader:getParseErrors():length();
 			times prog:classes:length() { (Int is ci)

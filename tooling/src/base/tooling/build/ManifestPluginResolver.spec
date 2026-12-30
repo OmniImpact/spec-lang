@@ -109,7 +109,7 @@ Class is ManifestPluginResolver{
 						} else {
 							local String is fullSd: resolveRel(baseDir: libDir, relPath: sd);
 							appendUnique(dst: out:sourceDirs, seen: seenDirs, val: fullSd);
-							if { fullSd != '' && pArr:length() > 0 } then {
+							if { fullSd != '' && libBuiltins:length() > 0 } then {
 								out:dirPluginSpecs:add(item: "{{fullSd}}={{pluginCsv}}");
 							}
 						}

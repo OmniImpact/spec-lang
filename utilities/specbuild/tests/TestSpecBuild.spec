@@ -150,7 +150,7 @@ Class of SpecUnitTest is TestSpecBuild{
 		fileWrite(path: appSrcFile, content: appSrc);
 		fileWrite(path: "{{tmpDir}}/icon.svg", content: '<svg viewBox="0 0 16 16"></svg>');
 
-		local String is manifest: '{"name": "sb_app", "displayName": "SB App", "version": "0.1.0", "description": "Test App", "icon": "icon.svg", "source": "sb_app.spec", "sourceDirs": [".", "' . stdlibDir . '", "' . compilerDir . '"], "output": "sb_app_bin"}';
+		local String is manifest: '{"name": "sb_app", "displayName": "SB App", "version": "0.1.0", "description": "Test App", "icon": "icon.svg", "plugins": ["specobj", "specstruct"], "source": "sb_app.spec", "sourceDirs": [".", "' . stdlibDir . '", "' . compilerDir . '"], "output": "sb_app_bin"}';
 		fileWrite(path: manifestFile, content: manifest);
 
 		if { fileExists(path: outBin) } then {
@@ -206,6 +206,8 @@ Class of ICompilerPlugin is RecordPlugin{
 	replace Function of [String] is valueTypeHeaders(){ return []; }
 	replace Function of String is listType(){ return ''; }
 	replace Function of String is tableType(){ return ''; }
+	replace Function of String is implicitParentFor(String is declKind){ return ''; }
+	replace Function of [String] is implicitRootClasses(){ return []; }
 	replace Function of ClassInfo is onDesugarEnum(ClassInfo is cls, String is backingType){ return cls; }
 
 	replace Function is onCheckClass(ClassInfo is cls, PluginCheckContext is ctx){
@@ -239,7 +241,7 @@ Class is DemoRecordApp{
 		local String is okManifest: "{{tmpDir}}/ok.json";
 		local String is okOut: "{{tmpDir}}/demo_rec_ok{{Uri:exeSuffix()}}";
 		fileWrite(path: okAppPath, content: okAppSrc);
-		fileWrite(path: okManifest, content: '{"name":"demo_rec_ok","source":"DemoRecordApp.spec","output":"demo_rec_ok","plugins":["recplugin"]}');
+		fileWrite(path: okManifest, content: '{"name":"demo_rec_ok","source":"DemoRecordApp.spec","output":"demo_rec_ok","includeDefaultPlugins":true,"plugins":["specobj","specstruct","recplugin"]}');
 
 		local String is sbBin: :resolveSpecBuild(root: root);
 		local Int is okCode: Process:execute(command: sbBin, args: Array([okManifest]));
@@ -257,7 +259,7 @@ Class is BadDemoApp{ replace Function is init(){} }
 		local String is badAppPath: "{{tmpDir}}/BadDemoApp.spec";
 		local String is badManifest: "{{tmpDir}}/bad.json";
 		fileWrite(path: badAppPath, content: badAppSrc);
-		fileWrite(path: badManifest, content: '{"name":"demo_rec_bad","source":"BadDemoApp.spec","output":"demo_rec_bad","plugins":["recplugin"]}');
+		fileWrite(path: badManifest, content: '{"name":"demo_rec_bad","source":"BadDemoApp.spec","output":"demo_rec_bad","includeDefaultPlugins":true,"plugins":["specobj","specstruct","recplugin"]}');
 
 		local Int is badCode: Process:execute(command: sbBin, args: Array([badManifest]));
 		Assert:isTrue(badCode != 0);
@@ -295,7 +297,7 @@ Class is DemoBindApp{
 		local String is stdlibPath: "{{root}}/stdlib/src";
 		local String is manifestPath: "{{tmpDir}}/demobind.json";
 		local String is outBin: "{{tmpDir}}/demobind{{Uri:exeSuffix()}}";
-		fileWrite(path: manifestPath, content: '{"name":"demobind","source":"src/DemoBindApp.spec","sourceDirs":["src","' . stdlibPath . '"],"output":"demobind","bindings":[{"spec":"bindings.json","template":"DemoAbi.spec.tpl","output":"demo/bind/DemoAbi.spec","includeDirs":["inc"]}]}');
+		fileWrite(path: manifestPath, content: '{"name":"demobind","plugins":["specobj","specstruct"],"source":"src/DemoBindApp.spec","sourceDirs":["src","' . stdlibPath . '"],"output":"demobind","bindings":[{"spec":"bindings.json","template":"DemoAbi.spec.tpl","output":"demo/bind/DemoAbi.spec","includeDirs":["inc"]}]}');
 
 		local String is sbBin: :resolveSpecBuild(root: root);
 		# First build generates via specbind into build-cache -s dir; second build hits cache.
