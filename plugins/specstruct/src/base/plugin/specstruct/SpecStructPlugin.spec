@@ -41,6 +41,14 @@ Class of ICompilerPlugin is SpecStructPlugin{
 		return;
 	}
 
+	replace Function of String is implicitParentFor(ClassInfo is cls){
+		return '';
+	}
+
+	replace Function of [String] is implicitRootClasses(){
+		return [];
+	}
+
 	replace Function is onCheckInstantiate(ClassInfo is cls, String is site, PluginCheckContext is ctx){
 		return;
 	}

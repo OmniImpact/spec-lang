@@ -16,7 +16,7 @@ Class is Parser{
 
 	merge [[String]] is using: [
 		['base', 'compiler', 'lexer', [Token, TokenKind, Keyword, Punctuation, Operator, Lexer]],
-		['base', 'compiler', 'ast', [Type, Expression, CallData, Statement, Parameter, Member, MemberKind, ClassInfo, NamedArg, ProgramNode]],
+		['base', 'compiler', 'ast', [AstMetadata, Type, Expression, CallData, Statement, Parameter, Member, MemberKind, ClassInfo, NamedArg, ProgramNode]],
 		['base', 'compiler', [Error, ErrorCode, ErrorText, WellKnown]],
 		['base', 'sys', SourceLocation],
 		['base', 'compiler', 'parser', [ExprParser, TemplateStringExpander, InfixRegistry, InfixSignature]],
@@ -67,6 +67,11 @@ Class is Parser{
 	## Sets the [PluginRegistry] used to recognize declaration headers.
 	Function is setPlugins(PluginRegistry is plugins){
 		:plugins: plugins;
+	}
+
+	## Returns the active [PluginRegistry] for this parser.
+	Function of PluginRegistry is getPlugins(){
+		return plugins;
 	}
 
 	## Initializes a parser over a token stream.
@@ -549,7 +554,7 @@ Class is Parser{
 		if { peek():getTokenKind() != TokenKind:IDENTIFIER } then { return false; }
 		if { looksLikeFieldDecl() } then { return false; }
 		local String is v: peek():getValue();
-		if { v != names:classHeader() && !plugins:isDeclHeader(tok: v) } then { return false; }
+		if { !plugins:isDeclHeader(tok: v) } then { return false; }
 		# Distinguish named class declarations (`Class [of Base] is Name { ... }`) from
 		# anonymous class expressions (`Class [of Base] { ... }`): named declarations have `is` before `{`.
 		local Int is off: 1;
@@ -588,7 +593,6 @@ Class is Parser{
 	Function of Boolean is atEnumHeader(){
 		if { peek():getTokenKind() != TokenKind:IDENTIFIER } then { return false; }
 		local String is v: peek():getValue();
-		if { v == names:enumHeader() } then { return true; }
 		return plugins:isEnumHeader(tok: v);
 	}
 
@@ -982,6 +986,9 @@ Class is Parser{
 		if { checkPunct(p: Punctuation:ASSIGN) } then {
 			advance();
 			initExpr: parseExpression();
+			if { name == 'using' || name == 'namespace' } then {
+				initExpr: AstMetadata:normalizeSeqExpr(expr: initExpr);
+			}
 			hasInit: true;
 		}
 		:matchPunct(p: Punctuation:TERMINATOR);
@@ -1071,18 +1078,29 @@ Class is Parser{
 
 	## Parses a bracketed `[T]` list type or `[K: V]` table type.
 	local Function of Type is parseBracketType(){
+		local Token is openTok: peek();
 		advance();
 		local Type is first: parseType();
 		if { checkPunct(p: Punctuation:PAIR) } then {
 			advance();
 			local Type is val: parseType();
 			matchPunct(p: Punctuation:BRACKET_CLOSE);
-			local Type is tnode: (name: plugins:tableType());
+			local String is tName: plugins:tableType();
+			if { tName == '' } then {
+				addError(tok: openTok, message: "Table type shorthand '[K: V]' requires the 'specstruct' plugin.");
+				tName: 'Table';
+			}
+			local Type is tnode: (name: tName);
 			tnode:params: [first, val];
 			return tnode;
 		}
 		matchPunct(p: Punctuation:BRACKET_CLOSE);
-		local Type is lnode: (name: plugins:listType());
+		local String is lName: plugins:listType();
+		if { lName == '' } then {
+			addError(tok: openTok, message: "List type shorthand '[T]' requires the 'specstruct' plugin.");
+			lName: 'List';
+		}
+		local Type is lnode: (name: lName);
 		lnode:params: [first];
 		return lnode;
 	}

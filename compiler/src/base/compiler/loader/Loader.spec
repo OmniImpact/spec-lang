@@ -1465,8 +1465,11 @@ Class is Loader{
 					}
 				} else {
 					if { c:baseClass != 'Enum' } then {
-						local String is impParent: if({ c:declKind == 'Interface' || c:declKind == 'Partial' }, { c:declKind }, { 'Class' });
-						if { c:name != impParent } then {
+						local String is impParent: plugins:implicitParentFor(cls: c);
+						if { impParent == '' && plugins:isEmpty() && !plugins:explicitEmpty } then {
+							impParent: if({ c:declKind == 'Interface' || c:declKind == 'Partial' }, { c:declKind }, { 'Class' });
+						}
+						if { impParent != '' && c:name != impParent } then {
 							if { c:baseClasses:length() == 0 } then {
 								c:withBaseClasses(name: c:name, baseClasses: [impParent], members: c:members);
 							} else {

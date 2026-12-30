@@ -943,9 +943,13 @@ Class is ExprParser{
 	##
 	## @return: The ARRAY or MAP node.
 	Function of Expression is parseArrayOrMap(){
+		local Token is openTok: parser:peek();
 		parser:advance();
 		if { parser:checkPunct(p: Punctuation:BRACKET_CLOSE) } then {
 			parser:advance();
+			if { parser:getPlugins():listType() == '' } then {
+				parser:addError(tok: openTok, message: "List literal shorthand '[...]' requires the 'specstruct' plugin.");
+			}
 			local [Expression] is emptyItems: [];
 			return Expression:ArrayLit(items: emptyItems);
 		}
@@ -979,6 +983,9 @@ Class is ExprParser{
 				}
 			}
 			parser:matchPunct(p: Punctuation:BRACKET_CLOSE);
+			if { parser:getPlugins():tableType() == '' } then {
+				parser:addError(tok: openTok, message: "Table literal shorthand '['k': v]' requires the 'specstruct' plugin.");
+			}
 			return Expression:MapLit(keys: mKeys, values: mVals);
 		}
 		local [Expression] is items: [firstItem];
@@ -995,6 +1002,9 @@ Class is ExprParser{
 			}
 		}
 		parser:matchPunct(p: Punctuation:BRACKET_CLOSE);
+		if { parser:getPlugins():listType() == '' } then {
+			parser:addError(tok: openTok, message: "List literal shorthand '[...]' requires the 'specstruct' plugin.");
+		}
 		return Expression:ArrayLit(items: items);
 	}
 }

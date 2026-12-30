@@ -267,8 +267,16 @@ Class is TypeAssignability{
 	## @param name: Class name.
 	## @return: true when [name] is an implicit root class.
 	Function of Boolean is isImplicitRootClass(String is name){
-		return name == 'Any' || name == 'Object' || name == 'Class' || name == 'Partial' || name == 'Interface'
-			|| name == 'Stringable' || name == 'Loadable' || name == 'base:sysinternal:Loadable' || name == 'Enum';
+		if { name == 'Any' || name == 'Stringable' || name == 'Loadable' || name == 'base:sysinternal:Loadable' } then {
+			return true;
+		}
+		if { tc:plugins:isPluginImplicitRoot(name: name) } then {
+			return true;
+		}
+		if { tc:plugins:isEmpty() && !tc:plugins:explicitEmpty } then {
+			return name == 'Object' || name == 'Class' || name == 'Partial' || name == 'Interface' || name == 'Enum';
+		}
+		return false;
 	}
 
 	## Collects all non-implicit-root ancestor classes of [className] in

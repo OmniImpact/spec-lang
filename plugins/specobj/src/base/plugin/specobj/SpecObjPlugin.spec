@@ -154,6 +154,23 @@ Class of ICompilerPlugin is SpecObjPlugin{
 		}
 	}
 
+	replace Function of String is implicitParentFor(ClassInfo is cls){
+		if { cls:declKind == 'Object' } then {
+			return 'Object';
+		}
+		if { cls:declKind == 'Interface' || cls:declKind == 'Partial' } then {
+			return cls:declKind;
+		}
+		if { cls:declKind == 'Class' || cls:declKind == 'Form' } then {
+			return 'Class';
+		}
+		return '';
+	}
+
+	replace Function of [String] is implicitRootClasses(){
+		return ['Object', 'Class', 'Partial', 'Interface', 'Enum'];
+	}
+
 	replace Function is onCheckInstantiate(ClassInfo is cls, String is site, PluginCheckContext is ctx){
 		if { cls:declKind == 'Interface' } then {
 			local String is iMsg: if({ site == 'ctor-ref' }, {

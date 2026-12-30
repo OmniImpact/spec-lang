@@ -42,6 +42,14 @@ Interface is ICompilerPlugin{
 	## @param ctx: Narrow checker facade for diagnostics and lattice queries.
 	Function is onCheckClass(ClassInfo is cls, PluginCheckContext is ctx);
 
+	## Returns the implicit parent class name for [cls] (e.g. `'Class'`, `'Partial'`,
+	## `'Interface'`, `'Object'`), or `''` when this plugin does not assign one.
+	Function of String is implicitParentFor(ClassInfo is cls);
+
+	## Returns implicit root class names contributed by this plugin (excluded from
+	## user-parent unification, e.g. `['Object', 'Class', 'Partial', 'Interface', 'Enum']`).
+	Function of [String] is implicitRootClasses();
+
 	## Validates direct instantiation (`Foo(...)`) or constructor reference (`Foo:init`).
 	##
 	## @param cls: The target class being instantiated or referenced.
