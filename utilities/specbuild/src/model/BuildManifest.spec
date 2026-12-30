@@ -23,7 +23,7 @@ Class of JsonModel is BuildManifest{
 	Array is libs: Array();
 	Array of String is plugins: Array();
 	Map of Any is sourcePlugins: Map();
-	Boolean is includeDefaultPlugins: true;
+	Boolean is includeDefaultPlugins: false;
 	Array of BundledAsset is bundled: Array();
 	Array of BindingSpec is bindings: Array();
 	Boolean is physicalPixelDimensions: false;

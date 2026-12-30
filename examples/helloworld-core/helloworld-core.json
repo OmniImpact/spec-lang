@@ -9,7 +9,6 @@
   "libraries": [
     "../../stdlib/stdlib.json"
   ],
-  "includeDefaultPlugins": false,
   "plugins": [],
   "output": "../../bin/helloworld-core",
   "tests": {

@@ -30,7 +30,7 @@ Class of JsonModel is BuildManifest{
 	Array of String is flags: Array();
 	Array of String is plugins: Array();
 	Map of Any is sourcePlugins: Map();
-	Boolean is includeDefaultPlugins: true;
+	Boolean is includeDefaultPlugins: false;
 	Array is bundled: Array();
 	String is compiler: '';
 	String is linter: '';

@@ -113,7 +113,7 @@ Class is ProjectSourceResolver{
 					if { p != '' } then { plugins:add(item: p); }
 				}
 				local Map of Any is srcPlugins: Json:getObject(obj: parsed, key: 'sourcePlugins');
-				local Boolean is incDef: Json:getBool(obj: parsed, key: 'includeDefaultPlugins', default: true);
+				local Boolean is incDef: Json:getBool(obj: parsed, key: 'includeDefaultPlugins', default: false);
 				local ResolvedManifestGraph is graph: ManifestPluginResolver():resolve(
 					configDir: configDir, sourceDirs: srcDirs, libraries: libraries,
 					plugins: plugins, sourcePlugins: srcPlugins, includeDefaultPlugins: incDef
