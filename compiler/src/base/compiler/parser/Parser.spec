@@ -604,6 +604,8 @@ Class is Parser{
 		local String is hdrKind: peek():getValue();
 		if { hdrKind == names:legacyClassSpelling() } then {
 			addError(tok: peek(), message: errText:errObsoleteClassKeyword());
+		} else if { !plugins:isDeclHeader(tok: hdrKind) } then {
+			addError(tok: peek(), message: "Unknown declaration header '{{hdrKind}}'; enable the required compiler plugin (e.g. 'specobj').");
 		}
 		:advance();
 

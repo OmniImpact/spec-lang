@@ -21,7 +21,7 @@ Class is Driver{
 		['base', 'compiler', 'ast', [AstBinaryCodec, ProgramNode, ClassInfo, Member, MemberKind, Parameter, Type, Expression, CallData, NamedArg]],
 		['base', 'compiler', 'checker', [TypeChecker, TypeError]],
 		['base', 'compiler', 'loader', Loader],
-		['base', 'compiler', 'plugin', PluginRegistry],
+		['base', 'compiler', 'plugin', [PluginRegistry, PluginScopeMap]],
 		['base', 'plugin', 'specobj', SpecObjPlugin],
 		['base', 'plugin', 'specstruct', SpecStructPlugin],
 		['base', 'compiler', 'driver', [BuildResult, CompilationReport, OsLinkFlags]],
@@ -65,10 +65,18 @@ Class is Driver{
 	local Boolean is entryInitTakesMap: false;
 	local Boolean is entryInitSawAny: false;
 	PluginRegistry is plugins: ();
+	PluginScopeMap is pluginScopes: ();
 
 	## Sets the [PluginRegistry] forwarded to [Loader] and [TypeChecker].
 	Function is setPlugins(PluginRegistry is plugins){
 		:plugins: plugins;
+		pluginScopes:setDefault(reg: plugins);
+	}
+
+	## Sets the per-source-root [PluginScopeMap] forwarded to [Loader] and [TypeChecker].
+	Function is setPluginScopes(PluginScopeMap is scopes){
+		pluginScopes: scopes;
+		plugins: scopes:defaultPlugins;
 	}
 
 	local Function of String is resolveEntryClass(ProgramNode is program, String is inputPath){
@@ -228,9 +236,10 @@ Class is Driver{
 		Boolean is debugMode: false
 	){
 		local BuildResult is br: ();
-		if { plugins:isEmpty() } then {
+		if { plugins:isEmpty() && !plugins:explicitEmpty && !pluginScopes:hasScopedRoots() } then {
 			plugins:register(plugin: SpecObjPlugin());
 			plugins:register(plugin: SpecStructPlugin());
+			pluginScopes:setDefault(reg: plugins);
 		}
 
 		# 1. Multi-file module loading and dependency resolution.
@@ -288,7 +297,7 @@ Class is Driver{
 			reparseOmittedWithoutCache(program: program, loader: loader, scope: scope, threads: threadCount);
 		}
 		local TypeChecker is tc: ();
-		tc:setPlugins(plugins: plugins);
+		tc:setPluginScopes(scopes: pluginScopes);
 		local [TypeError] is typeErrors: tc:checkProgramScoped(program: program, scope: scope, threads: threadCount);
 		br:checkMs: Process:clockMs() - checkT0;
 		local Int is errCount: typeErrors:length();
@@ -344,7 +353,7 @@ Class is Driver{
 		String is compFp,
 		String is astFlags
 	){
-		loader:setPlugins(plugins: plugins);
+		loader:setPluginScopes(scopes: pluginScopes);
 		loader:setLibDirs(dirs: libDirs);
 		if { useLibCache && compFp != '' } then {
 			loader:astCacheDir: PackageCacheKey:astCacheDir();
@@ -402,7 +411,7 @@ Class is Driver{
 		}
 		local TypeChecker is reTc: ();
 		reTc:skipAnnotateSkippedDefaults: true;
-		reTc:setPlugins(plugins: plugins);
+		reTc:setPluginScopes(scopes: pluginScopes);
 		reTc:checkProgramScoped(program: program, scope: scope, threads: threads);
 		reTc:cleanup();
 		times savedSkips:length() { (Int is si)
@@ -1998,7 +2007,7 @@ Class is Driver{
 			);
 		}
 		local TypeChecker is tc: ();
-		tc:setPlugins(plugins: plugins);
+		tc:setPluginScopes(scopes: pluginScopes);
 		local [TypeError] is typeErrors: tc:checkProgramScoped(program: program, scope: scope, threads: threadCount);
 		local Int is checkMs: Process:clockMs() - checkT0;
 		local Int is errCount: typeErrors:length();
@@ -2032,9 +2041,10 @@ Class is Driver{
 		ThreadScope is scope,
 		CompilationReport is report
 	){
-		if { plugins:isEmpty() } then {
+		if { plugins:isEmpty() && !plugins:explicitEmpty && !pluginScopes:hasScopedRoots() } then {
 			plugins:register(plugin: SpecObjPlugin());
 			plugins:register(plugin: SpecStructPlugin());
+			pluginScopes:setDefault(reg: plugins);
 		}
 		local Boolean is useDiskCache: !cli:getBool(name: 'no-cache');
 		local String is compFp: if({ useDiskCache }, { PackageCacheKey:compilerFingerprint(exePath: Dir:exePath()) }, { '' });
@@ -2046,7 +2056,7 @@ Class is Driver{
 			targetOs: cli:getString(name: 'target-os')
 		);
 		local Loader is loader: ();
-		loader:setPlugins(plugins: plugins);
+		loader:setPluginScopes(scopes: pluginScopes);
 		loader:setLibDirs(dirs: libDirs);
 		if { useDiskCache && compFp != '' } then {
 			loader:astCacheDir: PackageCacheKey:astCacheDir();
@@ -2079,9 +2089,10 @@ Class is Driver{
 			Stderr:line("Error: No input files specified for --check-batch: {{batchArg}}");
 			return 2;
 		}
-		if { plugins:isEmpty() } then {
+		if { plugins:isEmpty() && !plugins:explicitEmpty && !pluginScopes:hasScopedRoots() } then {
 			plugins:register(plugin: SpecObjPlugin());
 			plugins:register(plugin: SpecStructPlugin());
+			pluginScopes:setDefault(reg: plugins);
 		}
 		local Boolean is useDiskCache: !cli:getBool(name: 'no-cache');
 		local String is compFp: if({ useDiskCache }, { PackageCacheKey:compilerFingerprint(exePath: Dir:exePath()) }, { '' });
@@ -2093,7 +2104,7 @@ Class is Driver{
 			targetOs: cli:getString(name: 'target-os')
 		);
 		local Loader is loader: ();
-		loader:setPlugins(plugins: plugins);
+		loader:setPluginScopes(scopes: pluginScopes);
 		loader:setLibDirs(dirs: libDirs);
 		if { useDiskCache && compFp != '' } then {
 			loader:astCacheDir: PackageCacheKey:astCacheDir();
@@ -2159,9 +2170,10 @@ Class is Driver{
 			Stderr:line("Error: No input<TAB>output entries specified for --compile-batch: {{batchArg}}");
 			return 2;
 		}
-		if { plugins:isEmpty() } then {
+		if { plugins:isEmpty() && !plugins:explicitEmpty && !pluginScopes:hasScopedRoots() } then {
 			plugins:register(plugin: SpecObjPlugin());
 			plugins:register(plugin: SpecStructPlugin());
+			pluginScopes:setDefault(reg: plugins);
 		}
 		local String is optFlag: resolveOptFlag(cli: cli, debugMode: debugMode);
 		if { optFlag == '' } then { return 2; }
@@ -2171,7 +2183,7 @@ Class is Driver{
 		local String is targetOs: args:getString(key: 'target-os');
 		local String is compFp: if({ useLibCache }, { PackageCacheKey:compilerFingerprint(exePath: Dir:exePath()) }, { '' });
 		local Loader is loader: ();
-		loader:setPlugins(plugins: plugins);
+		loader:setPluginScopes(scopes: pluginScopes);
 		loader:setLibDirs(dirs: libDirs);
 		if { useLibCache && compFp != '' } then {
 			loader:astCacheDir: PackageCacheKey:astCacheDir();

@@ -21,7 +21,7 @@ Class is TypeChecker{
 		['base', 'compiler', [WellKnown, ErrorText, ErrorCode]],
 		['base', 'compiler', 'checker', [TypeError, CheckerScopeState, TypeAssignability, MatchChecker, OverloadResolver, AccessAndVisibilityChecker, ExprTypeInferrer, CallTypeInferrer, ThreadingChecker, StmtAndFlowChecker, InheritanceChecker, AliasingChecker]],
 		['base', 'compiler', 'checker', as SemTypes()],
-		['base', 'compiler', 'plugin', [PluginRegistry, PluginCheckContext]],
+		['base', 'compiler', 'plugin', [PluginRegistry, PluginScopeMap, PluginCheckContext]],
 		['base', 'struct', [Array, Map]],
 		['base', 'iterator'],
 		['base', 'sys', [SourceLocation, StackFrame]],
@@ -33,10 +33,18 @@ Class is TypeChecker{
 	ErrorText is errText: ();
 	Map of SemType is semTypeCache: Map();
 	PluginRegistry is plugins: ();
+	PluginScopeMap is pluginScopes: ();
 
 	## Sets the [PluginRegistry] consulted during class and instantiation checks.
 	Function is setPlugins(PluginRegistry is plugins){
 		:plugins: plugins;
+		pluginScopes:setDefault(reg: plugins);
+	}
+
+	## Sets the per-source-root [PluginScopeMap] consulted during class and instantiation checks.
+	Function is setPluginScopes(PluginScopeMap is scopes){
+		pluginScopes: scopes;
+		plugins: scopes:defaultPlugins;
 	}
 
 	## Builds a narrow [PluginCheckContext] bound to this checker instance.
@@ -1459,7 +1467,7 @@ Class is TypeChecker{
 		Map of String is enumVariants,
 		Map of String is strEnums,
 		[ClassInfo] is topClasses,
-		PluginRegistry is pluginsIn,
+		PluginScopeMap is scopesIn,
 		Boolean is skipDefaults: false
 	){
 		local >>[Int]<< is myIdxQ: ();
@@ -1476,12 +1484,12 @@ Class is TypeChecker{
 		strEnumQ:push(item: strEnums);
 		local >>[ClassInfo]<< is topQ: ();
 		topQ:push(item: topClasses);
-		local >>PluginRegistry<< is plugQ: ();
-		plugQ:push(item: pluginsIn);
+		local >>PluginScopeMap<< is scopeQ: ();
+		scopeQ:push(item: scopesIn);
 		return scope:spawnTyped(task: local Function of TypeChecker(){
 			local TypeChecker is wTc: ();
 			wTc:skipAnnotateSkippedDefaults: skipDefaults;
-			wTc:setPlugins(plugins: plugQ:pop(default: PluginRegistry()));
+			wTc:setPluginScopes(scopes: scopeQ:pop(default: PluginScopeMap()));
 			wTc:shareFrozenTables(
 				progClasses: progQ:pop(default: []),
 				regClasses: regQ:pop(default: Map()),
@@ -1528,6 +1536,7 @@ Class is TypeChecker{
 		Process:mapFreeze(m: allEnumNames);
 		Process:mapFreeze(m: allEnumVariants);
 		Process:mapFreeze(m: allStringBackedEnums);
+		pluginScopes:freeze();
 
 		local Int is nWorkers: if({ threads < nCls }, { threads }, { nCls });
 		local [[Int]] is buckets: partitionClassesLpt(program: program, nWorkers: nWorkers);
@@ -1544,7 +1553,7 @@ Class is TypeChecker{
 				enumVariants: allEnumVariants,
 				strEnums: allStringBackedEnums,
 				topClasses: topClasses,
-				pluginsIn: plugins,
+				scopesIn: pluginScopes,
 				skipDefaults: skipAnnotateSkippedDefaults
 			));
 			w++;

@@ -9,6 +9,7 @@ Class is InheritanceChecker{
 		['base', 'compiler', 'lexer', Keyword],
 		['base', 'compiler', 'checker', [TypeChecker, CheckerScopeState, SysAbiChecker]],
 		['base', 'compiler', 'checker', as SemTypes()],
+		['base', 'compiler', 'plugin', PluginRegistry],
 		['base', 'struct', [Array, Map]],
 		['base', 'iterator'],
 		['base', 'sys', as Output()]
@@ -1099,8 +1100,9 @@ Class is InheritanceChecker{
 		if { classDef:isSysAbi() } then {
 			SysAbiChecker(tc: tc):checkSysAbiClass(cls: classDef);
 		}
-		if { !tc:plugins:isEmpty() } then {
-			tc:plugins:checkClass(cls: classDef, ctx: tc:pluginContext());
+		local PluginRegistry is clsPlugs: tc:pluginScopes:forClass(cls: classDef);
+		if { !clsPlugs:isEmpty() } then {
+			clsPlugs:checkClass(cls: classDef, ctx: tc:pluginContext());
 		}
 	}
 }

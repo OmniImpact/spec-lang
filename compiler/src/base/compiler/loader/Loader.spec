@@ -21,7 +21,7 @@ Class is Loader{
 		['base', 'compiler', 'lexer', Lexer],
 		['base', 'compiler', 'loader', ScopeSpecializer],
 		['base', 'compiler', 'parser', [Parser, InfixRegistry]],
-		['base', 'compiler', 'plugin', PluginRegistry],
+		['base', 'compiler', 'plugin', [PluginRegistry, PluginScopeMap]],
 		['base', 'struct', [Array, Map]],
 		['base', 'iterator'],
 		['base', 'compiler', [Error, ErrorCode, ErrorText]],
@@ -41,6 +41,7 @@ Class is Loader{
 	local [String] is extraSourceDirs: [];
 	local InfixRegistry is lastInfixRegistry: ();
 	local PluginRegistry is plugins: ();
+	local PluginScopeMap is pluginScopes: ();
 	String is astCacheDir: '';
 	String is astCacheCompilerId: '';
 	String is astCacheFlags: '';
@@ -85,6 +86,19 @@ Class is Loader{
 	## Sets the [PluginRegistry] forwarded to every [Parser] invoked by this loader.
 	Function is setPlugins(PluginRegistry is plugins){
 		:plugins: plugins;
+		pluginScopes:setDefault(reg: plugins);
+	}
+
+	## Sets the per-source-root [PluginScopeMap] forwarded to every [Parser] invoked by this loader.
+	Function is setPluginScopes(PluginScopeMap is scopes){
+		pluginScopes: scopes;
+		plugins: scopes:defaultPlugins;
+	}
+
+	local Function of String is astFlagsForFile(String is filePath){
+		local String is psig: pluginScopes:forFile(filePath: filePath):pluginSignature();
+		if { psig == '' } then { return astCacheFlags; }
+		return "{{astCacheFlags}}|p={{psig}}";
 	}
 
 	replace Function is init(){
@@ -240,7 +254,7 @@ Class is Loader{
 		local String is src: fileRead(path: filePath, default: '');
 		if { astCacheDir != '' && astCacheCompilerId != '' } then {
 			local String is fKey: PackageCacheKey:fileAstCacheKey(
-				compilerId: astCacheCompilerId, flagsKey: astCacheFlags, filePath: filePath, source: src
+				compilerId: astCacheCompilerId, flagsKey: astFlagsForFile(filePath: filePath), filePath: filePath, source: src
 			);
 			local String is cachePath: "{{astCacheDir}}/{{fKey}}.speci";
 			if { fileExists(path: cachePath) } then {
@@ -267,7 +281,7 @@ Class is Loader{
 		local Lexer is lexer: (source: src);
 		lexer:setSourceFile(file: filePath);
 		local Parser is parser: (tokens: []);
-		parser:setPlugins(plugins: plugins);
+		parser:setPlugins(plugins: pluginScopes:forFile(filePath: filePath));
 		parser:setLexer(lexer: lexer);
 		parser:setSourceFile(file: filePath);
 		local ProgramNode is prog: parser:parseProgramHeaders();
@@ -1117,7 +1131,8 @@ Class is Loader{
 			classes: loadedClasses,
 			registry: reg,
 			scope: scope,
-			threads: threads
+			threads: threads,
+			pluginScopes: pluginScopes
 		);
 		times bodyErrs:length() { (Int is ei)
 			parseErrors:push(item: bodyErrs:get(index: ei));
@@ -1140,7 +1155,7 @@ Class is Loader{
 				local Lexer is lexer: (source: src);
 				lexer:setSourceFile(file: fp);
 				local Parser is parser: (tokens: []);
-				parser:setPlugins(plugins: plugins);
+				parser:setPlugins(plugins: pluginScopes:forFile(filePath: fp));
 				parser:setLexer(lexer: lexer);
 				parser:setSourceFile(file: fp);
 				local ProgramNode is prog: parser:parseProgramHeaders();
@@ -1195,7 +1210,8 @@ Class is Loader{
 			classes: toParse,
 			registry: lastInfixRegistry,
 			scope: scope,
-			threads: threads
+			threads: threads,
+			pluginScopes: pluginScopes
 		);
 		each reparseErrs { (String is pe)
 			parseErrors:push(item: pe);
@@ -1465,8 +1481,9 @@ Class is Loader{
 					}
 				} else {
 					if { c:baseClass != 'Enum' } then {
-						local String is impParent: plugins:implicitParentFor(cls: c);
-						if { impParent == '' && plugins:isEmpty() && !plugins:explicitEmpty } then {
+						local PluginRegistry is cPlugs: pluginScopes:forFile(filePath: c:sourceFile);
+						local String is impParent: cPlugs:implicitParentFor(cls: c);
+						if { impParent == '' && cPlugs:isEmpty() && !cPlugs:explicitEmpty } then {
 							impParent: if({ c:declKind == 'Interface' || c:declKind == 'Partial' }, { c:declKind }, { 'Class' });
 						}
 						if { impParent != '' && c:name != impParent } then {

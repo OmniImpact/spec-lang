@@ -8,6 +8,7 @@ Class is CallTypeInferrer{
 		['base', 'compiler', 'ast', [Type, SemType, Expression, CallData, ControlKind, Statement, Parameter, Member, MemberKind, ClassInfo, NamedArg, Primitive]],
 		['base', 'compiler', 'checker', [TypeChecker, CheckerScopeState, ExprTypeInferrer, ThreadingChecker]],
 		['base', 'compiler', 'checker', as SemTypes()],
+		['base', 'compiler', 'plugin', PluginRegistry],
 		['base', 'struct', [Array, Map]],
 		['base', 'iterator'],
 		['base', 'sys', as Output()]
@@ -1113,10 +1114,11 @@ Class is CallTypeInferrer{
 					tc:addError(line: tc:currentLine, msg: tc:errText:errTypeNotImported(targetType: targetType, currentClass: tc:currentClassName));
 				}
 			}
-			if { !tc:plugins:isEmpty() } then {
-				local ClassInfo is initCls: tc:findClass(name: targetSem:baseName());
-				if { initCls:name != '' } then {
-					tc:plugins:checkInstantiate(cls: initCls, site: 'construct', ctx: tc:pluginContext());
+			local ClassInfo is initCls: tc:findClass(name: targetSem:baseName());
+			if { initCls:name != '' } then {
+				local PluginRegistry is initPlugs: tc:pluginScopes:forClass(cls: initCls);
+				if { !initPlugs:isEmpty() } then {
+					initPlugs:checkInstantiate(cls: initCls, site: 'construct', ctx: tc:pluginContext());
 				}
 			}
 			return tc:inferGenericInitSem(baseClassName: initBaseName, targetSem: targetSem, initMem: selInit, call: call, expSem: expected);

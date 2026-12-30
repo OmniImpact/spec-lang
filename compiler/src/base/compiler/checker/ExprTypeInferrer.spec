@@ -8,6 +8,7 @@ Class is ExprTypeInferrer{
 		['base', 'compiler', 'ast', [Type, SemType, Expression, CallData, Statement, Parameter, Member, MemberKind, ClassInfo, ClassBindings, NamedArg, ContractMethod, Primitive]],
 		['base', 'compiler', 'checker', [TypeChecker, CheckerScopeState, OverloadResolver, ThreadingChecker]],
 		['base', 'compiler', 'checker', as SemTypes()],
+		['base', 'compiler', 'plugin', PluginRegistry],
 		['base', 'struct', [Array, Map]],
 		['base', 'iterator'],
 		['base', 'sys', as Output()]
@@ -964,9 +965,10 @@ Class is ExprTypeInferrer{
 	local Function of SemType is resolveCtorRef(Expression is expr, String is className, SemType is expected){
 		local ClassInfo is cls: tc:findClass(name: className);
 		if { cls:name == '' } then { return SemTypes:EMPTY; }
-		if { !tc:plugins:isEmpty() } then {
+		local PluginRegistry is tgtPlugs: tc:pluginScopes:forClass(cls: cls);
+		if { !tgtPlugs:isEmpty() } then {
 			local Int is errBefore: tc:errors:length();
-			tc:plugins:checkInstantiate(cls: cls, site: 'ctor-ref', ctx: tc:pluginContext());
+			tgtPlugs:checkInstantiate(cls: cls, site: 'ctor-ref', ctx: tc:pluginContext());
 			if { tc:errors:length() > errBefore } then { return SemTypes:BARE_FN; }
 		} else {
 			if { cls:baseClass == 'Interface' } then {

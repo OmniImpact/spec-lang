@@ -7,7 +7,8 @@ Class is PluginRegistry{
 	merge [[String]] is using: [
 		['base', 'compiler', 'ast', ClassInfo],
 		['base', 'compiler', 'plugin', [ICompilerPlugin, PluginCheckContext]],
-		['base', 'struct', [Array, Map]]
+		['base', 'struct', [Array, Map]],
+		['base', 'sys', as Process()]
 	];
 
 	local [ICompilerPlugin] is plugins: [];
@@ -59,6 +60,14 @@ Class is PluginRegistry{
 		if { tt != '' } then {
 			configuredTableType: tt;
 		}
+	}
+
+	## Freezes internal lookup maps for safe concurrent reads across worker threads.
+	Function is freeze(){
+		Process:mapFreeze(m: declHeaderMap);
+		Process:mapFreeze(m: enumHeaderMap);
+		Process:mapFreeze(m: valueTypeHeaderMap);
+		Process:mapFreeze(m: implicitRootMap);
 	}
 
 	## True when no plugins have been registered yet.

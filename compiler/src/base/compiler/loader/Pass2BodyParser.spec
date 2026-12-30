@@ -10,6 +10,7 @@ Class is Pass2BodyParser{
 		['base', 'compiler', 'ast', [ClassInfo, Member, MemberKind, Parameter, Expression, NamedArg]],
 		['base', 'compiler', 'lexer', [Keyword, TokenKind, Operator, Punctuation]],
 		['base', 'compiler', 'parser', [Parser, InfixRegistry, InfixSignature, PrecedenceLevel]],
+		['base', 'compiler', 'plugin', PluginScopeMap],
 		['base', 'compiler', 'loader', Loader],
 		['base', 'compiler', Error],
 		['base', 'sys', 'thread', [ThreadScope, Task]],
@@ -190,17 +191,23 @@ Class is Pass2BodyParser{
 		}
 	}
 
-	## Parses all deferred method bodies in [c] (and any nested classes) using [registry].
-	Function is parseClassBodies(ClassInfo is c, InfixRegistry is registry, [String] is errOut){
+	## Parses all deferred method bodies in [c] (and any nested classes) using [registry] and [pluginScopes].
+	Function is parseClassBodies(
+		ClassInfo is c,
+		InfixRegistry is registry,
+		[String] is errOut,
+		PluginScopeMap is pluginScopes: PluginScopeMap()
+	){
 		local String is clsKey: c:namespaceJoined() . ':' . c:name;
 		times c:members:length() { (Int is mi)
 			local Member is m: c:members:get(index: mi);
 			if { m:kind == MemberKind:CLASS } then {
-				parseClassBodies(c: m:nestedClass, registry: registry, errOut: errOut);
+				parseClassBodies(c: m:nestedClass, registry: registry, errOut: errOut, pluginScopes: pluginScopes);
 			}
 			if { m:kind == MemberKind:METHOD && m:hasDeferredBody } then {
 				local Parser is p: (tokens: m:deferredBodyTokens);
 				local String is sf: if({ m:sourceFile != '' }, { m:sourceFile }, { c:sourceFile });
+				p:setPlugins(plugins: pluginScopes:forFile(filePath: sf));
 				p:setSourceFile(file: sf);
 				p:setInfixContext(registry: registry, classKey: clsKey);
 				m:body: p:parseMethodBody(params: m:params);
@@ -216,10 +223,14 @@ Class is Pass2BodyParser{
 	}
 
 	## Serial Pass 2: parses all deferred method bodies in deterministic class order.
-	Function of [String] is parseBodiesSerial([ClassInfo] is classes, InfixRegistry is registry){
+	Function of [String] is parseBodiesSerial(
+		[ClassInfo] is classes,
+		InfixRegistry is registry,
+		PluginScopeMap is pluginScopes: PluginScopeMap()
+	){
 		local [String] is errs: [];
 		times classes:length() { (Int is ci)
-			parseClassBodies(c: classes:get(index: ci), registry: registry, errOut: errs);
+			parseClassBodies(c: classes:get(index: ci), registry: registry, errOut: errs, pluginScopes: pluginScopes);
 		}
 		return errs;
 	}
@@ -288,7 +299,8 @@ Class is Pass2BodyParser{
 		ThreadScope is scope,
 		[Int] is myBucket,
 		[ClassInfo] is classes,
-		InfixRegistry is registry
+		InfixRegistry is registry,
+		PluginScopeMap is pluginScopes
 	){
 		local >>[Int]<< is myIdxQ: ();
 		myIdxQ:push(item: myBucket);
@@ -296,15 +308,18 @@ Class is Pass2BodyParser{
 		clsQ:push(item: classes);
 		local >>InfixRegistry<< is regQ: ();
 		regQ:push(item: registry);
+		local >>PluginScopeMap<< is scopeQ: ();
+		scopeQ:push(item: pluginScopes);
 		return scope:spawnTyped(task: local Function of Pass2BodyParser(){
 			local Pass2BodyParser is worker: ();
 			local [Int] is myIndices: myIdxQ:pop(default: []);
 			local [ClassInfo] is classesLocal: clsQ:pop(default: []);
 			local InfixRegistry is regLocal: regQ:pop(default: InfixRegistry());
+			local PluginScopeMap is scopesLocal: scopeQ:pop(default: PluginScopeMap());
 			times myIndices:length() { (Int is k)
 				local Int is clsIdx: myIndices:get(index: k);
 				local [String] is clsErrs: [];
-				worker:parseClassBodies(c: classesLocal:get(index: clsIdx), registry: regLocal, errOut: clsErrs);
+				worker:parseClassBodies(c: classesLocal:get(index: clsIdx), registry: regLocal, errOut: clsErrs, pluginScopes: scopesLocal);
 				if { clsErrs:length() > 0 } then {
 					worker:workerClassErrors:set(key: clsIdx, value: clsErrs);
 				}
@@ -319,11 +334,12 @@ Class is Pass2BodyParser{
 		[ClassInfo] is classes,
 		InfixRegistry is registry,
 		ThreadScope is scope,
-		Int is threads: 1
+		Int is threads: 1,
+		PluginScopeMap is pluginScopes: PluginScopeMap()
 	){
 		local Int is nCls: classes:length();
 		if { threads <= 1 || nCls <= 1 } then {
-			return parseBodiesSerial(classes: classes, registry: registry);
+			return parseBodiesSerial(classes: classes, registry: registry, pluginScopes: pluginScopes);
 		}
 
 		# Warm up enum held slots on the main thread before spawning workers.
@@ -334,6 +350,7 @@ Class is Pass2BodyParser{
 			+ TokenKind:values():length();
 
 		registry:freeze();
+		pluginScopes:freeze();
 
 		local Int is nWorkers: if({ threads < nCls }, { threads }, { nCls });
 		local [[Int]] is buckets: partitionClassesByBodyTokens(classes: classes, nWorkers: nWorkers);
@@ -345,7 +362,8 @@ Class is Pass2BodyParser{
 				scope: scope,
 				myBucket: buckets:get(index: w),
 				classes: classes,
-				registry: registry
+				registry: registry,
+				pluginScopes: pluginScopes
 			));
 			w++;
 		}

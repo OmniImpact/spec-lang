@@ -270,13 +270,7 @@ Class is TypeAssignability{
 		if { name == 'Any' || name == 'Stringable' || name == 'Loadable' || name == 'base:sysinternal:Loadable' } then {
 			return true;
 		}
-		if { tc:plugins:isPluginImplicitRoot(name: name) } then {
-			return true;
-		}
-		if { tc:plugins:isEmpty() && !tc:plugins:explicitEmpty } then {
-			return name == 'Object' || name == 'Class' || name == 'Partial' || name == 'Interface' || name == 'Enum';
-		}
-		return false;
+		return tc:pluginScopes:isAnyImplicitRoot(name: name);
 	}
 
 	## Collects all non-implicit-root ancestor classes of [className] in
