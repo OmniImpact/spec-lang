@@ -20,7 +20,7 @@ Class is SpecLanguageService{
 		['base', 'compiler', 'lexer', Lexer],
 		['base', 'compiler', 'loader', Loader],
 		['base', 'compiler', 'parser', Parser],
-		['base', 'compiler', 'plugin', PluginRegistry],
+		['base', 'compiler', 'plugin', [PluginRegistry, PluginScopeMap]],
 		['base', 'plugin', 'specobj', SpecObjPlugin],
 		['base', 'plugin', 'specstruct', SpecStructPlugin],
 		['base', 'data', as Json()],
@@ -60,7 +60,8 @@ Class is SpecLanguageService{
 	## Updates open document [uri] with unsaved [text] and runs fast syntax-only analysis.
 	Function of Array of String is updateDocument(String is uri, String is text){
 		docTexts[uri]: text;
-		return analyzeSyntaxOnly(text: text);
+		local String is fPath: docPaths:get(key: uri, default: proto:uriToPath(uri: uri));
+		return analyzeSyntaxOnly(text: text, filePath: fPath);
 	}
 
 	## Re-runs full compiler/type-checker analysis after saving [uri].
@@ -82,7 +83,7 @@ Class is SpecLanguageService{
 		if { filePath == '' || !fileExists(path: filePath) } then { return diags; }
 
 		local Loader is loader: ();
-		sourceResolver:configureLoader(loader: loader, startPath: filePath, workspaceRoot: workspaceRoot);
+		local PluginScopeMap is scopes: sourceResolver:configureLoader(loader: loader, startPath: filePath, workspaceRoot: workspaceRoot);
 
 		local ProgramNode is prog: loader:loadProgram(rootPath: filePath);
 		local [String] is parseErrors: loader:getParseErrors();
@@ -97,7 +98,7 @@ Class is SpecLanguageService{
 		loader:cleanup();
 
 		local TypeChecker is tc: ();
-		tc:setPlugins(plugins: sourceResolver:defaultPlugins());
+		tc:setPluginScopes(scopes: scopes);
 		local [TypeError] is typeErrors: tc:checkProgram(program: prog);
 		tc:cleanup();
 
@@ -120,11 +121,15 @@ Class is SpecLanguageService{
 	}
 
 	## Runs fast `Lexer` + `Parser` syntax analysis on in-memory [text].
-	Function of Array of String is analyzeSyntaxOnly(String is text){
+	Function of Array of String is analyzeSyntaxOnly(String is text, String is filePath: ''){
 		local Array of String is diags: Array();
 		local Lexer is lx: (source: text);
 		local Parser is p: (tokens: lx:tokenize());
-		p:setPlugins(plugins: defaultPlugins());
+		local PluginRegistry is activePlugins: defaultPlugins();
+		if { filePath != '' } then {
+			activePlugins: sourceResolver:pluginsForFile(filePath: filePath, workspaceRoot: workspaceRoot);
+		}
+		p:setPlugins(plugins: activePlugins);
 		if { lx:hasErrors() } then {
 			local [Error] is lErrs: lx:getErrors();
 			times lErrs:length() { (Int is lei)

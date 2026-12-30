@@ -118,7 +118,7 @@ Class is LintRunner{
 	local Function of ProgramNode is parseForLint(String is path, String is source, LintFileResult is res){
 		local Lexer is lexer: (source: source);
 		local Parser is parser: (tokens: []);
-		parser:setPlugins(plugins: defaultPlugins());
+		parser:setPlugins(plugins: ProjectSourceResolver():pluginsForFile(filePath: path));
 		parser:setLexer(lexer: lexer);
 		parser:setSourceFile(file: path);
 		registerSiblingInfix(parser: parser, path: path, source: source);
