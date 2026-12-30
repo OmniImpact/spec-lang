@@ -23,6 +23,7 @@ Class is Driver{
 		['base', 'compiler', 'loader', Loader],
 		['base', 'compiler', 'plugin', PluginRegistry],
 		['base', 'plugin', 'specobj', SpecObjPlugin],
+		['base', 'plugin', 'specstruct', SpecStructPlugin],
 		['base', 'compiler', 'driver', [BuildResult, CompilationReport, OsLinkFlags]],
 		['base', 'compiler', 'ir', [
 			ClassAbiHash, IrModule, LibCachePolicy, LibCacheProbeJob, LibCacheProbeResult,
@@ -229,6 +230,7 @@ Class is Driver{
 		local BuildResult is br: ();
 		if { plugins:isEmpty() } then {
 			plugins:register(plugin: SpecObjPlugin());
+			plugins:register(plugin: SpecStructPlugin());
 		}
 
 		# 1. Multi-file module loading and dependency resolution.
@@ -2032,6 +2034,7 @@ Class is Driver{
 	){
 		if { plugins:isEmpty() } then {
 			plugins:register(plugin: SpecObjPlugin());
+			plugins:register(plugin: SpecStructPlugin());
 		}
 		local Boolean is useDiskCache: !cli:getBool(name: 'no-cache');
 		local String is compFp: if({ useDiskCache }, { PackageCacheKey:compilerFingerprint(exePath: Dir:exePath()) }, { '' });
@@ -2078,6 +2081,7 @@ Class is Driver{
 		}
 		if { plugins:isEmpty() } then {
 			plugins:register(plugin: SpecObjPlugin());
+			plugins:register(plugin: SpecStructPlugin());
 		}
 		local Boolean is useDiskCache: !cli:getBool(name: 'no-cache');
 		local String is compFp: if({ useDiskCache }, { PackageCacheKey:compilerFingerprint(exePath: Dir:exePath()) }, { '' });
@@ -2157,6 +2161,7 @@ Class is Driver{
 		}
 		if { plugins:isEmpty() } then {
 			plugins:register(plugin: SpecObjPlugin());
+			plugins:register(plugin: SpecStructPlugin());
 		}
 		local String is optFlag: resolveOptFlag(cli: cli, debugMode: debugMode);
 		if { optFlag == '' } then { return 2; }

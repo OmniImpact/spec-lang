@@ -30,11 +30,11 @@ Class of ICompilerPlugin is SpecObjPlugin{
 	}
 
 	replace Function of String is listType(){
-		return 'List';
+		return '';
 	}
 
 	replace Function of String is tableType(){
-		return 'Table';
+		return '';
 	}
 
 	replace Function of ClassInfo is onDesugarEnum(ClassInfo is cls, String is backingType){

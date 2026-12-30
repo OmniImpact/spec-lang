@@ -6,7 +6,8 @@
   "sourceDirs": [
     "src",
     "../stdlib/src",
-    "../plugins/specobj/src"
+    "../plugins/specobj/src",
+    "../plugins/specstruct/src"
   ],
   "output": "../bin/spec",
   "bundled": [

@@ -9,6 +9,7 @@ Class is ProjectSourceResolver{
 		['base', 'compiler', 'loader', Loader],
 		['base', 'compiler', 'plugin', PluginRegistry],
 		['base', 'plugin', 'specobj', SpecObjPlugin],
+		['base', 'plugin', 'specstruct', SpecStructPlugin],
 		['base', 'core', [Result, SpecError]],
 		['base', 'data', JsonError],
 		['base', 'data', as Json()],
@@ -18,10 +19,11 @@ Class is ProjectSourceResolver{
 		['base', 'sys', as Uri()]
 	];
 
-	## Returns a [PluginRegistry] pre-loaded with Spec's default `specobj` plugin.
+	## Returns a [PluginRegistry] pre-loaded with Spec's default `specobj` and `specstruct` plugins.
 	Function of PluginRegistry is defaultPlugins(){
 		local PluginRegistry is reg: ();
 		reg:register(plugin: SpecObjPlugin());
+		reg:register(plugin: SpecStructPlugin());
 		return reg;
 	}
 
@@ -36,6 +38,7 @@ Class is ProjectSourceResolver{
 		addDirIfExists(loader: loader, dirPath: "{{root}}/stdlib/src");
 		addDirIfExists(loader: loader, dirPath: "{{root}}/compiler/src");
 		addDirIfExists(loader: loader, dirPath: "{{root}}/plugins/specobj/src");
+		addDirIfExists(loader: loader, dirPath: "{{root}}/plugins/specstruct/src");
 		addDirIfExists(loader: loader, dirPath: "{{root}}/tooling/src");
 		addDirIfExists(loader: loader, dirPath: "{{root}}/utilities/specunit/src");
 	}

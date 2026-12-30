@@ -91,6 +91,10 @@ Class is PluginDriverBuilder{
 			args:add(item: '--lib-dir');
 			args:add(item: "{{repoRoot}}/plugins/specobj/src");
 		}
+		if { File:fileExists(path: "{{repoRoot}}/plugins/specstruct/src/base/plugin/specstruct/SpecStructPlugin.spec") } then {
+			args:add(item: '--lib-dir');
+			args:add(item: "{{repoRoot}}/plugins/specstruct/src");
+		}
 	}
 
 	## Builds (or reuses from `.specbuild/cache/`) a custom compiler binary linking
@@ -172,7 +176,9 @@ Class is PluginDriverBuilder{
 		local Array of String is regLines: Array();
 		if { includeDefaultPlugins } then {
 			usingLines:add(item: "\t\t['base', 'plugin', 'specobj', SpecObjPlugin]");
+			usingLines:add(item: "\t\t['base', 'plugin', 'specstruct', SpecStructPlugin]");
 			regLines:add(item: "\t\treg:register(plugin: SpecObjPlugin());");
+			regLines:add(item: "\t\treg:register(plugin: SpecStructPlugin());");
 		}
 		times pluginClasses:length() { (Int is ci)
 			local String is qn: pluginClasses:get(index: ci);

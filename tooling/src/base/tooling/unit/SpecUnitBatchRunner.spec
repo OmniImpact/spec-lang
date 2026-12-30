@@ -99,6 +99,7 @@ Class is SpecUnitBatchRunner{
 		local String is exeParent: Path:normalize(path: "{{Dir:exeDir()}}/..");
 		addFirstExisting(dirs: dirs, candidates: Array(["{{root}}/compiler/src", "{{exeParent}}/compiler/src"]), marker: 'base/compiler/driver/Driver.spec');
 		addFirstExisting(dirs: dirs, candidates: Array(["{{root}}/plugins/specobj/src", "{{exeParent}}/plugins/specobj/src"]), marker: 'base/plugin/specobj/SpecObjPlugin.spec');
+		addFirstExisting(dirs: dirs, candidates: Array(["{{root}}/plugins/specstruct/src", "{{exeParent}}/plugins/specstruct/src"]), marker: 'base/plugin/specstruct/SpecStructPlugin.spec');
 		addFirstExisting(dirs: dirs, candidates: Array(["{{root}}/stdlib/src", "{{exeParent}}/stdlib/src"]), marker: 'base/core/Any.spec');
 		addFirstExisting(dirs: dirs, candidates: Array(["{{root}}/tooling/src", "{{exeParent}}/tooling/src"]), marker: 'base/tooling/build/BuildManifest.spec');
 		addFirstExisting(dirs: dirs, candidates: Array(["{{root}}/utilities/specunit/src", "{{root}}/../utilities/specunit/src", "{{exeParent}}/utilities/specunit/src"]), marker: 'SpecUnitTest.spec');

@@ -77,7 +77,7 @@ Class of SpecUnitTest is TestStackAllocPass{
 		Assert:isTrue(File:fileWriteResult(path: srcPath, content: src):isOk());
 		local Int is rc: Process:execute(
 			command: 'bin/spec',
-			args: Array(['-i', srcPath, '-o', binPath, '-s', 'stdlib/src', '-s', 'plugins/specobj/src', '--emit-llvm', llPath, '--quiet'])
+			args: Array(['-i', srcPath, '-o', binPath, '-s', 'stdlib/src', '-s', 'plugins/specobj/src', '-s', 'plugins/specstruct/src', '--emit-llvm', llPath, '--quiet'])
 		);
 		Assert:areEqualInt(0, rc);
 		local String is ll: File:fileRead(path: llPath, default: '');

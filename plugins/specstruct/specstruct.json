@@ -1,0 +1,17 @@
+{
+  "name": "specstruct",
+  "version": "0.1.0",
+  "description": "Collection shorthand compiler plugin for Spec ([T] -> List, [K: V] -> Table)",
+  "pluginClass": "base:plugin:specstruct:SpecStructPlugin",
+  "sourceDirs": [
+    "src",
+    "../../compiler/src",
+    "../../stdlib/src"
+  ],
+  "tests": {
+    "dirs": [
+      "tests"
+    ],
+    "runner": "specunit"
+  }
+}

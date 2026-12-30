@@ -22,6 +22,7 @@ Class is SpecLanguageService{
 		['base', 'compiler', 'parser', Parser],
 		['base', 'compiler', 'plugin', PluginRegistry],
 		['base', 'plugin', 'specobj', SpecObjPlugin],
+		['base', 'plugin', 'specstruct', SpecStructPlugin],
 		['base', 'data', as Json()],
 		['base', 'struct', [Array, Map]],
 		['base', 'sys', SourceLocation],
@@ -114,6 +115,7 @@ Class is SpecLanguageService{
 	local Function of PluginRegistry is defaultPlugins(){
 		local PluginRegistry is reg: ();
 		reg:register(plugin: SpecObjPlugin());
+		reg:register(plugin: SpecStructPlugin());
 		return reg;
 	}
 
