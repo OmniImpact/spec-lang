@@ -15,13 +15,12 @@ Class is Driver{
 		['base', 'sys', as File()],
 		['base', 'sys', as Mem()],
 		['base', 'sys', as Process()],
-		['base', 'sys', ProcessPipe],
 		['base', 'sys', as Dir()],
 		['base', 'compiler', Error],
 		['base', 'compiler', 'ast', [AstBinaryCodec, ProgramNode, ClassInfo, Member, MemberKind, Parameter, Type, Expression, CallData, NamedArg]],
 		['base', 'compiler', 'checker', [TypeChecker, TypeError]],
 		['base', 'compiler', 'loader', Loader],
-		['base', 'compiler', 'plugin', [BackendRegistry, IBackendPlugin, PluginRegistry, PluginScopeMap]],
+		['base', 'compiler', 'plugin', [BackendBuildConfig, BackendRegistry, IBackendPlugin, PluginRegistry, PluginScopeMap]],
 		['base', 'plugin', 'specobj', SpecObjPlugin],
 		['base', 'plugin', 'specstruct', SpecStructPlugin],
 		['base', 'plugin', 'specllvm', SpecLlvmPlugin],
@@ -645,194 +644,6 @@ Class is Driver{
 		}
 	}
 
-	local Function of String is ensureLinuxLlvmRuntimeObject(Map of String is args, CompilationReport is report){
-		local String is cacheDir: Uri:runtimeCacheDir();
-		local String is runtimeLl: "{{cacheDir}}/spec_runtime_linux.ll";
-		local String is runtimeO: "{{cacheDir}}/spec_runtime_linux.o";
-		local Boolean is cleanCache: args:has(key: 'clean-cache');
-		if { cleanCache } then {
-			fileRemove(path: runtimeO);
-			fileRemove(path: runtimeLl);
-		}
-		local String is rtText: activeBackend():emitRuntimeText(targetOs: 'linux');
-		if { !fileExists(path: runtimeO) || Dir:fileSize(path: runtimeLl) != rtText:length() || cleanCache } then {
-			local Int is rtT0: Process:clockMs();
-			local String is rtTok: "{{Process:getPid()}}_{{rtT0}}";
-			local String is tmpLl: "{{cacheDir}}/spec_runtime_linux_tmp_{{rtTok}}.ll";
-			Dir:makeDirAll(path: cacheDir);
-			if { !fileWrite(path: tmpLl, content: rtText) } then {
-				cacheDir: "{{Uri:systemTempDir()}}/spec_cache/runtime";
-				runtimeLl: "{{cacheDir}}/spec_runtime_linux.ll";
-				runtimeO: "{{cacheDir}}/spec_runtime_linux.o";
-				tmpLl: "{{cacheDir}}/spec_runtime_linux_tmp_{{rtTok}}.ll";
-				Dir:makeDirAll(path: cacheDir);
-				fileWrite(path: tmpLl, content: rtText);
-			}
-			local String is tmpO: "{{cacheDir}}/spec_runtime_linux_tmp_{{rtTok}}.o";
-			local Array of String is rtCcArgs: Array([
-				'-O2', '-Wno-override-module', '-ffunction-sections', '-fdata-sections',
-				'-x', 'ir', '-c', tmpLl, '-o', tmpO
-			]);
-			local Int is rtCc: Process:execute(command: 'clang', args: rtCcArgs);
-			if { rtCc != 0 } then {
-				fileRemove(path: tmpLl);
-				fileRemove(path: tmpO);
-				Stderr:line("Error: Failed to compile pure-LLVM Linux runtime (exit {{rtCc}}).");
-				return '';
-			}
-			replaceFileAtomically(src: tmpLl, dst: runtimeLl);
-			replaceFileAtomically(src: tmpO, dst: runtimeO);
-			local Int is rtMs: Process:clockMs() - rtT0;
-			report:substep(label: 'runtime cache rebuilt (spec_runtime_linux.o, 0-C)', detail: "{{rtMs}}ms");
-		} else {
-			report:substep(label: 'runtime cache hit (spec_runtime_linux.o, 0-C)', detail: 'cached');
-		}
-		return runtimeO;
-	}
-
-	local Function of String is ensureMacOsLlvmRuntimeObject(Map of String is args, CompilationReport is report){
-		local String is cacheDir: Uri:runtimeCacheDir();
-		local String is minVer: OsLinkFlags:macosMinVersion();
-		local String is runtimeLl: "{{cacheDir}}/spec_runtime_macos.ll";
-		local String is runtimeO: "{{cacheDir}}/spec_runtime_macos.o";
-		local String is runtimeVer: "{{cacheDir}}/spec_runtime_macos.minver";
-		local Boolean is cleanCache: args:has(key: 'clean-cache');
-		if { cleanCache } then {
-			fileRemove(path: runtimeO);
-			fileRemove(path: runtimeLl);
-			fileRemove(path: runtimeVer);
-		}
-		local String is rtText: activeBackend():emitRuntimeText(targetOs: 'macos');
-		local Boolean is verStale: fileRead(path: runtimeVer, default: '') != minVer;
-		if { !fileExists(path: runtimeO) || Dir:fileSize(path: runtimeLl) != rtText:length() || verStale || cleanCache } then {
-			local Int is rtT0: Process:clockMs();
-			local String is rtTok: "{{Process:getPid()}}_{{rtT0}}";
-			local String is tmpLl: "{{cacheDir}}/spec_runtime_macos_tmp_{{rtTok}}.ll";
-			Dir:makeDirAll(path: cacheDir);
-			if { !fileWrite(path: tmpLl, content: rtText) } then {
-				cacheDir: "{{Uri:systemTempDir()}}/spec_cache/runtime";
-				runtimeLl: "{{cacheDir}}/spec_runtime_macos.ll";
-				runtimeO: "{{cacheDir}}/spec_runtime_macos.o";
-				runtimeVer: "{{cacheDir}}/spec_runtime_macos.minver";
-				tmpLl: "{{cacheDir}}/spec_runtime_macos_tmp_{{rtTok}}.ll";
-				Dir:makeDirAll(path: cacheDir);
-				fileWrite(path: tmpLl, content: rtText);
-			}
-			local String is tmpO: "{{cacheDir}}/spec_runtime_macos_tmp_{{rtTok}}.o";
-			local Array of String is rtCcArgs: Array([
-				'-O2', '-Wno-override-module', '-ffunction-sections', '-fdata-sections',
-				'-x', 'ir', '-c', tmpLl, '-o', tmpO
-			]);
-			local String is minFlag: OsLinkFlags:macosMinFlag();
-			if { Process:osName() == 'macos' && minFlag != '' } then {
-				rtCcArgs:add(item: minFlag);
-			}
-			local Int is rtCc: Process:execute(command: 'clang', args: rtCcArgs);
-			if { rtCc != 0 } then {
-				fileRemove(path: tmpLl);
-				fileRemove(path: tmpO);
-				Stderr:line("Error: Failed to compile pure-LLVM macOS runtime (exit {{rtCc}}).");
-				return '';
-			}
-			replaceFileAtomically(src: tmpLl, dst: runtimeLl);
-			replaceFileAtomically(src: tmpO, dst: runtimeO);
-			fileWrite(path: runtimeVer, content: minVer);
-			local Int is rtMs: Process:clockMs() - rtT0;
-			report:substep(label: 'runtime cache rebuilt (spec_runtime_macos.o, 0-C)', detail: "{{rtMs}}ms");
-		} else {
-			report:substep(label: 'runtime cache hit (spec_runtime_macos.o, 0-C)', detail: 'cached');
-		}
-		return runtimeO;
-	}
-
-	local Function of String is ensureWindowsLlvmRuntimeObject(Map of String is args, CompilationReport is report){
-		local String is cacheDir: Uri:runtimeCacheDir();
-		local String is runtimeLl: "{{cacheDir}}/spec_runtime_windows.ll";
-		local String is runtimeO: "{{cacheDir}}/spec_runtime_windows.o";
-		local Boolean is cleanCache: args:has(key: 'clean-cache');
-		if { cleanCache } then {
-			fileRemove(path: runtimeO);
-			fileRemove(path: runtimeLl);
-		}
-		local String is rtText: activeBackend():emitRuntimeText(targetOs: 'windows');
-		if { !fileExists(path: runtimeO) || Dir:fileSize(path: runtimeLl) != rtText:length() || cleanCache } then {
-			local Int is rtT0: Process:clockMs();
-			local String is rtTok: "{{Process:getPid()}}_{{rtT0}}";
-			local String is tmpLl: "{{cacheDir}}/spec_runtime_windows_tmp_{{rtTok}}.ll";
-			Dir:makeDirAll(path: cacheDir);
-			if { !fileWrite(path: tmpLl, content: rtText) } then {
-				cacheDir: "{{Uri:systemTempDir()}}/spec_cache/runtime";
-				runtimeLl: "{{cacheDir}}/spec_runtime_windows.ll";
-				runtimeO: "{{cacheDir}}/spec_runtime_windows.o";
-				tmpLl: "{{cacheDir}}/spec_runtime_windows_tmp_{{rtTok}}.ll";
-				Dir:makeDirAll(path: cacheDir);
-				fileWrite(path: tmpLl, content: rtText);
-			}
-			local String is tmpO: "{{cacheDir}}/spec_runtime_windows_tmp_{{rtTok}}.o";
-			local Array of String is rtCcArgs: Array([
-				'-O2', '-Wno-override-module', '-ffunction-sections', '-fdata-sections',
-				'-x', 'ir', '-c', tmpLl, '-o', tmpO
-			]);
-			local Int is rtCc: Process:execute(command: 'clang', args: rtCcArgs);
-			if { rtCc != 0 } then {
-				fileRemove(path: tmpLl);
-				fileRemove(path: tmpO);
-				Stderr:line("Error: clang failed to compile Windows LLVM runtime with exit status {{rtCc}}");
-				return '';
-			}
-			fileRename(src: tmpLl, dst: runtimeLl);
-			fileRename(src: tmpO, dst: runtimeO);
-			local Int is rtMs: Process:clockMs() - rtT0;
-			report:substep(label: 'runtime cache rebuilt (spec_runtime_windows.o, 0-C)', detail: "{{rtMs}}ms");
-		} else {
-			report:substep(label: 'runtime cache hit (spec_runtime_windows.o, 0-C)', detail: 'cached');
-		}
-		return runtimeO;
-	}
-
-	local Function of String is ensureRuntimeObject(Map of String is args, CompilationReport is report){
-		if { Process:isLinux } then {
-			return ensureLinuxLlvmRuntimeObject(args: args, report: report);
-		}
-		if { Process:isMacOs } then {
-			return ensureMacOsLlvmRuntimeObject(args: args, report: report);
-		}
-		return ensureWindowsLlvmRuntimeObject(args: args, report: report);
-	}
-
-	local Function is appendCommonLinkFlags(
-		Array of String is args,
-		Array of String is llOsFlags,
-		Boolean is usesWindow,
-		String is extraLinkArg,
-		Boolean is debugMode,
-		Boolean is withSections,
-		Boolean is stripSymbols: false
-	){
-		llOsFlags:each(action: local Function(String is fl){ args:add(item: fl); });
-		if { Process:osName() == 'windows' } then {
-			args:add(item: '-Wl,--stack,16777216');
-			if { usesWindow } then { args:add(item: '-mwindows'); }
-		}
-		if { extraLinkArg != '' } then { args:add(item: extraLinkArg); }
-		if { debugMode } then {
-			args:add(item: '-g');
-		} else {
-			if { Process:osName() != 'windows' } then {
-				if { withSections } then {
-					args:add(item: '-ffunction-sections');
-					args:add(item: '-fdata-sections');
-				}
-				local String is gcFlag: if({ Process:osName() == 'macos' }, { '-Wl,-dead_strip' }, { '-Wl,--gc-sections' });
-				args:add(item: gcFlag);
-			}
-			if { stripSymbols } then {
-				local String is stripFlag: if({ Process:osName() == 'macos' }, { '-Wl,-x' }, { '-Wl,-s' });
-				args:add(item: stripFlag);
-			}
-		}
-	}
-
 	local Function of String is resolveOptFlag(Cli is cli, Boolean is debugMode){
 		local String is raw: cli:getString(name: 'opt'):trim();
 		if { raw == '' } then {
@@ -877,18 +688,6 @@ Class is Driver{
 		return found;
 	}
 
-	local Function is appendThinLtoLinkFlags(Array of String is args){
-		args:add(item: '-flto=thin');
-		local String is ltoCache: "{{PackageCacheKey:irCacheDir()}}/thinlto";
-		Dir:makeDirAll(path: ltoCache);
-		if { Process:osName() == 'macos' } then {
-			args:add(item: "-Wl,-cache_path_lto,{{ltoCache}}");
-		} else {
-			args:add(item: '-fuse-ld=lld');
-			args:add(item: "-Wl,--thinlto-cache-dir={{ltoCache}}");
-		}
-	}
-
 	local Function of String is ensureConsolidatedLibArchive([String] is objPaths, String is tmpTok){
 		if { objPaths:length() < 8 || Process:osName() == 'windows' } then { return ''; }
 		local Array of String is sorted: Array();
@@ -918,183 +717,6 @@ Class is Driver{
 		}
 		fileRemove(path: tmpA);
 		return '';
-	}
-
-	local Function of String is writeLinkResponseFile(Array of String is objPaths, String is tag){
-		local Array of String is lines: Array();
-		each objPaths { (String is rawP)
-			if { rawP != '' } then {
-				local String is esc: rawP:sReplaceAll(search: "\\", replacement: "\\\\"):sReplaceAll(search: '"', replacement: '\\"');
-				lines:add(item: "\"{{esc}}\"");
-			}
-		}
-		local String is rspPath: "{{Uri:systemTempDir()}}/_spec_link_{{tag}}.rsp";
-		if { fileWrite(path: rspPath, content: lines:join(separator: "\n")) } then {
-			return rspPath;
-		}
-		return '';
-	}
-
-	local Function of Array of String is buildShardClangFlags(
-		String is optFlag,
-		Boolean is useThinLto,
-		Boolean is debugMode,
-		Boolean is nativeCpu
-	){
-		local Array of String is baseFlags: Array([optFlag, '-Wno-override-module', '-c']);
-		if { !debugMode && Process:osName() != 'windows' } then {
-			baseFlags:add(item: '-ffunction-sections');
-			baseFlags:add(item: '-fdata-sections');
-		}
-		if { nativeCpu } then { baseFlags:add(item: '-march=native'); }
-		if { debugMode } then { baseFlags:add(item: '-g'); }
-		if { useThinLto } then { baseFlags:add(item: '-flto=thin'); }
-		if { Process:osName() == 'macos' } then {
-			local String is minFlag: OsLinkFlags:macosMinFlag();
-			if { minFlag != '' } then { baseFlags:add(item: minFlag); }
-		}
-		return baseFlags;
-	}
-
-	local held Function of Int is spawnShardWorker(
-		>>Int<< is jobQ,
-		Array of String is baseFlags,
-		Array of String is shardLlPaths,
-		Array of String is shardObjPaths,
-		CompilationReport is report
-	){
-		local Int is firstErr: 0;
-		local Int is tot: shardLlPaths:length();
-		while { true } {
-			local Int is idx: jobQ:pop(default: -1);
-			if { idx < 0 } then { return firstErr; }
-			local String is llp: shardLlPaths:get(index: idx, default: '');
-			local String is objp: shardObjPaths:get(index: idx, default: '');
-			local Array of String is a: Array();
-			baseFlags:each(action: local Function(String is fl){ a:add(item: fl); });
-			a:add(item: llp);
-			a:add(item: '-o');
-			a:add(item: objp);
-			local Int is st0: Process:clockMs();
-			report:shard(phase: 'clang', index: idx + 1, total: tot, path: llp, status: 'start');
-			local Int is rc: Driver:execClang(cArgs: a, report: report);
-			local Int is sMs: Process:clockMs() - st0;
-			report:shard(phase: 'clang', index: idx + 1, total: tot, path: llp, status: if({ rc == 0 }, { 'done' }, { 'failed' }), ms: sMs);
-			if { rc != 0 && firstErr == 0 } then { firstErr: rc; }
-		}
-		return firstErr;
-	}
-
-	local Function of Int is compileShardsWithClang(
-		Array of String is shardLlPaths,
-		String is runtimeO,
-		String is outputPath,
-		String is optFlag,
-		Boolean is useThinLto,
-		Boolean is debugMode,
-		Boolean is nativeCpu,
-		Boolean is usesWindow,
-		String is extraLinkArg,
-		Array of String is extraLinkObjs,
-		Array of String is llOsFlags,
-		ThreadScope is scope,
-		CompilationReport is report,
-		BuildResult is br
-	){
-		local Int is ccT0: Process:clockMs();
-		local Int is totalShards: shardLlPaths:length();
-		local Array of String is shardObjPaths: Array();
-		times totalShards { (Int is ci0) shardObjPaths:add(item: "{{shardLlPaths:get(index: ci0, default: '')}}.o"); }
-		local Int is maxWorkers: Process:threadCount() - 2;
-		if { maxWorkers < 1 } then { maxWorkers: 1; }
-		if { maxWorkers > totalShards } then { maxWorkers: totalShards; }
-		local >>Int<< is jobQ: ();
-		times totalShards { (Int is ji) jobQ:push(item: ji); }
-		times maxWorkers { (Int is _si) jobQ:push(item: -1); }
-		local Array of String is baseFlags: buildShardClangFlags(
-			optFlag: optFlag, useThinLto: useThinLto, debugMode: debugMode, nativeCpu: nativeCpu
-		);
-		local [Task of Int] is ccTasks: [];
-		times maxWorkers { (Int is _wi)
-			local >>Array of String<< is flagsQ: ();
-			flagsQ:push(item: baseFlags);
-			local >>Array of String<< is llsQ: ();
-			llsQ:push(item: shardLlPaths);
-			local >>Array of String<< is objsQ: ();
-			objsQ:push(item: shardObjPaths);
-			local >>CompilationReport<< is repQ: ();
-			repQ:push(item: report);
-			local >> >>Int<< << is qRef: ();
-			qRef:push(item: jobQ);
-			local Task of Int is ct: scope:spawnTyped(task: local Function of Int(){
-				local CompilationReport is rep: repQ:pop(default: CompilationReport());
-				local Array of String is flags: flagsQ:pop(default: Array());
-				local Array of String is lls: llsQ:pop(default: Array());
-				local Array of String is objs: objsQ:pop(default: Array());
-				local >>Int<< is emptyQ: ();
-				local >>Int<< is q: qRef:pop(default: emptyQ);
-				return Driver:spawnShardWorker(
-					jobQ: q, baseFlags: flags, shardLlPaths: lls, shardObjPaths: objs, report: rep
-				);
-			});
-			ccTasks:push(item: ct);
-		}
-		local Int is llStat: 0;
-		times ccTasks:length() { (Int is wi)
-			local Int is stCode: ccTasks:get(index: wi):await();
-			if { stCode != 0 && llStat == 0 } then { llStat: stCode; }
-		}
-		shardLlPaths:each(action: local Function(String is sp){
-			fileRemove(path: sp);
-		});
-		local Int is objMs: Process:clockMs() - ccT0;
-		report:substep(label: "compiled {{shardLlPaths:length()}} LLVM shard(s) with clang {{optFlag}}", detail: "{{objMs}}ms");
-		if { llStat == 0 } then {
-			local Int is linkT0: Process:clockMs();
-			local Array of String is linkObjs: Array();
-			shardObjPaths:each(action: local Function(String is op){ linkObjs:add(item: op); });
-			extraLinkObjs:each(action: local Function(String is obj){ if { obj != '' } then { linkObjs:add(item: obj); } });
-			linkObjs:add(item: runtimeO);
-			local Array of String is linkArgs: Array();
-			local String is linkRspPath: '';
-			if { linkObjs:length() >= 16 } then {
-				linkRspPath: writeLinkResponseFile(objPaths: linkObjs, tag: "{{Process:getPid()}}_{{Process:clockMs()}}");
-			}
-			if { linkRspPath != '' } then {
-				linkArgs:add(item: "@{{linkRspPath}}");
-			} else {
-				linkObjs:each(action: local Function(String is lo){ linkArgs:add(item: lo); });
-			}
-			linkArgs:add(item: '-o');
-			linkArgs:add(item: outputPath);
-			if { Process:osName() != 'windows' } then { linkArgs:add(item: '-pthread'); }
-			linkArgs:add(item: '-lm');
-			local Boolean is stripSyms: !debugMode && (useThinLto || optFlag == '-O2' || optFlag == '-O3' || optFlag == '-Os' || optFlag == '-Oz');
-			appendCommonLinkFlags(
-				args: linkArgs, llOsFlags: llOsFlags, usesWindow: usesWindow,
-				extraLinkArg: extraLinkArg, debugMode: debugMode, withSections: false, stripSymbols: stripSyms
-			);
-			if { useThinLto } then { appendThinLtoLinkFlags(args: linkArgs); }
-			llStat: Driver:execClang(cArgs: linkArgs, report: report);
-			if { linkRspPath != '' } then { fileRemove(path: linkRspPath); }
-			local Int is linkMs: Process:clockMs() - linkT0;
-			report:substep(label: "linked native binary -> {{outputPath}}", detail: "{{linkMs}}ms");
-		}
-		if { llStat == 0 && debugMode && Process:osName() == 'macos' } then {
-			Process:execute(command: 'dsymutil', args: Array([outputPath]));
-		}
-		if { llStat == 0 && (br:pendingLibSlices:length() > 0 || br:pendingSpeciPaths:keys():length() > 0) } then {
-			Dir:makeDirAll(path: PackageCacheKey:irCacheDir());
-			local String is tmpTag: "{{Process:getPid()}}_{{Process:clockMs()}}";
-			each br:pendingLibSlices { (LibCacheSlice is sl)
-				saveLibCacheSlice(sl: sl, tmpTag: tmpTag, br: br);
-			}
-			flushPendingSpeciBlobs(tmpTag: tmpTag, br: br);
-		}
-		shardObjPaths:each(action: local Function(String is op){
-			fileRemove(path: op);
-		});
-		return llStat;
 	}
 
 	local Function is saveLibCacheSlice(LibCacheSlice is sl, String is tmpTag, BuildResult is br){
@@ -1788,69 +1410,6 @@ Class is Driver{
 		}
 	}
 
-	local Function of Int is compileSingleWithClang(
-		String is tempLlPath,
-		String is emitLlvmPath,
-		String is runtimeO,
-		String is outputPath,
-		String is optFlag,
-		Boolean is useThinLto,
-		Boolean is debugMode,
-		Boolean is nativeCpu,
-		Boolean is usesWindow,
-		String is extraLinkArg,
-		Array of String is extraLinkObjs,
-		Array of String is llOsFlags
-	){
-		local String is tempObjPath: "{{tempLlPath}}.o";
-		local Array of String is cArgs: Array([optFlag, '-Wno-override-module', '-c', tempLlPath, '-o', tempObjPath]);
-		if { !debugMode && Process:osName() != 'windows' } then {
-			cArgs:add(item: '-ffunction-sections');
-			cArgs:add(item: '-fdata-sections');
-		}
-		if { nativeCpu } then { cArgs:add(item: '-march=native'); }
-		if { debugMode } then { cArgs:add(item: '-g'); }
-		if { useThinLto } then { cArgs:add(item: '-flto=thin'); }
-		if { Process:osName() == 'macos' } then {
-			local String is minFlag: OsLinkFlags:macosMinFlag();
-			if { minFlag != '' } then { cArgs:add(item: minFlag); }
-		}
-		local Int is llStat: Process:execute(command: 'clang', args: cArgs);
-		if { emitLlvmPath == '' } then { fileRemove(path: tempLlPath); }
-		if { llStat == 0 } then {
-			local Array of String is linkObjs: Array([tempObjPath]);
-			extraLinkObjs:each(action: local Function(String is obj){ if { obj != '' } then { linkObjs:add(item: obj); } });
-			linkObjs:add(item: runtimeO);
-			local Array of String is linkArgs: Array();
-			local String is linkRspPath: '';
-			if { linkObjs:length() >= 16 } then {
-				linkRspPath: writeLinkResponseFile(objPaths: linkObjs, tag: "{{Process:getPid()}}_{{Process:clockMs()}}");
-			}
-			if { linkRspPath != '' } then {
-				linkArgs:add(item: "@{{linkRspPath}}");
-			} else {
-				linkObjs:each(action: local Function(String is lo){ linkArgs:add(item: lo); });
-			}
-			linkArgs:add(item: '-o');
-			linkArgs:add(item: outputPath);
-			if { Process:osName() != 'windows' } then { linkArgs:add(item: '-pthread'); }
-			linkArgs:add(item: '-lm');
-			local Boolean is stripSyms: !debugMode && (useThinLto || optFlag == '-O2' || optFlag == '-O3' || optFlag == '-Os' || optFlag == '-Oz');
-			appendCommonLinkFlags(
-				args: linkArgs, llOsFlags: llOsFlags, usesWindow: usesWindow,
-				extraLinkArg: extraLinkArg, debugMode: debugMode, withSections: true, stripSymbols: stripSyms
-			);
-			if { useThinLto } then { appendThinLtoLinkFlags(args: linkArgs); }
-			llStat: Process:execute(command: 'clang', args: linkArgs);
-			if { linkRspPath != '' } then { fileRemove(path: linkRspPath); }
-		}
-		if { llStat == 0 && debugMode && Process:osName() == 'macos' } then {
-			Process:execute(command: 'dsymutil', args: Array([outputPath]));
-		}
-		fileRemove(path: tempObjPath);
-		return llStat;
-	}
-
 	local Function of Cli is parseDriverCli(Map of String is args){
 		local Cli is cli: ();
 		if { cli:options:length() <= 1 } then {
@@ -1906,36 +1465,6 @@ Class is Driver{
 				pluginScopes:addRoot(dir: compDir, reg: sysIntReg);
 			}
 		}
-	}
-
-	held local Function of Int is execClang(Array of String is cArgs, CompilationReport is report){
-		if { !report:jsonMode } then {
-			return Process:execute(command: 'clang', args: cArgs);
-		}
-		local ProcessPipe is pipe: ();
-		if { !pipe:spawn(command: 'clang', args: cArgs) } then {
-			report:diagnostic(severity: 'error', source: 'clang', code: '', file: '', lineNum: 0, col: 0, message: 'Failed to spawn clang', formatted: 'Failed to spawn clang');
-			return 1;
-		}
-		local String is errBuf: '';
-		while { pipe:isAlive() } {
-			if { report:isCancelled() } then {
-				pipe:close();
-				return 130;
-			}
-			local String is errChunk: pipe:readErrChunk(maxBytes: 4096);
-			if { errChunk != '' } then { errBuf: "{{errBuf}}{{errChunk}}"; }
-			local String is _outChunk: pipe:readChunk(maxBytes: 4096);
-			if { errChunk == '' } then { Process:sleep(milliseconds: 5); }
-		}
-		local String is remErr: pipe:readErrChunk(maxBytes: 16384);
-		if { remErr != '' } then { errBuf: "{{errBuf}}{{remErr}}"; }
-		local Int is rc: pipe:exitCode();
-		pipe:close();
-		if { rc != 0 && errBuf:trim() != '' } then {
-			report:diagnostic(severity: 'error', source: 'clang', code: '', file: '', lineNum: 0, col: 0, message: errBuf:trim(), formatted: errBuf:trim());
-		}
-		return if({ rc >= 0 }, { rc }, { 1 });
 	}
 
 	local Function of Boolean is reportLoaderErrors(Loader is loader, CompilationReport is report){
@@ -2755,9 +2284,9 @@ Class is Driver{
 			);
 		}
 
-		# 6. Native compilation & linking via clang.
-		return runClangStage(
-			args: args, br: br, useShards: useShards, shardLlPaths: shardLlPaths, tempLlPath: tempLlPath,
+		# 6. Backend compilation & linking.
+		return runBackendBuildStage(
+			backend: backend, args: args, br: br, useShards: useShards, shardLlPaths: shardLlPaths, tempLlPath: tempLlPath,
 			emitLlvmPath: emitLlvmPath, inputPath: inputPath, outputPath: outputPath, optFlag: optFlag,
 			useThinLto: useThinLto, debugMode: debugMode, nativeCpu: nativeCpu, specLines: specLines,
 			llLines: llLines, genMs: genMs, t0: t0, scope: scope, report: report
@@ -2809,7 +2338,8 @@ Class is Driver{
 		return exitCode;
 	}
 
-	local Function of Int is runClangStage(
+	local Function of Int is runBackendBuildStage(
+		IBackendPlugin is backend,
 		Map of String is args,
 		BuildResult is br,
 		Boolean is useShards,
@@ -2829,13 +2359,8 @@ Class is Driver{
 		ThreadScope is scope,
 		CompilationReport is report
 	){
-		report:stageStart(n: 6, total: 6, phase: 'clang', label: "compiling (clang {{optFlag}})");
-		local String is runtimeO: ensureRuntimeObject(args: args, report: report);
-		if { runtimeO == '' } then {
-			shardLlPaths:each(action: local Function(String is sp){ fileRemove(path: sp); });
-			if { emitLlvmPath == '' && tempLlPath != '' } then { fileRemove(path: tempLlPath); }
-			return failPipeline(report: report, inputPath: inputPath, outputPath: outputPath, exitCode: 1, t0: t0);
-		}
+		local String is stageLbl: if({ backend:name() == 'specllvm' }, { "compiling (clang {{optFlag}})" }, { "compiling ({{backend:name()}} {{optFlag}})" });
+		report:stageStart(n: 6, total: 6, phase: 'clang', label: stageLbl);
 		if { Process:osName() == 'linux' && br:usesAudio && !fileExists(path: '/usr/include/alsa/asoundlib.h') } then {
 			Stderr:line("Notice: Program uses base:audio. Install libasound2-dev (Debian/Ubuntu) or alsa-lib-devel (Fedora/RHEL) if headers are missing.");
 		}
@@ -2843,7 +2368,6 @@ Class is Driver{
 		local String is linkObjRaw: args:getString(key: 'link-obj');
 		local Array of String is extraLinkObjs: if({ linkObjRaw != '' }, { linkObjRaw:split(delimiter: "\n") }, { Array() });
 		local Array of String is llOsFlags: buildLinkFlags(irMod: br:irMod);
-		local Int is llCcT0: Process:clockMs();
 		if { br:cachedLibObjPaths:length() > 0 } then {
 			local String is archivePath: ensureConsolidatedLibArchive(
 				objPaths: br:cachedLibObjPaths, tmpTok: "{{Process:getPid()}}_{{Process:clockMs()}}"
@@ -2858,28 +2382,58 @@ Class is Driver{
 				report:substep(label: "library cache hit ({{br:cachedLibObjPaths:length()}} shards)", detail: 'cached');
 			}
 		}
-		local Int is llStat: if({ useShards }, {
-			compileShardsWithClang(
-				shardLlPaths: shardLlPaths, runtimeO: runtimeO, outputPath: outputPath, optFlag: optFlag,
-				useThinLto: useThinLto, debugMode: debugMode, nativeCpu: nativeCpu, usesWindow: br:usesWindow,
-				extraLinkArg: extraLinkArg, extraLinkObjs: extraLinkObjs, llOsFlags: llOsFlags,
-				scope: scope, report: report, br: br
-			)
-		}, {
-			compileSingleWithClang(
-				tempLlPath: tempLlPath, emitLlvmPath: emitLlvmPath, runtimeO: runtimeO, outputPath: outputPath,
-				optFlag: optFlag, useThinLto: useThinLto, debugMode: debugMode, nativeCpu: nativeCpu, usesWindow: br:usesWindow,
-				extraLinkArg: extraLinkArg, extraLinkObjs: extraLinkObjs, llOsFlags: llOsFlags
-			)
-		});
+		local BackendBuildConfig is cfg: (
+			inputPath: inputPath,
+			outputPath: outputPath,
+			emitIrPath: emitLlvmPath,
+			optFlag: optFlag,
+			useThinLto: useThinLto,
+			debugMode: debugMode,
+			nativeCpu: nativeCpu,
+			cleanCache: args:has(key: 'clean-cache'),
+			usesWindow: br:usesWindow,
+			jsonMode: report:jsonMode,
+			useShards: useShards,
+			singleIrPath: tempLlPath,
+			shardIrPaths: shardLlPaths,
+			extraLinkArg: extraLinkArg,
+			extraLinkObjs: extraLinkObjs,
+			linkFlags: llOsFlags,
+			irCacheDir: PackageCacheKey:irCacheDir()
+		);
+		cfg:onSubstep: local Function(String is label, String is detail){
+			report:substep(label: label, detail: detail);
+		};
+		cfg:onShardProgress: local Function(String is phase, Int is index, Int is total, String is path, String is status, Int is ms){
+			report:shard(phase: phase, index: index, total: total, path: path, status: status, ms: ms);
+		};
+		cfg:onError: local Function(String is msg){
+			report:diagnostic(severity: 'error', source: backend:name(), code: '', file: '', lineNum: 0, col: 0, message: msg, formatted: msg);
+		};
+		cfg:isCancelled: local Function of Boolean(){
+			return report:isCancelled();
+		};
+		cfg:onLinkSuccess: local Function(){
+			if { br:pendingLibSlices:length() > 0 || br:pendingSpeciPaths:keys():length() > 0 } then {
+				Dir:makeDirAll(path: PackageCacheKey:irCacheDir());
+				local String is tmpTag: "{{Process:getPid()}}_{{Process:clockMs()}}";
+				each br:pendingLibSlices { (LibCacheSlice is sl)
+					saveLibCacheSlice(sl: sl, tmpTag: tmpTag, br: br);
+				}
+				flushPendingSpeciBlobs(tmpTag: tmpTag, br: br);
+			}
+		};
+		local Int is llCcT0: Process:clockMs();
+		local Int is llStat: backend:compileAndLink(mod: br:irMod, config: cfg, scope: scope);
 		local Int is ccMs: Process:clockMs() - llCcT0;
 		if { llStat != 0 } then {
-			report:diagnostic(severity: 'error', source: 'clang', code: '', file: outputPath, lineNum: 0, col: 0, message: "clang failed on LLVM IR with exit status {{llStat}}", formatted: "Error: clang failed on LLVM IR with exit status {{llStat}}");
+			local String is failMsg: if({ cfg:errorMessage != '' }, { cfg:errorMessage }, { "{{backend:name()}} failed with exit status {{llStat}}" });
+			report:diagnostic(severity: 'error', source: backend:name(), code: '', file: outputPath, lineNum: 0, col: 0, message: failMsg, formatted: "Error: {{failMsg}}");
 			failPipeline(report: report, inputPath: inputPath, outputPath: outputPath, exitCode: llStat, t0: t0, isCancelled: report:isCancelled());
 			return 1;
 		}
 		local Int is binBytes: Dir:fileSize(path: outputPath);
-		report:stage(n: 6, total: 6, label: "compiling (clang {{optFlag}}) · {{ccMs}}ms");
+		report:stage(n: 6, total: 6, label: "{{stageLbl}} · {{ccMs}}ms");
 		report:stopControlLoop();
 		Process:monitorStop();
 		report:summary(

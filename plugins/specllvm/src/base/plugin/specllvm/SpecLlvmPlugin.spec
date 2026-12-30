@@ -7,8 +7,8 @@ Class of IBackendPlugin is SpecLlvmPlugin{
 	merge [[String]] is using: [
 		['base', 'compiler', 'ir', IrModule],
 		['base', 'compiler', 'plugin', [BackendBuildConfig, IBackendPlugin]],
-		['base', 'plugin', 'specllvm', [LlvmEmitter, LlvmLinuxRuntime, LlvmMacOsRuntime, LlvmWindowsRuntime]],
-		['base', 'struct', [Array, Map]],
+		['base', 'plugin', 'specllvm', [LlvmEmitter, LlvmToolchainDriver]],
+		['base', 'struct', Map],
 		['base', 'sys', [as File(), as Process()]],
 		['base', 'sys', 'thread', ThreadScope]
 	];
@@ -39,10 +39,7 @@ Class of IBackendPlugin is SpecLlvmPlugin{
 	}
 
 	replace Function of String is emitRuntimeText(String is targetOs: ''){
-		local String is os: if({ targetOs != '' }, { targetOs }, { Process:osName() });
-		if { os == 'linux' } then { return LlvmLinuxRuntime:emit(); }
-		if { os == 'macos' } then { return LlvmMacOsRuntime:emit(); }
-		return LlvmWindowsRuntime:emit();
+		return LlvmToolchainDriver:emitRuntimeForOs(targetOs: targetOs);
 	}
 
 	replace Function of [String] is emitShardsScoped(
@@ -79,20 +76,29 @@ Class of IBackendPlugin is SpecLlvmPlugin{
 	}
 
 	replace Function of Int is compileAndLink(IrModule is mod, BackendBuildConfig is config, ThreadScope is scope){
-		local String is llText: emitText(mod: mod, targetOs: config:targetOs);
-		config:emittedLines: llText:countByte(byteVal: 10);
-		if { config:emitIrPath != '' } then {
-			fileWrite(path: config:emitIrPath, content: llText);
-			if { config:outputPath == '' } then { return 0; }
+		local LlvmToolchainDriver is toolchain: ();
+		local String is runtimeO: toolchain:ensureRuntimeObject(cleanCache: config:cleanCache, onSubstep: config:onSubstep);
+		if { runtimeO == '' } then {
+			config:shardIrPaths:each(action: local Function(String is sp){ fileRemove(path: sp); });
+			if { config:emitIrPath == '' && config:singleIrPath != '' } then { fileRemove(path: config:singleIrPath); }
+			config:errorMessage: 'Failed to prepare LLVM runtime object';
+			return 1;
 		}
-		local String is llPath: if({ config:emitIrPath != '' }, { config:emitIrPath }, { "{{config:outputPath}}.ll" });
-		if { config:emitIrPath == '' } then {
-			fileWrite(path: llPath, content: llText);
+		local Int is t0: Process:clockMs();
+		local Int is rc: 0;
+		if { config:useShards && config:shardIrPaths:length() > 0 } then {
+			rc: toolchain:compileShards(cfg: config, runtimeO: runtimeO, scope: scope);
+		} else {
+			if { config:singleIrPath == '' } then {
+				local String is llText: emitText(mod: mod, targetOs: config:targetOs);
+				config:emittedLines: llText:countByte(byteVal: 10);
+				local String is llPath: if({ config:emitIrPath != '' }, { config:emitIrPath }, { "{{config:outputPath}}.ll" });
+				fileWrite(path: llPath, content: llText);
+				config:singleIrPath: llPath;
+			}
+			rc: toolchain:compileSingle(cfg: config, runtimeO: runtimeO);
 		}
-		local Array of String is cArgs: Array([config:optFlag, '-Wno-override-module', llPath, '-o', config:outputPath, '-lm']);
-		if { Process:osName() != 'windows' } then { cArgs:add(item: '-pthread'); }
-		local Int is rc: Process:execute(command: 'clang', args: cArgs);
-		if { config:emitIrPath == '' } then { fileRemove(path: llPath); }
+		config:compileMs: Process:clockMs() - t0;
 		return rc;
 	}
 }
