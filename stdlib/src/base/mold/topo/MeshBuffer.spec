@@ -7,8 +7,8 @@ Class is MeshBuffer{
 
 	merge [[String]] is using: [
 		['base', 'math', as Math()],
-		['base', 'mold', 'topo', [Box3, Color3, LineSeg3, Plane3, SceneTopology, Vec3, Wedge3]],
-		['base', 'sys', [CStructBuf, as Mem()]]
+		['base', 'mold', 'topo', [Box3, Color3, LineSeg3, MeshSlot, Plane3, SceneTopology, Vec3, Wedge3]],
+		['base', 'sys', [CStructBuf, NativeBuffer, as Mem()]]
 	];
 
 	Int is vertAddr: 0;
@@ -33,55 +33,40 @@ Class is MeshBuffer{
 	Int is transIdxBytes: 0;
 	Int is transIdxCount: 0;
 
-	local Int is vertCap: 0;
-	local Int is idxCap: 0;
-	local Int is lineCap: 0;
-	local Int is selVertCap: 0;
-	local Int is selIdxCap: 0;
-	local Int is transVertCap: 0;
-	local Int is transIdxCap: 0;
+	local MeshSlot is opaqueSlot: ();
+	local MeshSlot is transSlot: ();
+	local MeshSlot is selSlot: ();
+	local NativeBuffer is lineBuf: ();
 	local Boolean is curEnableSpec: false;
 	local Vec3 is curEyePos: (x: 0.0, y: 15.0, z: 90.0);
 	local Vec3 is curSunDir: (x: 0.45, y: 0.80, z: 0.39);
 
 	local Function of Boolean is ensureTriCapacity(Int is needVBytes, Int is needIBytes){
-		if { needVBytes > vertCap || vertAddr == 0 } then {
-			if { vertAddr != 0 } then { Mem:free(ptr: vertAddr); vertAddr: 0; vertCap: 0; }
-			vertAddr: Mem:alloc(bytes: needVBytes);
-			if { vertAddr == 0 } then { return false; }
-			vertCap: needVBytes;
+		if { !opaqueSlot:ensure(vertBytes: needVBytes, idxBytes: needIBytes) } then {
+			vertAddr: 0; idxAddr: 0;
+			return false;
 		}
-		if { needIBytes > idxCap || idxAddr == 0 } then {
-			if { idxAddr != 0 } then { Mem:free(ptr: idxAddr); idxAddr: 0; idxCap: 0; }
-			idxAddr: Mem:alloc(bytes: needIBytes);
-			if { idxAddr == 0 } then { return false; }
-			idxCap: needIBytes;
-		}
+		vertAddr: opaqueSlot:verts:addr();
+		idxAddr: opaqueSlot:indices:addr();
 		return true;
 	}
 
 	local Function of Boolean is ensureLineCapacity(Int is needBytes){
-		if { needBytes <= lineCap && lineVertAddr != 0 } then { return true; }
-		if { lineVertAddr != 0 } then { Mem:free(ptr: lineVertAddr); lineVertAddr: 0; lineCap: 0; }
-		lineVertAddr: Mem:alloc(bytes: needBytes);
-		if { lineVertAddr == 0 } then { return false; }
-		lineCap: needBytes;
+		if { !lineBuf:ensure(bytes: needBytes) } then {
+			lineVertAddr: 0;
+			return false;
+		}
+		lineVertAddr: lineBuf:addr();
 		return true;
 	}
 
 	local Function of Boolean is ensureTransCapacity(Int is needVBytes, Int is needIBytes){
-		if { needVBytes > transVertCap || transVertAddr == 0 } then {
-			if { transVertAddr != 0 } then { Mem:free(ptr: transVertAddr); transVertAddr: 0; transVertCap: 0; }
-			transVertAddr: Mem:alloc(bytes: needVBytes);
-			if { transVertAddr == 0 } then { return false; }
-			transVertCap: needVBytes;
+		if { !transSlot:ensure(vertBytes: needVBytes, idxBytes: needIBytes) } then {
+			transVertAddr: 0; transIdxAddr: 0;
+			return false;
 		}
-		if { needIBytes > transIdxCap || transIdxAddr == 0 } then {
-			if { transIdxAddr != 0 } then { Mem:free(ptr: transIdxAddr); transIdxAddr: 0; transIdxCap: 0; }
-			transIdxAddr: Mem:alloc(bytes: needIBytes);
-			if { transIdxAddr == 0 } then { return false; }
-			transIdxCap: needIBytes;
-		}
+		transVertAddr: transSlot:verts:addr();
+		transIdxAddr: transSlot:indices:addr();
 		return true;
 	}
 
@@ -176,18 +161,12 @@ Class is MeshBuffer{
 	}
 
 	local Function of Boolean is ensureSelCapacity(Int is needVBytes, Int is needIBytes){
-		if { needVBytes > selVertCap || selVertAddr == 0 } then {
-			if { selVertAddr != 0 } then { Mem:free(ptr: selVertAddr); selVertAddr: 0; selVertCap: 0; }
-			selVertAddr: Mem:alloc(bytes: needVBytes);
-			if { selVertAddr == 0 } then { return false; }
-			selVertCap: needVBytes;
+		if { !selSlot:ensure(vertBytes: needVBytes, idxBytes: needIBytes) } then {
+			selVertAddr: 0; selIdxAddr: 0;
+			return false;
 		}
-		if { needIBytes > selIdxCap || selIdxAddr == 0 } then {
-			if { selIdxAddr != 0 } then { Mem:free(ptr: selIdxAddr); selIdxAddr: 0; selIdxCap: 0; }
-			selIdxAddr: Mem:alloc(bytes: needIBytes);
-			if { selIdxAddr == 0 } then { return false; }
-			selIdxCap: needIBytes;
-		}
+		selVertAddr: selSlot:verts:addr();
+		selIdxAddr: selSlot:indices:addr();
 		return true;
 	}
 
@@ -700,13 +679,14 @@ Class is MeshBuffer{
 
 	## Releases all native vertex and index buffers.
 	Function is dispose(){
-		if { vertAddr != 0 } then { Mem:free(ptr: vertAddr); vertAddr: 0; vertBytes: 0; vertCap: 0; }
-		if { idxAddr != 0 } then { Mem:free(ptr: idxAddr); idxAddr: 0; idxBytes: 0; idxCount: 0; idxCap: 0; }
-		if { lineVertAddr != 0 } then { Mem:free(ptr: lineVertAddr); lineVertAddr: 0; lineVertBytes: 0; lineVertCount: 0; lineCap: 0; }
-		if { selVertAddr != 0 } then { Mem:free(ptr: selVertAddr); selVertAddr: 0; selVertBytes: 0; selVertCap: 0; }
-		if { selIdxAddr != 0 } then { Mem:free(ptr: selIdxAddr); selIdxAddr: 0; selIdxBytes: 0; selIdxCount: 0; selIdxCap: 0; }
-		if { transVertAddr != 0 } then { Mem:free(ptr: transVertAddr); transVertAddr: 0; transVertBytes: 0; transVertCap: 0; }
-		if { transIdxAddr != 0 } then { Mem:free(ptr: transIdxAddr); transIdxAddr: 0; transIdxBytes: 0; transIdxCount: 0; transIdxCap: 0; }
+		opaqueSlot:dispose();
+		transSlot:dispose();
+		selSlot:dispose();
+		lineBuf:free();
+		vertAddr: 0; vertBytes: 0; idxAddr: 0; idxBytes: 0; idxCount: 0;
+		lineVertAddr: 0; lineVertBytes: 0; lineVertCount: 0;
+		selVertAddr: 0; selVertBytes: 0; selIdxAddr: 0; selIdxBytes: 0; selIdxCount: 0;
+		transVertAddr: 0; transVertBytes: 0; transIdxAddr: 0; transIdxBytes: 0; transIdxCount: 0;
 	}
 
 	## Destroys native buffers owned by this mesh buffer.

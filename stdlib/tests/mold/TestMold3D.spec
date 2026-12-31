@@ -9,7 +9,7 @@ Class of SpecUnitTest is TestMold3D{
 		['base', 'mold', 'prism', [HitRecord, OrbitCamera, PrismIntersector, PrismTracer, Ray3]],
 		['base', 'mold', 'shader', [EdgeOutlinePass, ShaderPresets, ShaderProgram]],
 		['base', 'mold', 'topo', [Box3, Color3, Light3, MeshBuffer, Plane3, SceneTopology, Vec3, Wedge3]],
-		['base', 'sys', [as Mem(), Vulkan]],
+		['base', 'sys', [NativeBuffer, as Mem(), Vulkan]],
 		['base', 'sys', 'vulkan', VkPipelines]
 	];
 
@@ -509,5 +509,26 @@ Class of SpecUnitTest is TestMold3D{
 		Assert:isTrue(VkPipelines:isValidSpirv(codePtr: pGrid:vertAddr(), codeBytes: pGrid:vertBytes()));
 		Assert:isTrue(VkPipelines:isValidSpirv(codePtr: pGrid:fragAddr(), codeBytes: pGrid:fragBytes()));
 		pGrid:dispose();
+	}
+
+	Function is testNativeBufferGrowResetAndFree(){
+		local NativeBuffer is nb: ();
+		Assert:isFalse(nb:isValid());
+		Assert:isTrue(nb:ensure(bytes: 64));
+		Assert:isTrue(nb:isValid());
+		Assert:areEqualInt(64, nb:size());
+		local Int is firstPtr: nb:addr();
+		# Shrinking reuses the existing allocation
+		Assert:isTrue(nb:ensure(bytes: 32));
+		Assert:areEqualInt(firstPtr, nb:addr());
+		Assert:areEqualInt(32, nb:size());
+		# Growing reallocates cleanly
+		Assert:isTrue(nb:ensure(bytes: 256));
+		Assert:isTrue(nb:capacity() >= 256);
+		nb:packI32At(byteOffset: 0, val: 0x12345678);
+		Assert:areEqualInt(0x12345678, Mem:loadU32(ptr: nb:addr(), byteOffset: 0));
+		nb:free();
+		Assert:isFalse(nb:isValid());
+		Assert:areEqualInt(0, nb:capacity());
 	}
 }
