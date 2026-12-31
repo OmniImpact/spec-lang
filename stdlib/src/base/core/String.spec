@@ -21,11 +21,6 @@ Class of Str is String{
 		['base', 'unicode', Unicode]
 	];
 
-	## Declared casts: a String produces an Int through its parser.
-	replace [Any: Function] is castable: [
-		Int: parseInt
-	];
-
 	## Encodes Unicode scalar value [code] (`U+0000..U+10FFFF`, excluding
 	## surrogates `0xD800..0xDFFF`) into a 1–4 byte UTF-8 string. Invalid code
 	## points produce the UTF-8 replacement character `U+FFFD`.

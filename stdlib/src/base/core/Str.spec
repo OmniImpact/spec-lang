@@ -19,9 +19,10 @@ Class of Buf, Equatable of Str, Comparable of Str is Str{
 		['base', 'sys', as Conditional()]
 	];
 
-	## Declared casts: a Str produces an Int through its parser.
+	## Declared casts: a Str produces an Int or Float through its parsers (inherited by String).
 	replace [Any: Function] is castable: [
-		Int: parseInt
+		Int: parseInt,
+		Float: parseFloat
 	];
 
 	## Number of bytes in this string.
@@ -976,6 +977,140 @@ Class of Buf, Equatable of Str, Comparable of Str is Str{
 		if { neg } then {
 			return -val;
 		}
+		return val;
+	}
+
+	## Convenience alias for [parseInt].
+	##
+	## @param base: Number base (2-36).
+	## @param default: Fallback on invalid input.
+	## @return: The parsed integer, or [default].
+	Function of Int is toInt(Int is base: 10, Int is default: -1){
+		return :parseInt(base: base, default: default);
+	}
+
+	## Parses this string as a 64-bit IEEE-754 [Float], supporting leading/trailing
+	## ASCII whitespace, optional `+/-` sign, fractional digits, `_` separators, and
+	## scientific `e`/`E` exponents. Returns [default] on any invalid input.
+	##
+	## @param default: Fallback on invalid input.
+	## @return: The parsed float value, or [default].
+	Function of Float is parseFloat(Float is default: 0.0){
+		return :parseFloatRange(start: 0, end: :length(), default: default);
+	}
+
+	## Convenience alias for [parseFloat].
+	##
+	## @param default: Fallback on invalid input.
+	## @return: The parsed float value, or [default].
+	Function of Float is toFloat(Float is default: 0.0){
+		return :parseFloat(default: default);
+	}
+
+	## Parses a 64-bit IEEE-754 [Float] directly from byte slice [start, end) without
+	## allocating a substring.
+	##
+	## @param start: Inclusive start byte offset.
+	## @param end: Exclusive end byte offset.
+	## @param default: Fallback value returned on empty or invalid input.
+	## @return: Parsed float, or [default].
+	Function of Float is parseFloatRange(Int is start, Int is end, Float is default: 0.0){
+		local Int is addr: Mem:objToAddr(obj: :);
+		if { addr == 0 } then { return default; }
+		local Int is slen: Mem:loadI64(ptr: addr, byteOffset: 8);
+		local Int is s: if({ start < 0 }, { 0 }, { start });
+		local Int is e: if({ end > slen }, { slen }, { end });
+		local Int is data: Mem:loadI64(ptr: addr, byteOffset: 0);
+		# Trim leading and trailing ASCII whitespace
+		local Boolean is trimming: true;
+		while { s < e && trimming } {
+			local Int is b0: Mem:loadByte(ptr: data, byteOffset: s);
+			if { b0 == 32 || b0 == 9 || b0 == 10 || b0 == 13 } then { s: s + 1; } else { trimming: false; }
+		}
+		trimming: true;
+		while { e > s && trimming } {
+			local Int is b1: Mem:loadByte(ptr: data, byteOffset: e - 1);
+			if { b1 == 32 || b1 == 9 || b1 == 10 || b1 == 13 } then { e: e - 1; } else { trimming: false; }
+		}
+		if { s >= e } then { return default; }
+		local Int is pos: s;
+		local Boolean is neg: false;
+		local Int is first: Mem:loadByte(ptr: data, byteOffset: pos);
+		if { first == 45 } then {
+			neg: true;
+			pos: pos + 1;
+		} else if { first == 43 } then {
+			pos: pos + 1;
+		}
+		local Float is val: 0.0;
+		local Boolean is anyDigits: false;
+		local Boolean is scanInt: true;
+		while { pos < e && scanInt } {
+			local Int is ch: Mem:loadByte(ptr: data, byteOffset: pos);
+			if { ch >= 48 && ch <= 57 } then {
+				val: val * 10.0 + ((ch - 48) as Float);
+				anyDigits: true;
+				pos: pos + 1;
+			} else if { ch == 95 } then {
+				pos: pos + 1;
+			} else {
+				scanInt: false;
+			}
+		}
+		if { pos < e && Mem:loadByte(ptr: data, byteOffset: pos) == 46 } then {
+			pos: pos + 1;
+			local Float is place: 0.1;
+			local Boolean is scanFrac: true;
+			while { pos < e && scanFrac } {
+				local Int is ch: Mem:loadByte(ptr: data, byteOffset: pos);
+				if { ch >= 48 && ch <= 57 } then {
+					val: val + ((ch - 48) as Float) * place;
+					place: place * 0.1;
+					anyDigits: true;
+					pos: pos + 1;
+				} else if { ch == 95 } then {
+					pos: pos + 1;
+				} else {
+					scanFrac: false;
+				}
+			}
+		}
+		if { !anyDigits } then { return default; }
+		if { pos < e } then {
+			local Int is ech: Mem:loadByte(ptr: data, byteOffset: pos);
+			if { ech == 101 || ech == 69 } then {
+				pos: pos + 1;
+				local Boolean is expNeg: false;
+				if { pos < e } then {
+					local Int is signCh: Mem:loadByte(ptr: data, byteOffset: pos);
+					if { signCh == 45 } then { expNeg: true; pos: pos + 1; }
+					else if { signCh == 43 } then { pos: pos + 1; }
+				}
+				local Int is expVal: 0;
+				local Boolean is expDigits: false;
+				local Boolean is expBad: false;
+				while { pos < e && !expBad } {
+					local Int is ch: Mem:loadByte(ptr: data, byteOffset: pos);
+					if { ch >= 48 && ch <= 57 } then {
+						if { expVal < 400 } then { expVal: expVal * 10 + (ch - 48); }
+						expDigits: true;
+						pos: pos + 1;
+					} else if { ch == 95 } then {
+						pos: pos + 1;
+					} else {
+						expBad: true;
+					}
+				}
+				if { expBad || !expDigits } then { return default; }
+				local Int is ei: 0;
+				while { ei < expVal } {
+					if { expNeg } then { val: val * 0.1; } else { val: val * 10.0; }
+					ei: ei + 1;
+				}
+			}
+		}
+		if { pos < e } then { return default; }
+		if { neg } then { return -val; }
 		return val;
 	}
 

@@ -913,6 +913,16 @@ Class is IrExprLowerer{
 			}
 			return b:castIfNeeded(val: dstI, fromTy: IrType:I64, toTy: toTy);
 		}
+		if { (toTy == IrType:F64 || toTy == IrType:F32) && b:hasCastableEntry(st: inSem, targetName: 'Float') } then {
+			local String is defF0: b:nextTmp();
+			b:emit(inst: IrInst:ConstFloat(dst: defF0, text: '0.0'));
+			local String is dstF: b:nextTmp();
+			b:emit(inst: IrInst:IrCall(
+				dst: dstF, hasDst: true, retType: IrType:F64,
+				callee: 'Str_parseFloat', argTypes: [IrType:Ptr, IrType:F64], args: [v, defF0]
+			));
+			return b:castIfNeeded(val: dstF, fromTy: IrType:F64, toTy: toTy);
+		}
 		if { (target == 'String' || target == 'Str') && (fromTy != IrType:Ptr || inSem:isRawPtr()) } then {
 			return b:emitScalarToString(val: v, fromTy: fromTy, fromSpec: inSem:baseName(), claimPool: false);
 		}

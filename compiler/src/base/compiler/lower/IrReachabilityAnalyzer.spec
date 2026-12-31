@@ -959,6 +959,11 @@ Class is IrReachabilityAnalyzer{
 					}
 				} else if { b:isIntIrType(ty: b:irTypeFor(specType: target)) && b:hasCastableEntry(st: inSem, targetName: 'Int') } then {
 					markClassMethodHierarchy(sname: 'Str', mname: 'parseInt');
+				} else if {
+					(b:irTypeFor(specType: target) == IrType:F64 || b:irTypeFor(specType: target) == IrType:F32)
+					&& b:hasCastableEntry(st: inSem, targetName: 'Float')
+				} then {
+					markClassMethodHierarchy(sname: 'Str', mname: 'parseFloat');
 				}
 				collectRefsInExpr(expr: inner, curSname: curSname);
 				times args:length() { (Int is ai)

@@ -87,56 +87,63 @@ Class is StmtAndFlowChecker{
 			return '';
 		}
 		local String is srcBase: srcSem:baseName();
-		local ClassInfo is cls: tc:findClass(name: srcBase);
-		if { cls:name == '' } then {
+		local ClassInfo is startCls: tc:findClass(name: srcBase);
+		if { startCls:name == '' } then {
 			return '';
 		}
-		# castable is a metadata FIELD declared on the class itself — the
-		# method-only member lookup cannot see it, and ancestor searches skip
-		# the declaring class. Search own members directly.
-		local Member is castM: (kind: MemberKind:FIELD);
-		local Int is castIdx: 0;
 		local String is castTargetName: MetadataField:CASTABLE:value();
-		while { castM:name == '' && castIdx < cls:members:length() } {
-			local Member is m: cls:members:get(index: castIdx);
-			castIdx: castIdx + 1;
-			if { m:kind == MemberKind:FIELD && m:name == castTargetName } then {
-				castM: m;
-			}
-		}
-		if { castM:name == '' } then {
-			return '';
-		}
-		if { !castM:hasInit } then {
-			return '';
-		}
-		local String is found: '';
-		match castM:initExpr when [
-			Expression:MapLit: local Function([Expression] is keys, [Expression] is vals){
-				local Int is ki: 0;
-				while { found == '' && ki < keys:length() && ki < vals:length() } {
-					local String is entryTarget: '';
-					local String is entryFn: '';
-					match keys:get(index: ki) when [
-						Expression:Ident: local Function(String is s){ entryTarget: s; },
-						Expression:StringLit: local Function(String is s){ entryTarget: s; }
-					] default {}
-					match vals:get(index: ki) when [
-						Expression:Ident: local Function(String is s){ entryFn: s; },
-						Expression:StringLit: local Function(String is s){ entryFn: s; }
-					] default {}
-					if { entryTarget == target } then {
-						local String is fnRet: tc:lookupMethodReturnSem(recvSem: srcSem, methodName: entryFn):toKey();
-						if { fnRet != target } then {
-							tc:addError(line: tc:currentLine, msg: "Cast 'as {{target}}' maps to '{{entryFn}}', which returns '{{fnRet}}', not '{{target}}'.");
-						}
-						found: entryFn;
+		local [String] is queue: [startCls:name];
+		local Map of Boolean is seen: Map();
+		seen:set(key: startCls:name, value: true);
+		local Int is qi: 0;
+		while { qi < queue:length() } {
+			local String is curName: queue:get(index: qi);
+			qi++;
+			local ClassInfo is cls: tc:findClass(name: curName);
+			if { cls:name != '' } then {
+				local Int is castIdx: 0;
+				while { castIdx < cls:members:length() } {
+					local Member is m: cls:members:get(index: castIdx);
+					castIdx: castIdx + 1;
+					if { m:kind == MemberKind:FIELD && m:name == castTargetName && m:hasInit } then {
+						local String is found: '';
+						match m:initExpr when [
+							Expression:MapLit: local Function([Expression] is keys, [Expression] is vals){
+								local Int is ki: 0;
+								while { found == '' && ki < keys:length() && ki < vals:length() } {
+									local String is entryTarget: '';
+									local String is entryFn: '';
+									match keys:get(index: ki) when [
+										Expression:Ident: local Function(String is s){ entryTarget: s; },
+										Expression:StringLit: local Function(String is s){ entryTarget: s; }
+									] default {}
+									match vals:get(index: ki) when [
+										Expression:Ident: local Function(String is s){ entryFn: s; },
+										Expression:StringLit: local Function(String is s){ entryFn: s; }
+									] default {}
+									if { entryTarget == target } then {
+										local String is fnRet: tc:lookupMethodReturnSem(recvSem: srcSem, methodName: entryFn):toKey();
+										if { fnRet != target } then {
+											tc:addError(line: tc:currentLine, msg: "Cast 'as {{target}}' maps to '{{entryFn}}', which returns '{{fnRet}}', not '{{target}}'.");
+										}
+										found: entryFn;
+									}
+									ki++;
+								}
+							}
+						] default {}
+						if { found != '' } then { return found; }
 					}
-					ki++;
+				}
+				each cls:baseClasses { (String is bc)
+					if { !seen:has(key: bc) } then {
+						seen:set(key: bc, value: true);
+						queue:push(item: bc);
+					}
 				}
 			}
-		] default {}
-		return found;
+		}
+		return '';
 	}
 
 	local Function is recordAliasFromExpr(String is dstLocal, SemType is dstSem, Expression is rhs){

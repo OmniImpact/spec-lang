@@ -130,4 +130,27 @@ Class of SpecUnitTest is TestCoreAndStruct{
 		cond:match(on: 'z', when: arms);
 		Assert:areEqualInt(9, hit);
 	}
+
+	Function is testStrAndStringNumericCastsAndParsers(){
+		# Inherited castable on String + direct on Str
+		local String is sInt: '-42';
+		local String is sFlt: '3.25';
+		local String is sSci: '  -1.5e-2  ';
+		local String is sSep: '1_234.5';
+		local String is sBad: 'not-a-number';
+		local Str is rawInt: '99';
+		local Str is rawFlt: '6.5';
+
+		Assert:areEqualInt(-42, sInt as Int);
+		Assert:areEqualInt(99, rawInt as Int);
+		Assert:areEqualInt(-42, sInt:toInt());
+		Assert:areEqualInt(255, '0xff':toInt());
+
+		Assert:areEqualFloat(3.25, sFlt as Float, 0.0001);
+		Assert:areEqualFloat(6.5, rawFlt as Float, 0.0001);
+		Assert:areEqualFloat(-0.015, sSci as Float, 0.00001);
+		Assert:areEqualFloat(1234.5, sSep:toFloat(), 0.0001);
+		Assert:areEqualFloat(-9.5, sBad:parseFloat(default: -9.5), 0.0001);
+		Assert:areEqualFloat(0.0, sBad as Float, 0.0001);
+	}
 }
