@@ -24,7 +24,7 @@ jobs:
       - name: Bootstrap compiler (clang)
         run: CLANG=clang ./bootstrap.sh
       - name: Build specbuild
-        run: bin/spec --quiet -i utilities/specbuild/src/SpecBuild.spec -s utilities/specbuild/src -s stdlib/src -s compiler/src -s tooling/src -o bin/specbuild
+        run: bin/spec --quiet --plugin specobj --plugin specstruct -i utilities/specbuild/src/SpecBuild.spec -s utilities/specbuild/src -s stdlib/src -s compiler/src -s plugins/specobj/src -s plugins/specstruct/src -s plugins/specllvm/src -s tooling/src -o bin/specbuild
       - name: Build utilities
         run: |
           for m in \
@@ -100,7 +100,7 @@ jobs:
       - name: Bootstrap compiler (clang)
         run: CLANG=clang ./bootstrap.sh
       - name: Build specbuild
-        run: bin/spec --quiet -i utilities/specbuild/src/SpecBuild.spec -s utilities/specbuild/src -s stdlib/src -s compiler/src -s tooling/src -o bin/specbuild
+        run: bin/spec --quiet --plugin specobj --plugin specstruct -i utilities/specbuild/src/SpecBuild.spec -s utilities/specbuild/src -s stdlib/src -s compiler/src -s plugins/specobj/src -s plugins/specstruct/src -s plugins/specllvm/src -s tooling/src -o bin/specbuild
       - name: Build utilities
         run: |
           for m in \
@@ -178,7 +178,7 @@ jobs:
       - name: Bootstrap compiler (macOS clang)
         run: CLANG=clang ./bootstrap.sh
       - name: Build specbuild
-        run: bin/spec --quiet -i utilities/specbuild/src/SpecBuild.spec -s utilities/specbuild/src -s stdlib/src -s compiler/src -s tooling/src -o bin/specbuild
+        run: bin/spec --quiet --plugin specobj --plugin specstruct -i utilities/specbuild/src/SpecBuild.spec -s utilities/specbuild/src -s stdlib/src -s compiler/src -s plugins/specobj/src -s plugins/specstruct/src -s plugins/specllvm/src -s tooling/src -o bin/specbuild
       - name: Build utilities
         run: |
           for m in \
@@ -275,7 +275,7 @@ jobs:
           export ASAN_OPTIONS=detect_leaks=0
           export UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1
           export SPEC_BIN="bin/spec-asan"
-          bin/spec-asan --quiet -i utilities/specbuild/src/SpecBuild.spec -s utilities/specbuild/src -s stdlib/src -s compiler/src -s tooling/src -o bin/specbuild
+          bin/spec-asan --quiet --plugin specobj --plugin specstruct -i utilities/specbuild/src/SpecBuild.spec -s utilities/specbuild/src -s stdlib/src -s compiler/src -s plugins/specobj/src -s plugins/specstruct/src -s plugins/specllvm/src -s tooling/src -o bin/specbuild
           for m in \
             utilities/specbind/specbind.json \
             utilities/specdbg/specdbg.json \
@@ -311,7 +311,7 @@ jobs:
       - name: Bootstrap compiler (MinGW UCRT64 clang)
         run: CLANG=clang ./bootstrap.sh
       - name: Build specbuild
-        run: bin/spec.exe --quiet -i utilities/specbuild/src/SpecBuild.spec -s utilities/specbuild/src -s stdlib/src -s compiler/src -s tooling/src -o bin/specbuild.exe
+        run: bin/spec.exe --quiet --plugin specobj --plugin specstruct -i utilities/specbuild/src/SpecBuild.spec -s utilities/specbuild/src -s stdlib/src -s compiler/src -s plugins/specobj/src -s plugins/specstruct/src -s plugins/specllvm/src -s tooling/src -o bin/specbuild.exe
       - name: Build utilities and examples
         run: |
           CUR_DRIVE="$(pwd | cut -d/ -f2)"
