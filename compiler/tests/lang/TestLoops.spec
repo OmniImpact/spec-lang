@@ -349,6 +349,49 @@ Class of SpecUnitTest is TestLoops{
 		# 0 + 1 + 2 + 3 + 4 = 10
 		Assert:areEqualInt(10, acc);
 	}
+
+	local Function of Boolean is alwaysFalse(){
+		return false;
+	}
+
+	## Loop early-exit requires explicit `return false;`; trailing Boolean expressions do not break.
+	Function is testLoopBreakRequiresExplicitReturn(){
+		local [Int] is items: [1, 2, 3, 4];
+		local Int is eachVisits: 0;
+		each items { (Int is _v)
+			eachVisits++;
+			alwaysFalse();
+		}
+		Assert:areEqualInt(4, eachVisits);
+
+		local Int is eachBreak: 0;
+		each items { (Int is v)
+			eachBreak++;
+			if { v == 2 } then { return false; }
+		}
+		Assert:areEqualInt(2, eachBreak);
+
+		local Int is timesVisits: 0;
+		times 4 { (Int is _i)
+			timesVisits++;
+			alwaysFalse();
+		}
+		Assert:areEqualInt(4, timesVisits);
+
+		local Int is whileVisits: 0;
+		while { whileVisits < 4 } {
+			whileVisits++;
+			alwaysFalse();
+		}
+		Assert:areEqualInt(4, whileVisits);
+
+		local Int is whileBreak: 0;
+		while { whileBreak < 4 } {
+			whileBreak++;
+			if { whileBreak == 2 } then { return false; }
+		}
+		Assert:areEqualInt(2, whileBreak);
+	}
 }
 
 Class of LoopCallback is TestCallbackSub{

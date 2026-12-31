@@ -225,16 +225,12 @@ Class is LoopCallLowererHelper{
 			local String is loopRetSlot: b:nextSlot(prefix: 'loop_ret');
 			local String is loopRetEnd: b:nextLabel(prefix: 'loop_ret');
 			b:emitAllocaInit(slot: loopRetSlot, ty: IrType:I1, val: '1');
-			local String is contVal: '';
 			b:withLoopTargets(contLbl: contLbl, breakLbl: breakLbl, iterMark: iterMark, body: {
 				b:withInlineReturn(slot: loopRetSlot, endLbl: loopRetEnd, retTy: IrType:I1, body: {
-					contVal: cf:lowerBlockExprVal(b: b, blkExpr: bodyExpr, expectedTy: IrType:I1);
+					cf:lowerBlockExpr(b: b, blkExpr: bodyExpr);
 				});
 			});
 			if { !b:blkTerminated } then {
-				if { contVal != '' } then {
-					b:emit(inst: IrInst:Store(slot: loopRetSlot, val: contVal, ty: IrType:I1));
-				}
 				b:terminate(inst: IrInst:Br(target: loopRetEnd));
 			}
 			b:enterBlock(label: loopRetEnd);
@@ -495,11 +491,8 @@ Class is LoopCallLowererHelper{
 							local String is boolSlot: b:nextSlot(prefix: 'inlfn_keep');
 							b:emitAllocaInit(slot: boolSlot, ty: IrType:I1, val: 'true');
 							b:withInlineReturn(slot: boolSlot, endLbl: fnEndLbl, retTy: IrType:I1, body: {
-								local String is yieldedB: cf:lowerAnonBodyVal(b: b, bd: bd, expectedTy: IrType:I1);
+								b:lowerStmts(stmts: bd);
 								if { !b:blkTerminated } then {
-									if { yieldedB != '' } then {
-										b:emit(inst: IrInst:Store(slot: boolSlot, val: yieldedB, ty: IrType:I1));
-									}
 									b:terminate(inst: IrInst:Br(target: fnEndLbl));
 								}
 							});
