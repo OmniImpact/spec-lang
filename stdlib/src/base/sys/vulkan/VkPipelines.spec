@@ -51,38 +51,56 @@ Class is VkPipelines{
 		return false;
 	}
 
-	## Creates a color + depth `VkRenderPass`.
-	held Function of Int is createRenderPass(VkApi is api, Int is dev, Int is colorFormat, Boolean is isOffscreen){
-		local CStructBuf is atts: (bytes: 72);
+	## Creates a color + depth `VkRenderPass` (with optional MSAA resolve attachment when [samples] > 1 in offscreen mode).
+	held Function of Int is createRenderPass(VkApi is api, Int is dev, Int is colorFormat, Boolean is isOffscreen, Int is samples: 1){
+		local Boolean is useMsaa: isOffscreen && samples > 1;
+		local Int is sampBits: if({ useMsaa }, { samples }, { VkConsts:SAMPLE_COUNT_1_BIT });
+		local CStructBuf is atts: (bytes: 108);
 		# Attachment 0: color (size 36)
 		atts:setI32(offset: 4, val: colorFormat);
-		atts:setI32(offset: 8, val: VkConsts:SAMPLE_COUNT_1_BIT);
+		atts:setI32(offset: 8, val: sampBits);
 		atts:setI32(offset: 12, val: VkConsts:ATTACHMENT_LOAD_OP_CLEAR);
-		atts:setI32(offset: 16, val: VkConsts:ATTACHMENT_STORE_OP_STORE);
+		atts:setI32(offset: 16, val: if({ useMsaa }, { VkConsts:ATTACHMENT_STORE_OP_DONT_CARE }, { VkConsts:ATTACHMENT_STORE_OP_STORE }));
 		atts:setI32(offset: 20, val: VkConsts:ATTACHMENT_LOAD_OP_DONT_CARE);
 		atts:setI32(offset: 24, val: VkConsts:ATTACHMENT_STORE_OP_DONT_CARE);
 		atts:setI32(offset: 28, val: VkConsts:IMAGE_LAYOUT_UNDEFINED);
-		atts:setI32(offset: 32, val: if({ isOffscreen }, { VkConsts:IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL }, { VkConsts:IMAGE_LAYOUT_PRESENT_SRC_KHR }));
+		atts:setI32(offset: 32, val: if({ useMsaa }, { VkConsts:IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL }, {
+			if({ isOffscreen }, { VkConsts:IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL }, { VkConsts:IMAGE_LAYOUT_PRESENT_SRC_KHR })
+		}));
 		# Attachment 1: depth (offset 36)
 		atts:setI32(offset: 40, val: VkConsts:FORMAT_D32_SFLOAT);
-		atts:setI32(offset: 44, val: VkConsts:SAMPLE_COUNT_1_BIT);
+		atts:setI32(offset: 44, val: sampBits);
 		atts:setI32(offset: 48, val: VkConsts:ATTACHMENT_LOAD_OP_CLEAR);
 		atts:setI32(offset: 52, val: VkConsts:ATTACHMENT_STORE_OP_DONT_CARE);
 		atts:setI32(offset: 56, val: VkConsts:ATTACHMENT_LOAD_OP_DONT_CARE);
 		atts:setI32(offset: 60, val: VkConsts:ATTACHMENT_STORE_OP_DONT_CARE);
 		atts:setI32(offset: 64, val: VkConsts:IMAGE_LAYOUT_UNDEFINED);
 		atts:setI32(offset: 68, val: VkConsts:IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL);
+		# Attachment 2: resolve (offset 72, used when useMsaa is true)
+		atts:setI32(offset: 76, val: colorFormat);
+		atts:setI32(offset: 80, val: VkConsts:SAMPLE_COUNT_1_BIT);
+		atts:setI32(offset: 84, val: VkConsts:ATTACHMENT_LOAD_OP_DONT_CARE);
+		atts:setI32(offset: 88, val: VkConsts:ATTACHMENT_STORE_OP_STORE);
+		atts:setI32(offset: 92, val: VkConsts:ATTACHMENT_LOAD_OP_DONT_CARE);
+		atts:setI32(offset: 96, val: VkConsts:ATTACHMENT_STORE_OP_DONT_CARE);
+		atts:setI32(offset: 100, val: VkConsts:IMAGE_LAYOUT_UNDEFINED);
+		atts:setI32(offset: 104, val: VkConsts:IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
 
-		local CStructBuf is refs: (bytes: 16);
+		local CStructBuf is refs: (bytes: 24);
 		refs:setI32(offset: 0, val: 0);
 		refs:setI32(offset: 4, val: VkConsts:IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
 		refs:setI32(offset: 8, val: 1);
 		refs:setI32(offset: 12, val: VkConsts:IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL);
+		refs:setI32(offset: 16, val: 2);
+		refs:setI32(offset: 20, val: VkConsts:IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
 
 		local CStructBuf is sub: (bytes: 72);
 		sub:setI32(offset: 4, val: VkConsts:PIPELINE_BIND_POINT_GRAPHICS);
 		sub:setI32(offset: 24, val: 1);
 		sub:setI64(offset: 32, val: refs:addr());
+		if { useMsaa } then {
+			sub:setI64(offset: 40, val: refs:addr() + 16);
+		}
 		sub:setI64(offset: 48, val: refs:addr() + 8);
 
 		local CStructBuf is dep: (bytes: 28);
@@ -96,7 +114,7 @@ Class is VkPipelines{
 
 		local CStructBuf is rpci: (bytes: 64);
 		rpci:setI32(offset: 0, val: VkConsts:STYPE_RENDER_PASS_CREATE_INFO);
-		rpci:setI32(offset: 20, val: 2);
+		rpci:setI32(offset: 20, val: if({ useMsaa }, { 3 }, { 2 }));
 		rpci:setI64(offset: 24, val: atts:addr());
 		rpci:setI32(offset: 32, val: 1);
 		rpci:setI64(offset: 40, val: sub:addr());
@@ -116,6 +134,57 @@ Class is VkPipelines{
 			api:diagMessage: 'vkCreateRenderPass failed';
 			return 0;
 		}
+		return rp;
+	}
+
+	## Creates a color-only `VkRenderPass` whose final layout transitions to `SHADER_READ_ONLY_OPTIMAL` for mask sampling.
+	held Function of Int is createMaskRenderPass(VkApi is api, Int is dev, Int is colorFormat){
+		local CStructBuf is att: (bytes: 36);
+		att:setI32(offset: 4, val: colorFormat);
+		att:setI32(offset: 8, val: VkConsts:SAMPLE_COUNT_1_BIT);
+		att:setI32(offset: 12, val: VkConsts:ATTACHMENT_LOAD_OP_CLEAR);
+		att:setI32(offset: 16, val: VkConsts:ATTACHMENT_STORE_OP_STORE);
+		att:setI32(offset: 20, val: VkConsts:ATTACHMENT_LOAD_OP_DONT_CARE);
+		att:setI32(offset: 24, val: VkConsts:ATTACHMENT_STORE_OP_DONT_CARE);
+		att:setI32(offset: 28, val: VkConsts:IMAGE_LAYOUT_UNDEFINED);
+		att:setI32(offset: 32, val: VkConsts:IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+
+		local CStructBuf is ref: (bytes: 8);
+		ref:setI32(offset: 0, val: 0);
+		ref:setI32(offset: 4, val: VkConsts:IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
+
+		local CStructBuf is sub: (bytes: 72);
+		sub:setI32(offset: 4, val: VkConsts:PIPELINE_BIND_POINT_GRAPHICS);
+		sub:setI32(offset: 24, val: 1);
+		sub:setI64(offset: 32, val: ref:addr());
+
+		local CStructBuf is dep: (bytes: 28);
+		dep:setI32(offset: 0, val: 0);
+		dep:setI32(offset: 4, val: VkConsts:SUBPASS_EXTERNAL);
+		dep:setI32(offset: 8, val: VkConsts:PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT);
+		dep:setI32(offset: 12, val: VkConsts:PIPELINE_STAGE_FRAGMENT_SHADER_BIT);
+		dep:setI32(offset: 16, val: VkConsts:ACCESS_COLOR_ATTACHMENT_WRITE_BIT);
+		dep:setI32(offset: 20, val: VkConsts:ACCESS_SHADER_READ_BIT);
+
+		local CStructBuf is rpci: (bytes: 64);
+		rpci:setI32(offset: 0, val: VkConsts:STYPE_RENDER_PASS_CREATE_INFO);
+		rpci:setI32(offset: 20, val: 1);
+		rpci:setI64(offset: 24, val: att:addr());
+		rpci:setI32(offset: 32, val: 1);
+		rpci:setI64(offset: 40, val: sub:addr());
+		rpci:setI32(offset: 48, val: 1);
+		rpci:setI64(offset: 56, val: dep:addr());
+
+		local CStructBuf is outRp: (bytes: 8);
+		local Int is rc: DynLib:callI32_4(fnPtr: api:createRenderPass, a0: dev, a1: rpci:addr(), a2: 0, a3: outRp:addr());
+		local Int is rp: outRp:getI64(offset: 0);
+		outRp:free();
+		rpci:free();
+		dep:free();
+		sub:free();
+		ref:free();
+		att:free();
+		if { rc != VkConsts:SUCCESS } then { return 0; }
 		return rp;
 	}
 
@@ -165,7 +234,7 @@ Class is VkPipelines{
 		vi:setI64(offset: 40, val: vattrs:addr());
 	}
 
-	## Creates a graphics pipeline for either 3D opaque (`mode=0`), 3D 3-attr (`mode=1`), or 2D overlay (`mode=2`).
+	## Creates a graphics pipeline: `0`=3D opaque, `1`=3D 3-attr, `2`=2D overlay, `3`=3D depth lines, `4`=3D overlay lines, `5`=3D mask triangles.
 	held Function of Int is createGraphicsPipeline(
 		VkApi is api,
 		Int is dev,
@@ -173,7 +242,8 @@ Class is VkPipelines{
 		Int is pipeLayout,
 		Int is vertMod,
 		Int is fragMod,
-		Int is mode
+		Int is mode,
+		Int is samples: 1
 	){
 		local Int is mainStr: CStructBuf:allocCStr(s: 'main');
 		local CStructBuf is stages: (bytes: 96);
@@ -193,7 +263,7 @@ Class is VkPipelines{
 
 		local CStructBuf is ia: (bytes: 32);
 		ia:setI32(offset: 0, val: VkConsts:STYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO);
-		ia:setI32(offset: 20, val: VkConsts:PRIMITIVE_TOPOLOGY_TRIANGLE_LIST);
+		ia:setI32(offset: 20, val: if({ mode == 3 || mode == 4 }, { VkConsts:PRIMITIVE_TOPOLOGY_LINE_LIST }, { VkConsts:PRIMITIVE_TOPOLOGY_TRIANGLE_LIST }));
 
 		local CStructBuf is vp: (bytes: 48);
 		vp:setI32(offset: 0, val: VkConsts:STYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO);
@@ -203,7 +273,7 @@ Class is VkPipelines{
 		local CStructBuf is rs: (bytes: 64);
 		rs:setI32(offset: 0, val: VkConsts:STYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO);
 		rs:setI32(offset: 28, val: VkConsts:POLYGON_MODE_FILL);
-		if { mode != 2 } then {
+		if { mode == 0 || mode == 1 || mode == 5 } then {
 			rs:setI32(offset: 32, val: VkConsts:CULL_MODE_BACK_BIT);
 			rs:setI32(offset: 36, val: VkConsts:FRONT_FACE_COUNTER_CLOCKWISE);
 		}
@@ -211,18 +281,18 @@ Class is VkPipelines{
 
 		local CStructBuf is ms: (bytes: 48);
 		ms:setI32(offset: 0, val: VkConsts:STYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO);
-		ms:setI32(offset: 20, val: VkConsts:SAMPLE_COUNT_1_BIT);
+		ms:setI32(offset: 20, val: if({ samples > 1 }, { samples }, { VkConsts:SAMPLE_COUNT_1_BIT }));
 
 		local CStructBuf is ds: (bytes: 104);
 		ds:setI32(offset: 0, val: VkConsts:STYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO);
-		if { mode != 2 } then {
+		if { mode == 0 || mode == 1 || mode == 3 } then {
 			ds:setI32(offset: 20, val: VkConsts:TRUE);
 			ds:setI32(offset: 24, val: VkConsts:TRUE);
 			ds:setI32(offset: 28, val: VkConsts:COMPARE_OP_LESS);
 		}
 
 		local CStructBuf is cba: (bytes: 32);
-		if { mode == 2 } then {
+		if { mode == 2 || mode == 4 } then {
 			cba:setI32(offset: 0, val: VkConsts:TRUE);
 			cba:setI32(offset: 4, val: VkConsts:BLEND_FACTOR_SRC_ALPHA);
 			cba:setI32(offset: 8, val: VkConsts:BLEND_FACTOR_ONE_MINUS_SRC_ALPHA);

@@ -110,7 +110,8 @@ Class is VkResources{
 		Int is h,
 		Int is format,
 		Int is usage,
-		Int is aspectMask
+		Int is aspectMask,
+		Int is samples: 1
 	){
 		local CStructBuf is ici: (bytes: 88);
 		ici:setI32(offset: 0, val: VkConsts:STYPE_IMAGE_CREATE_INFO);
@@ -121,7 +122,7 @@ Class is VkResources{
 		ici:setI32(offset: 36, val: 1);
 		ici:setI32(offset: 40, val: 1);
 		ici:setI32(offset: 44, val: 1);
-		ici:setI32(offset: 48, val: VkConsts:SAMPLE_COUNT_1_BIT);
+		ici:setI32(offset: 48, val: if({ samples > 1 }, { samples }, { VkConsts:SAMPLE_COUNT_1_BIT }));
 		ici:setI32(offset: 52, val: VkConsts:IMAGE_TILING_OPTIMAL);
 		ici:setI32(offset: 56, val: usage);
 		ici:setI32(offset: 60, val: VkConsts:SHARING_MODE_EXCLUSIVE);
@@ -197,15 +198,26 @@ Class is VkResources{
 		return view;
 	}
 
-	## Creates a 2-attachment (color + depth) `VkFramebuffer`.
-	held Function of Int is createFramebuffer(VkApi is api, Int is dev, Int is renderPass, Int is colorView, Int is depthView, Int is w, Int is h){
-		local CStructBuf is atts: (bytes: 16);
+	## Creates a 1-, 2-, or 3-attachment `VkFramebuffer` (color, optional depth, optional MSAA resolve).
+	held Function of Int is createFramebuffer(
+		VkApi is api,
+		Int is dev,
+		Int is renderPass,
+		Int is colorView,
+		Int is depthView,
+		Int is w,
+		Int is h,
+		Int is resolveView: 0
+	){
+		local CStructBuf is atts: (bytes: 24);
 		atts:setI64(offset: 0, val: colorView);
 		atts:setI64(offset: 8, val: depthView);
+		atts:setI64(offset: 16, val: resolveView);
+		local Int is attCount: if({ resolveView != 0 }, { 3 }, { if({ depthView != 0 }, { 2 }, { 1 }) });
 		local CStructBuf is fci: (bytes: 64);
 		fci:setI32(offset: 0, val: VkConsts:STYPE_FRAMEBUFFER_CREATE_INFO);
 		fci:setI64(offset: 24, val: renderPass);
-		fci:setI32(offset: 32, val: 2);
+		fci:setI32(offset: 32, val: attCount);
 		fci:setI64(offset: 40, val: atts:addr());
 		fci:setI32(offset: 48, val: w);
 		fci:setI32(offset: 52, val: h);

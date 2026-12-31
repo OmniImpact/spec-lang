@@ -14,6 +14,7 @@ Class of Node is IconButton{
 	];
 
 	String is svg: '';
+	String is label: '';
 	Float is sizePt: 22.0;
 	Float is iconSizePt: 10.0;
 	Float is padPt: 5.0;
@@ -26,9 +27,10 @@ Class of Node is IconButton{
 	local Boolean is hovered: false;
 	local Boolean is pressed: false;
 
-	## Initializes a compact SVG icon button with [svg], [sizePt], [iconSizePt], [padPt], [tintForeground], [selected], [tooltip], and [onClick].
+	## Initializes a compact SVG icon button with optional [label], [svg], [sizePt], [iconSizePt], [padPt], [selected], [tooltip], and [onClick].
 	replace Function is init(
 		String is svg: '',
+		String is label: '',
 		Float is sizePt: 22.0,
 		Float is iconSizePt: 10.0,
 		Float is padPt: 5.0,
@@ -38,6 +40,7 @@ Class of Node is IconButton{
 		Function() is onClick: local Function(){}
 	){
 		:svg: svg;
+		:label: label;
 		:sizePt: sizePt;
 		:iconSizePt: iconSizePt;
 		:padPt: padPt;
@@ -81,9 +84,21 @@ Class of Node is IconButton{
 	}
 
 	replace Function of Size is onMeasure(Constraints is c){
-		local Int is sz: px(pt: sizePt * activeTheme:sizes:uiScaleFactor);
+		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
+		local Int is sz: px(pt: sizePt * uiSf);
 		if { sz < 18 } then { sz: 18; }
-		return Size(width: c:clampW(w: sz), height: c:clampH(h: sz));
+		if { label:length() == 0 } then {
+			return Size(width: c:clampW(w: sz), height: c:clampH(h: sz));
+		}
+		local Int is padPx: px(pt: padPt * uiSf);
+		if { padPx < 4 } then { padPx: 4; }
+		local Int is iconSz: px(pt: iconSizePt * uiSf);
+		if { iconSz < 10 } then { iconSz: 10; }
+		local Int is gapPx: px(pt: 5.0 * uiSf);
+		local Int is txtPx: px(pt: activeTheme:sizes:baseTextPt * uiSf);
+		local Int is txtW: (label:runeCount() * txtPx * 6) / 10;
+		local Int is totalW: padPx * 2 + iconSz + gapPx + txtW + 4;
+		return Size(width: c:clampW(w: totalW), height: c:clampH(h: sz));
 	}
 
 	replace Function is onPaint(DrawContext is ctx){
@@ -94,18 +109,40 @@ Class of Node is IconButton{
 		if { pressed } then { fx: activeTheme:effects:press; }
 		else if { hovered && !selectedState } then { fx: activeTheme:effects:hover; }
 		activeTheme:button:render(ctx: ctx, x: bounds:x, y: bounds:y, w: bounds:width, h: bounds:height, scaleFactor: sf, effect: fx);
-		if { svg:length() > 0 } then {
+		local Int is padPx: px(pt: padPt * uiSf);
+		if { padPx < 4 } then { padPx: 4; }
+		local Int is iconSz: px(pt: iconSizePt * uiSf);
+		if { iconSz < 10 } then { iconSz: 10; }
+		if { label:length() > 0 } then {
+			local Int is iconX: bounds:x + padPx;
+			if { svg:length() > 0 } then {
+				if { svg != lastSvg } then {
+					lastSvg: svg;
+					iconImg:setSvg(next: svg);
+				}
+				iconImg:useTint: tintForeground;
+				iconImg:bounds: Rect(
+					x: iconX,
+					y: bounds:y + (bounds:height - iconSz) / 2,
+					width: iconSz,
+					height: iconSz
+				);
+				iconImg:paint(ctx: ctx);
+			}
+			local Int is gapPx: px(pt: 5.0 * uiSf);
+			local Int is txtPx: px(pt: activeTheme:sizes:baseTextPt * uiSf);
+			local Int is txtX: iconX + iconSz + gapPx;
+			local Int is txtY: bounds:y + (bounds:height - txtPx) / 2;
+			local Int is fgCol: activeTheme:foreground:background:fill:baseColorA():toArgb();
+			ctx:drawText(x: txtX, y: txtY, text: label, color: fgCol, pixelHeight: txtPx);
+		} else if { svg:length() > 0 } then {
 			if { svg != lastSvg } then {
 				lastSvg: svg;
 				iconImg:setSvg(next: svg);
 			}
 			iconImg:useTint: tintForeground;
-			local Int is padPx: px(pt: padPt * uiSf);
-			if { padPx < 4 } then { padPx: 4; }
 			local Int is maxIcon: bounds:width - padPx * 2;
 			if { maxIcon < 8 } then { maxIcon: 8; }
-			local Int is iconSz: px(pt: iconSizePt * uiSf);
-			if { iconSz < 10 } then { iconSz: 10; }
 			if { iconSz > maxIcon } then { iconSz: maxIcon; }
 			iconImg:bounds: Rect(
 				x: bounds:x + (bounds:width - iconSz) / 2,

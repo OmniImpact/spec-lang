@@ -34,14 +34,15 @@ Class is Vulkan{
 		);
 	}
 
-	## Creates a headless offscreen Vulkan context.
+	## Creates a headless offscreen Vulkan context with optional hardware MSAA ([samples]: `1` or `4`).
 	Function of Boolean is createOffscreen(
 		Int is width,
 		Int is height,
 		Int is vertSpvAddr,
 		Int is vertSpvBytes,
 		Int is fragSpvAddr,
-		Int is fragSpvBytes
+		Int is fragSpvBytes,
+		Int is samples: 1
 	){
 		return ctx:create(
 			displayHandle: 0,
@@ -51,7 +52,8 @@ Class is Vulkan{
 			vertSpvPtr: vertSpvAddr,
 			vertSpvBytes: vertSpvBytes,
 			fragSpvPtr: fragSpvAddr,
-			fragSpvBytes: fragSpvBytes
+			fragSpvBytes: fragSpvBytes,
+			samples: samples
 		);
 	}
 
@@ -68,6 +70,44 @@ Class is Vulkan{
 	## Uploads vertex and index buffers for a secondary translucent mesh (offscreen mode).
 	Function of Boolean is setBlendMesh(Int is vertAddr, Int is vertBytes, Int is idxAddr, Int is idxBytes, Int is idxCount){
 		return ctx:setBlendMesh(vertPtr: vertAddr, vertBytes: vertBytes, idxPtr: idxAddr, idxBytes: idxBytes, idxCount: idxCount);
+	}
+
+	## Uploads a 24-byte/vertex (`xyz + rgb`) vertex buffer for 3D line-list primitives (pass `0` to clear).
+	Function of Boolean is setLines(Int is vertAddr, Int is vertBytes, Int is vertCount){
+		return ctx:setLines(vertPtr: vertAddr, vertBytes: vertBytes, vertCount: vertCount);
+	}
+
+	## Uploads a 24-byte/vertex (`xyz + rgb`) vertex buffer for always-on-top 3D overlay lines (pass `0` to clear).
+	Function of Boolean is setOverlayLines(Int is vertAddr, Int is vertBytes, Int is vertCount){
+		return ctx:setOverlayLines(vertPtr: vertAddr, vertBytes: vertBytes, vertCount: vertCount);
+	}
+
+	## Sets the alpha opacity (`0.0..1.0`) for always-on-top overlay lines when an alpha shader is active.
+	Function of Boolean is setOverlayLineAlpha(Float is alpha){
+		return ctx:setOverlayLineAlpha(alpha: alpha);
+	}
+
+	## Replaces the overlay line fragment shader (e.g. `ShaderPresets:colorAlpha()`) for translucent grid lines.
+	Function of Boolean is setOverlayLineShader(Int is fragSpvAddr, Int is fragSpvBytes){
+		return ctx:setOverlayLineShader(fragSpvPtr: fragSpvAddr, fragSpvBytes: fragSpvBytes);
+	}
+
+	## Uploads vertex and index buffers for selected-object GPU silhouette masking (pass `0` to clear).
+	Function of Boolean is setSelectionMesh(Int is vertAddr, Int is vertBytes, Int is idxAddr, Int is idxBytes, Int is idxCount){
+		return ctx:setSelectionMesh(vertPtr: vertAddr, vertBytes: vertBytes, idxPtr: idxAddr, idxBytes: idxBytes, idxCount: idxCount);
+	}
+
+	## Sets the RGBA accent color and pixel radius for the GPU selection outer-edge outline pass.
+	Function of Boolean is setSelectionOutline(Float is r, Float is g, Float is b, Float is a: 1.0, Float is radiusPx: 1.8){
+		return ctx:setSelectionOutline(r: r, g: g, b: b, a: a, radiusPx: radiusPx);
+	}
+
+	## Configures the GPU selection mask and fullscreen outer-edge outline shader pipeline.
+	Function of Boolean is setEdgeOutlinePipeline(Int is vertSpvAddr, Int is vertSpvBytes, Int is fragSpvAddr, Int is fragSpvBytes){
+		return ctx:setEdgeOutlinePipeline(
+			vertSpvPtr: vertSpvAddr, vertSpvBytes: vertSpvBytes,
+			fragSpvPtr: fragSpvAddr, fragSpvBytes: fragSpvBytes
+		);
 	}
 
 	## Renders an offscreen frame and copies BGRA8 pixels to [outPixelsAddr].

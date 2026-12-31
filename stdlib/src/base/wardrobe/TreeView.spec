@@ -24,6 +24,7 @@ Class of Node is TreeView{
 	Boolean is resizableFirstCol: true;
 	Boolean is autoFitOnResize: false;
 	String is selectedId: '';
+	Boolean is managedSelection: false;
 	String is plusIconSvg: '';
 	String is minusIconSvg: '';
 	String is eyeOnIconSvg: '';
@@ -41,6 +42,7 @@ Class of Node is TreeView{
 	Function is onBadgeClick: local Function(TreeNode is _node){};
 	Function is onToggle: local Function(TreeNode is _node){};
 	Function is onAction: local Function(TreeNode is _node){};
+	Function is onRightClick: local Function(TreeNode is _node, Int is _x, Int is _y){};
 	Function is onReorder: local Function(TreeNode is _src, TreeNode is _dst, Int is _zone){};
 
 	TreeBody is bodyNode: ();
@@ -71,12 +73,14 @@ Class of Node is TreeView{
 		Float is heightPt: 220.0,
 		Boolean is showBorder: true,
 		Boolean is showBackground: true,
+		Boolean is managedSelection: false,
 		Function is onSelect: local Function(TreeNode is _node){},
 		Function is onActivate: local Function(TreeNode is _node){},
 		Function is onLeafClick: local Function(TreeNode is _node){},
 		Function is onBadgeClick: local Function(TreeNode is _node){},
 		Function is onToggle: local Function(TreeNode is _node){},
 		Function is onAction: local Function(TreeNode is _node){},
+		Function is onRightClick: local Function(TreeNode is _node, Int is _x, Int is _y){},
 		Function is onReorder: local Function(TreeNode is _src, TreeNode is _dst, Int is _zone){},
 		String is tooltip: ''
 	){
@@ -97,12 +101,14 @@ Class of Node is TreeView{
 		:heightPt: heightPt;
 		:showBorder: showBorder;
 		:showBackground: showBackground;
+		:managedSelection: managedSelection;
 		:onSelect: onSelect;
 		:onActivate: onActivate;
 		:onLeafClick: onLeafClick;
 		:onBadgeClick: onBadgeClick;
 		:onToggle: onToggle;
 		:onAction: onAction;
+		:onRightClick: onRightClick;
 		:onReorder: onReorder;
 		:tooltip: tooltip;
 
@@ -131,12 +137,17 @@ Class of Node is TreeView{
 				local Function is actCb: :onAction;
 				actCb(n);
 			},
+			onNodeRightClick: local Function(TreeNode is n, Int is rx, Int is ry){
+				local Function is rccb: :onRightClick;
+				rccb(n, rx, ry);
+			},
 			onNodeReorder: local Function(TreeNode is src, TreeNode is dst, Int is zone){
 				local Function is rcb: :onReorder;
 				rcb(src, dst, zone);
 			}
 		);
 		bodyNode:plusIconSvg: plusIconSvg;
+		bodyNode:managedSelection: managedSelection;
 		bodyNode:minusIconSvg: minusIconSvg;
 		bodyNode:eyeOnIconSvg: eyeOnIconSvg;
 		bodyNode:eyeOffIconSvg: eyeOffIconSvg;

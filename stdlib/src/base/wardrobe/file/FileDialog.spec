@@ -20,7 +20,7 @@ Class of Dialog is FileDialog{
 		['base', 'wardrobe', 'file', [FilePinnedLocations, FilePinnedPane]]
 	];
 
-	held String is DEFAULT_FOLDER_ICON_SVG: "<svg viewBox=\"0 0 16 16\"><path d=\"M2 3.5h4.5l1.3 1.5H14v7.5H2z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.4\" stroke-linejoin=\"round\"/></svg>";
+	held String is DEFAULT_FOLDER_ICON_SVG: "<svg viewBox=\"0 0 16 16\"><path d=\"M2 3.5h4.5l1.3 1.5H14v7.5H2z\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"1.4\" stroke-linejoin=\"round\"/></svg>";
 
 	BoolEmitter is saveMode: (initial: false);
 	BoolEmitter is directoryMode: (initial: false);

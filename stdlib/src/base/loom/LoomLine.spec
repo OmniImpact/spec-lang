@@ -65,36 +65,111 @@ Class is LoomLine{
 		local Int is srcG: (color >> 8) & 255;
 		local Int is srcB: color & 255;
 
-		local Int is py: minY;
-		while { py <= maxY } {
-			local Float is pcy: (py as Float) + 0.5;
+		local Float is absVx: Math:abs(value: vx);
+		local Float is absVy: Math:abs(value: vy);
+		local Int is band: pad * 2 + 1;
+
+		if { absVx >= absVy } then {
+			local Float is slope: if({ absVx > 0.0001 }, { vy / vx }, { 0.0 });
 			local Int is px: minX;
 			while { px <= maxX } {
 				local Float is pcx: (px as Float) + 0.5;
+				local Float is yCenter: ay0 + (pcx - ax0) * slope;
+				local Int is yStart: (Math:floor(value: yCenter) as Int) - band;
+				local Int is yEnd: (Math:ceil(value: yCenter) as Int) + band;
+				if { yStart < minY } then { yStart: minY; }
+				if { yEnd > maxY } then { yEnd: maxY; }
 				local Float is dx: pcx - ax0;
-				local Float is dy: pcy - ay0;
-				local Float is t: if({ lenSq > 0.0001 }, {
-					Math:clamp01(val: (dx * vx + dy * vy) / lenSq)
-				}, { 0.0 });
-				local Float is qx: dx - vx * t;
-				local Float is qy: dy - vy * t;
-				local Float is dist: Math:sqrt(value: qx * qx + qy * qy);
-				local Float is cov: Math:clamp01(val: halfT + 0.5 - dist);
-				if { quality == RenderQuality:LOW } then {
-					cov: if({ dist <= halfT + 0.25 }, { 1.0 }, { 0.0 });
-				}
-				if { cov > 0.001 } then {
-					local Int is a: (((baseA as Float) * cov) + 0.5) as Int;
-					if { a > 0 } then {
-						local Int is off: (py * cw + px) * 4;
-						local Int is dst: Mem:loadI32(ptr: pixelsPtr, byteOffset: off);
-						Mem:storeI32(ptr: pixelsPtr, byteOffset: off, val: FiberBlend:srcOver(dst: dst, srcA: a, srcR: srcR, srcG: srcG, srcB: srcB));
+				local Int is py: yStart;
+				while { py <= yEnd } {
+					local Float is dy: ((py as Float) + 0.5) - ay0;
+					local Float is t: if({ lenSq > 0.0001 }, {
+						Math:clamp01(val: (dx * vx + dy * vy) / lenSq)
+					}, { 0.0 });
+					local Float is qx: dx - vx * t;
+					local Float is qy: dy - vy * t;
+					local Float is dist: Math:sqrt(value: qx * qx + qy * qy);
+					local Float is cov: Math:clamp01(val: halfT + 0.5 - dist);
+					if { quality == RenderQuality:LOW } then {
+						cov: if({ dist <= halfT + 0.25 }, { 1.0 }, { 0.0 });
 					}
+					if { cov > 0.001 } then {
+						local Int is a: (((baseA as Float) * cov) + 0.5) as Int;
+						if { a > 0 } then {
+							local Int is off: (py * cw + px) * 4;
+							local Int is dst: Mem:loadI32(ptr: pixelsPtr, byteOffset: off);
+							Mem:storeI32(ptr: pixelsPtr, byteOffset: off, val: FiberBlend:srcOver(dst: dst, srcA: a, srcR: srcR, srcG: srcG, srcB: srcB));
+						}
+					}
+					py: py + 1;
 				}
 				px: px + 1;
 			}
-			py: py + 1;
+		} else {
+			local Float is invSlope: vx / vy;
+			local Int is py: minY;
+			while { py <= maxY } {
+				local Float is pcy: (py as Float) + 0.5;
+				local Float is xCenter: ax0 + (pcy - ay0) * invSlope;
+				local Int is xStart: (Math:floor(value: xCenter) as Int) - band;
+				local Int is xEnd: (Math:ceil(value: xCenter) as Int) + band;
+				if { xStart < minX } then { xStart: minX; }
+				if { xEnd > maxX } then { xEnd: maxX; }
+				local Float is dy: pcy - ay0;
+				local Int is px: xStart;
+				while { px <= xEnd } {
+					local Float is dx: ((px as Float) + 0.5) - ax0;
+					local Float is t: if({ lenSq > 0.0001 }, {
+						Math:clamp01(val: (dx * vx + dy * vy) / lenSq)
+					}, { 0.0 });
+					local Float is qx: dx - vx * t;
+					local Float is qy: dy - vy * t;
+					local Float is dist: Math:sqrt(value: qx * qx + qy * qy);
+					local Float is cov: Math:clamp01(val: halfT + 0.5 - dist);
+					if { quality == RenderQuality:LOW } then {
+						cov: if({ dist <= halfT + 0.25 }, { 1.0 }, { 0.0 });
+					}
+					if { cov > 0.001 } then {
+						local Int is a: (((baseA as Float) * cov) + 0.5) as Int;
+						if { a > 0 } then {
+							local Int is off: (py * cw + px) * 4;
+							local Int is dst: Mem:loadI32(ptr: pixelsPtr, byteOffset: off);
+							Mem:storeI32(ptr: pixelsPtr, byteOffset: off, val: FiberBlend:srcOver(dst: dst, srcA: a, srcR: srcR, srcG: srcG, srcB: srcB));
+						}
+					}
+					px: px + 1;
+				}
+				py: py + 1;
+			}
 		}
+	}
+
+	local held Function is blendGradientPixel(
+		Int is pixelsPtr, Int is cw, Int is px, Int is py,
+		Float is dx, Float is dy, Float is vx, Float is vy, Float is lenSq,
+		Float is halfT, RenderQuality is quality,
+		Int is a0, Int is r0, Int is g0, Int is b0,
+		Int is a1, Int is r1, Int is g1, Int is b1
+	){
+		local Float is t: if({ lenSq > 0.0001 }, { Math:clamp01(val: (dx * vx + dy * vy) / lenSq) }, { 0.0 });
+		local Float is qx: dx - vx * t;
+		local Float is qy: dy - vy * t;
+		local Float is dist: Math:sqrt(value: qx * qx + qy * qy);
+		local Float is cov: Math:clamp01(val: halfT + 0.5 - dist);
+		if { quality == RenderQuality:LOW } then {
+			cov: if({ dist <= halfT + 0.25 }, { 1.0 }, { 0.0 });
+		}
+		if { cov <= 0.001 } then { return; }
+		local Float is inv: 1.0 - t;
+		local Int is interpA: (((a0 as Float) * inv + (a1 as Float) * t) + 0.5) as Int;
+		local Int is a: (((interpA as Float) * cov) + 0.5) as Int;
+		if { a <= 0 } then { return; }
+		local Int is srcR: (((r0 as Float) * inv + (r1 as Float) * t) + 0.5) as Int;
+		local Int is srcG: (((g0 as Float) * inv + (g1 as Float) * t) + 0.5) as Int;
+		local Int is srcB: (((b0 as Float) * inv + (b1 as Float) * t) + 0.5) as Int;
+		local Int is off: (py * cw + px) * 4;
+		local Int is dst: Mem:loadI32(ptr: pixelsPtr, byteOffset: off);
+		Mem:storeI32(ptr: pixelsPtr, byteOffset: off, val: FiberBlend:srcOver(dst: dst, srcA: a, srcR: srcR, srcG: srcG, srcB: srcB));
 	}
 
 	## Draws a sub-pixel line segment from ([x0], [y0]) to ([x1], [y1]) with a per-pixel color gradient.
@@ -144,40 +219,54 @@ Class is LoomLine{
 		local Int is g1: (color1 >> 8) & 255;
 		local Int is b1: color1 & 255;
 
-		local Int is py: minY;
-		while { py <= maxY } {
-			local Float is pcy: (py as Float) + 0.5;
+		local Float is absVx: Math:abs(value: vx);
+		local Float is absVy: Math:abs(value: vy);
+		local Int is band: pad * 2 + 1;
+
+		if { absVx >= absVy } then {
+			local Float is slope: if({ absVx > 0.0001 }, { vy / vx }, { 0.0 });
 			local Int is px: minX;
 			while { px <= maxX } {
 				local Float is pcx: (px as Float) + 0.5;
+				local Float is yCenter: y0 + (pcx - x0) * slope;
+				local Int is yStart: (Math:floor(value: yCenter) as Int) - band;
+				local Int is yEnd: (Math:ceil(value: yCenter) as Int) + band;
+				if { yStart < minY } then { yStart: minY; }
+				if { yEnd > maxY } then { yEnd: maxY; }
 				local Float is dx: pcx - x0;
-				local Float is dy: pcy - y0;
-				local Float is t: if({ lenSq > 0.0001 }, {
-					Math:clamp01(val: (dx * vx + dy * vy) / lenSq)
-				}, { 0.0 });
-				local Float is qx: dx - vx * t;
-				local Float is qy: dy - vy * t;
-				local Float is dist: Math:sqrt(value: qx * qx + qy * qy);
-				local Float is cov: Math:clamp01(val: halfT + 0.5 - dist);
-				if { quality == RenderQuality:LOW } then {
-					cov: if({ dist <= halfT + 0.25 }, { 1.0 }, { 0.0 });
-				}
-				if { cov > 0.001 } then {
-					local Float is inv: 1.0 - t;
-					local Int is interpA: (((a0 as Float) * inv + (a1 as Float) * t) + 0.5) as Int;
-					local Int is a: (((interpA as Float) * cov) + 0.5) as Int;
-					if { a > 0 } then {
-						local Int is srcR: (((r0 as Float) * inv + (r1 as Float) * t) + 0.5) as Int;
-						local Int is srcG: (((g0 as Float) * inv + (g1 as Float) * t) + 0.5) as Int;
-						local Int is srcB: (((b0 as Float) * inv + (b1 as Float) * t) + 0.5) as Int;
-						local Int is off: (py * cw + px) * 4;
-						local Int is dst: Mem:loadI32(ptr: pixelsPtr, byteOffset: off);
-						Mem:storeI32(ptr: pixelsPtr, byteOffset: off, val: FiberBlend:srcOver(dst: dst, srcA: a, srcR: srcR, srcG: srcG, srcB: srcB));
-					}
+				local Int is py: yStart;
+				while { py <= yEnd } {
+					LoomLine:blendGradientPixel(
+						pixelsPtr: pixelsPtr, cw: cw, px: px, py: py,
+						dx: dx, dy: ((py as Float) + 0.5) - y0, vx: vx, vy: vy, lenSq: lenSq,
+						halfT: halfT, quality: quality, a0: a0, r0: r0, g0: g0, b0: b0, a1: a1, r1: r1, g1: g1, b1: b1
+					);
+					py: py + 1;
 				}
 				px: px + 1;
 			}
-			py: py + 1;
+		} else {
+			local Float is invSlope: vx / vy;
+			local Int is py: minY;
+			while { py <= maxY } {
+				local Float is pcy: (py as Float) + 0.5;
+				local Float is xCenter: x0 + (pcy - y0) * invSlope;
+				local Int is xStart: (Math:floor(value: xCenter) as Int) - band;
+				local Int is xEnd: (Math:ceil(value: xCenter) as Int) + band;
+				if { xStart < minX } then { xStart: minX; }
+				if { xEnd > maxX } then { xEnd: maxX; }
+				local Float is dy: pcy - y0;
+				local Int is px: xStart;
+				while { px <= xEnd } {
+					LoomLine:blendGradientPixel(
+						pixelsPtr: pixelsPtr, cw: cw, px: px, py: py,
+						dx: ((px as Float) + 0.5) - x0, dy: dy, vx: vx, vy: vy, lenSq: lenSq,
+						halfT: halfT, quality: quality, a0: a0, r0: r0, g0: g0, b0: b0, a1: a1, r1: r1, g1: g1, b1: b1
+					);
+					px: px + 1;
+				}
+				py: py + 1;
+			}
 		}
 	}
 

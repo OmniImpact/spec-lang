@@ -260,6 +260,52 @@ Class is SpirvBuilder{
 		materialize();
 	}
 
+	## Builds a 3D fragment shader reading per-vertex RGB and scalar alpha from push-constant offset 64 (`vec4(col, alpha)`).
+	Function is buildColorAlphaFragmentShader(){
+		words: Array();
+		emitHeader(bound: 25);
+
+		emitOp1(op: 17, a: 1);
+		emitOp2(op: 14, a: 0, b: 1);
+		emitOp6(op: 15, a: 4, b: 15, c: 1852399981, d: 0, e: 8, f: 10);
+		emitOp2(op: 16, a: 15, b: 7);
+		emitOp3(op: 71, a: 8, b: 30, c: 0);
+		emitOp3(op: 71, a: 10, b: 30, c: 0);
+		emitOp2(op: 71, a: 11, b: 2);
+		emitOp4(op: 72, a: 11, b: 0, c: 35, d: 64);
+
+		emitOp1(op: 19, a: 1);
+		emitOp2(op: 33, a: 2, b: 1);
+		emitOp2(op: 22, a: 3, b: 32);
+		emitOp3(op: 23, a: 4, b: 3, c: 3);
+		emitOp3(op: 23, a: 5, b: 3, c: 4);
+		emitOp3(op: 21, a: 6, b: 32, c: 1);
+		emitOp3(op: 43, a: 6, b: 14, c: 0);
+
+		emitOp3(op: 32, a: 7, b: 1, c: 4);
+		emitOp3(op: 59, a: 7, b: 8, c: 1);
+		emitOp3(op: 32, a: 9, b: 3, c: 5);
+		emitOp3(op: 59, a: 9, b: 10, c: 3);
+		emitOp2(op: 30, a: 11, b: 3);
+		emitOp3(op: 32, a: 12, b: 9, c: 11);
+		emitOp3(op: 59, a: 12, b: 13, c: 9);
+		emitOp3(op: 32, a: 21, b: 9, c: 3);
+
+		emitOp4(op: 54, a: 1, b: 15, c: 0, d: 2);
+		emitOp1(op: 248, a: 16);
+		emitOp3(op: 61, a: 4, b: 17, c: 8);
+		emitOp4(op: 81, a: 3, b: 18, c: 17, d: 0);
+		emitOp4(op: 81, a: 3, b: 19, c: 17, d: 1);
+		emitOp4(op: 81, a: 3, b: 20, c: 17, d: 2);
+		emitOp4(op: 65, a: 21, b: 22, c: 13, d: 14);
+		emitOp3(op: 61, a: 3, b: 23, c: 22);
+		emitOp6(op: 80, a: 5, b: 24, c: 18, d: 19, e: 20, f: 23);
+		emitOp2(op: 62, a: 10, b: 24);
+		emitWord(w: (1 * 65536) + 253);
+		emitWord(w: (1 * 65536) + 56);
+		materialize();
+	}
+
 	## Builds a 2D textured fullscreen overlay vertex shader (vec2 pos, vec2 uv -> gl_Position, uv).
 	Function is buildOverlayVertexShader(){
 		words: Array();
@@ -360,6 +406,154 @@ Class is SpirvBuilder{
 		emitOp3(op: 61, a: 4, b: 17, c: 11);
 		emitOp4(op: 87, a: 5, b: 18, c: 16, d: 17);
 		emitOp2(op: 62, a: 13, b: 18);
+		emitWord(w: (1 * 65536) + 253);
+		emitWord(w: (1 * 65536) + 56);
+		materialize();
+	}
+
+	local Function is emitEdgeTap(Int is oxId, Int is oyId, Int is baseId, Int is prevSumId){
+		emitOp4(op: 80, a: 4, b: baseId, c: oxId, d: oyId);
+		emitOp4(op: 129, a: 4, b: baseId + 1, c: 28, d: baseId);
+		emitOp4(op: 87, a: 5, b: baseId + 2, c: 27, d: baseId + 1);
+		emitOp4(op: 81, a: 3, b: baseId + 3, c: baseId + 2, d: 3);
+		if { prevSumId > 0 } then {
+			emitOp4(op: 129, a: 3, b: baseId + 4, c: prevSumId, d: baseId + 3);
+		}
+	}
+
+	local Function is emitTwoToneEdgeColor(){
+		# Extract accent r, g, b, a (%81..%84)
+		emitOp4(op: 81, a: 3, b: 81, c: 30, d: 0);
+		emitOp4(op: 81, a: 3, b: 82, c: 30, d: 1);
+		emitOp4(op: 81, a: 3, b: 83, c: 30, d: 2);
+		emitOp4(op: 81, a: 3, b: 84, c: 30, d: 3);
+		# Light inner band: accent * 0.65 + 0.35 (%115..%120)
+		emitOp4(op: 133, a: 3, b: 115, c: 81, d: 87);
+		emitOp4(op: 129, a: 3, b: 116, c: 115, d: 88);
+		emitOp4(op: 133, a: 3, b: 117, c: 82, d: 87);
+		emitOp4(op: 129, a: 3, b: 118, c: 117, d: 88);
+		emitOp4(op: 133, a: 3, b: 119, c: 83, d: 87);
+		emitOp4(op: 129, a: 3, b: 120, c: 119, d: 88);
+		# Dark outer band: accent * 0.18 (%121..%123)
+		emitOp4(op: 133, a: 3, b: 121, c: 81, d: 89);
+		emitOp4(op: 133, a: 3, b: 122, c: 82, d: 89);
+		emitOp4(op: 133, a: 3, b: 123, c: 83, d: 89);
+		# Select light inner vs dark outer band (%124..%126) and edge alpha (%85)
+		emitOp5(op: 169, a: 3, b: 124, c: 113, d: 116, e: 121);
+		emitOp5(op: 169, a: 3, b: 125, c: 113, d: 118, e: 122);
+		emitOp5(op: 169, a: 3, b: 126, c: 113, d: 120, e: 123);
+		emitOp5(op: 169, a: 3, b: 85, c: 80, d: 84, e: 22);
+		emitOp6(op: 80, a: 5, b: 86, c: 124, d: 125, e: 126, f: 85);
+		emitOp2(op: 62, a: 15, b: 86);
+	}
+
+	## Builds a 2D fullscreen two-tone banded outer-edge outline fragment shader sampling mask alpha at set 0, binding 0.
+	##
+	## Push constants (32 bytes, fragment stage):
+	## `vec4 accentColor` (offset 0) + `vec4 texelStep` (offset 16, `xy = radius / viewportSize`).
+	## Outputs a lighter inner band and a darker outer halo band so outlines stay visible on any color or texture.
+	Function is buildEdgeOutlineFragmentShader(){
+		words: Array();
+		emitHeader(bound: 132);
+
+		emitOp1(op: 17, a: 1);
+		emitOp2(op: 14, a: 0, b: 1);
+		emitWord(w: (7 * 65536) + 15);
+		emitWord(w: 4);
+		emitWord(w: 25);
+		emitWord(w: 1852399981);
+		emitWord(w: 0);
+		emitWord(w: 13);
+		emitWord(w: 15);
+		emitOp2(op: 16, a: 25, b: 7);
+
+		emitOp3(op: 71, a: 11, b: 34, c: 0);
+		emitOp3(op: 71, a: 11, b: 33, c: 0);
+		emitOp3(op: 71, a: 13, b: 30, c: 0);
+		emitOp3(op: 71, a: 15, b: 30, c: 0);
+		emitOp2(op: 71, a: 16, b: 2);
+		emitOp4(op: 72, a: 16, b: 0, c: 35, d: 0);
+		emitOp4(op: 72, a: 16, b: 1, c: 35, d: 16);
+
+		emitOp1(op: 19, a: 1);
+		emitOp2(op: 33, a: 2, b: 1);
+		emitOp2(op: 22, a: 3, b: 32);
+		emitOp3(op: 23, a: 4, b: 3, c: 2);
+		emitOp3(op: 23, a: 5, b: 3, c: 4);
+		emitOp1(op: 20, a: 6);
+		emitOp3(op: 21, a: 7, b: 32, c: 1);
+		emitWord(w: (9 * 65536) + 25);
+		emitWord(w: 8);
+		emitWord(w: 3);
+		emitWord(w: 1);
+		emitWord(w: 0);
+		emitWord(w: 0);
+		emitWord(w: 0);
+		emitWord(w: 1);
+		emitWord(w: 0);
+		emitOp2(op: 27, a: 9, b: 8);
+		emitOp3(op: 32, a: 10, b: 0, c: 9);
+		emitOp3(op: 59, a: 10, b: 11, c: 0);
+		emitOp3(op: 32, a: 12, b: 1, c: 4);
+		emitOp3(op: 59, a: 12, b: 13, c: 1);
+		emitOp3(op: 32, a: 14, b: 3, c: 5);
+		emitOp3(op: 59, a: 14, b: 15, c: 3);
+		emitOp3(op: 30, a: 16, b: 5, c: 5);
+		emitOp3(op: 32, a: 17, b: 9, c: 16);
+		emitOp3(op: 59, a: 17, b: 18, c: 9);
+		emitOp3(op: 32, a: 19, b: 9, c: 5);
+		emitOp3(op: 43, a: 7, b: 20, c: 0);
+		emitOp3(op: 43, a: 7, b: 21, c: 1);
+		emitOp3(op: 43, a: 3, b: 22, c: 0);
+		emitOp3(op: 43, a: 3, b: 23, c: 1056964608); # 0.5
+		emitOp3(op: 43, a: 3, b: 24, c: 1048576000); # 0.25
+		emitOp3(op: 43, a: 3, b: 87, c: 1059481190); # 0.65 (light inner mix weight)
+		emitOp3(op: 43, a: 3, b: 88, c: 1051931443); # 0.35 (light inner white add)
+		emitOp3(op: 43, a: 3, b: 89, c: 1043878380); # 0.18 (dark outer scale)
+
+		emitOp4(op: 54, a: 1, b: 25, c: 0, d: 2);
+		emitOp1(op: 248, a: 26);
+		emitOp3(op: 61, a: 9, b: 27, c: 11);
+		emitOp3(op: 61, a: 4, b: 28, c: 13);
+		emitOp4(op: 65, a: 19, b: 29, c: 18, d: 20);
+		emitOp3(op: 61, a: 5, b: 30, c: 29);
+		emitOp4(op: 65, a: 19, b: 31, c: 18, d: 21);
+		emitOp3(op: 61, a: 5, b: 32, c: 31);
+		emitOp4(op: 81, a: 3, b: 33, c: 32, d: 0);
+		emitOp4(op: 81, a: 3, b: 34, c: 32, d: 1);
+		emitOp3(op: 127, a: 3, b: 35, c: 33);
+		emitOp3(op: 127, a: 3, b: 36, c: 34);
+		emitOp4(op: 87, a: 5, b: 37, c: 27, d: 28);
+		emitOp4(op: 81, a: 3, b: 38, c: 37, d: 3);
+
+		# Outer ring (8 taps at full radius -> sum in %77)
+		emitEdgeTap(oxId: 33, oyId: 22, baseId: 39, prevSumId: 0);
+		emitEdgeTap(oxId: 35, oyId: 22, baseId: 43, prevSumId: 42);
+		emitEdgeTap(oxId: 22, oyId: 34, baseId: 48, prevSumId: 47);
+		emitEdgeTap(oxId: 22, oyId: 36, baseId: 53, prevSumId: 52);
+		emitEdgeTap(oxId: 33, oyId: 34, baseId: 58, prevSumId: 57);
+		emitEdgeTap(oxId: 35, oyId: 34, baseId: 63, prevSumId: 62);
+		emitEdgeTap(oxId: 33, oyId: 36, baseId: 68, prevSumId: 67);
+		emitEdgeTap(oxId: 35, oyId: 36, baseId: 73, prevSumId: 72);
+
+		# Inner ring (4 cardinal taps at 0.5 * radius -> sum in %112)
+		emitOp4(op: 133, a: 3, b: 90, c: 33, d: 23); # +0.5*dx
+		emitOp4(op: 133, a: 3, b: 91, c: 34, d: 23); # +0.5*dy
+		emitOp3(op: 127, a: 3, b: 92, c: 90); # -0.5*dx
+		emitOp3(op: 127, a: 3, b: 93, c: 91); # -0.5*dy
+		emitEdgeTap(oxId: 90, oyId: 22, baseId: 94, prevSumId: 0);
+		emitEdgeTap(oxId: 92, oyId: 22, baseId: 98, prevSumId: 97);
+		emitEdgeTap(oxId: 22, oyId: 91, baseId: 103, prevSumId: 102);
+		emitEdgeTap(oxId: 22, oyId: 93, baseId: 108, prevSumId: 107);
+
+		# isOutside (%78) = center < 0.5; hasOuter (%79) = outerSum > 0.25; isInner (%113) = innerSum > 0.25
+		emitOp4(op: 184, a: 6, b: 78, c: 38, d: 23);
+		emitOp4(op: 186, a: 6, b: 79, c: 77, d: 24);
+		emitOp4(op: 186, a: 6, b: 113, c: 112, d: 24);
+		emitOp4(op: 166, a: 6, b: 114, c: 79, d: 113); # OpLogicalOr(hasOuter, isInner)
+		emitOp4(op: 167, a: 6, b: 80, c: 78, d: 114); # isEdge = isOutside && (hasOuter || isInner)
+
+		emitTwoToneEdgeColor();
 		emitWord(w: (1 * 65536) + 253);
 		emitWord(w: (1 * 65536) + 56);
 		materialize();

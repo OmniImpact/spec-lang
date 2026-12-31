@@ -26,6 +26,7 @@ Class of Node is TreeBody{
 	Float is firstColWidthPt: 0.0;
 	Array of Int is colWidthsPx: Array();
 	String is selectedId: '';
+	Boolean is managedSelection: false;
 	Int is hoverIdx: -1;
 	String is plusIconSvg: '';
 	String is minusIconSvg: '';
@@ -52,6 +53,7 @@ Class of Node is TreeBody{
 	Function is onBadgeClick: local Function(TreeNode is _node){};
 	Function is onNodeToggle: local Function(TreeNode is _node, Int is _rowIdx){};
 	Function is onNodeAction: local Function(TreeNode is _node){};
+	Function is onNodeRightClick: local Function(TreeNode is _node, Int is _x, Int is _y){};
 	Function is onNodeReorder: local Function(TreeNode is _src, TreeNode is _dst, Int is _zone){};
 
 	## Initializes a new [TreeBody] instance with [onNodeSelect].
@@ -62,6 +64,7 @@ Class of Node is TreeBody{
 		Function is onBadgeClick: local Function(TreeNode is _node){},
 		Function is onNodeToggle: local Function(TreeNode is _node, Int is _rowIdx){},
 		Function is onNodeAction: local Function(TreeNode is _node){},
+		Function is onNodeRightClick: local Function(TreeNode is _node, Int is _x, Int is _y){},
 		Function is onNodeReorder: local Function(TreeNode is _src, TreeNode is _dst, Int is _zone){}
 	){
 		:onNodeSelect: onNodeSelect;
@@ -70,6 +73,7 @@ Class of Node is TreeBody{
 		:onBadgeClick: onBadgeClick;
 		:onNodeToggle: onNodeToggle;
 		:onNodeAction: onNodeAction;
+		:onNodeRightClick: onNodeRightClick;
 		:onNodeReorder: onNodeReorder;
 	}
 
@@ -330,7 +334,7 @@ Class of Node is TreeBody{
 			local Int is d: flatDepths:get(index: i);
 			local Boolean is isLast: flatIsLast:get(index: i);
 			local Array of Boolean is anc: flatAncestors:get(index: i);
-			local Boolean is isSel: selectedId != '' && n:id == selectedId;
+			local Boolean is isSel: if({ managedSelection }, { n:selected }, { (selectedId != '' && n:id == selectedId) || n:selected });
 			local Boolean is isHov: i == hoverIdx && !isSel;
 
 			local Int is rowBg: panelBg;
@@ -384,6 +388,15 @@ Class of Node is TreeBody{
 			);
 			paintTrailingColumns(ctx: ctx, n: n, ry: ry, rowH: rowH, fpx: fpx, th: th, padX: padX, linePx: linePx, labelEndX: labelEndX);
 			paintRowToggle(ctx: ctx, n: n, ry: ry, rowH: rowH, fpx: fpx, padX: padX, curFg: curFg);
+			if { i == hoverIdx && n:hoverActionText:length() > 0 } then {
+				local Int is bfpx: badgeFontPxFor(fpx: fpx);
+				local Int is bw: badgeWidthPx(text: n:hoverActionText, fontPx: bfpx, clickable: true);
+				local Int is bxAct: bounds:x + bounds:width - bw - padX;
+				paintBadgePill(
+					ctx: ctx, text: n:hoverActionText, x: bxAct,
+					ry: ry, rowH: rowH, fontPx: bfpx, w: bw, clickable: true
+				);
+			}
 			i: i + 1;
 		}
 
@@ -406,6 +419,13 @@ Class of Node is TreeBody{
 	}
 
 	local Function of Int is paintRowIcon(DrawContext is ctx, TreeNode is n, Int is x, Int is ry, Int is rowH, Int is fpx, Int is curFg){
+		if { n:swatchArgb != 0 } then {
+			local Int is sz: if({ fpx > 2 }, { fpx - 2 }, { fpx });
+			local Int is sy: ry + (rowH - sz) / 2;
+			ctx:fillRect(x: x, y: sy, w: sz, h: sz, color: n:swatchArgb);
+			ctx:strokeRect(x: x, y: sy, w: sz, h: sz, color: curFg);
+			return x + sz + 5;
+		}
 		if { n:iconSvg:length() == 0 } then { return x; }
 		SvgRenderer:shared:draw(
 			ctx: ctx,
@@ -662,6 +682,15 @@ Class of Node is TreeBody{
 		local Float is sf: activeScale:factor * uiSf;
 		local Int is fpx: :px(pt: activeTheme:sizes:baseTextPt * sf);
 		local Int is padX: :px(pt: 6.0 * uiSf);
+		if { n:hoverActionText:length() > 0 } then {
+			local Int is bfpxAct: badgeFontPxFor(fpx: :px(pt: activeTheme:sizes:baseTextPt * uiSf));
+			local Int is bwAct: badgeWidthPx(text: n:hoverActionText, fontPx: bfpxAct, clickable: true);
+			if { x >= bounds:x + bounds:width - bwAct - padX * 2 } then {
+				local Function is actCb2: onNodeAction;
+				actCb2(n);
+				return true;
+			}
+		}
 		if { n:hasToggle && x >= bounds:x + bounds:width - fpx - padX * 2 } then {
 			local Function is actCb: onNodeAction;
 			actCb(n);
@@ -750,6 +779,13 @@ Class of Node is TreeBody{
 				return true;
 			}
 			return false;
+		}
+		if { pe:kind == 2 && pe:isRightButton() && pe:pressed } then {
+			local Int is ridx: :rowAt(x: pe:x, y: pe:y);
+			local TreeNode is rNode: if({ ridx >= 0 && ridx < flatNodes:length() }, { flatNodes:get(index: ridx) }, { TreeNode() });
+			local Function is rcb: onNodeRightClick;
+			rcb(rNode, pe:x, pe:y);
+			return true;
 		}
 		if { pe:kind == 2 && pe:isLeftButton() && !pe:pressed } then {
 			return handleLeftRelease(x: pe:x, y: pe:y);

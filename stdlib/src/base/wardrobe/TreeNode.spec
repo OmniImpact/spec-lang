@@ -20,6 +20,9 @@ Class is TreeNode{
 	Boolean is canActivate: true;
 	String is badgeText: '';
 	Boolean is badgeClickable: false;
+	Boolean is selected: false;
+	Int is swatchArgb: 0;
+	String is hoverActionText: '';
 	Array of TreeNode is children: Array();
 	Array of String is columns: Array();
 
@@ -37,6 +40,9 @@ Class is TreeNode{
 		Boolean is canActivate: true,
 		String is badgeText: '',
 		Boolean is badgeClickable: false,
+		Boolean is selected: false,
+		Int is swatchArgb: 0,
+		String is hoverActionText: '',
 		Array of TreeNode is children: Array(),
 		Array of String is columns: Array()
 	){
@@ -52,6 +58,9 @@ Class is TreeNode{
 		:canActivate: canActivate;
 		:badgeText: badgeText;
 		:badgeClickable: badgeClickable;
+		:selected: selected;
+		:swatchArgb: swatchArgb;
+		:hoverActionText: hoverActionText;
 		:children: children;
 		:columns: columns;
 	}

@@ -268,11 +268,11 @@ Class is LinuxWindowInputCallbacks{
 		local Int is has120: LinuxWindowState:getI(w: w, slot: LinuxWindowState:W_AXIS_HAS_V120_0 + a);
 		if { hasV == 0 && hasD == 0 && has120 == 0 } then { return; }
 		if { LinuxWindowState:getI(w: w, slot: LinuxWindowState:W_PTR_ON_SURF) != 0 } then {
-			local Int is effAxis: a;
-			if { effAxis == 0 && (LinuxWindowState:getI(w: w, slot: LinuxWindowState:W_MODS) & 1) != 0 } then { effAxis: 1; }
 			local Int is src: LinuxWindowState:getI(w: w, slot: LinuxWindowState:W_AXIS_SOURCE);
 			local Boolean is isTouchpad: src == 1 || src == 2;
 			local Boolean is isWheel: !isTouchpad && (src == 0 || src == 3 || hasD != 0 || has120 != 0);
+			local Int is effAxis: a;
+			if { effAxis == 0 && isWheel && (LinuxWindowState:getI(w: w, slot: LinuxWindowState:W_MODS) & 1) != 0 } then { effAxis: 1; }
 			local Int is outDelta: 0;
 			local Int is outPrecise: 0;
 			if { isWheel && has120 != 0 } then {

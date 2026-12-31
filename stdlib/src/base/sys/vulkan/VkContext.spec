@@ -35,6 +35,14 @@ Class is VkContext{
 	Int is pipeLayout: 0;
 	Int is pipeline: 0;
 	Int is blendPipeline: 0;
+	Int is linePipeline: 0;
+	Int is overlayLinePipeline: 0;
+	Int is overlayLineFragMod: 0;
+	Float is overlayLineAlpha: 1.0;
+	Int is msaaSamples: 1;
+	Int is offMsaaImg: 0;
+	Int is offMsaaMem: 0;
+	Int is offMsaaView: 0;
 	Int is cmdPool: 0;
 	[Int] is cmdBufs: [0, 0];
 	[Int] is imgAvailSems: [0, 0];
@@ -51,6 +59,38 @@ Class is VkContext{
 	Int is blendIBuf: 0;
 	Int is blendIMem: 0;
 	Int is blendIndexCount: 0;
+	Int is lineVBuf: 0;
+	Int is lineVMem: 0;
+	Int is lineVertCount: 0;
+	Int is overlayLineVBuf: 0;
+	Int is overlayLineVMem: 0;
+	Int is overlayLineVertCount: 0;
+	Int is selVBuf: 0;
+	Int is selVMem: 0;
+	Int is selIBuf: 0;
+	Int is selIMem: 0;
+	Int is selIndexCount: 0;
+	Float is selR: 0.31;
+	Float is selG: 0.61;
+	Float is selB: 0.98;
+	Float is selA: 1.0;
+	Float is selRadiusPx: 1.8;
+	Int is maskRenderPass: 0;
+	Int is maskPipeline: 0;
+	Int is offMaskImg: 0;
+	Int is offMaskMem: 0;
+	Int is offMaskView: 0;
+	Int is offMaskFb: 0;
+	Int is edgeVertMod: 0;
+	Int is edgeFragMod: 0;
+	Int is edgeDescLayout: 0;
+	Int is edgeDescPool: 0;
+	Int is edgeDescSet: 0;
+	Int is edgeSampler: 0;
+	Int is edgePipeLayout: 0;
+	Int is edgePipeline: 0;
+	Int is edgeQuadBuf: 0;
+	Int is edgeQuadMem: 0;
 	Int is offColorImg: 0;
 	Int is offColorMem: 0;
 	Int is offColorView: 0;
@@ -505,11 +545,13 @@ Class is VkContext{
 		Int is vertSpvPtr,
 		Int is vertSpvBytes,
 		Int is fragSpvPtr,
-		Int is fragSpvBytes
+		Int is fragSpvBytes,
+		Int is samples: 1
 	){
 		if { active } then { destroy(); }
 		api:diagMessage: '';
 		isOffscreen: (displayHandle == 0 && surfaceHandle == 0);
+		msaaSamples: if({ isOffscreen && samples >= 4 }, { VkConsts:SAMPLE_COUNT_4_BIT }, { VkConsts:SAMPLE_COUNT_1_BIT });
 		if { !isOffscreen && (displayHandle == 0 || surfaceHandle == 0) } then {
 			api:diagMessage: 'Null display or surface handle';
 			return false;
@@ -521,7 +563,7 @@ Class is VkContext{
 		if { !api:loadLoader() } then { return false; }
 		if { !createInstanceAndSurface(displayHandle: displayHandle, surfaceHandle: surfaceHandle) } then { destroy(); return false; }
 		if { !pickPhysicalAndCreateDevice() } then { destroy(); return false; }
-		renderPass: VkPipelines:createRenderPass(api: api, dev: device, colorFormat: colorFormat, isOffscreen: isOffscreen);
+		renderPass: VkPipelines:createRenderPass(api: api, dev: device, colorFormat: colorFormat, isOffscreen: isOffscreen, samples: msaaSamples);
 		if { renderPass == 0 } then { destroy(); return false; }
 		if { !isOffscreen && !createSwapchainResources(reqW: width, reqH: height) } then { destroy(); return false; }
 		vertMod: VkPipelines:createShaderModule(api: api, dev: device, codePtr: vertSpvPtr, codeBytes: vertSpvBytes);
@@ -551,8 +593,18 @@ Class is VkContext{
 		if { !isOffscreen || !hasAttr2 } then {
 			pipeline: VkPipelines:createGraphicsPipeline(
 				api: api, dev: device, renderPass: renderPass, pipeLayout: pipeLayout,
-				vertMod: vertMod, fragMod: fragMod, mode: 0
+				vertMod: vertMod, fragMod: fragMod, mode: 0, samples: msaaSamples
 			);
+			if { !hasAttr2 } then {
+				linePipeline: VkPipelines:createGraphicsPipeline(
+					api: api, dev: device, renderPass: renderPass, pipeLayout: pipeLayout,
+					vertMod: vertMod, fragMod: fragMod, mode: 3, samples: msaaSamples
+				);
+				overlayLinePipeline: VkPipelines:createGraphicsPipeline(
+					api: api, dev: device, renderPass: renderPass, pipeLayout: pipeLayout,
+					vertMod: vertMod, fragMod: fragMod, mode: 4, samples: msaaSamples
+				);
+			}
 			if { pipeline == 0 && !isOffscreen } then {
 				api:diagMessage: 'vkCreateGraphicsPipelines failed';
 				destroy();
@@ -562,7 +614,7 @@ Class is VkContext{
 		if { isOffscreen && hasAttr2 } then {
 			blendPipeline: VkPipelines:createGraphicsPipeline(
 				api: api, dev: device, renderPass: renderPass, pipeLayout: pipeLayout,
-				vertMod: vertMod, fragMod: fragMod, mode: 1
+				vertMod: vertMod, fragMod: fragMod, mode: 1, samples: msaaSamples
 			);
 		}
 		if { pipeline == 0 && blendPipeline == 0 } then {
@@ -693,6 +745,7 @@ Class is VkContext{
 		vertexMem: destroyObj(fnPtr: api:freeMem, handle: vertexMem);
 		indexBuf: destroyObj(fnPtr: api:destroyBuf, handle: indexBuf);
 		indexMem: destroyObj(fnPtr: api:freeMem, handle: indexMem);
+		indexCount: 0;
 		local [Int] is vb: VkResources:createBuffer(
 			api: api, phys: phys, dev: device, size: vertBytes, usage: VkConsts:BUFFER_USAGE_VERTEX_BUFFER_BIT, dataPtr: vertPtr
 		);
@@ -717,6 +770,7 @@ Class is VkContext{
 		blendVMem: destroyObj(fnPtr: api:freeMem, handle: blendVMem);
 		blendIBuf: destroyObj(fnPtr: api:destroyBuf, handle: blendIBuf);
 		blendIMem: destroyObj(fnPtr: api:freeMem, handle: blendIMem);
+		blendIndexCount: 0;
 		local [Int] is vb: VkResources:createBuffer(
 			api: api, phys: phys, dev: device, size: vertBytes, usage: VkConsts:BUFFER_USAGE_VERTEX_BUFFER_BIT, dataPtr: vertPtr
 		);
@@ -730,6 +784,282 @@ Class is VkContext{
 		blendIBuf: ib:get(index: 0, default: 0);
 		blendIMem: ib:get(index: 1, default: 0);
 		blendIndexCount: idxCount;
+		return true;
+	}
+
+	## Uploads a 24-byte/vertex (`xyz + rgb`) vertex buffer for 3D line-list rendering (pass `0` to clear).
+	Function of Boolean is setLines(Int is vertPtr, Int is vertBytes, Int is vertCount){
+		if { device == 0 } then { api:diagMessage: 'Invalid Vulkan handle'; return false; }
+		DynLib:callI32_1(fnPtr: api:devWaitIdle, a0: device);
+		lineVBuf: destroyObj(fnPtr: api:destroyBuf, handle: lineVBuf);
+		lineVMem: destroyObj(fnPtr: api:freeMem, handle: lineVMem);
+		lineVertCount: 0;
+		if { vertPtr == 0 || vertBytes <= 0 || vertCount <= 0 } then { return true; }
+		local [Int] is vb: VkResources:createBuffer(
+			api: api, phys: phys, dev: device, size: vertBytes, usage: VkConsts:BUFFER_USAGE_VERTEX_BUFFER_BIT, dataPtr: vertPtr
+		);
+		if { vb:length() < 2 } then { return false; }
+		lineVBuf: vb:get(index: 0, default: 0);
+		lineVMem: vb:get(index: 1, default: 0);
+		lineVertCount: vertCount;
+		return true;
+	}
+
+	## Uploads a 24-byte/vertex (`xyz + rgb`) vertex buffer for always-on-top 3D overlay lines (pass `0` to clear).
+	Function of Boolean is setOverlayLines(Int is vertPtr, Int is vertBytes, Int is vertCount){
+		if { device == 0 } then { api:diagMessage: 'Invalid Vulkan handle'; return false; }
+		DynLib:callI32_1(fnPtr: api:devWaitIdle, a0: device);
+		overlayLineVBuf: destroyObj(fnPtr: api:destroyBuf, handle: overlayLineVBuf);
+		overlayLineVMem: destroyObj(fnPtr: api:freeMem, handle: overlayLineVMem);
+		overlayLineVertCount: 0;
+		if { vertPtr == 0 || vertBytes <= 0 || vertCount <= 0 } then { return true; }
+		local [Int] is vb: VkResources:createBuffer(
+			api: api, phys: phys, dev: device, size: vertBytes, usage: VkConsts:BUFFER_USAGE_VERTEX_BUFFER_BIT, dataPtr: vertPtr
+		);
+		if { vb:length() < 2 } then { return false; }
+		overlayLineVBuf: vb:get(index: 0, default: 0);
+		overlayLineVMem: vb:get(index: 1, default: 0);
+		overlayLineVertCount: vertCount;
+		return true;
+	}
+
+	## Sets the alpha opacity (`0.0..1.0`) for always-on-top overlay lines when an alpha fragment shader is active.
+	Function of Boolean is setOverlayLineAlpha(Float is alpha){
+		overlayLineAlpha: if({ alpha < 0.0 }, { 0.0 }, { if({ alpha > 1.0 }, { 1.0 }, { alpha }) });
+		return true;
+	}
+
+	## Replaces the overlay line fragment shader (e.g. `ShaderPresets:colorAlpha()`) to support translucent grid opacity.
+	Function of Boolean is setOverlayLineShader(Int is fragSpvPtr, Int is fragSpvBytes){
+		if { device == 0 || renderPass == 0 || vertMod == 0 || pipeLayout == 0 || fragSpvPtr == 0 || fragSpvBytes <= 0 } then {
+			return false;
+		}
+		DynLib:callI32_1(fnPtr: api:devWaitIdle, a0: device);
+		overlayLinePipeline: destroyObj(fnPtr: api:destroyPipe, handle: overlayLinePipeline);
+		overlayLineFragMod: destroyObj(fnPtr: api:destroyShaderMod, handle: overlayLineFragMod);
+		overlayLineFragMod: VkPipelines:createShaderModule(api: api, dev: device, codePtr: fragSpvPtr, codeBytes: fragSpvBytes);
+		if { overlayLineFragMod == 0 } then { return false; }
+		overlayLinePipeline: VkPipelines:createGraphicsPipeline(
+			api: api, dev: device, renderPass: renderPass, pipeLayout: pipeLayout,
+			vertMod: vertMod, fragMod: overlayLineFragMod, mode: 4, samples: msaaSamples
+		);
+		return overlayLinePipeline != 0;
+	}
+
+	## Uploads vertex and index buffers for selected-object GPU silhouette masking (pass `0` to clear).
+	Function of Boolean is setSelectionMesh(Int is vertPtr, Int is vertBytes, Int is idxPtr, Int is idxBytes, Int is idxCount){
+		if { device == 0 } then { api:diagMessage: 'Invalid Vulkan handle'; return false; }
+		DynLib:callI32_1(fnPtr: api:devWaitIdle, a0: device);
+		selVBuf: destroyObj(fnPtr: api:destroyBuf, handle: selVBuf);
+		selVMem: destroyObj(fnPtr: api:freeMem, handle: selVMem);
+		selIBuf: destroyObj(fnPtr: api:destroyBuf, handle: selIBuf);
+		selIMem: destroyObj(fnPtr: api:freeMem, handle: selIMem);
+		selIndexCount: 0;
+		if { vertPtr == 0 || vertBytes <= 0 || idxPtr == 0 || idxBytes <= 0 || idxCount <= 0 } then { return true; }
+		local [Int] is vb: VkResources:createBuffer(
+			api: api, phys: phys, dev: device, size: vertBytes, usage: VkConsts:BUFFER_USAGE_VERTEX_BUFFER_BIT, dataPtr: vertPtr
+		);
+		if { vb:length() < 2 } then { return false; }
+		selVBuf: vb:get(index: 0, default: 0);
+		selVMem: vb:get(index: 1, default: 0);
+		local [Int] is ib: VkResources:createBuffer(
+			api: api, phys: phys, dev: device, size: idxBytes, usage: VkConsts:BUFFER_USAGE_INDEX_BUFFER_BIT, dataPtr: idxPtr
+		);
+		if { ib:length() < 2 } then { return false; }
+		selIBuf: ib:get(index: 0, default: 0);
+		selIMem: ib:get(index: 1, default: 0);
+		selIndexCount: idxCount;
+		return true;
+	}
+
+	## Configures the RGBA accent color and pixel radius for the GPU selection outer-edge outline pass.
+	Function of Boolean is setSelectionOutline(Float is r, Float is g, Float is b, Float is a: 1.0, Float is radiusPx: 1.8){
+		selR: r;
+		selG: g;
+		selB: b;
+		selA: a;
+		selRadiusPx: if({ radiusPx > 0.25 }, { radiusPx }, { 1.8 });
+		return true;
+	}
+
+	local Function is updateEdgeDescriptor(){
+		if { device == 0 || edgeDescSet == 0 || edgeSampler == 0 || offMaskView == 0 } then { return; }
+		local CStructBuf is dii: (bytes: 24);
+		dii:setI64(offset: 0, val: edgeSampler);
+		dii:setI64(offset: 8, val: offMaskView);
+		dii:setI32(offset: 16, val: VkConsts:IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+		local CStructBuf is wds: (bytes: 64);
+		wds:setI32(offset: 0, val: VkConsts:STYPE_WRITE_DESCRIPTOR_SET);
+		wds:setI64(offset: 16, val: edgeDescSet);
+		wds:setI32(offset: 32, val: 1);
+		wds:setI32(offset: 36, val: VkConsts:DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER);
+		wds:setI64(offset: 40, val: dii:addr());
+		DynLib:callVoid_5(fnPtr: api:updateDescSets, a0: device, a1: 1, a2: wds:addr(), a3: 0, a4: 0);
+		wds:free();
+		dii:free();
+	}
+
+	local Function of Boolean is ensureMaskTarget(Int is w, Int is h){
+		if { maskRenderPass == 0 || w <= 0 || h <= 0 } then { return true; }
+		offMaskFb: destroyObj(fnPtr: api:destroyFb, handle: offMaskFb);
+		offMaskView: destroyObj(fnPtr: api:destroyImgView, handle: offMaskView);
+		offMaskImg: destroyObj(fnPtr: api:destroyImg, handle: offMaskImg);
+		offMaskMem: destroyObj(fnPtr: api:freeMem, handle: offMaskMem);
+		local [Int] is mRes: VkResources:createImage2D(
+			api: api, phys: phys, dev: device, w: w, h: h, format: colorFormat,
+			usage: VkConsts:IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VkConsts:IMAGE_USAGE_SAMPLED_BIT,
+			aspectMask: VkConsts:IMAGE_ASPECT_COLOR_BIT
+		);
+		if { mRes:length() < 3 } then { return false; }
+		offMaskImg: mRes:get(index: 0, default: 0);
+		offMaskMem: mRes:get(index: 1, default: 0);
+		offMaskView: mRes:get(index: 2, default: 0);
+		offMaskFb: VkResources:createFramebuffer(api: api, dev: device, renderPass: maskRenderPass, colorView: offMaskView, depthView: 0, w: w, h: h);
+		if { offMaskFb == 0 } then { return false; }
+		updateEdgeDescriptor();
+		return true;
+	}
+
+	local Function is destroyEdgePipelineResources(){
+		edgeQuadBuf: destroyObj(fnPtr: api:destroyBuf, handle: edgeQuadBuf);
+		edgeQuadMem: destroyObj(fnPtr: api:freeMem, handle: edgeQuadMem);
+		edgePipeline: destroyObj(fnPtr: api:destroyPipe, handle: edgePipeline);
+		edgePipeLayout: destroyObj(fnPtr: api:destroyPipeLayout, handle: edgePipeLayout);
+		edgeSampler: destroyObj(fnPtr: api:destroySampler, handle: edgeSampler);
+		edgeDescPool: destroyObj(fnPtr: api:destroyDescPool, handle: edgeDescPool);
+		edgeDescLayout: destroyObj(fnPtr: api:destroyDescLayout, handle: edgeDescLayout);
+		edgeFragMod: destroyObj(fnPtr: api:destroyShaderMod, handle: edgeFragMod);
+		edgeVertMod: destroyObj(fnPtr: api:destroyShaderMod, handle: edgeVertMod);
+		edgeDescSet: 0;
+		maskPipeline: destroyObj(fnPtr: api:destroyPipe, handle: maskPipeline);
+		offMaskFb: destroyObj(fnPtr: api:destroyFb, handle: offMaskFb);
+		offMaskView: destroyObj(fnPtr: api:destroyImgView, handle: offMaskView);
+		offMaskImg: destroyObj(fnPtr: api:destroyImg, handle: offMaskImg);
+		offMaskMem: destroyObj(fnPtr: api:freeMem, handle: offMaskMem);
+		maskRenderPass: destroyObj(fnPtr: api:destroyRenderPass, handle: maskRenderPass);
+	}
+
+	local Function of Boolean is createEdgeDescriptors(){
+		local CStructBuf is dslb: (bytes: 24);
+		dslb:setI32(offset: 4, val: VkConsts:DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER);
+		dslb:setI32(offset: 8, val: 1);
+		dslb:setI32(offset: 12, val: VkConsts:SHADER_STAGE_FRAGMENT_BIT);
+		local CStructBuf is dslci: (bytes: 32);
+		dslci:setI32(offset: 0, val: VkConsts:STYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO);
+		dslci:setI32(offset: 20, val: 1);
+		dslci:setI64(offset: 24, val: dslb:addr());
+		local CStructBuf is outH: (bytes: 8);
+		local Int is rc1: DynLib:callI32_4(fnPtr: api:createDescLayout, a0: device, a1: dslci:addr(), a2: 0, a3: outH:addr());
+		dslci:free();
+		dslb:free();
+		if { rc1 != VkConsts:SUCCESS } then { outH:free(); return false; }
+		edgeDescLayout: outH:getI64(offset: 0);
+
+		local CStructBuf is dps: (bytes: 8);
+		dps:setI32(offset: 0, val: VkConsts:DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER);
+		dps:setI32(offset: 4, val: 1);
+		local CStructBuf is dpci: (bytes: 40);
+		dpci:setI32(offset: 0, val: VkConsts:STYPE_DESCRIPTOR_POOL_CREATE_INFO);
+		dpci:setI32(offset: 20, val: 1);
+		dpci:setI32(offset: 24, val: 1);
+		dpci:setI64(offset: 32, val: dps:addr());
+		outH:zero();
+		local Int is rc2: DynLib:callI32_4(fnPtr: api:createDescPool, a0: device, a1: dpci:addr(), a2: 0, a3: outH:addr());
+		dpci:free();
+		dps:free();
+		if { rc2 != VkConsts:SUCCESS } then { outH:free(); return false; }
+		edgeDescPool: outH:getI64(offset: 0);
+
+		local CStructBuf is setLayoutPtr: (bytes: 8);
+		setLayoutPtr:setI64(offset: 0, val: edgeDescLayout);
+		local CStructBuf is dsai: (bytes: 40);
+		dsai:setI32(offset: 0, val: VkConsts:STYPE_DESCRIPTOR_SET_ALLOCATE_INFO);
+		dsai:setI64(offset: 16, val: edgeDescPool);
+		dsai:setI32(offset: 24, val: 1);
+		dsai:setI64(offset: 32, val: setLayoutPtr:addr());
+		outH:zero();
+		local Int is rc3: DynLib:callI32_3(fnPtr: api:allocDescSets, a0: device, a1: dsai:addr(), a2: outH:addr());
+		dsai:free();
+		if { rc3 != VkConsts:SUCCESS } then { setLayoutPtr:free(); outH:free(); return false; }
+		edgeDescSet: outH:getI64(offset: 0);
+
+		local CStructBuf is smci: (bytes: 80);
+		smci:setI32(offset: 0, val: VkConsts:STYPE_SAMPLER_CREATE_INFO);
+		smci:setI32(offset: 20, val: VkConsts:FILTER_LINEAR);
+		smci:setI32(offset: 24, val: VkConsts:FILTER_LINEAR);
+		smci:setI32(offset: 32, val: VkConsts:SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE);
+		smci:setI32(offset: 36, val: VkConsts:SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE);
+		smci:setI32(offset: 40, val: VkConsts:SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE);
+		outH:zero();
+		local Int is rc4: DynLib:callI32_4(fnPtr: api:createSampler, a0: device, a1: smci:addr(), a2: 0, a3: outH:addr());
+		smci:free();
+		if { rc4 != VkConsts:SUCCESS } then { setLayoutPtr:free(); outH:free(); return false; }
+		edgeSampler: outH:getI64(offset: 0);
+
+		local CStructBuf is pcr: (bytes: 12);
+		pcr:setI32(offset: 0, val: VkConsts:SHADER_STAGE_FRAGMENT_BIT);
+		pcr:setI32(offset: 4, val: 0);
+		pcr:setI32(offset: 8, val: 32);
+		local CStructBuf is eplci: (bytes: 48);
+		eplci:setI32(offset: 0, val: VkConsts:STYPE_PIPELINE_LAYOUT_CREATE_INFO);
+		eplci:setI32(offset: 20, val: 1);
+		eplci:setI64(offset: 24, val: setLayoutPtr:addr());
+		eplci:setI32(offset: 32, val: 1);
+		eplci:setI64(offset: 40, val: pcr:addr());
+		outH:zero();
+		local Int is rc5: DynLib:callI32_4(fnPtr: api:createPipeLayout, a0: device, a1: eplci:addr(), a2: 0, a3: outH:addr());
+		eplci:free();
+		pcr:free();
+		setLayoutPtr:free();
+		if { rc5 != VkConsts:SUCCESS } then { outH:free(); return false; }
+		edgePipeLayout: outH:getI64(offset: 0);
+		outH:free();
+		return true;
+	}
+
+	## Configures the GPU selection mask pass and fullscreen outer-edge outline shader pipeline.
+	Function of Boolean is setEdgeOutlinePipeline(Int is vertSpvPtr, Int is vertSpvBytes, Int is fragSpvPtr, Int is fragSpvBytes){
+		if { device == 0 || renderPass == 0 || vertMod == 0 || fragMod == 0 || pipeLayout == 0 } then { return false; }
+		if { vertSpvPtr == 0 || vertSpvBytes <= 0 || fragSpvPtr == 0 || fragSpvBytes <= 0 } then { return false; }
+		DynLib:callI32_1(fnPtr: api:devWaitIdle, a0: device);
+		destroyEdgePipelineResources();
+
+		maskRenderPass: VkPipelines:createMaskRenderPass(api: api, dev: device, colorFormat: colorFormat);
+		if { maskRenderPass == 0 } then { return false; }
+		maskPipeline: VkPipelines:createGraphicsPipeline(
+			api: api, dev: device, renderPass: maskRenderPass, pipeLayout: pipeLayout,
+			vertMod: vertMod, fragMod: fragMod, mode: 5
+		);
+		if { maskPipeline == 0 } then { destroyEdgePipelineResources(); return false; }
+
+		edgeVertMod: VkPipelines:createShaderModule(api: api, dev: device, codePtr: vertSpvPtr, codeBytes: vertSpvBytes);
+		edgeFragMod: VkPipelines:createShaderModule(api: api, dev: device, codePtr: fragSpvPtr, codeBytes: fragSpvBytes);
+		if { edgeVertMod == 0 || edgeFragMod == 0 } then { destroyEdgePipelineResources(); return false; }
+		if { !createEdgeDescriptors() } then { destroyEdgePipelineResources(); return false; }
+
+		edgePipeline: VkPipelines:createGraphicsPipeline(
+			api: api, dev: device, renderPass: renderPass, pipeLayout: edgePipeLayout,
+			vertMod: edgeVertMod, fragMod: edgeFragMod, mode: 2, samples: msaaSamples
+		);
+		if { edgePipeline == 0 } then { destroyEdgePipelineResources(); return false; }
+
+		local CStructBuf is q: (bytes: 96);
+		q:setF32(offset: 0, val: -1.0); q:setF32(offset: 4, val: -1.0); q:setF32(offset: 8, val: 0.0); q:setF32(offset: 12, val: 0.0);
+		q:setF32(offset: 16, val: 1.0); q:setF32(offset: 20, val: -1.0); q:setF32(offset: 24, val: 1.0); q:setF32(offset: 28, val: 0.0);
+		q:setF32(offset: 32, val: 1.0); q:setF32(offset: 36, val: 1.0); q:setF32(offset: 40, val: 1.0); q:setF32(offset: 44, val: 1.0);
+		q:setF32(offset: 48, val: -1.0); q:setF32(offset: 52, val: -1.0); q:setF32(offset: 56, val: 0.0); q:setF32(offset: 60, val: 0.0);
+		q:setF32(offset: 64, val: 1.0); q:setF32(offset: 68, val: 1.0); q:setF32(offset: 72, val: 1.0); q:setF32(offset: 76, val: 1.0);
+		q:setF32(offset: 80, val: -1.0); q:setF32(offset: 84, val: 1.0); q:setF32(offset: 88, val: 0.0); q:setF32(offset: 92, val: 1.0);
+		local [Int] is vb: VkResources:createBuffer(
+			api: api, phys: phys, dev: device, size: 96, usage: VkConsts:BUFFER_USAGE_VERTEX_BUFFER_BIT, dataPtr: q:addr()
+		);
+		q:free();
+		if { vb:length() < 2 } then { destroyEdgePipelineResources(); return false; }
+		edgeQuadBuf: vb:get(index: 0, default: 0);
+		edgeQuadMem: vb:get(index: 1, default: 0);
+		if { offW > 0 && offH > 0 } then {
+			if { !ensureMaskTarget(w: offW, h: offH) } then { destroyEdgePipelineResources(); return false; }
+		}
 		return true;
 	}
 
@@ -831,6 +1161,9 @@ Class is VkContext{
 		offColorView: destroyObj(fnPtr: api:destroyImgView, handle: offColorView);
 		offColorImg: destroyObj(fnPtr: api:destroyImg, handle: offColorImg);
 		offColorMem: destroyObj(fnPtr: api:freeMem, handle: offColorMem);
+		offMsaaView: destroyObj(fnPtr: api:destroyImgView, handle: offMsaaView);
+		offMsaaImg: destroyObj(fnPtr: api:destroyImg, handle: offMsaaImg);
+		offMsaaMem: destroyObj(fnPtr: api:freeMem, handle: offMsaaMem);
 		offReadBuf: destroyObj(fnPtr: api:destroyBuf, handle: offReadBuf);
 		offReadMem: destroyObj(fnPtr: api:freeMem, handle: offReadMem);
 		depthView: destroyObj(fnPtr: api:destroyImgView, handle: depthView);
@@ -840,7 +1173,7 @@ Class is VkContext{
 		local [Int] is colRes: VkResources:createImage2D(
 			api: api, phys: phys, dev: device, w: w, h: h, format: colorFormat,
 			usage: VkConsts:IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VkConsts:IMAGE_USAGE_TRANSFER_SRC_BIT,
-			aspectMask: VkConsts:IMAGE_ASPECT_COLOR_BIT
+			aspectMask: VkConsts:IMAGE_ASPECT_COLOR_BIT, samples: 1
 		);
 		if { colRes:length() < 3 } then { return false; }
 		offColorImg: colRes:get(index: 0, default: 0);
@@ -850,14 +1183,33 @@ Class is VkContext{
 		local [Int] is depRes: VkResources:createImage2D(
 			api: api, phys: phys, dev: device, w: w, h: h, format: VkConsts:FORMAT_D32_SFLOAT,
 			usage: VkConsts:IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT,
-			aspectMask: VkConsts:IMAGE_ASPECT_DEPTH_BIT
+			aspectMask: VkConsts:IMAGE_ASPECT_DEPTH_BIT, samples: msaaSamples
 		);
 		if { depRes:length() < 3 } then { return false; }
 		depthImage: depRes:get(index: 0, default: 0);
 		depthMem: depRes:get(index: 1, default: 0);
 		depthView: depRes:get(index: 2, default: 0);
 
-		offFb: VkResources:createFramebuffer(api: api, dev: device, renderPass: renderPass, colorView: offColorView, depthView: depthView, w: w, h: h);
+		if { msaaSamples > 1 } then {
+			local [Int] is msaaRes: VkResources:createImage2D(
+				api: api, phys: phys, dev: device, w: w, h: h, format: colorFormat,
+				usage: VkConsts:IMAGE_USAGE_COLOR_ATTACHMENT_BIT,
+				aspectMask: VkConsts:IMAGE_ASPECT_COLOR_BIT, samples: msaaSamples
+			);
+			if { msaaRes:length() < 3 } then { return false; }
+			offMsaaImg: msaaRes:get(index: 0, default: 0);
+			offMsaaMem: msaaRes:get(index: 1, default: 0);
+			offMsaaView: msaaRes:get(index: 2, default: 0);
+			offFb: VkResources:createFramebuffer(
+				api: api, dev: device, renderPass: renderPass,
+				colorView: offMsaaView, depthView: depthView, w: w, h: h, resolveView: offColorView
+			);
+		} else {
+			offFb: VkResources:createFramebuffer(
+				api: api, dev: device, renderPass: renderPass,
+				colorView: offColorView, depthView: depthView, w: w, h: h
+			);
+		}
 		if { offFb == 0 } then { return false; }
 		local [Int] is rb: VkResources:createBuffer(
 			api: api, phys: phys, dev: device, size: w * h * 4, usage: VkConsts:BUFFER_USAGE_TRANSFER_DST_BIT, dataPtr: 0
@@ -865,6 +1217,7 @@ Class is VkContext{
 		if { rb:length() < 2 } then { return false; }
 		offReadBuf: rb:get(index: 0, default: 0);
 		offReadMem: rb:get(index: 1, default: 0);
+		if { !ensureMaskTarget(w: w, h: h) } then { return false; }
 		offW: w;
 		offH: h;
 		return true;
@@ -1059,6 +1412,20 @@ Class is VkContext{
 			DynLib:callVoid_4(fnPtr: api:cmdBindIBuf, a0: cmd, a1: indexBuf, a2: 0, a3: VkConsts:INDEX_TYPE_UINT16);
 			DynLib:callVoid_6(fnPtr: api:cmdDrawIdx, a0: cmd, a1: indexCount, a2: 1, a3: 0, a4: 0, a5: 0);
 		}
+		if { linePipeline != 0 && lineVBuf != 0 && lineVertCount > 0 && mvpPtr != 0 } then {
+			frameScratch:setI64(offset: 144, val: lineVBuf);
+			frameScratch:setI64(offset: 152, val: 0);
+			DynLib:callVoid_3(fnPtr: api:cmdBindPipe, a0: cmd, a1: VkConsts:PIPELINE_BIND_POINT_GRAPHICS, a2: linePipeline);
+			DynLib:callVoid_5(fnPtr: api:cmdBindVBufs, a0: cmd, a1: 0, a2: 1, a3: sc + 144, a4: sc + 152);
+			DynLib:callVoid_5(fnPtr: api:cmdDraw, a0: cmd, a1: lineVertCount, a2: 1, a3: 0, a4: 0);
+		}
+		if { overlayLinePipeline != 0 && overlayLineVBuf != 0 && overlayLineVertCount > 0 && mvpPtr != 0 } then {
+			frameScratch:setI64(offset: 144, val: overlayLineVBuf);
+			frameScratch:setI64(offset: 152, val: 0);
+			DynLib:callVoid_3(fnPtr: api:cmdBindPipe, a0: cmd, a1: VkConsts:PIPELINE_BIND_POINT_GRAPHICS, a2: overlayLinePipeline);
+			DynLib:callVoid_5(fnPtr: api:cmdBindVBufs, a0: cmd, a1: 0, a2: 1, a3: sc + 144, a4: sc + 152);
+			DynLib:callVoid_5(fnPtr: api:cmdDraw, a0: cmd, a1: overlayLineVertCount, a2: 1, a3: 0, a4: 0);
+		}
 		if { overlayReady && overlayImg != 0 && overlayPipeline != 0 && overlayVBuf != 0 && overlayDescSet != 0 } then {
 			frameScratch:setF32(offset: 96, val: 0.0);
 			frameScratch:setF32(offset: 100, val: 0.0);
@@ -1084,6 +1451,66 @@ Class is VkContext{
 		DynLib:callVoid_1(fnPtr: api:cmdEndRp, a0: cmd);
 	}
 
+	local Function is recordMaskPass(Int is cmd, Int is mvpPtr, Int is w, Int is h){
+		local Int is sc: frameScratch:addr();
+		frameScratch:zero();
+		frameScratch:setI32(offset: 32, val: VkConsts:STYPE_RENDER_PASS_BEGIN_INFO);
+		frameScratch:setI64(offset: 48, val: maskRenderPass);
+		frameScratch:setI64(offset: 56, val: offMaskFb);
+		frameScratch:setI32(offset: 72, val: w);
+		frameScratch:setI32(offset: 76, val: h);
+		frameScratch:setI32(offset: 80, val: 1);
+		frameScratch:setI64(offset: 88, val: sc);
+		DynLib:callVoid_3(fnPtr: api:cmdBeginRp, a0: cmd, a1: sc + 32, a2: VkConsts:SUBPASS_CONTENTS_INLINE);
+
+		frameScratch:setF32(offset: 96, val: 0.0);
+		frameScratch:setF32(offset: 100, val: 0.0);
+		frameScratch:setF32(offset: 104, val: w as Float);
+		frameScratch:setF32(offset: 108, val: h as Float);
+		frameScratch:setF32(offset: 112, val: 0.0);
+		frameScratch:setF32(offset: 116, val: 1.0);
+		frameScratch:setI32(offset: 128, val: w);
+		frameScratch:setI32(offset: 132, val: h);
+		DynLib:callVoid_4(fnPtr: api:cmdSetVp, a0: cmd, a1: 0, a2: 1, a3: sc + 96);
+		DynLib:callVoid_4(fnPtr: api:cmdSetScissor, a0: cmd, a1: 0, a2: 1, a3: sc + 120);
+
+		local Int is stg: VkConsts:SHADER_STAGE_VERTEX_BIT | VkConsts:SHADER_STAGE_FRAGMENT_BIT;
+		frameScratch:setI64(offset: 144, val: selVBuf);
+		frameScratch:setI64(offset: 152, val: 0);
+		DynLib:callVoid_3(fnPtr: api:cmdBindPipe, a0: cmd, a1: VkConsts:PIPELINE_BIND_POINT_GRAPHICS, a2: maskPipeline);
+		DynLib:callVoid_5(fnPtr: api:cmdBindVBufs, a0: cmd, a1: 0, a2: 1, a3: sc + 144, a4: sc + 152);
+		DynLib:callVoid_4(fnPtr: api:cmdBindIBuf, a0: cmd, a1: selIBuf, a2: 0, a3: VkConsts:INDEX_TYPE_UINT16);
+		DynLib:callVoid_6(fnPtr: api:cmdPushConsts, a0: cmd, a1: pipeLayout, a2: stg, a3: 0, a4: 128, a5: mvpPtr);
+		DynLib:callVoid_6(fnPtr: api:cmdDrawIdx, a0: cmd, a1: selIndexCount, a2: 1, a3: 0, a4: 0, a5: 0);
+		DynLib:callVoid_1(fnPtr: api:cmdEndRp, a0: cmd);
+	}
+
+	local Function is recordEdgeOutlinePass(Int is cmd, Int is w, Int is h){
+		local Int is sc: frameScratch:addr();
+		frameScratch:setI64(offset: 144, val: edgeQuadBuf);
+		frameScratch:setI64(offset: 152, val: 0);
+		frameScratch:setI64(offset: 160, val: edgeDescSet);
+		frameScratch:setF32(offset: 224, val: selR);
+		frameScratch:setF32(offset: 228, val: selG);
+		frameScratch:setF32(offset: 232, val: selB);
+		frameScratch:setF32(offset: 236, val: selA);
+		frameScratch:setF32(offset: 240, val: selRadiusPx / (w as Float));
+		frameScratch:setF32(offset: 244, val: selRadiusPx / (h as Float));
+		frameScratch:setF32(offset: 248, val: 0.0);
+		frameScratch:setF32(offset: 252, val: 0.0);
+		DynLib:callVoid_3(fnPtr: api:cmdBindPipe, a0: cmd, a1: VkConsts:PIPELINE_BIND_POINT_GRAPHICS, a2: edgePipeline);
+		DynLib:callVoid_8(
+			fnPtr: api:cmdBindDescSets, a0: cmd, a1: VkConsts:PIPELINE_BIND_POINT_GRAPHICS,
+			a2: edgePipeLayout, a3: 0, a4: 1, a5: sc + 160, a6: 0, a7: 0
+		);
+		DynLib:callVoid_6(
+			fnPtr: api:cmdPushConsts, a0: cmd, a1: edgePipeLayout,
+			a2: VkConsts:SHADER_STAGE_FRAGMENT_BIT, a3: 0, a4: 32, a5: sc + 224
+		);
+		DynLib:callVoid_5(fnPtr: api:cmdBindVBufs, a0: cmd, a1: 0, a2: 1, a3: sc + 144, a4: sc + 152);
+		DynLib:callVoid_5(fnPtr: api:cmdDraw, a0: cmd, a1: 6, a2: 1, a3: 0, a4: 0);
+	}
+
 	## Renders an offscreen frame and copies BGRA8 pixels to [outBgraPtr].
 	Function of Boolean is renderToPixels(Int is mvpPtr, Int is outBgraPtr, Int is w, Int is h){
 		if { device == 0 || !isOffscreen || outBgraPtr == 0 || w <= 0 || h <= 0 } then { return false; }
@@ -1098,6 +1525,13 @@ Class is VkContext{
 		frameScratch:zero();
 		frameScratch:setI32(offset: 0, val: VkConsts:STYPE_COMMAND_BUFFER_BEGIN_INFO);
 		DynLib:callI32_2(fnPtr: api:beginCmdBuf, a0: cmd, a1: sc);
+
+		local Boolean is hasEdgePass: selIndexCount > 0 && maskRenderPass != 0 && maskPipeline != 0 &&
+			offMaskFb != 0 && edgePipeline != 0 && edgeDescSet != 0 && edgeQuadBuf != 0 &&
+			selVBuf != 0 && selIBuf != 0 && mvpPtr != 0;
+		if { hasEdgePass } then {
+			recordMaskPass(cmd: cmd, mvpPtr: mvpPtr, w: w, h: h);
+		}
 
 		frameScratch:zero();
 		frameScratch:setF32(offset: 0, val: clearR);
@@ -1145,9 +1579,31 @@ Class is VkContext{
 			DynLib:callVoid_6(fnPtr: api:cmdPushConsts, a0: cmd, a1: pipeLayout, a2: stg, a3: 0, a4: 128, a5: mvpPtr);
 			DynLib:callVoid_6(fnPtr: api:cmdDrawIdx, a0: cmd, a1: blendIndexCount, a2: 1, a3: 0, a4: 0, a5: 0);
 		}
+		if { linePipeline != 0 && lineVBuf != 0 && lineVertCount > 0 && mvpPtr != 0 } then {
+			frameScratch:setI64(offset: 144, val: lineVBuf);
+			frameScratch:setI64(offset: 152, val: 0);
+			DynLib:callVoid_3(fnPtr: api:cmdBindPipe, a0: cmd, a1: VkConsts:PIPELINE_BIND_POINT_GRAPHICS, a2: linePipeline);
+			DynLib:callVoid_5(fnPtr: api:cmdBindVBufs, a0: cmd, a1: 0, a2: 1, a3: sc + 144, a4: sc + 152);
+			DynLib:callVoid_6(fnPtr: api:cmdPushConsts, a0: cmd, a1: pipeLayout, a2: stg, a3: 0, a4: 128, a5: mvpPtr);
+			DynLib:callVoid_5(fnPtr: api:cmdDraw, a0: cmd, a1: lineVertCount, a2: 1, a3: 0, a4: 0);
+		}
+		if { hasEdgePass } then {
+			recordEdgeOutlinePass(cmd: cmd, w: w, h: h);
+		}
+		if { overlayLinePipeline != 0 && overlayLineVBuf != 0 && overlayLineVertCount > 0 && mvpPtr != 0 } then {
+			frameScratch:setI64(offset: 144, val: overlayLineVBuf);
+			frameScratch:setI64(offset: 152, val: 0);
+			frameScratch:setF32(offset: 224, val: overlayLineAlpha);
+			DynLib:callVoid_3(fnPtr: api:cmdBindPipe, a0: cmd, a1: VkConsts:PIPELINE_BIND_POINT_GRAPHICS, a2: overlayLinePipeline);
+			DynLib:callVoid_5(fnPtr: api:cmdBindVBufs, a0: cmd, a1: 0, a2: 1, a3: sc + 144, a4: sc + 152);
+			DynLib:callVoid_6(fnPtr: api:cmdPushConsts, a0: cmd, a1: pipeLayout, a2: stg, a3: 0, a4: 64, a5: mvpPtr);
+			DynLib:callVoid_6(fnPtr: api:cmdPushConsts, a0: cmd, a1: pipeLayout, a2: stg, a3: 64, a4: 4, a5: sc + 224);
+			DynLib:callVoid_5(fnPtr: api:cmdDraw, a0: cmd, a1: overlayLineVertCount, a2: 1, a3: 0, a4: 0);
+		}
 		DynLib:callVoid_1(fnPtr: api:cmdEndRp, a0: cmd);
 
 		# BufferImageCopy (56 bytes at 160)
+		frameScratch:zero();
 		frameScratch:setI32(offset: 176, val: VkConsts:IMAGE_ASPECT_COLOR_BIT);
 		frameScratch:setI32(offset: 188, val: 1);
 		frameScratch:setI32(offset: 204, val: w);
@@ -1186,6 +1642,9 @@ Class is VkContext{
 				imgAvailSems:set(index: f, item: destroyObj(fnPtr: api:destroySem, handle: imgAvailSems:get(index: f, default: 0)));
 			}
 			cmdPool: destroyObj(fnPtr: api:destroyCmdPool, handle: cmdPool);
+			overlayLinePipeline: destroyObj(fnPtr: api:destroyPipe, handle: overlayLinePipeline);
+			overlayLineFragMod: destroyObj(fnPtr: api:destroyShaderMod, handle: overlayLineFragMod);
+			linePipeline: destroyObj(fnPtr: api:destroyPipe, handle: linePipeline);
 			blendPipeline: destroyObj(fnPtr: api:destroyPipe, handle: blendPipeline);
 			pipeline: destroyObj(fnPtr: api:destroyPipe, handle: pipeline);
 			pipeLayout: destroyObj(fnPtr: api:destroyPipeLayout, handle: pipeLayout);
@@ -1202,6 +1661,9 @@ Class is VkContext{
 		api:close();
 		indexCount: 0;
 		blendIndexCount: 0;
+		lineVertCount: 0;
+		overlayLineVertCount: 0;
+		selIndexCount: 0;
 		curFrame: 0;
 		offW: 0;
 		offH: 0;
@@ -1240,10 +1702,22 @@ Class is VkContext{
 		blendVMem: destroyObj(fnPtr: api:freeMem, handle: blendVMem);
 		blendIBuf: destroyObj(fnPtr: api:destroyBuf, handle: blendIBuf);
 		blendIMem: destroyObj(fnPtr: api:freeMem, handle: blendIMem);
+		lineVBuf: destroyObj(fnPtr: api:destroyBuf, handle: lineVBuf);
+		lineVMem: destroyObj(fnPtr: api:freeMem, handle: lineVMem);
+		overlayLineVBuf: destroyObj(fnPtr: api:destroyBuf, handle: overlayLineVBuf);
+		overlayLineVMem: destroyObj(fnPtr: api:freeMem, handle: overlayLineVMem);
+		selVBuf: destroyObj(fnPtr: api:destroyBuf, handle: selVBuf);
+		selVMem: destroyObj(fnPtr: api:freeMem, handle: selVMem);
+		selIBuf: destroyObj(fnPtr: api:destroyBuf, handle: selIBuf);
+		selIMem: destroyObj(fnPtr: api:freeMem, handle: selIMem);
+		destroyEdgePipelineResources();
 		offFb: destroyObj(fnPtr: api:destroyFb, handle: offFb);
 		offColorView: destroyObj(fnPtr: api:destroyImgView, handle: offColorView);
 		offColorImg: destroyObj(fnPtr: api:destroyImg, handle: offColorImg);
 		offColorMem: destroyObj(fnPtr: api:freeMem, handle: offColorMem);
+		offMsaaView: destroyObj(fnPtr: api:destroyImgView, handle: offMsaaView);
+		offMsaaImg: destroyObj(fnPtr: api:destroyImg, handle: offMsaaImg);
+		offMsaaMem: destroyObj(fnPtr: api:freeMem, handle: offMsaaMem);
 		offReadBuf: destroyObj(fnPtr: api:destroyBuf, handle: offReadBuf);
 		offReadMem: destroyObj(fnPtr: api:freeMem, handle: offReadMem);
 	}

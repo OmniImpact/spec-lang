@@ -86,6 +86,7 @@ Class is VkConsts{
 	held Int is IMAGE_ASPECT_COLOR_BIT: 1;
 	held Int is IMAGE_ASPECT_DEPTH_BIT: 2;
 	held Int is SAMPLE_COUNT_1_BIT: 1;
+	held Int is SAMPLE_COUNT_4_BIT: 4;
 	held Int is ATTACHMENT_LOAD_OP_CLEAR: 1;
 	held Int is ATTACHMENT_LOAD_OP_DONT_CARE: 2;
 	held Int is ATTACHMENT_STORE_OP_STORE: 0;
@@ -103,6 +104,7 @@ Class is VkConsts{
 	held Int is SHADER_STAGE_VERTEX_BIT: 1;
 	held Int is SHADER_STAGE_FRAGMENT_BIT: 16;
 	held Int is VERTEX_INPUT_RATE_VERTEX: 0;
+	held Int is PRIMITIVE_TOPOLOGY_LINE_LIST: 1;
 	held Int is PRIMITIVE_TOPOLOGY_TRIANGLE_LIST: 3;
 	held Int is POLYGON_MODE_FILL: 0;
 	held Int is CULL_MODE_BACK_BIT: 2;
