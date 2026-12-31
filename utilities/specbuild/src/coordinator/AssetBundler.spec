@@ -141,6 +141,7 @@ Class is AssetBundler{
 			errorMessage: "Failed to append bundle to {{output}}";
 			return false;
 		}
+		Bundle:stampElfHeader(path: output);
 		return true;
 	}
 }

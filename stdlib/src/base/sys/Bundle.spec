@@ -6,7 +6,7 @@ Class is Bundle{
 
 	merge [[String]] is using: [
 		['base', 'struct', [Array, List, Map]],
-		['base', 'sys', [as Dir(), as File()]]
+		['base', 'sys', [as Dir(), as File(), FileStream]]
 	];
 
 	local String is MAGIC: 'SPECBNDL';
@@ -175,6 +175,37 @@ Class is Bundle{
 			i: i + 1;
 		}
 		loaded: true;
+		return true;
+	}
+
+	## Stamps `'SPEC'` into Linux ELF header padding (`e_ident[9..12]`) so Freedesktop MIME can detect `SPECBNDL` binaries.
+	## No-op on non-ELF binaries or if padding bytes are already non-zero.
+	held Function of Boolean is stampElfHeader(String is path){
+		local FileStream is fs: ();
+		if { !fs:open(path: path, mode: 'r+b') } then { return false; }
+		local String is hdr: fs:readString(maxBytes: 16);
+		if { hdr:byteLength() < 16 } then {
+			fs:close();
+			return false;
+		}
+		if { hdr:byteAt(index: 0) != 127 || hdr:byteAt(index: 1) != 69 || hdr:byteAt(index: 2) != 76 || hdr:byteAt(index: 3) != 70 } then {
+			fs:close();
+			return false;
+		}
+		local Boolean is alreadyStamped: hdr:byteAt(index: 9) == 83 && hdr:byteAt(index: 10) == 80
+			&& hdr:byteAt(index: 11) == 69 && hdr:byteAt(index: 12) == 67;
+		local Boolean is zeroPad: hdr:byteAt(index: 9) == 0 && hdr:byteAt(index: 10) == 0
+			&& hdr:byteAt(index: 11) == 0 && hdr:byteAt(index: 12) == 0;
+		if { !alreadyStamped && !zeroPad } then {
+			fs:close();
+			return false;
+		}
+		if { !alreadyStamped } then {
+			fs:seek(offset: 9, whence: 0);
+			fs:writeString(text: 'SPEC');
+			fs:flush();
+		}
+		fs:close();
 		return true;
 	}
 

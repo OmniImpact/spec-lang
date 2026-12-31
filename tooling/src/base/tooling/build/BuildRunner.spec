@@ -152,6 +152,7 @@ Class is BuildRunner{
 				res:errorMessage: "Failed to append SPECBNDL to '{{outPath}}'";
 				return res;
 			}
+			Bundle:stampElfHeader(path: outPath);
 			res:bundledCount: dests:length();
 		}
 

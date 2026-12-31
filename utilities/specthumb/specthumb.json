@@ -1,0 +1,25 @@
+{
+  "name": "specthumb",
+  "version": "0.1.0",
+  "description": "Linux Freedesktop thumbnailer for Spec SPECBNDL executables using their bundled SVG app icon",
+  "plugins": [
+    "specobj",
+    "specstruct"
+  ],
+  "source": "src/SpecThumb.spec",
+  "sourceDirs": [
+    "src",
+    "../../stdlib/src"
+  ],
+  "output": "../../bin/specthumb",
+  "physicalPixelDimensions": false,
+  "flags": [
+    "--quiet"
+  ],
+  "tests": {
+    "dirs": [
+      "tests"
+    ],
+    "runner": "specunit"
+  }
+}
