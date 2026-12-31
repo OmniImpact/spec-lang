@@ -6,7 +6,9 @@ Class of SpecUnitTest is TestFabricCanvas{
 		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()],
 		['base', 'fabric', [Color, DrawContext, PixelCanvas, SolidFill, VectorPath]],
-		['base', 'suit', SuitCanvas]
+		['base', 'fabric', 'svg', [SvgBitmap, SvgRenderer]],
+		['base', 'suit', SuitCanvas],
+		['base', 'sys', as Mem()]
 	];
 
 	replace [Str] is testGroup: ['stdlib', 'fabric'];
@@ -109,5 +111,18 @@ Class of SpecUnitTest is TestFabricCanvas{
 		Assert:areEqualInt(fb:toArgb(), Color:fromHex(hex: '#1234', fallback: fb):toArgb());
 		Assert:areEqualInt(fb:toArgb(), Color:fromHex(hex: '#12g', fallback: fb):toArgb());
 		Assert:areEqualInt(fb:toArgb(), Color:fromHex(hex: '#1234567z', fallback: fb):toArgb());
+	}
+
+	Function is testSvgRoundedRect(){
+		local SvgRenderer is r: ();
+		local String is svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#ffaa00"/></svg>';
+		local SvgBitmap is bmp: r:rasterize(svgSrc: svg, widthPx: 64, heightPx: 64);
+		Assert:isTrue(bmp:argbAddr != 0);
+		# Corner (0,0) must be transparent due to rx="16" rounding; center (32,32) must be opaque #FFAA00
+		local Int is cornerPx: Mem:loadU32(ptr: bmp:argbAddr, byteOffset: 0);
+		local Int is centerPx: Mem:loadU32(ptr: bmp:argbAddr, byteOffset: (32 * 64 + 32) * 4);
+		Assert:areEqualInt(0, (cornerPx >> 24) & 255);
+		Assert:areEqualInt(255, (centerPx >> 24) & 255);
+		bmp:destroy();
 	}
 }

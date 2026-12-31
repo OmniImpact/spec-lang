@@ -834,13 +834,25 @@ Class is SvgRenderer{
 			local Float is rw: parseFloatStr(s: node:attr(name: 'width', default: '0'));
 			local Float is rh: parseFloatStr(s: node:attr(name: 'height', default: '0'));
 			if { rw > 0.0 && rh > 0.0 } then {
-				local SvgShape is sh: (
-					xs: Array([rx, rx + rw, rx + rw, rx]),
-					ys: Array([ry, ry, ry + rh, ry + rh]),
-					closed: true
-				);
-				appendStyleFromNode(node: node, shape: sh);
-				shapes:add(item: sh);
+				local String is rxStr: node:attr(name: 'rx', default: '');
+				local String is ryStr: node:attr(name: 'ry', default: '');
+				local Float is crx: if({ rxStr != '' }, { parseFloatStr(s: rxStr) }, { -1.0 });
+				local Float is cry: if({ ryStr != '' }, { parseFloatStr(s: ryStr) }, { -1.0 });
+				if { crx > 0.0 && cry < 0.0 } then { cry: crx; }
+				if { cry > 0.0 && crx < 0.0 } then { crx: cry; }
+				if { crx > rw * 0.5 } then { crx: rw * 0.5; }
+				if { cry > rh * 0.5 } then { cry: rh * 0.5; }
+				if { crx > 0.0 && cry > 0.0 } then {
+					addRoundedRectShape(x: rx, y: ry, w: rw, h: rh, crx: crx, cry: cry, node: node, shapes: shapes);
+				} else {
+					local SvgShape is sh: (
+						xs: Array([rx, rx + rw, rx + rw, rx]),
+						ys: Array([ry, ry, ry + rh, ry + rh]),
+						closed: true
+					);
+					appendStyleFromNode(node: node, shape: sh);
+					shapes:add(item: sh);
+				}
 			}
 		} else { if { t == 'polyline' || t == 'polygon' } then {
 			local Array of Float is nums: parseNumberList(text: node:attr(name: 'points', default: ''));
@@ -880,6 +892,51 @@ Class is SvgRenderer{
 			);
 			ci: ci + 1;
 		}
+	}
+
+	local Function is addRoundedRectShape(
+		Float is x, Float is y, Float is w, Float is h, Float is crx, Float is cry,
+		XmlNode is node, Array of SvgShape is shapes
+	){
+		local Array of Float is rxs: Array();
+		local Array of Float is rys: Array();
+		local Int is segs: 6;
+		local Float is halfPi: 1.570796327;
+		# Top-right corner: -pi/2 -> 0
+		local Int is i: 0;
+		while { i <= segs } {
+			local Float is a: -halfPi + ((i as Float) / (segs as Float)) * halfPi;
+			rxs:add(item: (x + w - crx) + crx * Math:cos(value: a));
+			rys:add(item: (y + cry) + cry * Math:sin(value: a));
+			i: i + 1;
+		}
+		# Bottom-right corner: 0 -> pi/2
+		i: 0;
+		while { i <= segs } {
+			local Float is a: ((i as Float) / (segs as Float)) * halfPi;
+			rxs:add(item: (x + w - crx) + crx * Math:cos(value: a));
+			rys:add(item: (y + h - cry) + cry * Math:sin(value: a));
+			i: i + 1;
+		}
+		# Bottom-left corner: pi/2 -> pi
+		i: 0;
+		while { i <= segs } {
+			local Float is a: halfPi + ((i as Float) / (segs as Float)) * halfPi;
+			rxs:add(item: (x + crx) + crx * Math:cos(value: a));
+			rys:add(item: (y + h - cry) + cry * Math:sin(value: a));
+			i: i + 1;
+		}
+		# Top-left corner: pi -> 3*pi/2
+		i: 0;
+		while { i <= segs } {
+			local Float is a: 3.141592654 + ((i as Float) / (segs as Float)) * halfPi;
+			rxs:add(item: (x + crx) + crx * Math:cos(value: a));
+			rys:add(item: (y + cry) + cry * Math:sin(value: a));
+			i: i + 1;
+		}
+		local SvgShape is sh: (xs: rxs, ys: rys, closed: true);
+		appendStyleFromNode(node: node, shape: sh);
+		shapes:add(item: sh);
 	}
 
 	local Function is addCircleShape(XmlNode is node, Array of SvgShape is shapes){
