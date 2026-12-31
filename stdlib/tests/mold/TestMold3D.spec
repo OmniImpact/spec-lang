@@ -488,4 +488,26 @@ Class of SpecUnitTest is TestMold3D{
 		Assert:isTrue(hz:hit);
 		Assert:isTrue(hz:normal:x > 0.9);
 	}
+
+	Function is testShaderBuilderPresetsAreValidSpirv(){
+		local ShaderProgram is pCol: ShaderPresets:color();
+		Assert:isTrue(VkPipelines:isValidSpirv(codePtr: pCol:vertAddr(), codeBytes: pCol:vertBytes()));
+		Assert:isTrue(VkPipelines:isValidSpirv(codePtr: pCol:fragAddr(), codeBytes: pCol:fragBytes()));
+		pCol:dispose();
+
+		local ShaderProgram is pAlpha: ShaderPresets:colorAlpha();
+		Assert:isTrue(VkPipelines:isValidSpirv(codePtr: pAlpha:vertAddr(), codeBytes: pAlpha:vertBytes()));
+		Assert:isTrue(VkPipelines:isValidSpirv(codePtr: pAlpha:fragAddr(), codeBytes: pAlpha:fragBytes()));
+		pAlpha:dispose();
+
+		local ShaderProgram is pRgba: ShaderPresets:colorRgba();
+		Assert:isTrue(VkPipelines:isValidSpirv(codePtr: pRgba:vertAddr(), codeBytes: pRgba:vertBytes()));
+		Assert:isTrue(VkPipelines:isValidSpirv(codePtr: pRgba:fragAddr(), codeBytes: pRgba:fragBytes()));
+		pRgba:dispose();
+
+		local ShaderProgram is pGrid: ShaderPresets:gridFalloff();
+		Assert:isTrue(VkPipelines:isValidSpirv(codePtr: pGrid:vertAddr(), codeBytes: pGrid:vertBytes()));
+		Assert:isTrue(VkPipelines:isValidSpirv(codePtr: pGrid:fragAddr(), codeBytes: pGrid:fragBytes()));
+		pGrid:dispose();
+	}
 }
