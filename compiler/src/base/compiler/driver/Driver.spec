@@ -2287,7 +2287,7 @@ Class is Driver{
 		# 6. Backend compilation & linking.
 		return runBackendBuildStage(
 			backend: backend, args: args, br: br, useShards: useShards, shardLlPaths: shardLlPaths, tempLlPath: tempLlPath,
-			emitLlvmPath: emitLlvmPath, inputPath: inputPath, outputPath: outputPath, optFlag: optFlag,
+			emitLlvmPath: emitLlvmPath, inputPath: inputPath, outputPath: outputPath, effOs: effOs, optFlag: optFlag,
 			useThinLto: useThinLto, debugMode: debugMode, nativeCpu: nativeCpu, specLines: specLines,
 			llLines: llLines, genMs: genMs, t0: t0, scope: scope, report: report
 		);
@@ -2348,6 +2348,7 @@ Class is Driver{
 		String is emitLlvmPath,
 		String is inputPath,
 		String is outputPath,
+		String is effOs,
 		String is optFlag,
 		Boolean is useThinLto,
 		Boolean is debugMode,
@@ -2386,6 +2387,7 @@ Class is Driver{
 			inputPath: inputPath,
 			outputPath: outputPath,
 			emitIrPath: emitLlvmPath,
+			targetOs: effOs,
 			optFlag: optFlag,
 			useThinLto: useThinLto,
 			debugMode: debugMode,

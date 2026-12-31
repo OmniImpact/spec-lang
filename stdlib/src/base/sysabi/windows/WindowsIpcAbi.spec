@@ -79,8 +79,8 @@ Class of IpcAbi is WindowsIpcAbi{
 			local Int32 is rc: WindowsIpcAbi:ConnectNamedPipe(hNamedPipe: handle as RawPtr, lpOverlapped: 0 as RawPtr);
 			if { (rc as Int) != 0 } then { return handle; }
 			local Int is err: Win32Process:GetLastError() as Int;
-			if { err == ERROR_PIPE_CONNECTED } then { return handle; }
-			if { err != ERROR_PIPE_LISTENING && err != ERROR_NO_DATA } then { return -1; }
+			if { err == ERROR_PIPE_CONNECTED || err == ERROR_NO_DATA } then { return handle; }
+			if { err != ERROR_PIPE_LISTENING } then { return -1; }
 			if { waited >= limitMs } then {
 				done: true;
 			} else {

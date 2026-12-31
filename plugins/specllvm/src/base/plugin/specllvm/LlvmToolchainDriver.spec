@@ -28,8 +28,10 @@ Class is LlvmToolchainDriver{
 	}
 
 	## Compiles (or reuses cached) pure-LLVM OS runtime object (`spec_runtime_<os>.o`).
-	Function of String is ensureRuntimeObject(Boolean is cleanCache, Function is onSubstep){
-		local String is os: if({ Process:isLinux }, { 'linux' }, { if({ Process:isMacOs }, { 'macos' }, { 'windows' }) });
+	Function of String is ensureRuntimeObject(String is targetOs, Boolean is cleanCache, Function is onSubstep){
+		local String is os: if({ targetOs != '' }, { targetOs }, {
+			if({ Process:isLinux }, { 'linux' }, { if({ Process:isMacOs }, { 'macos' }, { 'windows' }) })
+		});
 		local String is cacheDir: Uri:runtimeCacheDir();
 		local String is runtimeLl: "{{cacheDir}}/spec_runtime_{{os}}.ll";
 		local String is runtimeO: "{{cacheDir}}/spec_runtime_{{os}}.o";

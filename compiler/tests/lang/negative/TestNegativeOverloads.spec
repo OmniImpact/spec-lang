@@ -50,17 +50,45 @@ Class is N14NoExact{
 		);
 	}
 
-	Function is testMixedPositionalAndNamed(){
+	Function is testMixedArgsRejectsDefaults(){
 		Assert:compilerRejects(
 			source: '''
-Class is N15Mixed{
-	Function of Int is f(Int is a, Int is b){ return a + b; }
+Class is N15MixedDefault{
+	Function of Int is f(Int is a, Int is b, Int is c: 3){ return a + b + c; }
 	replace Function is init(Map of String is args){
 		local Int is x: f(1, b: 2);
 	}
 }
 ''',
-			expect: 'Mixed positional and named arguments are not supported'
+			expect: 'matches the mixed arguments'
+		);
+	}
+
+	Function is testMixedArgsRejectsWrongType(){
+		Assert:compilerRejects(
+			source: '''
+Class is N15MixedType{
+	Function of Int is f(Int is a, String is b){ return a; }
+	replace Function is init(Map of String is args){
+		local Int is x: f('nope', b: 'ok');
+	}
+}
+''',
+			expect: 'matches the mixed arguments'
+		);
+	}
+
+	Function is testMixedArgsRejectsDuplicateNamed(){
+		Assert:compilerRejects(
+			source: '''
+Class is N15MixedDup{
+	Function of Int is f(Int is a, Int is b){ return a + b; }
+	replace Function is init(Map of String is args){
+		local Int is x: f(1, b: 2, b: 3);
+	}
+}
+''',
+			expect: 'Duplicate named argument'
 		);
 	}
 

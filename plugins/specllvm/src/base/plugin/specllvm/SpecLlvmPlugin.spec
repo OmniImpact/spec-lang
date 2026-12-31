@@ -77,7 +77,7 @@ Class of IBackendPlugin is SpecLlvmPlugin{
 
 	replace Function of Int is compileAndLink(IrModule is mod, BackendBuildConfig is config, ThreadScope is scope){
 		local LlvmToolchainDriver is toolchain: ();
-		local String is runtimeO: toolchain:ensureRuntimeObject(cleanCache: config:cleanCache, onSubstep: config:onSubstep);
+		local String is runtimeO: toolchain:ensureRuntimeObject(targetOs: config:targetOs, cleanCache: config:cleanCache, onSubstep: config:onSubstep);
 		if { runtimeO == '' } then {
 			config:shardIrPaths:each(action: local Function(String is sp){ fileRemove(path: sp); });
 			if { config:emitIrPath == '' && config:singleIrPath != '' } then { fileRemove(path: config:singleIrPath); }

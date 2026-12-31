@@ -606,8 +606,10 @@ Class is OverloadResolver{
 			if { args:get(index: aIdx):name == '' } then { allNamed: false; } else { allPos: false; }
 		}
 		if { !allPos && !allNamed } then {
-			tc:addError(line: tc:currentLine, msg: 'Mixed positional and named arguments are not supported; use one form (§I.3).');
-			return none;
+			return resolveMixedOverload(
+				group: group, args: args, cd: cd, isScoped: isScoped,
+				baseName: baseName, methodName: methodName
+			);
 		}
 		if { group:length() == 1 } then {
 			local Member is only: group:get(index: 0);
@@ -662,16 +664,125 @@ Class is OverloadResolver{
 		);
 	}
 
+	## Resolves a call mixing named and unnamed arguments:
+	## 1. Argument count must exactly match parameter count (no defaults or variadics).
+	## 2. All named arguments are bound first (must exist and be unique).
+	## 3. Each unnamed argument slots left-to-right into the first unbound parameter
+	##    whose declared type accepts the argument's type.
+	## On a unique match, unnamed arguments are stamped with their bound parameter
+	## names so downstream checking and IR lowering see a standard named call.
+	local Function of [Int] is bindMixedCandidateArgs(Member is m, [NamedArg] is args){
+		local [Int] is fail: [];
+		if { m:params:length() != args:length() } then { return fail; }
+		if { m:params:length() > 0 && m:params:get(index: m:params:length() - 1):isVariadic } then {
+			return fail;
+		}
+		local Int is pCount: m:params:length();
+		local [Boolean] is bound: [];
+		times pCount { (Int is _bi) bound:push(item: false); }
+		local [Int] is argToParam: [];
+		times args:length() { (Int is _ai) argToParam:push(item: -1); }
+
+		# Pass 1: assign all named arguments first.
+		times args:length() { (Int is ai)
+			local NamedArg is a: args:get(index: ai);
+			if { a:name != '' } then {
+				local Int is foundPi: -1;
+				times pCount { (Int is pi)
+					if { foundPi < 0 && m:params:get(index: pi):name == a:name } then {
+						foundPi: pi;
+					}
+				}
+				if { foundPi < 0 || bound:get(index: foundPi) } then { return fail; }
+				bound:set(index: foundPi, item: true);
+				argToParam:set(index: ai, item: foundPi);
+			}
+		}
+
+		# Pass 2: slot each unnamed argument into the first unbound parameter of matching type.
+		times args:length() { (Int is ai)
+			local NamedArg is a: args:get(index: ai);
+			if { a:name == '' } then {
+				local SemType is argSem: a:value:getSemType();
+				local Int is foundPi: -1;
+				times pCount { (Int is pi)
+					if { foundPi < 0 && !bound:get(index: pi) } then {
+						local SemType is pSem: tc:semTypeFromAst(t: m:params:get(index: pi):paramType);
+						if { !pSem:isEmpty() && !argSem:isEmpty() && tc:isAssignableSem(targetSem: pSem, sourceSem: argSem) } then {
+							foundPi: pi;
+						}
+					}
+				}
+				if { foundPi < 0 } then { return fail; }
+				bound:set(index: foundPi, item: true);
+				argToParam:set(index: ai, item: foundPi);
+			}
+		}
+		return argToParam;
+	}
+
+	local Function of Member is resolveMixedOverload(
+		[Member] is group,
+		[NamedArg] is args,
+		CallData is cd,
+		Boolean is isScoped,
+		String is baseName,
+		String is methodName
+	){
+		local Member is none: (kind: MemberKind:METHOD);
+		if { isScoped } then {
+			tc:addError(line: tc:currentLine, msg: "Mixed positional and named arguments are not supported with scoped calls to '{{baseName}}.{{methodName}}'.");
+			return none;
+		}
+		if { hasDuplicateNamedArg(args: args) } then {
+			tc:addError(line: tc:currentLine, msg: "Duplicate named argument in call to '{{baseName}}.{{methodName}}'.");
+			return none;
+		}
+		local [Member] is survivors: [];
+		local [[Int]] is mappings: [];
+		times group:length() { (Int is gi)
+			local Member is m: group:get(index: gi);
+			local [Int] is mapping: bindMixedCandidateArgs(m: m, args: args);
+			if { mapping:length() == args:length() } then {
+				survivors:push(item: m);
+				mappings:push(item: mapping);
+			}
+		}
+		if { survivors:length() == 0 } then {
+			tc:addError(line: tc:currentLine, msg: "No signature of '{{baseName}}.{{methodName}}' matches the mixed arguments (mixed calls require exact argument count and matching types without defaults).");
+			return none;
+		}
+		if { survivors:length() > 1 } then {
+			tc:addError(line: tc:currentLine, msg: "Ambiguous call to '{{baseName}}.{{methodName}}': the mixed arguments match multiple overloads; use named arguments (§I.2).");
+			return none;
+		}
+		local Member is sel: survivors:get(index: 0);
+		local [Int] is selMap: mappings:get(index: 0);
+		local [NamedArg] is canonical: [];
+		times args:length() { (Int is ai)
+			local NamedArg is orig: args:get(index: ai);
+			local Int is pIdx: selMap:get(index: ai);
+			local String is pName: sel:params:get(index: pIdx):name;
+			canonical:push(item: NamedArg(name: pName, value: orig:value));
+		}
+		cd:args: canonical;
+		cd:overloadIndex: indexOfMember(group: group, m: sel);
+		return sel;
+	}
+
 	Function of Boolean is hasDuplicateNamedArg([NamedArg] is args){
 		local Boolean is dupArg: false;
 		local Int is ai: 0;
 		while { !dupArg && ai < args:length() } {
-			local Int is aj: ai + 1;
-			while { !dupArg && aj < args:length() } {
-				if { args:get(index: ai):name == args:get(index: aj):name } then {
-					dupArg: true;
+			local String is aName: args:get(index: ai):name;
+			if { aName != '' } then {
+				local Int is aj: ai + 1;
+				while { !dupArg && aj < args:length() } {
+					if { aName == args:get(index: aj):name } then {
+						dupArg: true;
+					}
+					aj++;
 				}
-				aj++;
 			}
 			ai++;
 		}
