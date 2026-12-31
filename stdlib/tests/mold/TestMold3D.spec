@@ -8,8 +8,9 @@ Class of SpecUnitTest is TestMold3D{
 		['base', 'mold', Mat4],
 		['base', 'mold', 'prism', [HitRecord, OrbitCamera, PrismIntersector, PrismTracer, Ray3]],
 		['base', 'mold', 'shader', [EdgeOutlinePass, ShaderPresets, ShaderProgram]],
-		['base', 'mold', 'topo', [Box3, Color3, MeshBuffer, Plane3, SceneTopology, Vec3, Wedge3]],
-		['base', 'sys', [as Mem(), Vulkan]]
+		['base', 'mold', 'topo', [Box3, Color3, Light3, MeshBuffer, Plane3, SceneTopology, Vec3, Wedge3]],
+		['base', 'sys', [as Mem(), Vulkan]],
+		['base', 'sys', 'vulkan', VkPipelines]
 	];
 
 	replace [Str] is testGroup: ['stdlib', 'mold'];
@@ -269,8 +270,8 @@ Class of SpecUnitTest is TestMold3D{
 		Assert:isTrue(Mem:loadI32(ptr: rowBuf, byteOffset: (10 * rw) * 4) != 0);
 		Mem:free(ptr: rowBuf);
 
-		# Box3 faceMask culling: culled +Y face is ignored by intersectBox
-		local Box3 is culledTop: (min: Vec3(x: -1.0, y: 0.0, z: -1.0), max: Vec3(x: 1.0, y: 2.0, z: 1.0), faceMask: 63 - 4);
+		# Box3 faceMask culling: culled +Y entry face falls through to visible -Y exit face (and misses when both culled)
+		local Box3 is culledTop: (min: Vec3(x: -1.0, y: 0.0, z: -1.0), max: Vec3(x: 1.0, y: 2.0, z: 1.0), faceMask: 63 - 4 - 8);
 		local HitRecord is missTop: PrismIntersector:intersectBox(ray: downRay, box: culledTop);
 		Assert:isFalse(missTop:hit);
 
@@ -311,8 +312,180 @@ Class of SpecUnitTest is TestMold3D{
 	Function is testWedgeFaceMaskCulling(){
 		local Ray3 is capRay: (origin: Vec3(x: -2.0, y: 0.25, z: 0.25), dir: Vec3(x: 1.0, y: 0.0, z: 0.0));
 		local Wedge3 is fullWedge: (min: Vec3(x: 0.0, y: 0.0, z: 0.0), max: Vec3(x: 1.0, y: 1.0, z: 1.0), faceMask: 31);
-		local Wedge3 is culledWedge: (min: Vec3(x: 0.0, y: 0.0, z: 0.0), max: Vec3(x: 1.0, y: 1.0, z: 1.0), faceMask: 30);
+		local Wedge3 is culledWedge: (min: Vec3(x: 0.0, y: 0.0, z: 0.0), max: Vec3(x: 1.0, y: 1.0, z: 1.0), faceMask: 28);
 		Assert:isTrue(PrismIntersector:intersectWedge(ray: capRay, wedge: fullWedge):hit);
 		Assert:isFalse(PrismIntersector:intersectWedge(ray: capRay, wedge: culledWedge):hit);
+
+		# Merged translucent boxes: a ray crossing a culled -X entry face still hits the visible -Z exit face
+		local Box3 is rightBox: (min: Vec3(x: 1.0, y: 0.0, z: 0.0), max: Vec3(x: 2.0, y: 1.0, z: 1.0), faceMask: 63 - 2);
+		local Ray3 is diagRay: (origin: Vec3(x: 0.5, y: 0.5, z: 0.9), dir: Vec3(x: 0.7071, y: 0.0, z: -0.7071));
+		local HitRecord is exitHit: PrismIntersector:intersectBox(ray: diagRay, box: rightBox, tMin: 0.001, tMax: 100.0);
+		Assert:isTrue(exitHit:hit);
+		Assert:isTrue(exitHit:normal:z < -0.5);
+
+		# Coplanar tie: ray inside translucent glass hitting adjacent brown wall prefers the brown entry face
+		local SceneTopology is adjScene: ();
+		adjScene:addBox(box: Box3(
+			min: Vec3(x: 0.0, y: 0.0, z: 0.0), max: Vec3(x: 1.0, y: 1.0, z: 1.0),
+			color: Color3(r: 0.5, g: 0.7, b: 0.9, a: 0.25), faceMask: 63
+		));
+		adjScene:addBox(box: Box3(
+			min: Vec3(x: 0.0, y: 1.0, z: 0.0), max: Vec3(x: 1.0, y: 2.0, z: 1.0),
+			color: Color3(r: 0.55, g: 0.37, b: 0.23, a: 1.0), faceMask: 63
+		));
+		local Ray3 is upInside: (origin: Vec3(x: 0.5, y: 0.5, z: 0.5), dir: Vec3(x: 0.0, y: 1.0, z: 0.0));
+		local HitRecord is wallHit: PrismIntersector:intersectScene(ray: upInside, scene: adjScene, tMin: 0.001, tMax: 100.0);
+		Assert:isTrue(wallHit:hit);
+		Assert:isTrue(wallHit:normal:y < -0.5);
+		Assert:areEqualFloat(1.0, wallHit:color:a, 0.01);
+	}
+
+	Function is testOpaqueAndTranslucentShadows(){
+		local SceneTopology is sc: ();
+		sc:addPlane(plane: Plane3(
+			origin: Vec3(x: 0.0, y: 0.0, z: 0.0),
+			normal: Vec3(x: 0.0, y: 1.0, z: 0.0),
+			color: Color3(r: 0.8, g: 0.8, b: 0.8, a: 1.0)
+		));
+		sc:addBox(box: Box3(
+			min: Vec3(x: -1.0, y: 2.0, z: -1.0), max: Vec3(x: 1.0, y: 3.0, z: 1.0),
+			color: Color3(r: 0.5, g: 0.5, b: 0.5, a: 1.0)
+		));
+		sc:addBox(box: Box3(
+			min: Vec3(x: 4.0, y: 2.0, z: -1.0), max: Vec3(x: 6.0, y: 3.0, z: 1.0),
+			color: Color3(r: 0.9, g: 0.1, b: 0.1, a: 0.4)
+		));
+		# Overhead sun at +Y
+		sc:clearLights();
+		sc:addLight(light: Light3(position: Vec3(x: 0.0, y: 1.0, z: 0.0), intensity: 0.9, directional: true));
+		sc:setAmbient(color: Color3(r: 1.0, g: 1.0, b: 1.0), intensity: 0.25);
+
+		local Color3 is white8: (r: 0.8, g: 0.8, b: 0.8);
+		local Vec3 is upN: (x: 0.0, y: 1.0, z: 0.0);
+		local HitRecord is litPt: (hit: true, t: 5.0, point: Vec3(x: -5.0, y: 0.0, z: 0.0), normal: upN, color: white8);
+		local HitRecord is shPt: (hit: true, t: 5.0, point: Vec3(x: 0.0, y: 0.0, z: 0.0), normal: upN, color: white8);
+		local HitRecord is glassPt: (hit: true, t: 5.0, point: Vec3(x: 5.0, y: 0.0, z: 0.0), normal: upN, color: white8);
+		local Color3 is cLit: PrismTracer:shadeHitColor(hit: litPt, scene: sc);
+		local Color3 is cSh: PrismTracer:shadeHitColor(hit: shPt, scene: sc);
+		local Color3 is cGlass: PrismTracer:shadeHitColor(hit: glassPt, scene: sc);
+		Assert:isTrue(cSh:r < cLit:r - 0.3);
+		Assert:isTrue(cGlass:r > cSh:r + 0.1);
+		Assert:isTrue(cGlass:r > cGlass:b + 0.05);
+	}
+
+	Function is testMeshBufferOpacitySpecularAndRgbaShader(){
+		local ShaderProgram is rgbaProg: ShaderPresets:colorRgba();
+		Assert:isTrue(rgbaProg:vertAddr() != 0 && rgbaProg:vertBytes() > 0);
+		Assert:isTrue(rgbaProg:fragAddr() != 0 && rgbaProg:fragBytes() > 0);
+		rgbaProg:dispose();
+
+		local SceneTopology is topo: ();
+		topo:addBox(box: Box3(
+			min: Vec3(x: 0.0, y: 0.0, z: 0.0), max: Vec3(x: 1.0, y: 1.0, z: 1.0),
+			color: Color3(r: 0.6, g: 0.3, b: 0.2, a: 1.0), specularity: 0.8
+		));
+		topo:addBox(box: Box3(
+			min: Vec3(x: 2.0, y: 0.0, z: 0.0), max: Vec3(x: 3.0, y: 1.0, z: 1.0),
+			color: Color3(r: 0.2, g: 0.6, b: 0.9, a: 0.4), specularity: 0.9
+		));
+		local MeshBuffer is buf: ();
+		Assert:isTrue(buf:packTriangles(
+			topo: topo, includeSkyDome: false, enableOpacity: true, enableSpecular: true,
+			eyePos: Vec3(x: 1.5, y: 4.0, z: 6.0)
+		));
+		Assert:areEqualInt(36, buf:idxCount);
+		Assert:areEqualInt(36, buf:transIdxCount);
+		Assert:isTrue(buf:transVertAddr != 0 && buf:transIdxAddr != 0);
+
+		Assert:isTrue(buf:packTriangles(
+			topo: topo, includeSkyDome: false, enableOpacity: false, enableSpecular: false
+		));
+		Assert:areEqualInt(72, buf:idxCount);
+		Assert:areEqualInt(0, buf:transIdxCount);
+		buf:dispose();
+	}
+
+	local Function is assertValidSpirvStream(Int is addr, Int is bytes){
+		Assert:isTrue(addr != 0 && bytes >= 20 && (bytes % 4) == 0);
+		Assert:areEqualInt(119734787, Mem:loadU32(ptr: addr, byteOffset: 0));
+		local Int is wcTotal: bytes / 4;
+		local Int is pos: 5;
+		while { pos < wcTotal } {
+			local Int is w0: Mem:loadU32(ptr: addr, byteOffset: pos * 4);
+			local Int is wc: w0 >> 16;
+			Assert:isTrue(wc > 0 && pos + wc <= wcTotal);
+			pos: pos + wc;
+		}
+		Assert:areEqualInt(wcTotal, pos);
+	}
+
+	Function is testGridFalloffShaderVolumeGridAndSimdBoxIntersection(){
+		local ShaderProgram is rgbaProg: ShaderPresets:colorRgba();
+		assertValidSpirvStream(addr: rgbaProg:vertAddr(), bytes: rgbaProg:vertBytes());
+		assertValidSpirvStream(addr: rgbaProg:fragAddr(), bytes: rgbaProg:fragBytes());
+		rgbaProg:dispose();
+
+		local ShaderProgram is gridProg: ShaderPresets:gridFalloff();
+		assertValidSpirvStream(addr: gridProg:vertAddr(), bytes: gridProg:vertBytes());
+		assertValidSpirvStream(addr: gridProg:fragAddr(), bytes: gridProg:fragBytes());
+		Assert:isTrue(VkPipelines:isValidSpirv(codePtr: gridProg:vertAddr(), codeBytes: gridProg:vertBytes()));
+		Assert:isTrue(VkPipelines:isValidSpirv(codePtr: gridProg:fragAddr(), codeBytes: gridProg:fragBytes()));
+		# Corrupt/truncated SPIR-V is rejected before reaching Vulkan drivers
+		Assert:isFalse(VkPipelines:isValidSpirv(codePtr: gridProg:fragAddr(), codeBytes: gridProg:fragBytes() - 4));
+		Assert:isFalse(VkPipelines:isValidSpirv(codePtr: 0, codeBytes: 20));
+		gridProg:dispose();
+
+		local SceneTopology is topo: ();
+		topo:addVolumeGrid3D(centerX: 0, centerY: 0, centerZ: 0, radius: 4, step: 1.0, majorEvery: 10);
+		# radius 4 => span = 9 => 3 * 9 * 9 = 243 line segments
+		Assert:areEqualInt(243, topo:lines:length());
+
+		# 6 boxes => 2 SIMD SoA groups (4 + 2 padded)
+		times 6 { (Int is i)
+			local Float is fx: (i as Float) * 2.0;
+			topo:addBox(box: Box3(
+				min: Vec3(x: fx, y: 0.0, z: 0.0), max: Vec3(x: fx + 1.0, y: 1.0, z: 1.0),
+				color: Color3(r: 0.8, g: 0.2, b: 0.2, a: 1.0)
+			));
+		}
+		topo:prepareSimdBounds();
+		Assert:isTrue(topo:boxSoaAddr != 0 && topo:simdScratchAddr != 0);
+		Assert:areEqualInt(2, topo:boxSoaGroups);
+		local Ray3 is hitRay: (origin: Vec3(x: 4.5, y: 3.5, z: 3.5), dir: Vec3(x: 0.01, y: -1.0, z: -1.0):normalize());
+		local HitRecord is h: PrismIntersector:intersectScene(ray: hitRay, scene: topo);
+		Assert:isTrue(h:hit);
+		Assert:isTrue(h:point:x >= 4.0 && h:point:x <= 5.0);
+		topo:dispose();
+		Assert:areEqualInt(0, topo:boxSoaAddr);
+		Assert:areEqualInt(0, topo:simdScratchAddr);
+	}
+
+	Function is testWedgeRotXAndRotZ90Degrees(){
+		# 90-degree X rotation maps local +Y (0,1,0) -> +Z (0,0,1)
+		local Wedge3 is wx: (
+			min: Vec3(x: 0.0, y: 0.0, z: 0.0), max: Vec3(x: 1.0, y: 1.0, z: 1.0),
+			rotXDeg: 90, rotYDeg: 0, rotZDeg: 0
+		);
+		local Vec3 is topX: wx:cornerPoint(u: 0.5, v: 1.0, w: 0.5);
+		Assert:areEqualFloat(0.5, topX:y, 0.01);
+		Assert:areEqualFloat(1.0, topX:z, 0.01);
+		# Ray from +Z hitting rotated wedge back-top face (now facing +Z)
+		local Ray3 is rx: (origin: Vec3(x: 0.5, y: 0.25, z: 2.0), dir: Vec3(x: 0.0, y: 0.0, z: -1.0));
+		local HitRecord is hx: PrismIntersector:intersectWedge(ray: rx, wedge: wx);
+		Assert:isTrue(hx:hit);
+
+		# 90-degree Z rotation maps local +Y (0,1,0) -> -X (-1,0,0)
+		local Wedge3 is wz: (
+			min: Vec3(x: 0.0, y: 0.0, z: 0.0), max: Vec3(x: 1.0, y: 1.0, z: 1.0),
+			rotXDeg: 0, rotYDeg: 0, rotZDeg: 90
+		);
+		local Vec3 is topZ: wz:cornerPoint(u: 0.5, v: 1.0, w: 0.5);
+		Assert:areEqualFloat(0.0, topZ:x, 0.01);
+		Assert:areEqualFloat(0.5, topZ:y, 0.01);
+		# Ray from +X hitting rotated wedge bottom face (now facing +X)
+		local Ray3 is rz: (origin: Vec3(x: 2.0, y: 0.5, z: 0.5), dir: Vec3(x: -1.0, y: 0.0, z: 0.0));
+		local HitRecord is hz: PrismIntersector:intersectWedge(ray: rz, wedge: wz);
+		Assert:isTrue(hz:hit);
+		Assert:isTrue(hz:normal:x > 0.9);
 	}
 }

@@ -188,8 +188,39 @@ Class is VkPipelines{
 		return rp;
 	}
 
+	## Validates SPIR-V header (magic, bound, schema) and instruction word-count framing before passing to Vulkan drivers.
+	held Function of Boolean is isValidSpirv(Int is codePtr, Int is codeBytes){
+		if { codePtr == 0 || codeBytes < 20 || (codeBytes % 4) != 0 } then { return false; }
+		if { Mem:loadU32(ptr: codePtr, byteOffset: 0) != 119734787 } then { return false; }
+		if { Mem:loadU32(ptr: codePtr, byteOffset: 12) == 0 } then { return false; }
+		if { Mem:loadU32(ptr: codePtr, byteOffset: 16) != 0 } then { return false; }
+		local Int is wcTotal: codeBytes / 4;
+		local Int is pos: 5;
+		local Boolean is hasEntry: false;
+		local Int is fnDepth: 0;
+		local Int is fnCount: 0;
+		while { pos < wcTotal } {
+			local Int is w0: Mem:loadU32(ptr: codePtr, byteOffset: pos * 4);
+			local Int is wc: w0 >> 16;
+			local Int is op: w0 & 65535;
+			if { wc == 0 || op == 0 || pos + wc > wcTotal } then { return false; }
+			if { op == 15 } then { hasEntry: true; }
+			if { op == 54 } then { fnDepth: fnDepth + 1; fnCount: fnCount + 1; }
+			if { op == 56 } then {
+				fnDepth: fnDepth - 1;
+				if { fnDepth < 0 } then { return false; }
+			}
+			pos: pos + wc;
+		}
+		return pos == wcTotal && hasEntry && fnCount > 0 && fnDepth == 0;
+	}
+
 	## Creates a `VkShaderModule` from SPIR-V bytecode at [codePtr] ([codeBytes] bytes).
 	held Function of Int is createShaderModule(VkApi is api, Int is dev, Int is codePtr, Int is codeBytes){
+		if { !VkPipelines:isValidSpirv(codePtr: codePtr, codeBytes: codeBytes) } then {
+			api:diagMessage: 'Invalid SPIR-V bytecode rejected before vkCreateShaderModule';
+			return 0;
+		}
 		local CStructBuf is smci: (bytes: 40);
 		smci:setI32(offset: 0, val: VkConsts:STYPE_SHADER_MODULE_CREATE_INFO);
 		smci:setI64(offset: 24, val: codeBytes);
@@ -210,17 +241,19 @@ Class is VkPipelines{
 		local Int is stride: match [
 			{ mode == 2 }: { 16 },
 			{ mode == 1 }: { 36 },
+			{ mode == 6 }: { 28 },
 			else:          { 24 }
 		];
 		vbind:setI32(offset: 4, val: stride);
 		local Int is attrCount: if({ mode == 1 }, { 3 }, { 2 });
-		local Int is fmt: if({ mode == 2 }, { VkConsts:FORMAT_R32G32_SFLOAT }, { VkConsts:FORMAT_R32G32B32_SFLOAT });
+		local Int is fmt0: if({ mode == 2 }, { VkConsts:FORMAT_R32G32_SFLOAT }, { VkConsts:FORMAT_R32G32B32_SFLOAT });
+		local Int is fmt1: if({ mode == 6 }, { VkConsts:FORMAT_R32G32B32A32_SFLOAT }, { fmt0 });
 		local Int is off1: if({ mode == 2 }, { 8 }, { 12 });
 		vattrs:setI32(offset: 0, val: 0);
-		vattrs:setI32(offset: 8, val: fmt);
+		vattrs:setI32(offset: 8, val: fmt0);
 		vattrs:setI32(offset: 12, val: 0);
 		vattrs:setI32(offset: 16, val: 1);
-		vattrs:setI32(offset: 24, val: fmt);
+		vattrs:setI32(offset: 24, val: fmt1);
 		vattrs:setI32(offset: 28, val: off1);
 		if { mode == 1 } then {
 			vattrs:setI32(offset: 32, val: 2);
@@ -263,7 +296,11 @@ Class is VkPipelines{
 
 		local CStructBuf is ia: (bytes: 32);
 		ia:setI32(offset: 0, val: VkConsts:STYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO);
-		ia:setI32(offset: 20, val: if({ mode == 3 || mode == 4 }, { VkConsts:PRIMITIVE_TOPOLOGY_LINE_LIST }, { VkConsts:PRIMITIVE_TOPOLOGY_TRIANGLE_LIST }));
+		ia:setI32(offset: 20, val: if({ mode == 3 || mode == 4 || mode == 7 || mode == 8 }, {
+			VkConsts:PRIMITIVE_TOPOLOGY_LINE_LIST
+		}, {
+			VkConsts:PRIMITIVE_TOPOLOGY_TRIANGLE_LIST
+		}));
 
 		local CStructBuf is vp: (bytes: 48);
 		vp:setI32(offset: 0, val: VkConsts:STYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO);
@@ -273,7 +310,7 @@ Class is VkPipelines{
 		local CStructBuf is rs: (bytes: 64);
 		rs:setI32(offset: 0, val: VkConsts:STYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO);
 		rs:setI32(offset: 28, val: VkConsts:POLYGON_MODE_FILL);
-		if { mode == 0 || mode == 1 || mode == 5 } then {
+		if { mode == 0 || mode == 1 || mode == 5 || mode == 6 } then {
 			rs:setI32(offset: 32, val: VkConsts:CULL_MODE_BACK_BIT);
 			rs:setI32(offset: 36, val: VkConsts:FRONT_FACE_COUNTER_CLOCKWISE);
 		}
@@ -289,10 +326,22 @@ Class is VkPipelines{
 			ds:setI32(offset: 20, val: VkConsts:TRUE);
 			ds:setI32(offset: 24, val: VkConsts:TRUE);
 			ds:setI32(offset: 28, val: VkConsts:COMPARE_OP_LESS);
+		} else if { mode == 6 } then {
+			ds:setI32(offset: 20, val: VkConsts:TRUE);
+			ds:setI32(offset: 24, val: VkConsts:FALSE);
+			ds:setI32(offset: 28, val: VkConsts:COMPARE_OP_LESS);
+		} else if { mode == 7 } then {
+			ds:setI32(offset: 20, val: VkConsts:TRUE);
+			ds:setI32(offset: 24, val: VkConsts:FALSE);
+			ds:setI32(offset: 28, val: VkConsts:COMPARE_OP_LESS_OR_EQUAL);
+		} else if { mode == 8 } then {
+			ds:setI32(offset: 20, val: VkConsts:TRUE);
+			ds:setI32(offset: 24, val: VkConsts:FALSE);
+			ds:setI32(offset: 28, val: VkConsts:COMPARE_OP_GREATER);
 		}
 
 		local CStructBuf is cba: (bytes: 32);
-		if { mode == 2 || mode == 4 } then {
+		if { mode == 2 || mode == 4 || mode == 6 || mode == 7 || mode == 8 } then {
 			cba:setI32(offset: 0, val: VkConsts:TRUE);
 			cba:setI32(offset: 4, val: VkConsts:BLEND_FACTOR_SRC_ALPHA);
 			cba:setI32(offset: 8, val: VkConsts:BLEND_FACTOR_ONE_MINUS_SRC_ALPHA);

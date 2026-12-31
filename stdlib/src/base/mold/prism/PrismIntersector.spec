@@ -8,7 +8,8 @@ Class is PrismIntersector{
 	merge [[String]] is using: [
 		['base', 'math', as Math()],
 		['base', 'mold', 'prism', [HitRecord, Ray3]],
-		['base', 'mold', 'topo', [Box3, Plane3, SceneTopology, Vec3, Wedge3]]
+		['base', 'mold', 'topo', [Box3, Plane3, SceneTopology, Vec3, Wedge3]],
+		['base', 'sys', [as Mem(), as Simd()]]
 	];
 
 	## Intersects [ray] against [plane] within `[tMin, tMax]`.
@@ -104,17 +105,26 @@ Class is PrismIntersector{
 			if { tNear > tFar } then { return HitRecord(); }
 		}
 
-		local Float is tHit: tNear;
-		local Int is useAxis: hitAxis;
-		local Float is useSign: hitSign;
-		if { tHit < tMin } then {
-			tHit: tFar;
-			useAxis: farAxis;
-			useSign: farSign;
+		local Float is tHit: -1.0;
+		local Int is useAxis: -1;
+		local Float is useSign: 1.0;
+		if { hitAxis >= 0 && tNear >= tMin && tNear <= tMax } then {
+			local Int is nearBit: (hitAxis * 2) + if({ hitSign > 0.0 }, { 0 }, { 1 });
+			if { (box:faceMask & (1 << nearBit)) != 0 } then {
+				tHit: tNear;
+				useAxis: hitAxis;
+				useSign: hitSign;
+			}
 		}
-		if { useAxis < 0 || tHit < tMin || tHit > tMax } then { return HitRecord(); }
-		local Int is faceBit: (useAxis * 2) + if({ useSign > 0.0 }, { 0 }, { 1 });
-		if { (box:faceMask & (1 << faceBit)) == 0 } then { return HitRecord(); }
+		if { useAxis < 0 && farAxis >= 0 && tFar >= tMin && tFar <= tMax } then {
+			local Int is farBit: (farAxis * 2) + if({ farSign > 0.0 }, { 0 }, { 1 });
+			if { (box:faceMask & (1 << farBit)) != 0 } then {
+				tHit: tFar;
+				useAxis: farAxis;
+				useSign: farSign;
+			}
+		}
+		if { useAxis < 0 } then { return HitRecord(); }
 		local Vec3 is norm: if({ useAxis == 0 }, { Vec3(x: useSign, y: 0.0, z: 0.0) }, {
 			if({ useAxis == 1 }, { Vec3(x: 0.0, y: useSign, z: 0.0) }, { Vec3(x: 0.0, y: 0.0, z: useSign) })
 		});
@@ -139,20 +149,14 @@ Class is PrismIntersector{
 		local Float is dy0: ray:dir:y / sy;
 		local Float is dz0: ray:dir:z / sz;
 
-		local Float is ov: if({ wedge:flipY }, { 1.0 - oy0 }, { oy0 });
-		local Float is dv: if({ wedge:flipY }, { -dy0 }, { dy0 });
-		local Int is r: ((wedge:rotYDeg % 360) + 360) % 360;
-		local Float is ou: ox0;
-		local Float is ow: oz0;
-		local Float is du: dx0;
-		local Float is dw: dz0;
-		if { r == 90 } then {
-			ou: 1.0 - oz0; ow: ox0; du: -dz0; dw: dx0;
-		} else if { r == 180 } then {
-			ou: 1.0 - ox0; ow: 1.0 - oz0; du: -dx0; dw: -dz0;
-		} else if { r == 270 } then {
-			ou: oz0; ow: 1.0 - ox0; du: dz0; dw: -dx0;
-		}
+		local Vec3 is oLocal: wedge:invRotateVec(v: Vec3(x: ox0 - 0.5, y: oy0 - 0.5, z: oz0 - 0.5));
+		local Vec3 is dLocal: wedge:invRotateVec(v: Vec3(x: dx0, y: dy0, z: dz0));
+		local Float is ou: oLocal:x + 0.5;
+		local Float is ov: oLocal:y + 0.5;
+		local Float is ow: oLocal:z + 0.5;
+		local Float is du: dLocal:x;
+		local Float is dv: dLocal:y;
+		local Float is dw: dLocal:z;
 
 		local Float is tNear: -1000000000.0;
 		local Float is tFar: 1000000000.0;
@@ -194,30 +198,99 @@ Class is PrismIntersector{
 			f: f + 1;
 		}
 
-		local Float is tHit: tNear;
-		local Int is useFace: hitFace;
-		local Vec3 is useNorm: hitNorm;
-		if { tHit < tMin } then {
+		local Float is tHit: -1.0;
+		local Int is useFace: -1;
+		local Vec3 is useNorm: ();
+		if { hitFace >= 0 && tNear >= tMin && tNear <= tMax && (wedge:faceMask & (1 << hitFace)) != 0 } then {
+			tHit: tNear;
+			useFace: hitFace;
+			useNorm: hitNorm;
+		} else if { farFace >= 0 && tFar >= tMin && tFar <= tMax && (wedge:faceMask & (1 << farFace)) != 0 } then {
 			tHit: tFar;
 			useFace: farFace;
 			useNorm: farNorm;
 		}
-		if { useFace < 0 || tHit < tMin || tHit > tMax } then { return HitRecord(); }
-		if { (wedge:faceMask & (1 << useFace)) == 0 } then { return HitRecord(); }
-		local Float is nx: useNorm:x;
-		local Float is ny: if({ wedge:flipY }, { -useNorm:y }, { useNorm:y });
-		local Float is nz: useNorm:z;
-		local Float is wx: nx;
-		local Float is wz: nz;
-		if { r == 90 } then { wx: nz; wz: -nx; }
-		else if { r == 180 } then { wx: -nx; wz: -nz; }
-		else if { r == 270 } then { wx: -nz; wz: nx; }
-		local Vec3 is worldN: Vec3(x: wx / sx, y: ny / sy, z: wz / sz):normalize();
+		if { useFace < 0 } then { return HitRecord(); }
+		local Vec3 is wn: wedge:rotateVec(v: useNorm);
+		local Vec3 is worldN: Vec3(x: wn:x / sx, y: wn:y / sy, z: wn:z / sz):normalize();
 		return HitRecord(
 			hit: true, t: tHit, point: ray:at(t: tHit), normal: worldN, color: wedge:color,
 			reflection: wedge:reflection, refraction: wedge:refraction,
 			specularity: wedge:specularity, density: wedge:density
 		);
+	}
+
+	local held Function of Boolean is isBetterHit(HitRecord is best, HitRecord is cand, Vec3 is rayDir){
+		if { !cand:hit } then { return false; }
+		if { !best:hit } then { return true; }
+		if { cand:t < best:t - 0.0002 } then { return true; }
+		if { Math:abs(value: cand:t - best:t) <= 0.0002 } then {
+			return best:normal:dot(other: rayDir) > 0.0 && cand:normal:dot(other: rayDir) <= 0.0;
+		}
+		return false;
+	}
+
+	local held Function of HitRecord is intersectBoxesSimd(
+		Ray3 is ray, SceneTopology is scene, HitRecord is curBest, Float is tMin, Float is curClosest
+	){
+		local HitRecord is best: curBest;
+		local Float is closest: curClosest;
+		local Int is bCount: scene:boxes:length();
+		local Int is soa: scene:boxSoaAddr;
+		local Int is groups: scene:boxSoaGroups;
+		local Int is sc: scene:simdScratchAddr;
+		local Float is invX: 1.0 / ray:dir:x;
+		local Float is invY: 1.0 / ray:dir:y;
+		local Float is invZ: 1.0 / ray:dir:z;
+		# Scratch layout (9 x 32 bytes = 288 bytes): 0=ox, 32=oy, 64=oz, 96=t0, 128=t1, 160=tNear, 192=tFar, 224=tmpA, 256=tmpB
+		Simd:fill4(dst: sc + 0, val: ray:origin:x);
+		Simd:fill4(dst: sc + 32, val: ray:origin:y);
+		Simd:fill4(dst: sc + 64, val: ray:origin:z);
+		times groups { (Int is g)
+			local Int is gAddr: soa + g * 192;
+			# X slab -> tNear (sc+160), tFar (sc+192)
+			Simd:sub4(dst: sc + 96, a: gAddr + 0, b: sc + 0);
+			Simd:scale4(dst: sc + 96, a: sc + 96, scalar: invX);
+			Simd:sub4(dst: sc + 128, a: gAddr + 32, b: sc + 0);
+			Simd:scale4(dst: sc + 128, a: sc + 128, scalar: invX);
+			Simd:min4(dst: sc + 160, a: sc + 96, b: sc + 128);
+			Simd:max4(dst: sc + 192, a: sc + 96, b: sc + 128);
+			# Y slab
+			Simd:sub4(dst: sc + 96, a: gAddr + 64, b: sc + 32);
+			Simd:scale4(dst: sc + 96, a: sc + 96, scalar: invY);
+			Simd:sub4(dst: sc + 128, a: gAddr + 96, b: sc + 32);
+			Simd:scale4(dst: sc + 128, a: sc + 128, scalar: invY);
+			Simd:min4(dst: sc + 224, a: sc + 96, b: sc + 128);
+			Simd:max4(dst: sc + 256, a: sc + 96, b: sc + 128);
+			Simd:max4(dst: sc + 160, a: sc + 160, b: sc + 224);
+			Simd:min4(dst: sc + 192, a: sc + 192, b: sc + 256);
+			# Z slab
+			Simd:sub4(dst: sc + 96, a: gAddr + 128, b: sc + 64);
+			Simd:scale4(dst: sc + 96, a: sc + 96, scalar: invZ);
+			Simd:sub4(dst: sc + 128, a: gAddr + 160, b: sc + 64);
+			Simd:scale4(dst: sc + 128, a: sc + 128, scalar: invZ);
+			Simd:min4(dst: sc + 224, a: sc + 96, b: sc + 128);
+			Simd:max4(dst: sc + 256, a: sc + 96, b: sc + 128);
+			Simd:max4(dst: sc + 160, a: sc + 160, b: sc + 224);
+			Simd:min4(dst: sc + 192, a: sc + 192, b: sc + 256);
+			times 4 { (Int is k)
+				local Int is bi: g * 4 + k;
+				if { bi < bCount } then {
+					local Float is tn: Mem:loadF64(ptr: sc + 160, byteOffset: k * 8);
+					local Float is tf: Mem:loadF64(ptr: sc + 192, byteOffset: k * 8);
+					if { tf >= tn && tf >= tMin && tn <= closest + 0.0002 } then {
+						local HitRecord is h: PrismIntersector:intersectBox(
+							ray: ray, box: scene:boxes:get(index: bi), tMin: tMin, tMax: closest + 0.0002
+						);
+						if { PrismIntersector:isBetterHit(best: best, cand: h, rayDir: ray:dir) } then {
+							closest: h:t;
+							best: h;
+						}
+					}
+				}
+			}
+		}
+		return best;
 	}
 
 	## Returns the closest hit of [ray] against all planes, boxes, and wedges in [scene].
@@ -227,29 +300,38 @@ Class is PrismIntersector{
 		local Int is pCount: scene:planes:length();
 		times pCount { (Int is i)
 			local HitRecord is h: PrismIntersector:intersectPlane(
-				ray: ray, plane: scene:planes:get(index: i), tMin: tMin, tMax: closest
+				ray: ray, plane: scene:planes:get(index: i), tMin: tMin, tMax: closest + 0.0002
 			);
-			if { h:hit } then {
+			if { PrismIntersector:isBetterHit(best: best, cand: h, rayDir: ray:dir) } then {
 				closest: h:t;
 				best: h;
 			}
 		}
 		local Int is bCount: scene:boxes:length();
-		times bCount { (Int is i)
-			local HitRecord is h: PrismIntersector:intersectBox(
-				ray: ray, box: scene:boxes:get(index: i), tMin: tMin, tMax: closest
-			);
-			if { h:hit } then {
-				closest: h:t;
-				best: h;
+		local Boolean is canSimd: scene:boxSoaAddr != 0 && scene:boxSoaGroups > 0 && scene:simdScratchAddr != 0
+			&& Math:abs(value: ray:dir:x) > 0.0000001
+			&& Math:abs(value: ray:dir:y) > 0.0000001
+			&& Math:abs(value: ray:dir:z) > 0.0000001;
+		if { canSimd } then {
+			best: PrismIntersector:intersectBoxesSimd(ray: ray, scene: scene, curBest: best, tMin: tMin, curClosest: closest);
+			if { best:hit } then { closest: best:t; }
+		} else {
+			times bCount { (Int is i)
+				local HitRecord is h: PrismIntersector:intersectBox(
+					ray: ray, box: scene:boxes:get(index: i), tMin: tMin, tMax: closest + 0.0002
+				);
+				if { PrismIntersector:isBetterHit(best: best, cand: h, rayDir: ray:dir) } then {
+					closest: h:t;
+					best: h;
+				}
 			}
 		}
 		local Int is wCount: scene:wedges:length();
 		times wCount { (Int is i)
 			local HitRecord is h: PrismIntersector:intersectWedge(
-				ray: ray, wedge: scene:wedges:get(index: i), tMin: tMin, tMax: closest
+				ray: ray, wedge: scene:wedges:get(index: i), tMin: tMin, tMax: closest + 0.0002
 			);
-			if { h:hit } then {
+			if { PrismIntersector:isBetterHit(best: best, cand: h, rayDir: ray:dir) } then {
 				closest: h:t;
 				best: h;
 			}

@@ -38,6 +38,16 @@ Class is VkContext{
 	Int is linePipeline: 0;
 	Int is overlayLinePipeline: 0;
 	Int is overlayLineFragMod: 0;
+	Int is transPipeline: 0;
+	Int is transVertMod: 0;
+	Int is transFragMod: 0;
+	Int is gridVisPipeline: 0;
+	Int is gridOccPipeline: 0;
+	Int is gridVertMod: 0;
+	Int is gridFragMod: 0;
+	CStructBuf is gridParams: (bytes: 64);
+	Float is gridAlphaBase: 0.75;
+	Float is gridOccludedScale: 0.28;
 	Float is overlayLineAlpha: 1.0;
 	Int is msaaSamples: 1;
 	Int is offMsaaImg: 0;
@@ -59,6 +69,11 @@ Class is VkContext{
 	Int is blendIBuf: 0;
 	Int is blendIMem: 0;
 	Int is blendIndexCount: 0;
+	Int is transVBuf: 0;
+	Int is transVMem: 0;
+	Int is transIBuf: 0;
+	Int is transIMem: 0;
+	Int is transIndexCount: 0;
 	Int is lineVBuf: 0;
 	Int is lineVMem: 0;
 	Int is lineVertCount: 0;
@@ -624,7 +639,8 @@ Class is VkContext{
 		}
 		if { !createCmdAndSync() } then { destroy(); return false; }
 		frameScratch: CStructBuf(bytes: 512);
-		if { frameScratch:addr() == 0 } then { destroy(); return false; }
+		gridParams: CStructBuf(bytes: 64);
+		if { frameScratch:addr() == 0 || gridParams:addr() == 0 } then { destroy(); return false; }
 		active: true;
 		return true;
 	}
@@ -844,6 +860,109 @@ Class is VkContext{
 			vertMod: vertMod, fragMod: overlayLineFragMod, mode: 4, samples: msaaSamples
 		);
 		return overlayLinePipeline != 0;
+	}
+
+	## Configures the 3D alpha-blended translucent triangle pipeline (`xyz + rgba`, 28 bytes/vertex).
+	Function of Boolean is setTranslucentPipeline(Int is vertSpvPtr, Int is vertSpvBytes, Int is fragSpvPtr, Int is fragSpvBytes){
+		if { device == 0 || renderPass == 0 || pipeLayout == 0 || vertSpvPtr == 0 || fragSpvPtr == 0 } then { return false; }
+		DynLib:callI32_1(fnPtr: api:devWaitIdle, a0: device);
+		transPipeline: destroyObj(fnPtr: api:destroyPipe, handle: transPipeline);
+		transVertMod: destroyObj(fnPtr: api:destroyShaderMod, handle: transVertMod);
+		transFragMod: destroyObj(fnPtr: api:destroyShaderMod, handle: transFragMod);
+		transVertMod: VkPipelines:createShaderModule(api: api, dev: device, codePtr: vertSpvPtr, codeBytes: vertSpvBytes);
+		transFragMod: VkPipelines:createShaderModule(api: api, dev: device, codePtr: fragSpvPtr, codeBytes: fragSpvBytes);
+		if { transVertMod == 0 || transFragMod == 0 } then { return false; }
+		transPipeline: VkPipelines:createGraphicsPipeline(
+			api: api, dev: device, renderPass: renderPass, pipeLayout: pipeLayout,
+			vertMod: transVertMod, fragMod: transFragMod, mode: 6, samples: msaaSamples
+		);
+		return transPipeline != 0;
+	}
+
+	## Configures the two-pass 3D falloff-grid line pipelines (visible `LESS_OR_EQUAL` + occluded show-through `GREATER`).
+	Function of Boolean is setGridFalloffPipeline(Int is vertSpvPtr, Int is vertSpvBytes, Int is fragSpvPtr, Int is fragSpvBytes){
+		if { device == 0 || renderPass == 0 || pipeLayout == 0 || vertSpvPtr == 0 || fragSpvPtr == 0 } then { return false; }
+		DynLib:callI32_1(fnPtr: api:devWaitIdle, a0: device);
+		gridVisPipeline: destroyObj(fnPtr: api:destroyPipe, handle: gridVisPipeline);
+		gridOccPipeline: destroyObj(fnPtr: api:destroyPipe, handle: gridOccPipeline);
+		gridVertMod: destroyObj(fnPtr: api:destroyShaderMod, handle: gridVertMod);
+		gridFragMod: destroyObj(fnPtr: api:destroyShaderMod, handle: gridFragMod);
+		gridVertMod: VkPipelines:createShaderModule(api: api, dev: device, codePtr: vertSpvPtr, codeBytes: vertSpvBytes);
+		gridFragMod: VkPipelines:createShaderModule(api: api, dev: device, codePtr: fragSpvPtr, codeBytes: fragSpvBytes);
+		if { gridVertMod == 0 || gridFragMod == 0 } then {
+			gridVertMod: destroyObj(fnPtr: api:destroyShaderMod, handle: gridVertMod);
+			gridFragMod: destroyObj(fnPtr: api:destroyShaderMod, handle: gridFragMod);
+			return false;
+		}
+		gridVisPipeline: VkPipelines:createGraphicsPipeline(
+			api: api, dev: device, renderPass: renderPass, pipeLayout: pipeLayout,
+			vertMod: gridVertMod, fragMod: gridFragMod, mode: 7, samples: msaaSamples
+		);
+		gridOccPipeline: VkPipelines:createGraphicsPipeline(
+			api: api, dev: device, renderPass: renderPass, pipeLayout: pipeLayout,
+			vertMod: gridVertMod, fragMod: gridFragMod, mode: 8, samples: msaaSamples
+		);
+		if { gridVisPipeline == 0 || gridOccPipeline == 0 } then {
+			gridVisPipeline: destroyObj(fnPtr: api:destroyPipe, handle: gridVisPipeline);
+			gridOccPipeline: destroyObj(fnPtr: api:destroyPipe, handle: gridOccPipeline);
+			gridVertMod: destroyObj(fnPtr: api:destroyShaderMod, handle: gridVertMod);
+			gridFragMod: destroyObj(fnPtr: api:destroyShaderMod, handle: gridFragMod);
+			return false;
+		}
+		return true;
+	}
+
+	## Updates the 3D falloff-grid fragment shader push-constant parameters.
+	Function is setGridFalloffParams(
+		Float is eyeX, Float is eyeY, Float is eyeZ, Float is bandDepth,
+		Float is fwdX, Float is fwdY, Float is fwdZ, Float is invNear,
+		Float is focusX, Float is focusY, Float is focusZ, Float is invFar,
+		Float is alphaScale, Float is invRadSq, Float is occludedScale: 0.28
+	){
+		gridParams:setF32(offset: 0, val: eyeX);
+		gridParams:setF32(offset: 4, val: eyeY);
+		gridParams:setF32(offset: 8, val: eyeZ);
+		gridParams:setF32(offset: 12, val: bandDepth);
+		gridParams:setF32(offset: 16, val: fwdX);
+		gridParams:setF32(offset: 20, val: fwdY);
+		gridParams:setF32(offset: 24, val: fwdZ);
+		gridParams:setF32(offset: 28, val: invNear);
+		gridParams:setF32(offset: 32, val: focusX);
+		gridParams:setF32(offset: 36, val: focusY);
+		gridParams:setF32(offset: 40, val: focusZ);
+		gridParams:setF32(offset: 44, val: invFar);
+		gridParams:setF32(offset: 48, val: alphaScale);
+		gridParams:setF32(offset: 52, val: invRadSq);
+		gridParams:setF32(offset: 56, val: 0.0);
+		gridParams:setF32(offset: 60, val: 0.0);
+		gridAlphaBase: alphaScale;
+		gridOccludedScale: occludedScale;
+	}
+
+	## Uploads 28-byte/vertex (`xyz + rgba`) vertex and uint16 index buffers for alpha-blended 3D triangles (pass `0` to clear).
+	Function of Boolean is setTranslucentMesh(Int is vertPtr, Int is vertBytes, Int is idxPtr, Int is idxBytes, Int is idxCount){
+		if { device == 0 } then { api:diagMessage: 'Invalid Vulkan handle'; return false; }
+		DynLib:callI32_1(fnPtr: api:devWaitIdle, a0: device);
+		transVBuf: destroyObj(fnPtr: api:destroyBuf, handle: transVBuf);
+		transVMem: destroyObj(fnPtr: api:freeMem, handle: transVMem);
+		transIBuf: destroyObj(fnPtr: api:destroyBuf, handle: transIBuf);
+		transIMem: destroyObj(fnPtr: api:freeMem, handle: transIMem);
+		transIndexCount: 0;
+		if { vertPtr == 0 || vertBytes <= 0 || idxPtr == 0 || idxBytes <= 0 || idxCount <= 0 } then { return true; }
+		local [Int] is vb: VkResources:createBuffer(
+			api: api, phys: phys, dev: device, size: vertBytes, usage: VkConsts:BUFFER_USAGE_VERTEX_BUFFER_BIT, dataPtr: vertPtr
+		);
+		if { vb:length() < 2 } then { return false; }
+		transVBuf: vb:get(index: 0, default: 0);
+		transVMem: vb:get(index: 1, default: 0);
+		local [Int] is ib: VkResources:createBuffer(
+			api: api, phys: phys, dev: device, size: idxBytes, usage: VkConsts:BUFFER_USAGE_INDEX_BUFFER_BIT, dataPtr: idxPtr
+		);
+		if { ib:length() < 2 } then { return false; }
+		transIBuf: ib:get(index: 0, default: 0);
+		transIMem: ib:get(index: 1, default: 0);
+		transIndexCount: idxCount;
+		return true;
 	}
 
 	## Uploads vertex and index buffers for selected-object GPU silhouette masking (pass `0` to clear).
@@ -1579,6 +1698,15 @@ Class is VkContext{
 			DynLib:callVoid_6(fnPtr: api:cmdPushConsts, a0: cmd, a1: pipeLayout, a2: stg, a3: 0, a4: 128, a5: mvpPtr);
 			DynLib:callVoid_6(fnPtr: api:cmdDrawIdx, a0: cmd, a1: blendIndexCount, a2: 1, a3: 0, a4: 0, a5: 0);
 		}
+		if { transPipeline != 0 && transVBuf != 0 && transIBuf != 0 && transIndexCount > 0 && mvpPtr != 0 } then {
+			frameScratch:setI64(offset: 144, val: transVBuf);
+			frameScratch:setI64(offset: 152, val: 0);
+			DynLib:callVoid_3(fnPtr: api:cmdBindPipe, a0: cmd, a1: VkConsts:PIPELINE_BIND_POINT_GRAPHICS, a2: transPipeline);
+			DynLib:callVoid_5(fnPtr: api:cmdBindVBufs, a0: cmd, a1: 0, a2: 1, a3: sc + 144, a4: sc + 152);
+			DynLib:callVoid_4(fnPtr: api:cmdBindIBuf, a0: cmd, a1: transIBuf, a2: 0, a3: VkConsts:INDEX_TYPE_UINT16);
+			DynLib:callVoid_6(fnPtr: api:cmdPushConsts, a0: cmd, a1: pipeLayout, a2: stg, a3: 0, a4: 64, a5: mvpPtr);
+			DynLib:callVoid_6(fnPtr: api:cmdDrawIdx, a0: cmd, a1: transIndexCount, a2: 1, a3: 0, a4: 0, a5: 0);
+		}
 		if { linePipeline != 0 && lineVBuf != 0 && lineVertCount > 0 && mvpPtr != 0 } then {
 			frameScratch:setI64(offset: 144, val: lineVBuf);
 			frameScratch:setI64(offset: 152, val: 0);
@@ -1590,16 +1718,7 @@ Class is VkContext{
 		if { hasEdgePass } then {
 			recordEdgeOutlinePass(cmd: cmd, w: w, h: h);
 		}
-		if { overlayLinePipeline != 0 && overlayLineVBuf != 0 && overlayLineVertCount > 0 && mvpPtr != 0 } then {
-			frameScratch:setI64(offset: 144, val: overlayLineVBuf);
-			frameScratch:setI64(offset: 152, val: 0);
-			frameScratch:setF32(offset: 224, val: overlayLineAlpha);
-			DynLib:callVoid_3(fnPtr: api:cmdBindPipe, a0: cmd, a1: VkConsts:PIPELINE_BIND_POINT_GRAPHICS, a2: overlayLinePipeline);
-			DynLib:callVoid_5(fnPtr: api:cmdBindVBufs, a0: cmd, a1: 0, a2: 1, a3: sc + 144, a4: sc + 152);
-			DynLib:callVoid_6(fnPtr: api:cmdPushConsts, a0: cmd, a1: pipeLayout, a2: stg, a3: 0, a4: 64, a5: mvpPtr);
-			DynLib:callVoid_6(fnPtr: api:cmdPushConsts, a0: cmd, a1: pipeLayout, a2: stg, a3: 64, a4: 4, a5: sc + 224);
-			DynLib:callVoid_5(fnPtr: api:cmdDraw, a0: cmd, a1: overlayLineVertCount, a2: 1, a3: 0, a4: 0);
-		}
+		recordOverlayLinesOffscreen(cmd: cmd, sc: sc, stg: stg, mvpPtr: mvpPtr);
 		DynLib:callVoid_1(fnPtr: api:cmdEndRp, a0: cmd);
 
 		# BufferImageCopy (56 bytes at 160)
@@ -1629,9 +1748,38 @@ Class is VkContext{
 		return true;
 	}
 
+	local Function is recordOverlayLinesOffscreen(Int is cmd, Int is sc, Int is stg, Int is mvpPtr){
+		if { overlayLineVBuf == 0 || overlayLineVertCount <= 0 || mvpPtr == 0 } then { return; }
+		frameScratch:setI64(offset: 144, val: overlayLineVBuf);
+		frameScratch:setI64(offset: 152, val: 0);
+		if { gridVisPipeline != 0 && gridOccPipeline != 0 } then {
+			local Int is gpAddr: gridParams:addr();
+			gridParams:setF32(offset: 48, val: gridAlphaBase);
+			DynLib:callVoid_3(fnPtr: api:cmdBindPipe, a0: cmd, a1: VkConsts:PIPELINE_BIND_POINT_GRAPHICS, a2: gridVisPipeline);
+			DynLib:callVoid_5(fnPtr: api:cmdBindVBufs, a0: cmd, a1: 0, a2: 1, a3: sc + 144, a4: sc + 152);
+			DynLib:callVoid_6(fnPtr: api:cmdPushConsts, a0: cmd, a1: pipeLayout, a2: stg, a3: 0, a4: 64, a5: mvpPtr);
+			DynLib:callVoid_6(fnPtr: api:cmdPushConsts, a0: cmd, a1: pipeLayout, a2: stg, a3: 64, a4: 64, a5: gpAddr);
+			DynLib:callVoid_5(fnPtr: api:cmdDraw, a0: cmd, a1: overlayLineVertCount, a2: 1, a3: 0, a4: 0);
+
+			gridParams:setF32(offset: 48, val: gridAlphaBase * gridOccludedScale);
+			DynLib:callVoid_3(fnPtr: api:cmdBindPipe, a0: cmd, a1: VkConsts:PIPELINE_BIND_POINT_GRAPHICS, a2: gridOccPipeline);
+			DynLib:callVoid_6(fnPtr: api:cmdPushConsts, a0: cmd, a1: pipeLayout, a2: stg, a3: 64, a4: 64, a5: gpAddr);
+			DynLib:callVoid_5(fnPtr: api:cmdDraw, a0: cmd, a1: overlayLineVertCount, a2: 1, a3: 0, a4: 0);
+			gridParams:setF32(offset: 48, val: gridAlphaBase);
+		} else if { overlayLinePipeline != 0 } then {
+			frameScratch:setF32(offset: 224, val: overlayLineAlpha);
+			DynLib:callVoid_3(fnPtr: api:cmdBindPipe, a0: cmd, a1: VkConsts:PIPELINE_BIND_POINT_GRAPHICS, a2: overlayLinePipeline);
+			DynLib:callVoid_5(fnPtr: api:cmdBindVBufs, a0: cmd, a1: 0, a2: 1, a3: sc + 144, a4: sc + 152);
+			DynLib:callVoid_6(fnPtr: api:cmdPushConsts, a0: cmd, a1: pipeLayout, a2: stg, a3: 0, a4: 64, a5: mvpPtr);
+			DynLib:callVoid_6(fnPtr: api:cmdPushConsts, a0: cmd, a1: pipeLayout, a2: stg, a3: 64, a4: 4, a5: sc + 224);
+			DynLib:callVoid_5(fnPtr: api:cmdDraw, a0: cmd, a1: overlayLineVertCount, a2: 1, a3: 0, a4: 0);
+		}
+	}
+
 	## Destroys all Vulkan GPU objects, scratch buffers, and loader handle.
 	Function is destroy(){
 		frameScratch:free();
+		gridParams:free();
 		if { overlayCpuBuf != 0 } then { Mem:free(ptr: overlayCpuBuf); overlayCpuBuf: 0; overlayCpuBytes: 0; }
 		if { device != 0 } then {
 			DynLib:callI32_1(fnPtr: api:devWaitIdle, a0: device);
@@ -1642,6 +1790,10 @@ Class is VkContext{
 				imgAvailSems:set(index: f, item: destroyObj(fnPtr: api:destroySem, handle: imgAvailSems:get(index: f, default: 0)));
 			}
 			cmdPool: destroyObj(fnPtr: api:destroyCmdPool, handle: cmdPool);
+			gridVisPipeline: destroyObj(fnPtr: api:destroyPipe, handle: gridVisPipeline);
+			gridOccPipeline: destroyObj(fnPtr: api:destroyPipe, handle: gridOccPipeline);
+			gridVertMod: destroyObj(fnPtr: api:destroyShaderMod, handle: gridVertMod);
+			gridFragMod: destroyObj(fnPtr: api:destroyShaderMod, handle: gridFragMod);
 			overlayLinePipeline: destroyObj(fnPtr: api:destroyPipe, handle: overlayLinePipeline);
 			overlayLineFragMod: destroyObj(fnPtr: api:destroyShaderMod, handle: overlayLineFragMod);
 			linePipeline: destroyObj(fnPtr: api:destroyPipe, handle: linePipeline);
@@ -1702,6 +1854,14 @@ Class is VkContext{
 		blendVMem: destroyObj(fnPtr: api:freeMem, handle: blendVMem);
 		blendIBuf: destroyObj(fnPtr: api:destroyBuf, handle: blendIBuf);
 		blendIMem: destroyObj(fnPtr: api:freeMem, handle: blendIMem);
+		transPipeline: destroyObj(fnPtr: api:destroyPipe, handle: transPipeline);
+		transVertMod: destroyObj(fnPtr: api:destroyShaderMod, handle: transVertMod);
+		transFragMod: destroyObj(fnPtr: api:destroyShaderMod, handle: transFragMod);
+		transVBuf: destroyObj(fnPtr: api:destroyBuf, handle: transVBuf);
+		transVMem: destroyObj(fnPtr: api:freeMem, handle: transVMem);
+		transIBuf: destroyObj(fnPtr: api:destroyBuf, handle: transIBuf);
+		transIMem: destroyObj(fnPtr: api:freeMem, handle: transIMem);
+		transIndexCount: 0;
 		lineVBuf: destroyObj(fnPtr: api:destroyBuf, handle: lineVBuf);
 		lineVMem: destroyObj(fnPtr: api:freeMem, handle: lineVMem);
 		overlayLineVBuf: destroyObj(fnPtr: api:destroyBuf, handle: overlayLineVBuf);

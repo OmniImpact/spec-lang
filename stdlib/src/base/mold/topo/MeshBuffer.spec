@@ -27,11 +27,22 @@ Class is MeshBuffer{
 	Int is selIdxBytes: 0;
 	Int is selIdxCount: 0;
 
+	Int is transVertAddr: 0;
+	Int is transVertBytes: 0;
+	Int is transIdxAddr: 0;
+	Int is transIdxBytes: 0;
+	Int is transIdxCount: 0;
+
 	local Int is vertCap: 0;
 	local Int is idxCap: 0;
 	local Int is lineCap: 0;
 	local Int is selVertCap: 0;
 	local Int is selIdxCap: 0;
+	local Int is transVertCap: 0;
+	local Int is transIdxCap: 0;
+	local Boolean is curEnableSpec: false;
+	local Vec3 is curEyePos: (x: 0.0, y: 15.0, z: 90.0);
+	local Vec3 is curSunDir: (x: 0.45, y: 0.80, z: 0.39);
 
 	local Function of Boolean is ensureTriCapacity(Int is needVBytes, Int is needIBytes){
 		if { needVBytes > vertCap || vertAddr == 0 } then {
@@ -58,6 +69,22 @@ Class is MeshBuffer{
 		return true;
 	}
 
+	local Function of Boolean is ensureTransCapacity(Int is needVBytes, Int is needIBytes){
+		if { needVBytes > transVertCap || transVertAddr == 0 } then {
+			if { transVertAddr != 0 } then { Mem:free(ptr: transVertAddr); transVertAddr: 0; transVertCap: 0; }
+			transVertAddr: Mem:alloc(bytes: needVBytes);
+			if { transVertAddr == 0 } then { return false; }
+			transVertCap: needVBytes;
+		}
+		if { needIBytes > transIdxCap || transIdxAddr == 0 } then {
+			if { transIdxAddr != 0 } then { Mem:free(ptr: transIdxAddr); transIdxAddr: 0; transIdxCap: 0; }
+			transIdxAddr: Mem:alloc(bytes: needIBytes);
+			if { transIdxAddr == 0 } then { return false; }
+			transIdxCap: needIBytes;
+		}
+		return true;
+	}
+
 	local held Function is writeVert(Int is dstAddr, Int is byteOff, Float is x, Float is y, Float is z, Float is r, Float is g, Float is b){
 		CStructBuf:packF32At(dstAddr: dstAddr, byteOffset: byteOff, val: x);
 		CStructBuf:packF32At(dstAddr: dstAddr, byteOffset: byteOff + 4, val: y);
@@ -65,6 +92,39 @@ Class is MeshBuffer{
 		CStructBuf:packF32At(dstAddr: dstAddr, byteOffset: byteOff + 12, val: r);
 		CStructBuf:packF32At(dstAddr: dstAddr, byteOffset: byteOff + 16, val: g);
 		CStructBuf:packF32At(dstAddr: dstAddr, byteOffset: byteOff + 20, val: b);
+	}
+
+	local held Function is writeVertStride(
+		Int is dstAddr, Int is byteOff, Int is stride,
+		Float is x, Float is y, Float is z, Float is r, Float is g, Float is b, Float is a
+	){
+		MeshBuffer:writeVert(dstAddr: dstAddr, byteOff: byteOff, x: x, y: y, z: z, r: r, g: g, b: b);
+		if { stride == 28 } then {
+			CStructBuf:packF32At(dstAddr: dstAddr, byteOffset: byteOff + 24, val: a);
+		}
+	}
+
+	local Function of Color3 is shadeFaceSpecular(Color3 is col, Vec3 is p0, Vec3 is p1, Vec3 is p2, Float is specularity){
+		if { !curEnableSpec || specularity <= 0.005 } then { return col; }
+		local Vec3 is e1: p1:sub(other: p0);
+		local Vec3 is e2: p2:sub(other: p0);
+		local Vec3 is n: e1:cross(other: e2):normalize();
+		if { n:lengthSq() < 0.0001 || n:dot(other: curSunDir) <= 0.0 } then { return col; }
+		local Vec3 is center: p0:add(other: p2):scale(s: 0.5);
+		local Vec3 is vDir: curEyePos:sub(other: center):normalize();
+		local Vec3 is hVec: curSunDir:add(other: vDir):normalize();
+		local Float is ndoth: n:dot(other: hVec);
+		if { ndoth <= 0.0 } then { return col; }
+		local Float is p2s: ndoth * ndoth;
+		local Float is p4s: p2s * p2s;
+		local Float is p16s: p4s * p4s * p4s * p4s;
+		local Float is s: p16s * Math:clamp01(val: specularity) * 0.75;
+		return Color3(
+			r: Math:clamp01(val: col:r + s),
+			g: Math:clamp01(val: col:g + s),
+			b: Math:clamp01(val: col:b + s),
+			a: col:a
+		);
 	}
 
 	local held Function is writeQuadIndices(Int is dstIdx, Int is iOff, Int is a, Int is b, Int is c, Int is d){
@@ -131,7 +191,7 @@ Class is MeshBuffer{
 		return true;
 	}
 
-	local Function is writePlaneTo(Int is dstVert, Int is dstIdx, Plane3 is pl, Int is baseVert, Int is iOff){
+	local Function is writePlaneTo(Int is dstVert, Int is dstIdx, Plane3 is pl, Int is baseVert, Int is iOff, Int is stride: 24){
 		local Vec3 is n: pl:normal:normalize();
 		if { n:lengthSq() < 0.0001 } then { n: Vec3(x: 0.0, y: 1.0, z: 0.0); }
 		local Vec3 is upRef: if({ Math:abs(value: n:y) < 0.9 }, { Vec3(x: 0.0, y: 1.0, z: 0.0) }, { Vec3(x: 0.0, y: 0.0, z: 1.0) });
@@ -148,20 +208,47 @@ Class is MeshBuffer{
 			topCol: Color3(
 				r: Math:lerp(a: topCol:r, b: 0.90, t: 0.18),
 				g: Math:lerp(a: topCol:g, b: 0.94, t: 0.18),
-				b: Math:lerp(a: topCol:b, b: 1.00, t: 0.18)
+				b: Math:lerp(a: topCol:b, b: 1.00, t: 0.18),
+				a: topCol:a
 			);
 		}
 		local Color3 is botCol: topCol:scale(s: 0.80);
-		local Int is vOff: baseVert * 24;
-		MeshBuffer:writeVert(dstAddr: dstVert, byteOff: vOff + 0, x: p0:x, y: p0:y, z: p0:z, r: topCol:r, g: topCol:g, b: topCol:b);
-		MeshBuffer:writeVert(dstAddr: dstVert, byteOff: vOff + 24, x: p1:x, y: p1:y, z: p1:z, r: topCol:r, g: topCol:g, b: topCol:b);
-		MeshBuffer:writeVert(dstAddr: dstVert, byteOff: vOff + 48, x: p2:x, y: p2:y, z: p2:z, r: topCol:r, g: topCol:g, b: topCol:b);
-		MeshBuffer:writeVert(dstAddr: dstVert, byteOff: vOff + 72, x: p3:x, y: p3:y, z: p3:z, r: topCol:r, g: topCol:g, b: topCol:b);
+		topCol: shadeFaceSpecular(col: topCol, p0: p0, p1: p1, p2: p2, specularity: pl:specularity);
+		botCol: shadeFaceSpecular(col: botCol, p0: p0, p1: p3, p2: p2, specularity: pl:specularity);
+		local Int is vOff: baseVert * stride;
+		MeshBuffer:writeVertStride(
+			dstAddr: dstVert, byteOff: vOff + 0 * stride, stride: stride,
+			x: p0:x, y: p0:y, z: p0:z, r: topCol:r, g: topCol:g, b: topCol:b, a: topCol:a
+		);
+		MeshBuffer:writeVertStride(
+			dstAddr: dstVert, byteOff: vOff + 1 * stride, stride: stride,
+			x: p1:x, y: p1:y, z: p1:z, r: topCol:r, g: topCol:g, b: topCol:b, a: topCol:a
+		);
+		MeshBuffer:writeVertStride(
+			dstAddr: dstVert, byteOff: vOff + 2 * stride, stride: stride,
+			x: p2:x, y: p2:y, z: p2:z, r: topCol:r, g: topCol:g, b: topCol:b, a: topCol:a
+		);
+		MeshBuffer:writeVertStride(
+			dstAddr: dstVert, byteOff: vOff + 3 * stride, stride: stride,
+			x: p3:x, y: p3:y, z: p3:z, r: topCol:r, g: topCol:g, b: topCol:b, a: topCol:a
+		);
 
-		MeshBuffer:writeVert(dstAddr: dstVert, byteOff: vOff + 96, x: p0:x, y: p0:y, z: p0:z, r: botCol:r, g: botCol:g, b: botCol:b);
-		MeshBuffer:writeVert(dstAddr: dstVert, byteOff: vOff + 120, x: p1:x, y: p1:y, z: p1:z, r: botCol:r, g: botCol:g, b: botCol:b);
-		MeshBuffer:writeVert(dstAddr: dstVert, byteOff: vOff + 144, x: p2:x, y: p2:y, z: p2:z, r: botCol:r, g: botCol:g, b: botCol:b);
-		MeshBuffer:writeVert(dstAddr: dstVert, byteOff: vOff + 168, x: p3:x, y: p3:y, z: p3:z, r: botCol:r, g: botCol:g, b: botCol:b);
+		MeshBuffer:writeVertStride(
+			dstAddr: dstVert, byteOff: vOff + 4 * stride, stride: stride,
+			x: p0:x, y: p0:y, z: p0:z, r: botCol:r, g: botCol:g, b: botCol:b, a: botCol:a
+		);
+		MeshBuffer:writeVertStride(
+			dstAddr: dstVert, byteOff: vOff + 5 * stride, stride: stride,
+			x: p1:x, y: p1:y, z: p1:z, r: botCol:r, g: botCol:g, b: botCol:b, a: botCol:a
+		);
+		MeshBuffer:writeVertStride(
+			dstAddr: dstVert, byteOff: vOff + 6 * stride, stride: stride,
+			x: p2:x, y: p2:y, z: p2:z, r: botCol:r, g: botCol:g, b: botCol:b, a: botCol:a
+		);
+		MeshBuffer:writeVertStride(
+			dstAddr: dstVert, byteOff: vOff + 7 * stride, stride: stride,
+			x: p3:x, y: p3:y, z: p3:z, r: botCol:r, g: botCol:g, b: botCol:b, a: botCol:a
+		);
 
 		MeshBuffer:writeQuadIndices(dstIdx: dstIdx, iOff: iOff, a: baseVert, b: baseVert + 1, c: baseVert + 2, d: baseVert + 3);
 		MeshBuffer:writeQuadIndices(dstIdx: dstIdx, iOff: iOff + 12, a: baseVert + 4, b: baseVert + 7, c: baseVert + 6, d: baseVert + 5);
@@ -170,13 +257,14 @@ Class is MeshBuffer{
 	local Function is writeBoxFaceTo(
 		Int is dstVert, Int is dstIdx, Int is baseVert, Int is iOff,
 		Vec3 is p0, Vec3 is p1, Vec3 is p2, Vec3 is p3,
-		Color3 is col
+		Color3 is col, Int is stride: 24, Float is specularity: 0.0
 	){
-		local Int is vOff: baseVert * 24;
-		MeshBuffer:writeVert(dstAddr: dstVert, byteOff: vOff + 0, x: p0:x, y: p0:y, z: p0:z, r: col:r, g: col:g, b: col:b);
-		MeshBuffer:writeVert(dstAddr: dstVert, byteOff: vOff + 24, x: p1:x, y: p1:y, z: p1:z, r: col:r, g: col:g, b: col:b);
-		MeshBuffer:writeVert(dstAddr: dstVert, byteOff: vOff + 48, x: p2:x, y: p2:y, z: p2:z, r: col:r, g: col:g, b: col:b);
-		MeshBuffer:writeVert(dstAddr: dstVert, byteOff: vOff + 72, x: p3:x, y: p3:y, z: p3:z, r: col:r, g: col:g, b: col:b);
+		local Color3 is sc: shadeFaceSpecular(col: col, p0: p0, p1: p1, p2: p2, specularity: specularity);
+		local Int is vOff: baseVert * stride;
+		MeshBuffer:writeVertStride(dstAddr: dstVert, byteOff: vOff + 0 * stride, stride: stride, x: p0:x, y: p0:y, z: p0:z, r: sc:r, g: sc:g, b: sc:b, a: sc:a);
+		MeshBuffer:writeVertStride(dstAddr: dstVert, byteOff: vOff + 1 * stride, stride: stride, x: p1:x, y: p1:y, z: p1:z, r: sc:r, g: sc:g, b: sc:b, a: sc:a);
+		MeshBuffer:writeVertStride(dstAddr: dstVert, byteOff: vOff + 2 * stride, stride: stride, x: p2:x, y: p2:y, z: p2:z, r: sc:r, g: sc:g, b: sc:b, a: sc:a);
+		MeshBuffer:writeVertStride(dstAddr: dstVert, byteOff: vOff + 3 * stride, stride: stride, x: p3:x, y: p3:y, z: p3:z, r: sc:r, g: sc:g, b: sc:b, a: sc:a);
 		MeshBuffer:writeQuadIndices(dstIdx: dstIdx, iOff: iOff, a: baseVert, b: baseVert + 1, c: baseVert + 2, d: baseVert + 3);
 	}
 
@@ -188,7 +276,7 @@ Class is MeshBuffer{
 		return count;
 	}
 
-	local Function of Int is writeBoxTo(Int is dstVert, Int is dstIdx, Box3 is bx, Int is baseVert, Int is iOff, Int is mask){
+	local Function of Int is writeBoxTo(Int is dstVert, Int is dstIdx, Box3 is bx, Int is baseVert, Int is iOff, Int is mask, Int is stride: 24){
 		local Float is x0: bx:min:x;
 		local Float is y0: bx:min:y;
 		local Float is z0: bx:min:z;
@@ -200,7 +288,8 @@ Class is MeshBuffer{
 			base: Color3(
 				r: Math:lerp(a: base:r, b: 0.90, t: 0.18),
 				g: Math:lerp(a: base:g, b: 0.94, t: 0.18),
-				b: Math:lerp(a: base:b, b: 1.00, t: 0.18)
+				b: Math:lerp(a: base:b, b: 1.00, t: 0.18),
+				a: base:a
 			);
 		}
 		local Int is written: 0;
@@ -210,7 +299,7 @@ Class is MeshBuffer{
 				dstVert: dstVert, dstIdx: dstIdx, baseVert: baseVert + written * 4, iOff: iOff + written * 12,
 				p0: Vec3(x: x0, y: y0, z: z1), p1: Vec3(x: x1, y: y0, z: z1),
 				p2: Vec3(x: x1, y: y1, z: z1), p3: Vec3(x: x0, y: y1, z: z1),
-				col: base:scale(s: 0.92)
+				col: base:scale(s: 0.92), stride: stride, specularity: bx:specularity
 			);
 			written: written + 1;
 		}
@@ -220,7 +309,7 @@ Class is MeshBuffer{
 				dstVert: dstVert, dstIdx: dstIdx, baseVert: baseVert + written * 4, iOff: iOff + written * 12,
 				p0: Vec3(x: x1, y: y0, z: z0), p1: Vec3(x: x0, y: y0, z: z0),
 				p2: Vec3(x: x0, y: y1, z: z0), p3: Vec3(x: x1, y: y1, z: z0),
-				col: base:scale(s: 0.82)
+				col: base:scale(s: 0.82), stride: stride, specularity: bx:specularity
 			);
 			written: written + 1;
 		}
@@ -230,7 +319,7 @@ Class is MeshBuffer{
 				dstVert: dstVert, dstIdx: dstIdx, baseVert: baseVert + written * 4, iOff: iOff + written * 12,
 				p0: Vec3(x: x0, y: y0, z: z0), p1: Vec3(x: x0, y: y0, z: z1),
 				p2: Vec3(x: x0, y: y1, z: z1), p3: Vec3(x: x0, y: y1, z: z0),
-				col: base:scale(s: 0.86)
+				col: base:scale(s: 0.86), stride: stride, specularity: bx:specularity
 			);
 			written: written + 1;
 		}
@@ -240,7 +329,7 @@ Class is MeshBuffer{
 				dstVert: dstVert, dstIdx: dstIdx, baseVert: baseVert + written * 4, iOff: iOff + written * 12,
 				p0: Vec3(x: x1, y: y0, z: z1), p1: Vec3(x: x1, y: y0, z: z0),
 				p2: Vec3(x: x1, y: y1, z: z0), p3: Vec3(x: x1, y: y1, z: z1),
-				col: base:scale(s: 0.96)
+				col: base:scale(s: 0.96), stride: stride, specularity: bx:specularity
 			);
 			written: written + 1;
 		}
@@ -250,7 +339,7 @@ Class is MeshBuffer{
 				dstVert: dstVert, dstIdx: dstIdx, baseVert: baseVert + written * 4, iOff: iOff + written * 12,
 				p0: Vec3(x: x0, y: y1, z: z1), p1: Vec3(x: x1, y: y1, z: z1),
 				p2: Vec3(x: x1, y: y1, z: z0), p3: Vec3(x: x0, y: y1, z: z0),
-				col: base
+				col: base, stride: stride, specularity: bx:specularity
 			);
 			written: written + 1;
 		}
@@ -260,7 +349,7 @@ Class is MeshBuffer{
 				dstVert: dstVert, dstIdx: dstIdx, baseVert: baseVert + written * 4, iOff: iOff + written * 12,
 				p0: Vec3(x: x0, y: y0, z: z0), p1: Vec3(x: x1, y: y0, z: z0),
 				p2: Vec3(x: x1, y: y0, z: z1), p3: Vec3(x: x0, y: y0, z: z1),
-				col: base:scale(s: 0.72)
+				col: base:scale(s: 0.72), stride: stride, specularity: bx:specularity
 			);
 			written: written + 1;
 		}
@@ -294,24 +383,26 @@ Class is MeshBuffer{
 
 	local Function is writeTriFaceTo(
 		Int is dstVert, Int is dstIdx, Int is baseVert, Int is iOff,
-		Vec3 is p0, Vec3 is p1, Vec3 is p2, Color3 is col
+		Vec3 is p0, Vec3 is p1, Vec3 is p2, Color3 is col, Int is stride: 24, Float is specularity: 0.0
 	){
-		local Int is vOff: baseVert * 24;
-		MeshBuffer:writeVert(dstAddr: dstVert, byteOff: vOff + 0, x: p0:x, y: p0:y, z: p0:z, r: col:r, g: col:g, b: col:b);
-		MeshBuffer:writeVert(dstAddr: dstVert, byteOff: vOff + 24, x: p1:x, y: p1:y, z: p1:z, r: col:r, g: col:g, b: col:b);
-		MeshBuffer:writeVert(dstAddr: dstVert, byteOff: vOff + 48, x: p2:x, y: p2:y, z: p2:z, r: col:r, g: col:g, b: col:b);
+		local Color3 is sc: shadeFaceSpecular(col: col, p0: p0, p1: p1, p2: p2, specularity: specularity);
+		local Int is vOff: baseVert * stride;
+		MeshBuffer:writeVertStride(dstAddr: dstVert, byteOff: vOff + 0 * stride, stride: stride, x: p0:x, y: p0:y, z: p0:z, r: sc:r, g: sc:g, b: sc:b, a: sc:a);
+		MeshBuffer:writeVertStride(dstAddr: dstVert, byteOff: vOff + 1 * stride, stride: stride, x: p1:x, y: p1:y, z: p1:z, r: sc:r, g: sc:g, b: sc:b, a: sc:a);
+		MeshBuffer:writeVertStride(dstAddr: dstVert, byteOff: vOff + 2 * stride, stride: stride, x: p2:x, y: p2:y, z: p2:z, r: sc:r, g: sc:g, b: sc:b, a: sc:a);
 		MeshBuffer:storeIdx16(dstIdx: dstIdx, byteOff: iOff + 0, v: baseVert);
 		MeshBuffer:storeIdx16(dstIdx: dstIdx, byteOff: iOff + 2, v: baseVert + 1);
 		MeshBuffer:storeIdx16(dstIdx: dstIdx, byteOff: iOff + 4, v: baseVert + 2);
 	}
 
-	local Function is writeWedgeTo(Int is dstVert, Int is dstIdx, Wedge3 is wg, Int is baseVert, Int is iOff, Int is mask){
+	local Function is writeWedgeTo(Int is dstVert, Int is dstIdx, Wedge3 is wg, Int is baseVert, Int is iOff, Int is mask, Int is stride: 24){
 		local Color3 is base: wg:color;
 		if { wg:selected } then {
 			base: Color3(
 				r: Math:lerp(a: base:r, b: 0.90, t: 0.18),
 				g: Math:lerp(a: base:g, b: 0.94, t: 0.18),
-				b: Math:lerp(a: base:b, b: 1.00, t: 0.18)
+				b: Math:lerp(a: base:b, b: 1.00, t: 0.18),
+				a: base:a
 			);
 		}
 		local Vec3 is p000: wg:cornerPoint(u: 0.0, v: 0.0, w: 0.0);
@@ -320,122 +411,180 @@ Class is MeshBuffer{
 		local Vec3 is p001: wg:cornerPoint(u: 0.0, v: 0.0, w: 1.0);
 		local Vec3 is p010: wg:cornerPoint(u: 0.0, v: 1.0, w: 0.0);
 		local Vec3 is p110: wg:cornerPoint(u: 1.0, v: 1.0, w: 0.0);
+		local Float is sp: wg:specularity;
 
 		local Int is cv: baseVert;
 		local Int is ci: iOff;
+		local Boolean is legFlip: wg:usesLegacyFlip();
 		# bit 2: bottom (v=0)
 		if { (mask & 4) != 0 } then {
-			if { !wg:flipY } then {
-				writeBoxFaceTo(dstVert: dstVert, dstIdx: dstIdx, baseVert: cv, iOff: ci, p0: p000, p1: p100, p2: p101, p3: p001, col: base:scale(s: 0.72));
+			if { !legFlip } then {
+				writeBoxFaceTo(
+					dstVert: dstVert, dstIdx: dstIdx, baseVert: cv, iOff: ci,
+					p0: p000, p1: p100, p2: p101, p3: p001, col: base:scale(s: 0.72), stride: stride, specularity: sp
+				);
 			} else {
-				writeBoxFaceTo(dstVert: dstVert, dstIdx: dstIdx, baseVert: cv, iOff: ci, p0: p000, p1: p001, p2: p101, p3: p100, col: base);
+				writeBoxFaceTo(
+					dstVert: dstVert, dstIdx: dstIdx, baseVert: cv, iOff: ci,
+					p0: p000, p1: p001, p2: p101, p3: p100, col: base, stride: stride, specularity: sp
+				);
 			}
 			cv: cv + 4; ci: ci + 12;
 		}
 		# bit 3: back (w=0)
 		if { (mask & 8) != 0 } then {
-			if { !wg:flipY } then {
-				writeBoxFaceTo(dstVert: dstVert, dstIdx: dstIdx, baseVert: cv, iOff: ci, p0: p100, p1: p000, p2: p010, p3: p110, col: base:scale(s: 0.84));
+			if { !legFlip } then {
+				writeBoxFaceTo(
+					dstVert: dstVert, dstIdx: dstIdx, baseVert: cv, iOff: ci,
+					p0: p100, p1: p000, p2: p010, p3: p110, col: base:scale(s: 0.84), stride: stride, specularity: sp
+				);
 			} else {
-				writeBoxFaceTo(dstVert: dstVert, dstIdx: dstIdx, baseVert: cv, iOff: ci, p0: p000, p1: p100, p2: p110, p3: p010, col: base:scale(s: 0.84));
+				writeBoxFaceTo(
+					dstVert: dstVert, dstIdx: dstIdx, baseVert: cv, iOff: ci,
+					p0: p000, p1: p100, p2: p110, p3: p010, col: base:scale(s: 0.84), stride: stride, specularity: sp
+				);
 			}
 			cv: cv + 4; ci: ci + 12;
 		}
 		# bit 4: slope
 		if { (mask & 16) != 0 } then {
-			if { !wg:flipY } then {
-				writeBoxFaceTo(dstVert: dstVert, dstIdx: dstIdx, baseVert: cv, iOff: ci, p0: p010, p1: p001, p2: p101, p3: p110, col: base);
+			if { !legFlip } then {
+				writeBoxFaceTo(
+					dstVert: dstVert, dstIdx: dstIdx, baseVert: cv, iOff: ci,
+					p0: p010, p1: p001, p2: p101, p3: p110, col: base, stride: stride, specularity: sp
+				);
 			} else {
-				writeBoxFaceTo(dstVert: dstVert, dstIdx: dstIdx, baseVert: cv, iOff: ci, p0: p010, p1: p110, p2: p101, p3: p001, col: base:scale(s: 0.78));
+				writeBoxFaceTo(
+					dstVert: dstVert, dstIdx: dstIdx, baseVert: cv, iOff: ci,
+					p0: p010, p1: p110, p2: p101, p3: p001, col: base:scale(s: 0.78), stride: stride, specularity: sp
+				);
 			}
 			cv: cv + 4; ci: ci + 12;
 		}
 		# bit 0: left triangle cap (u=0)
 		if { (mask & 1) != 0 } then {
 			local Color3 is cL: base:scale(s: 0.88);
-			if { !wg:flipY } then {
-				writeTriFaceTo(dstVert: dstVert, dstIdx: dstIdx, baseVert: cv, iOff: ci, p0: p000, p1: p001, p2: p010, col: cL);
+			if { !legFlip } then {
+				writeTriFaceTo(dstVert: dstVert, dstIdx: dstIdx, baseVert: cv, iOff: ci, p0: p000, p1: p001, p2: p010, col: cL, stride: stride, specularity: sp);
 			} else {
-				writeTriFaceTo(dstVert: dstVert, dstIdx: dstIdx, baseVert: cv, iOff: ci, p0: p000, p1: p010, p2: p001, col: cL);
+				writeTriFaceTo(dstVert: dstVert, dstIdx: dstIdx, baseVert: cv, iOff: ci, p0: p000, p1: p010, p2: p001, col: cL, stride: stride, specularity: sp);
 			}
 			cv: cv + 3; ci: ci + 6;
 		}
 		# bit 1: right triangle cap (u=1)
 		if { (mask & 2) != 0 } then {
 			local Color3 is cR: base:scale(s: 0.94);
-			if { !wg:flipY } then {
-				writeTriFaceTo(dstVert: dstVert, dstIdx: dstIdx, baseVert: cv, iOff: ci, p0: p100, p1: p110, p2: p101, col: cR);
+			if { !legFlip } then {
+				writeTriFaceTo(dstVert: dstVert, dstIdx: dstIdx, baseVert: cv, iOff: ci, p0: p100, p1: p110, p2: p101, col: cR, stride: stride, specularity: sp);
 			} else {
-				writeTriFaceTo(dstVert: dstVert, dstIdx: dstIdx, baseVert: cv, iOff: ci, p0: p100, p1: p101, p2: p110, col: cR);
+				writeTriFaceTo(dstVert: dstVert, dstIdx: dstIdx, baseVert: cv, iOff: ci, p0: p100, p1: p101, p2: p110, col: cR, stride: stride, specularity: sp);
 			}
 		}
 	}
 
-	## Packs the sky dome (optional) and all solid [Plane3]/[Box3]/[Wedge3] geometry in [topo] into triangle buffers.
+	## Packs the sky dome (optional) and all opaque/translucent [Plane3]/[Box3]/[Wedge3] geometry in [topo].
 	Function of Boolean is packTriangles(
 		SceneTopology is topo,
 		Boolean is includeSkyDome: true,
 		Float is skyRadius: 420.0,
 		Int is skyStacks: 16,
-		Int is skySlices: 24
+		Int is skySlices: 24,
+		Boolean is enableOpacity: false,
+		Boolean is enableSpecular: false,
+		Vec3 is eyePos: (x: 0.0, y: 15.0, z: 90.0),
+		Vec3 is sunDir: (x: 0.45, y: 0.80, z: 0.39)
 	){
 		if { includeSkyDome && (skyStacks <= 0 || skySlices <= 0) } then { return false; }
+		curEnableSpec: enableSpecular;
+		curEyePos: eyePos;
+		curSunDir: sunDir:normalize();
 		local Int is domeVerts: if({ includeSkyDome }, { (skyStacks + 1) * (skySlices + 1) }, { 0 });
 		local Int is domeIdxs: if({ includeSkyDome }, { skyStacks * skySlices * 6 }, { 0 });
 		local Int is planeCount: topo:planes:length();
 		local Int is boxCount: topo:boxes:length();
 		local Int is wedgeCount: topo:wedges:length();
-		local Int is boxFaces: 0;
-		times boxCount { (Int is i)
-			boxFaces: boxFaces + MeshBuffer:countMaskFaces(mask: topo:boxes:get(index: i):faceMask);
-		}
-		local Int is wedgeVerts: 0;
-		local Int is wedgeIdxs: 0;
-		times wedgeCount { (Int is i)
-			local Int is wm: topo:wedges:get(index: i):faceMask;
-			wedgeVerts: wedgeVerts + MeshBuffer:wedgeVertCount(mask: wm);
-			wedgeIdxs: wedgeIdxs + MeshBuffer:wedgeIdxCount(mask: wm);
-		}
-		local Int is totalVerts: domeVerts + planeCount * 8 + boxFaces * 4 + wedgeVerts;
-		local Int is totalIdxs: domeIdxs + planeCount * 12 + boxFaces * 6 + wedgeIdxs;
-		if { totalVerts > 65536 } then { return false; }
-		if { totalVerts == 0 || totalIdxs == 0 } then {
-			vertBytes: 0;
-			idxBytes: 0;
-			idxCount: 0;
-			return true;
-		}
-		local Int is needVBytes: totalVerts * 24;
-		local Int is needIBytes: totalIdxs * 2;
-		if { !ensureTriCapacity(needVBytes: needVBytes, needIBytes: needIBytes) } then { return false; }
-
-		if { includeSkyDome } then {
-			writeSkyDome(sky: topo:skyColor, hor: topo:horizonColor, radius: skyRadius, stacks: skyStacks, slices: skySlices);
-		}
-		local Int is curVert: domeVerts;
-		local Int is curIdxByte: domeIdxs * 2;
+		local Int is opVerts: domeVerts;
+		local Int is opIdxs: domeIdxs;
+		local Int is trVerts: 0;
+		local Int is trIdxs: 0;
 		times planeCount { (Int is i)
-			writePlaneTo(dstVert: vertAddr, dstIdx: idxAddr, pl: topo:planes:get(index: i), baseVert: curVert, iOff: curIdxByte);
-			curVert: curVert + 8;
-			curIdxByte: curIdxByte + 24;
+			if { enableOpacity && topo:planes:get(index: i):color:a < 0.99 } then {
+				trVerts: trVerts + 8; trIdxs: trIdxs + 12;
+			} else {
+				opVerts: opVerts + 8; opIdxs: opIdxs + 12;
+			}
 		}
 		times boxCount { (Int is i)
 			local Box3 is bx: topo:boxes:get(index: i);
-			local Int is written: writeBoxTo(
-				dstVert: vertAddr, dstIdx: idxAddr, bx: bx, baseVert: curVert, iOff: curIdxByte, mask: bx:faceMask
-			);
-			curVert: curVert + written * 4;
-			curIdxByte: curIdxByte + written * 12;
+			local Int is bf: MeshBuffer:countMaskFaces(mask: bx:faceMask);
+			if { enableOpacity && bx:color:a < 0.99 } then {
+				trVerts: trVerts + bf * 4; trIdxs: trIdxs + bf * 6;
+			} else {
+				opVerts: opVerts + bf * 4; opIdxs: opIdxs + bf * 6;
+			}
 		}
 		times wedgeCount { (Int is i)
 			local Wedge3 is wg: topo:wedges:get(index: i);
-			writeWedgeTo(dstVert: vertAddr, dstIdx: idxAddr, wg: wg, baseVert: curVert, iOff: curIdxByte, mask: wg:faceMask);
-			curVert: curVert + MeshBuffer:wedgeVertCount(mask: wg:faceMask);
-			curIdxByte: curIdxByte + MeshBuffer:wedgeIdxCount(mask: wg:faceMask) * 2;
+			local Int is wv: MeshBuffer:wedgeVertCount(mask: wg:faceMask);
+			local Int is wi: MeshBuffer:wedgeIdxCount(mask: wg:faceMask);
+			if { enableOpacity && wg:color:a < 0.99 } then {
+				trVerts: trVerts + wv; trIdxs: trIdxs + wi;
+			} else {
+				opVerts: opVerts + wv; opIdxs: opIdxs + wi;
+			}
 		}
-		vertBytes: needVBytes;
-		idxBytes: needIBytes;
-		idxCount: totalIdxs;
+		if { opVerts > 65536 || trVerts > 65536 } then { return false; }
+		if { opVerts > 0 && opIdxs > 0 } then {
+			if { !ensureTriCapacity(needVBytes: opVerts * 24, needIBytes: opIdxs * 2) } then { return false; }
+		}
+		if { trVerts > 0 && trIdxs > 0 } then {
+			if { !ensureTransCapacity(needVBytes: trVerts * 28, needIBytes: trIdxs * 2) } then { return false; }
+		}
+		if { includeSkyDome && opVerts > 0 } then {
+			writeSkyDome(sky: topo:skyColor, hor: topo:horizonColor, radius: skyRadius, stacks: skyStacks, slices: skySlices);
+		}
+		local Int is curV: domeVerts;
+		local Int is curI: domeIdxs * 2;
+		local Int is curTV: 0;
+		local Int is curTI: 0;
+		times planeCount { (Int is i)
+			local Plane3 is pl: topo:planes:get(index: i);
+			if { enableOpacity && pl:color:a < 0.99 } then {
+				writePlaneTo(dstVert: transVertAddr, dstIdx: transIdxAddr, pl: pl, baseVert: curTV, iOff: curTI, stride: 28);
+				curTV: curTV + 8; curTI: curTI + 24;
+			} else {
+				writePlaneTo(dstVert: vertAddr, dstIdx: idxAddr, pl: pl, baseVert: curV, iOff: curI, stride: 24);
+				curV: curV + 8; curI: curI + 24;
+			}
+		}
+		times boxCount { (Int is i)
+			local Box3 is bx: topo:boxes:get(index: i);
+			if { enableOpacity && bx:color:a < 0.99 } then {
+				local Int is tw: writeBoxTo(dstVert: transVertAddr, dstIdx: transIdxAddr, bx: bx, baseVert: curTV, iOff: curTI, mask: bx:faceMask, stride: 28);
+				curTV: curTV + tw * 4; curTI: curTI + tw * 12;
+			} else {
+				local Int is ow: writeBoxTo(dstVert: vertAddr, dstIdx: idxAddr, bx: bx, baseVert: curV, iOff: curI, mask: bx:faceMask, stride: 24);
+				curV: curV + ow * 4; curI: curI + ow * 12;
+			}
+		}
+		times wedgeCount { (Int is i)
+			local Wedge3 is wg: topo:wedges:get(index: i);
+			local Int is wv2: MeshBuffer:wedgeVertCount(mask: wg:faceMask);
+			local Int is wi2: MeshBuffer:wedgeIdxCount(mask: wg:faceMask) * 2;
+			if { enableOpacity && wg:color:a < 0.99 } then {
+				writeWedgeTo(dstVert: transVertAddr, dstIdx: transIdxAddr, wg: wg, baseVert: curTV, iOff: curTI, mask: wg:faceMask, stride: 28);
+				curTV: curTV + wv2; curTI: curTI + wi2;
+			} else {
+				writeWedgeTo(dstVert: vertAddr, dstIdx: idxAddr, wg: wg, baseVert: curV, iOff: curI, mask: wg:faceMask, stride: 24);
+				curV: curV + wv2; curI: curI + wi2;
+			}
+		}
+		vertBytes: opVerts * 24;
+		idxBytes: opIdxs * 2;
+		idxCount: opIdxs;
+		transVertBytes: trVerts * 28;
+		transIdxBytes: trIdxs * 2;
+		transIdxCount: trIdxs;
 		return true;
 	}
 
@@ -556,6 +705,8 @@ Class is MeshBuffer{
 		if { lineVertAddr != 0 } then { Mem:free(ptr: lineVertAddr); lineVertAddr: 0; lineVertBytes: 0; lineVertCount: 0; lineCap: 0; }
 		if { selVertAddr != 0 } then { Mem:free(ptr: selVertAddr); selVertAddr: 0; selVertBytes: 0; selVertCap: 0; }
 		if { selIdxAddr != 0 } then { Mem:free(ptr: selIdxAddr); selIdxAddr: 0; selIdxBytes: 0; selIdxCount: 0; selIdxCap: 0; }
+		if { transVertAddr != 0 } then { Mem:free(ptr: transVertAddr); transVertAddr: 0; transVertBytes: 0; transVertCap: 0; }
+		if { transIdxAddr != 0 } then { Mem:free(ptr: transIdxAddr); transIdxAddr: 0; transIdxBytes: 0; transIdxCount: 0; transIdxCap: 0; }
 	}
 
 	## Destroys native buffers owned by this mesh buffer.

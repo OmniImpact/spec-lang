@@ -220,6 +220,284 @@ Class is SpirvBuilder{
 		materialize();
 	}
 
+	## Builds the 3D per-vertex RGBA vertex shader (`vec3 pos` + `vec4 col` -> `gl_Position`, `out vec4 col`).
+	Function is buildColorRgbaVertexShader(){
+		words: Array();
+		emitHeader(bound: 33);
+		emitOp1(op: 17, a: 1);
+		emitOp2(op: 14, a: 0, b: 1);
+		emitOp7(op: 15, a: 0, b: 21, c: 1852399981, d: 0, e: 15, f: 16, g: 18);
+		words:set(index: words:length() - 8, item: (9 * 65536) + 15);
+		emitWord(w: 20);
+
+		emitOp2(op: 71, a: 7, b: 2);
+		emitOp3(op: 72, a: 7, b: 0, c: 5);
+		emitOp4(op: 72, a: 7, b: 0, c: 35, d: 0);
+		emitOp4(op: 72, a: 7, b: 0, c: 7, d: 16);
+		emitOp3(op: 71, a: 15, b: 30, c: 0);
+		emitOp3(op: 71, a: 16, b: 30, c: 1);
+		emitOp3(op: 71, a: 18, b: 11, c: 0);
+		emitOp3(op: 71, a: 20, b: 30, c: 0);
+
+		emitOp1(op: 19, a: 1);
+		emitOp2(op: 33, a: 2, b: 1);
+		emitOp2(op: 22, a: 3, b: 32);
+		emitOp3(op: 23, a: 4, b: 3, c: 3);
+		emitOp3(op: 23, a: 5, b: 3, c: 4);
+		emitOp3(op: 24, a: 6, b: 5, c: 4);
+		emitOp2(op: 30, a: 7, b: 6);
+		emitOp3(op: 32, a: 8, b: 9, c: 7);
+		emitOp3(op: 59, a: 8, b: 9, c: 9);
+		emitOp3(op: 32, a: 10, b: 9, c: 6);
+		emitOp3(op: 21, a: 11, b: 32, c: 1);
+		emitOp3(op: 43, a: 11, b: 12, c: 0);
+		emitOp3(op: 43, a: 3, b: 13, c: 1065353216);
+
+		emitOp3(op: 32, a: 14, b: 1, c: 4);
+		emitOp3(op: 59, a: 14, b: 15, c: 1);
+		emitOp3(op: 32, a: 32, b: 1, c: 5);
+		emitOp3(op: 59, a: 32, b: 16, c: 1);
+		emitOp3(op: 32, a: 17, b: 3, c: 5);
+		emitOp3(op: 59, a: 17, b: 18, c: 3);
+		emitOp3(op: 59, a: 17, b: 20, c: 3);
+
+		emitOp4(op: 54, a: 1, b: 21, c: 0, d: 2);
+		emitOp1(op: 248, a: 22);
+		emitOp3(op: 61, a: 4, b: 23, c: 15);
+		emitOp4(op: 81, a: 3, b: 24, c: 23, d: 0);
+		emitOp4(op: 81, a: 3, b: 25, c: 23, d: 1);
+		emitOp4(op: 81, a: 3, b: 26, c: 23, d: 2);
+		emitOp6(op: 80, a: 5, b: 27, c: 24, d: 25, e: 26, f: 13);
+		emitOp4(op: 65, a: 10, b: 28, c: 9, d: 12);
+		emitOp3(op: 61, a: 6, b: 29, c: 28);
+		emitOp4(op: 145, a: 5, b: 30, c: 29, d: 27);
+		emitOp2(op: 62, a: 18, b: 30);
+		emitOp3(op: 61, a: 5, b: 31, c: 16);
+		emitOp2(op: 62, a: 20, b: 31);
+		emitWord(w: (1 * 65536) + 253);
+		emitWord(w: (1 * 65536) + 56);
+		materialize();
+	}
+
+	## Builds the 3D per-vertex RGBA fragment shader (`in vec4 col; out vec4 fragColor; fragColor = col;`).
+	Function is buildColorRgbaFragmentShader(){
+		words: Array();
+		emitHeader(bound: 14);
+		emitOp1(op: 17, a: 1);
+		emitOp2(op: 14, a: 0, b: 1);
+		emitOp6(op: 15, a: 4, b: 11, c: 1852399981, d: 0, e: 8, f: 10);
+		emitOp2(op: 16, a: 11, b: 7);
+		emitOp3(op: 71, a: 8, b: 30, c: 0);
+		emitOp3(op: 71, a: 10, b: 30, c: 0);
+
+		emitOp1(op: 19, a: 1);
+		emitOp2(op: 33, a: 2, b: 1);
+		emitOp2(op: 22, a: 3, b: 32);
+		emitOp3(op: 23, a: 5, b: 3, c: 4);
+		emitOp3(op: 32, a: 7, b: 1, c: 5);
+		emitOp3(op: 59, a: 7, b: 8, c: 1);
+		emitOp3(op: 32, a: 9, b: 3, c: 5);
+		emitOp3(op: 59, a: 9, b: 10, c: 3);
+
+		emitOp4(op: 54, a: 1, b: 11, c: 0, d: 2);
+		emitOp1(op: 248, a: 12);
+		emitOp3(op: 61, a: 5, b: 13, c: 8);
+		emitOp2(op: 62, a: 10, b: 13);
+		emitWord(w: (1 * 65536) + 253);
+		emitWord(w: (1 * 65536) + 56);
+		materialize();
+	}
+
+	## Builds the 3D falloff-grid vertex shader (`xyz + rgb` -> `gl_Position`, `loc 0: vColor`, `loc 1: vWorldPos`).
+	Function is buildGridFalloffVertexShader(){
+		words: Array();
+		emitHeader(bound: 33);
+		emitOp1(op: 17, a: 1);
+		emitOp2(op: 14, a: 0, b: 1);
+		emitWord(w: (10 * 65536) + 15);
+		emitWord(w: 0);
+		emitWord(w: 21);
+		emitWord(w: 1852399981);
+		emitWord(w: 0);
+		emitWord(w: 15);
+		emitWord(w: 16);
+		emitWord(w: 18);
+		emitWord(w: 20);
+		emitWord(w: 32);
+
+		emitOp2(op: 71, a: 7, b: 2);
+		emitOp3(op: 72, a: 7, b: 0, c: 5);
+		emitOp4(op: 72, a: 7, b: 0, c: 35, d: 0);
+		emitOp4(op: 72, a: 7, b: 0, c: 7, d: 16);
+		emitOp3(op: 71, a: 15, b: 30, c: 0);
+		emitOp3(op: 71, a: 16, b: 30, c: 1);
+		emitOp3(op: 71, a: 18, b: 11, c: 0);
+		emitOp3(op: 71, a: 20, b: 30, c: 0);
+		emitOp3(op: 71, a: 32, b: 30, c: 1);
+
+		emitOp1(op: 19, a: 1);
+		emitOp2(op: 33, a: 2, b: 1);
+		emitOp2(op: 22, a: 3, b: 32);
+		emitOp3(op: 23, a: 4, b: 3, c: 3);
+		emitOp3(op: 23, a: 5, b: 3, c: 4);
+		emitOp3(op: 24, a: 6, b: 5, c: 4);
+		emitOp2(op: 30, a: 7, b: 6);
+		emitOp3(op: 32, a: 8, b: 9, c: 7);
+		emitOp3(op: 59, a: 8, b: 9, c: 9);
+		emitOp3(op: 32, a: 10, b: 9, c: 6);
+		emitOp3(op: 21, a: 11, b: 32, c: 1);
+		emitOp3(op: 43, a: 11, b: 12, c: 0);
+		emitOp3(op: 43, a: 3, b: 13, c: 1065353216);
+
+		emitOp3(op: 32, a: 14, b: 1, c: 4);
+		emitOp3(op: 59, a: 14, b: 15, c: 1);
+		emitOp3(op: 59, a: 14, b: 16, c: 1);
+		emitOp3(op: 32, a: 17, b: 3, c: 5);
+		emitOp3(op: 59, a: 17, b: 18, c: 3);
+		emitOp3(op: 32, a: 19, b: 3, c: 4);
+		emitOp3(op: 59, a: 19, b: 20, c: 3);
+		emitOp3(op: 59, a: 19, b: 32, c: 3);
+
+		emitOp4(op: 54, a: 1, b: 21, c: 0, d: 2);
+		emitOp1(op: 248, a: 22);
+		emitOp3(op: 61, a: 4, b: 23, c: 15);
+		emitOp4(op: 81, a: 3, b: 24, c: 23, d: 0);
+		emitOp4(op: 81, a: 3, b: 25, c: 23, d: 1);
+		emitOp4(op: 81, a: 3, b: 26, c: 23, d: 2);
+		emitOp6(op: 80, a: 5, b: 27, c: 24, d: 25, e: 26, f: 13);
+		emitOp4(op: 65, a: 10, b: 28, c: 9, d: 12);
+		emitOp3(op: 61, a: 6, b: 29, c: 28);
+		emitOp4(op: 145, a: 5, b: 30, c: 29, d: 27);
+		emitOp2(op: 62, a: 18, b: 30);
+		emitOp3(op: 61, a: 4, b: 31, c: 16);
+		emitOp2(op: 62, a: 20, b: 31);
+		emitOp2(op: 62, a: 32, b: 23);
+		emitWord(w: (1 * 65536) + 253);
+		emitWord(w: (1 * 65536) + 56);
+		materialize();
+	}
+
+	## Builds the 3D falloff-grid fragment shader computing per-fragment camera-depth band & radial alpha falloff
+	## from push constants at offsets 64..128 (`uEyeBase`, `uFwdNear`, `uFocusFar`, `uAlphaRad`).
+	Function is buildGridFalloffFragmentShader(){
+		words: Array();
+		emitHeader(bound: 77);
+		emitOp1(op: 17, a: 1);
+		emitOp2(op: 14, a: 0, b: 1);
+		emitWord(w: (8 * 65536) + 15);
+		emitWord(w: 4);
+		emitWord(w: 24);
+		emitWord(w: 1852399981);
+		emitWord(w: 0);
+		emitWord(w: 20);
+		emitWord(w: 21);
+		emitWord(w: 23);
+		emitOp2(op: 16, a: 24, b: 7);
+
+		emitOp2(op: 71, a: 7, b: 2);
+		emitOp3(op: 72, a: 7, b: 0, c: 5);
+		emitOp4(op: 72, a: 7, b: 0, c: 35, d: 0);
+		emitOp4(op: 72, a: 7, b: 0, c: 7, d: 16);
+		emitOp4(op: 72, a: 7, b: 1, c: 35, d: 64);
+		emitOp4(op: 72, a: 7, b: 2, c: 35, d: 80);
+		emitOp4(op: 72, a: 7, b: 3, c: 35, d: 96);
+		emitOp4(op: 72, a: 7, b: 4, c: 35, d: 112);
+		emitOp3(op: 71, a: 20, b: 30, c: 0);
+		emitOp3(op: 71, a: 21, b: 30, c: 1);
+		emitOp3(op: 71, a: 23, b: 30, c: 0);
+
+		emitOp1(op: 19, a: 1);
+		emitOp2(op: 33, a: 2, b: 1);
+		emitOp2(op: 22, a: 3, b: 32);
+		emitOp3(op: 23, a: 4, b: 3, c: 3);
+		emitOp3(op: 23, a: 5, b: 3, c: 4);
+		emitOp3(op: 24, a: 6, b: 5, c: 4);
+		emitOp6(op: 30, a: 7, b: 6, c: 5, d: 5, e: 5, f: 5);
+		emitOp3(op: 32, a: 8, b: 9, c: 7);
+		emitOp3(op: 59, a: 8, b: 9, c: 9);
+		emitOp3(op: 32, a: 10, b: 9, c: 5);
+		emitOp3(op: 21, a: 11, b: 32, c: 1);
+		emitOp3(op: 43, a: 11, b: 12, c: 1);
+		emitOp3(op: 43, a: 11, b: 13, c: 2);
+		emitOp3(op: 43, a: 11, b: 14, c: 3);
+		emitOp3(op: 43, a: 11, b: 15, c: 4);
+		emitOp3(op: 43, a: 3, b: 16, c: 0);
+		emitOp3(op: 43, a: 3, b: 17, c: 1065353216);
+		emitOp3(op: 43, a: 3, b: 67, c: 1073741824);
+		emitOp3(op: 43, a: 3, b: 68, c: 1077936128);
+		emitOp1(op: 20, a: 18);
+
+		emitOp3(op: 32, a: 19, b: 1, c: 4);
+		emitOp3(op: 59, a: 19, b: 20, c: 1);
+		emitOp3(op: 59, a: 19, b: 21, c: 1);
+		emitOp3(op: 32, a: 22, b: 3, c: 5);
+		emitOp3(op: 59, a: 22, b: 23, c: 3);
+
+		emitOp4(op: 54, a: 1, b: 24, c: 0, d: 2);
+		emitOp1(op: 248, a: 25);
+		emitOp3(op: 61, a: 4, b: 26, c: 20);
+		emitOp3(op: 61, a: 4, b: 27, c: 21);
+		emitOp4(op: 65, a: 10, b: 28, c: 9, d: 12);
+		emitOp3(op: 61, a: 5, b: 29, c: 28);
+		emitOp4(op: 65, a: 10, b: 30, c: 9, d: 13);
+		emitOp3(op: 61, a: 5, b: 31, c: 30);
+		emitOp4(op: 65, a: 10, b: 32, c: 9, d: 14);
+		emitOp3(op: 61, a: 5, b: 33, c: 32);
+		emitOp4(op: 65, a: 10, b: 34, c: 9, d: 15);
+		emitOp3(op: 61, a: 5, b: 35, c: 34);
+
+		# Extract eye, bandDepth, fwd, invNear, focus, invFar, alphaScale, invRadSq
+		emitWord(w: (8 * 65536) + 79); emitWord(w: 4); emitWord(w: 36); emitWord(w: 29); emitWord(w: 29); emitWord(w: 0); emitWord(w: 1); emitWord(w: 2);
+		emitOp4(op: 81, a: 3, b: 37, c: 29, d: 3);
+		emitWord(w: (8 * 65536) + 79); emitWord(w: 4); emitWord(w: 38); emitWord(w: 31); emitWord(w: 31); emitWord(w: 0); emitWord(w: 1); emitWord(w: 2);
+		emitOp4(op: 81, a: 3, b: 39, c: 31, d: 3);
+		emitWord(w: (8 * 65536) + 79); emitWord(w: 4); emitWord(w: 40); emitWord(w: 33); emitWord(w: 33); emitWord(w: 0); emitWord(w: 1); emitWord(w: 2);
+		emitOp4(op: 81, a: 3, b: 41, c: 33, d: 3);
+		emitOp4(op: 81, a: 3, b: 42, c: 35, d: 0);
+		emitOp4(op: 81, a: 3, b: 43, c: 35, d: 1);
+
+		# Camera-depth band falloff
+		emitOp4(op: 131, a: 4, b: 44, c: 27, d: 36);
+		emitOp4(op: 148, a: 3, b: 45, c: 44, d: 38);
+		emitOp4(op: 131, a: 3, b: 46, c: 45, d: 37);
+		emitOp4(op: 184, a: 18, b: 47, c: 46, d: 16);
+		emitOp3(op: 127, a: 3, b: 48, c: 46);
+		emitOp5(op: 169, a: 3, b: 49, c: 47, d: 48, e: 46);
+		emitOp5(op: 169, a: 3, b: 50, c: 47, d: 39, e: 41);
+		emitOp4(op: 133, a: 3, b: 51, c: 49, d: 50);
+		emitOp4(op: 131, a: 3, b: 52, c: 17, d: 51);
+		emitOp4(op: 184, a: 18, b: 53, c: 52, d: 16);
+		emitOp5(op: 169, a: 3, b: 54, c: 53, d: 16, e: 52);
+
+		# Smooth radial falloff around focus point
+		emitOp4(op: 131, a: 4, b: 55, c: 27, d: 40);
+		emitOp4(op: 148, a: 3, b: 56, c: 55, d: 55);
+		emitOp4(op: 133, a: 3, b: 57, c: 56, d: 43);
+		emitOp4(op: 131, a: 3, b: 58, c: 17, d: 57);
+		emitOp4(op: 184, a: 18, b: 59, c: 58, d: 16);
+		emitOp5(op: 169, a: 3, b: 60, c: 59, d: 16, e: 58);
+
+		# Smoothstep (t*t*(3 - 2*t)) on depthFade (%54) and radFade (%60), then combine
+		emitOp4(op: 133, a: 3, b: 69, c: 54, d: 54);
+		emitOp4(op: 133, a: 3, b: 70, c: 67, d: 54);
+		emitOp4(op: 131, a: 3, b: 71, c: 68, d: 70);
+		emitOp4(op: 133, a: 3, b: 72, c: 69, d: 71);
+		emitOp4(op: 133, a: 3, b: 73, c: 60, d: 60);
+		emitOp4(op: 133, a: 3, b: 74, c: 67, d: 60);
+		emitOp4(op: 131, a: 3, b: 75, c: 68, d: 74);
+		emitOp4(op: 133, a: 3, b: 76, c: 73, d: 75);
+		emitOp4(op: 133, a: 3, b: 61, c: 42, d: 72);
+		emitOp4(op: 133, a: 3, b: 62, c: 61, d: 76);
+		emitOp4(op: 81, a: 3, b: 63, c: 26, d: 0);
+		emitOp4(op: 81, a: 3, b: 64, c: 26, d: 1);
+		emitOp4(op: 81, a: 3, b: 65, c: 26, d: 2);
+		emitOp6(op: 80, a: 5, b: 66, c: 63, d: 64, e: 65, f: 62);
+		emitOp2(op: 62, a: 23, b: 66);
+		emitWord(w: (1 * 65536) + 253);
+		emitWord(w: (1 * 65536) + 56);
+		materialize();
+	}
+
 	## Builds the default fragment shader:
 	## `layout(location=0) in vec3 col; layout(location=0) out vec4 fragColor;`
 	## `fragColor = vec4(col, 1.0);`

@@ -717,11 +717,12 @@ Class is SuitApp{
 		}
 		dialogLock:unlock();
 		local Float is curWinSc: win:scaleFactor();
-		each dlgSnap { (ISuitDialog is dlg)
+		times dlgSnap:length() { (Int is di)
+			local ISuitDialog is dlg: dlgSnap:get(index: di);
 			if { applyDlgTheme } then { dlg:applyTheme(theme: nextDlgTheme); }
 			dlg:syncScaleIfOpening(scaleFactor: curWinSc);
-			dlg:tick(nowMs: nowMs);
-			dlg:poll();
+			local Boolean is _ticked: dlg:tick(nowMs: nowMs);
+			local Boolean is _polled: dlg:poll();
 		}
 		if { applyDlgTheme } then {
 			secondaryLock:lock();

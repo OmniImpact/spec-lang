@@ -9,7 +9,7 @@ Class is PrismTracer{
 		['base', 'math', as Math()],
 		['base', 'mold', 'prism', [HitRecord, OrbitCamera, PrismIntersector, Ray3]],
 		['base', 'mold', 'topo', [Color3, Light3, SceneTopology, Vec3]],
-		['base', 'sys', as Mem()]
+		['base', 'sys', [as Mem(), as Simd()]]
 	];
 
 	## Evaluates the symmetric sky/horizon gradient [Color3] for unit direction [dir].
@@ -24,7 +24,47 @@ Class is PrismTracer{
 		return PrismTracer:sampleSkyColor(dir: dir, sky: sky, horizon: horizon):toArgb(alpha: 255);
 	}
 
-	## Shades a surface [hit] with scene ambient lighting, diffuse + Blinn-Phong specular [Light3] sources, and horizon fog.
+	## Traces an iterative shadow ray from [origin] along unit [dir] up to [maxDist], returning RGB light transmittance.
+	local held Function of Color3 is traceShadowTransmittance(Vec3 is origin, Vec3 is dir, Float is maxDist, SceneTopology is scene){
+		local Float is tr: 1.0;
+		local Float is tg: 1.0;
+		local Float is tb: 1.0;
+		local Vec3 is curOrig: origin;
+		local Float is remDist: maxDist;
+		local Int is step: 0;
+		while { step < 6 && remDist > 0.002 && (tr > 0.01 || tg > 0.01 || tb > 0.01) } {
+			local HitRecord is sh: PrismIntersector:intersectScene(
+				ray: Ray3(origin: curOrig, dir: dir), scene: scene, tMin: 0.001, tMax: remDist
+			);
+			if { !sh:hit } then {
+				return Color3(r: tr, g: tg, b: tb, a: 1.0);
+			}
+			local Boolean is exiting: dir:dot(other: sh:normal) > 0.0;
+			if { exiting } then {
+				local Float is dens: Math:clamp01(val: sh:density);
+				local Float is keep: Math:exp(value: -(dens * sh:t * 0.6));
+				local Float is absAmt: 1.0 - keep;
+				tr: tr * (keep + absAmt * sh:color:r * 0.5);
+				tg: tg * (keep + absAmt * sh:color:g * 0.5);
+				tb: tb * (keep + absAmt * sh:color:b * 0.5);
+			} else {
+				local Float is op: Math:clamp01(val: sh:color:a);
+				if { op >= 0.99 } then {
+					return Color3(r: 0.0, g: 0.0, b: 0.0, a: 1.0);
+				}
+				local Float is pass: 1.0 - op;
+				tr: tr * pass * (pass + op * sh:color:r);
+				tg: tg * pass * (pass + op * sh:color:g);
+				tb: tb * pass * (pass + op * sh:color:b);
+			}
+			remDist: remDist - sh:t - 0.002;
+			curOrig: sh:point:add(other: dir:scale(s: 0.002));
+			step: step + 1;
+		}
+		return Color3(r: tr, g: tg, b: tb, a: 1.0);
+	}
+
+	## Shades a surface [hit] with scene ambient lighting, shadowed diffuse + Blinn-Phong specular [Light3] sources, and horizon fog.
 	held Function of Color3 is shadeHitColor(HitRecord is hit, SceneTopology is scene, Vec3 is viewDir: (x: 0.0, y: 0.0, z: -1.0)){
 		local Float is lr: scene:ambientColor:r * scene:ambientIntensity;
 		local Float is lg: scene:ambientColor:g * scene:ambientIntensity;
@@ -34,11 +74,13 @@ Class is PrismTracer{
 		local Float is sb: 0.0;
 		local Vec3 is vDir: viewDir:scale(s: -1.0):normalize();
 		local Float is specK: Math:clamp01(val: hit:specularity);
+		local Vec3 is shadowOrig: hit:point:add(other: hit:normal:scale(s: 0.005));
 		local Int is lCount: scene:lights:length();
 		times lCount { (Int is i)
 			local Light3 is lt: scene:lights:get(index: i);
 			local Vec3 is lDir: ();
 			local Float is atten: 1.0;
+			local Float is maxShadowDist: 4000.0;
 			if { lt:directional } then {
 				lDir: lt:position:normalize();
 			} else {
@@ -48,26 +90,32 @@ Class is PrismTracer{
 					local Float is dist: Math:sqrt(value: distSq);
 					lDir: diff:scale(s: 1.0 / dist);
 					atten: 1.0 / (1.0 + 0.0025 * distSq);
+					maxShadowDist: dist - 0.01;
 				}
 			}
 			local Float is ndotl: hit:normal:dot(other: lDir);
-			if { ndotl > 0.0 } then {
-				local Float is contrib: lt:intensity * ndotl * atten;
-				lr: lr + lt:color:r * contrib;
-				lg: lg + lt:color:g * contrib;
-				lb: lb + lt:color:b * contrib;
-				if { specK > 0.005 } then {
-					local Vec3 is hVec: lDir:add(other: vDir):normalize();
-					local Float is ndoth: hit:normal:dot(other: hVec);
-					if { ndoth > 0.0 } then {
-						local Float is p2: ndoth * ndoth;
-						local Float is p4: p2 * p2;
-						local Float is p8: p4 * p4;
-						local Float is p32: p8 * p8 * p8 * p8;
-						local Float is sVal: p32 * specK * lt:intensity * atten;
-						sr: sr + lt:color:r * sVal;
-						sg: sg + lt:color:g * sVal;
-						sb: sb + lt:color:b * sVal;
+			if { ndotl > 0.0 && maxShadowDist > 0.002 } then {
+				local Color3 is shVis: PrismTracer:traceShadowTransmittance(
+					origin: shadowOrig, dir: lDir, maxDist: maxShadowDist, scene: scene
+				);
+				if { shVis:r > 0.005 || shVis:g > 0.005 || shVis:b > 0.005 } then {
+					local Float is contrib: lt:intensity * ndotl * atten;
+					lr: lr + lt:color:r * contrib * shVis:r;
+					lg: lg + lt:color:g * contrib * shVis:g;
+					lb: lb + lt:color:b * contrib * shVis:b;
+					if { specK > 0.005 } then {
+						local Vec3 is hVec: lDir:add(other: vDir):normalize();
+						local Float is ndoth: hit:normal:dot(other: hVec);
+						if { ndoth > 0.0 } then {
+							local Float is p2: ndoth * ndoth;
+							local Float is p4: p2 * p2;
+							local Float is p8: p4 * p4;
+							local Float is p32: p8 * p8 * p8 * p8;
+							local Float is sVal: p32 * specK * lt:intensity * atten;
+							sr: sr + lt:color:r * sVal * shVis:r;
+							sg: sg + lt:color:g * sVal * shVis:g;
+							sb: sb + lt:color:b * sVal * shVis:b;
+						}
 					}
 				}
 			}
@@ -118,7 +166,7 @@ Class is PrismTracer{
 	}
 
 	## Traces [ray] iteratively through up to [maxSteps] translucent/refractive layers with reflection and density attenuation.
-	held Function of Int is traceRay(Ray3 is ray, SceneTopology is scene, Int is maxSteps: 4){
+	held Function of Int is traceRay(Ray3 is ray, SceneTopology is scene, Int is maxSteps: 6){
 		local Float is accR: 0.0;
 		local Float is accG: 0.0;
 		local Float is accB: 0.0;
@@ -156,7 +204,7 @@ Class is PrismTracer{
 						if { hit:refraction > 1.001 } then {
 							curDir: PrismTracer:refractDir(inDir: curDir, normal: hit:normal, ior: hit:refraction);
 						}
-						curOrigin: hit:point:add(other: curDir:scale(s: 0.02));
+						curOrigin: hit:point:add(other: curDir:scale(s: 0.002));
 						curTMin: 0.001;
 					}
 				} else {
@@ -180,7 +228,7 @@ Class is PrismTracer{
 						if { hit:refraction > 1.001 } then {
 							curDir: PrismTracer:refractDir(inDir: curDir, normal: hit:normal, ior: hit:refraction);
 						}
-						curOrigin: hit:point:add(other: curDir:scale(s: 0.02));
+						curOrigin: hit:point:add(other: curDir:scale(s: 0.002));
 						curTMin: 0.001;
 					}
 				}
@@ -225,6 +273,38 @@ Class is PrismTracer{
 		});
 	}
 
+	local held Function of Int is tracePixelAa4x(
+		Int is px, Int is py, Int is width, Int is height,
+		Float is aspect, Float is tanHalf,
+		Float is cosP, Float is sinP, Float is cosY, Float is sinY,
+		Vec3 is eye, Boolean is hasGeo, SceneTopology is scene
+	){
+		local Float is fx0: (px as Float) + 0.25;
+		local Float is fx1: (px as Float) + 0.75;
+		local Float is fy0: (py as Float) + 0.25;
+		local Float is fy1: (py as Float) + 0.75;
+		local Int is c0: PrismTracer:tracePixelF(
+			fx: fx0, fy: fy0, width: width, height: height, aspect: aspect, tanHalf: tanHalf,
+			cosP: cosP, sinP: sinP, cosY: cosY, sinY: sinY, eye: eye, hasGeo: hasGeo, scene: scene
+		);
+		local Int is c1: PrismTracer:tracePixelF(
+			fx: fx1, fy: fy0, width: width, height: height, aspect: aspect, tanHalf: tanHalf,
+			cosP: cosP, sinP: sinP, cosY: cosY, sinY: sinY, eye: eye, hasGeo: hasGeo, scene: scene
+		);
+		local Int is c2: PrismTracer:tracePixelF(
+			fx: fx0, fy: fy1, width: width, height: height, aspect: aspect, tanHalf: tanHalf,
+			cosP: cosP, sinP: sinP, cosY: cosY, sinY: sinY, eye: eye, hasGeo: hasGeo, scene: scene
+		);
+		local Int is c3: PrismTracer:tracePixelF(
+			fx: fx1, fy: fy1, width: width, height: height, aspect: aspect, tanHalf: tanHalf,
+			cosP: cosP, sinP: sinP, cosY: cosY, sinY: sinY, eye: eye, hasGeo: hasGeo, scene: scene
+		);
+		local Int is rr: (((c0 >> 16) & 0xFF) + ((c1 >> 16) & 0xFF) + ((c2 >> 16) & 0xFF) + ((c3 >> 16) & 0xFF) + 2) / 4;
+		local Int is gg: (((c0 >> 8) & 0xFF) + ((c1 >> 8) & 0xFF) + ((c2 >> 8) & 0xFF) + ((c3 >> 8) & 0xFF) + 2) / 4;
+		local Int is bb: ((c0 & 0xFF) + (c1 & 0xFF) + (c2 & 0xFF) + (c3 & 0xFF) + 2) / 4;
+		return (0xFF << 24) | (rr << 16) | (gg << 8) | bb;
+	}
+
 	## Renders one progressive pass (`step` = 32, 16, 8, 4, 2, 1) or a 4x AA pass (`aa4x: true`) for a single tile.
 	## Returns the exact number of primary rays traced in this tile pass.
 	held Function of Int is renderTilePass(
@@ -263,32 +343,13 @@ Class is PrismTracer{
 			local Int is py: tileY;
 			while { py < yEnd } {
 				local Int is rowByteOff: py * width * 4;
-				local Float is fy0: (py as Float) + 0.25;
-				local Float is fy1: (py as Float) + 0.75;
 				local Int is px: tileX;
 				while { px < xEnd } {
-					local Float is fx0: (px as Float) + 0.25;
-					local Float is fx1: (px as Float) + 0.75;
-					local Int is c0: PrismTracer:tracePixelF(
-						fx: fx0, fy: fy0, width: width, height: height, aspect: aspect, tanHalf: tanHalf,
+					local Int is argb: PrismTracer:tracePixelAa4x(
+						px: px, py: py, width: width, height: height, aspect: aspect, tanHalf: tanHalf,
 						cosP: cosP, sinP: sinP, cosY: cosY, sinY: sinY, eye: eye, hasGeo: hasGeo, scene: scene
 					);
-					local Int is c1: PrismTracer:tracePixelF(
-						fx: fx1, fy: fy0, width: width, height: height, aspect: aspect, tanHalf: tanHalf,
-						cosP: cosP, sinP: sinP, cosY: cosY, sinY: sinY, eye: eye, hasGeo: hasGeo, scene: scene
-					);
-					local Int is c2: PrismTracer:tracePixelF(
-						fx: fx0, fy: fy1, width: width, height: height, aspect: aspect, tanHalf: tanHalf,
-						cosP: cosP, sinP: sinP, cosY: cosY, sinY: sinY, eye: eye, hasGeo: hasGeo, scene: scene
-					);
-					local Int is c3: PrismTracer:tracePixelF(
-						fx: fx1, fy: fy1, width: width, height: height, aspect: aspect, tanHalf: tanHalf,
-						cosP: cosP, sinP: sinP, cosY: cosY, sinY: sinY, eye: eye, hasGeo: hasGeo, scene: scene
-					);
-					local Int is rr: (((c0 >> 16) & 0xFF) + ((c1 >> 16) & 0xFF) + ((c2 >> 16) & 0xFF) + ((c3 >> 16) & 0xFF) + 2) / 4;
-					local Int is gg: (((c0 >> 8) & 0xFF) + ((c1 >> 8) & 0xFF) + ((c2 >> 8) & 0xFF) + ((c3 >> 8) & 0xFF) + 2) / 4;
-					local Int is bb: ((c0 & 0xFF) + (c1 & 0xFF) + (c2 & 0xFF) + (c3 & 0xFF) + 2) / 4;
-					Mem:storeI32(ptr: dstAddr, byteOffset: rowByteOff + px * 4, val: (0xFF << 24) | (rr << 16) | (gg << 8) | bb);
+					Mem:storeI32(ptr: dstAddr, byteOffset: rowByteOff + px * 4, val: argb);
 					rays: rays + 4;
 					px: px + 1;
 				}
@@ -316,14 +377,10 @@ Class is PrismTracer{
 					);
 					rays: rays + 1;
 					local Int is fillXEnd: if({ px + s > xEnd }, { xEnd }, { px + s });
+					local Int is spanW: fillXEnd - px;
 					local Int is fy: py;
 					while { fy < fillYEnd } {
-						local Int is rOff: fy * width * 4;
-						local Int is fx: px;
-						while { fx < fillXEnd } {
-							Mem:storeI32(ptr: dstAddr, byteOffset: rOff + fx * 4, val: argb);
-							fx: fx + 1;
-						}
+						Simd:fillSpanI32(dst: dstAddr + (fy * width + px) * 4, count: spanW, argb: argb);
 						fy: fy + 1;
 					}
 				}
@@ -388,9 +445,15 @@ Class is PrismTracer{
 		Int is traceH,
 		Int is scale,
 		OrbitCamera is camera,
-		SceneTopology is scene
+		SceneTopology is scene,
+		Boolean is aa4x: false,
+		Int is startY: 0,
+		Int is endY: -1
 	){
 		if { dstAddr == 0 || traceW <= 0 || traceH <= 0 || scale <= 0 } then { return; }
+		local Int is y0: if({ startY < 0 }, { 0 }, { startY });
+		local Int is y1: if({ endY < 0 || endY > traceH }, { traceH }, { endY });
+		if { y0 >= y1 } then { return; }
 		local Int is outW: traceW * scale;
 		local Float is aspect: (traceW as Float) / (traceH as Float);
 		local Float is tanHalf: Math:tan(value: camera:fovRad * 0.5);
@@ -406,28 +469,33 @@ Class is PrismTracer{
 		);
 		local Boolean is hasGeo: scene:planes:length() > 0 || scene:boxes:length() > 0 || scene:wedges:length() > 0;
 
-		local Int is py: 0;
-		while { py < traceH } {
+		local Int is py: y0;
+		while { py < y1 } {
 			local Float is fy: (py as Float) + 0.5;
 			local Int is baseOutY: py * scale;
 			local Int is px: 0;
 			while { px < traceW } {
-				local Int is argb: PrismTracer:tracePixelF(
-					fx: (px as Float) + 0.5, fy: fy, width: traceW, height: traceH,
-					aspect: aspect, tanHalf: tanHalf,
-					cosP: cosP, sinP: sinP, cosY: cosY, sinY: sinY,
-					eye: eye, hasGeo: hasGeo, scene: scene
-				);
+				local Int is argb: if({ aa4x }, {
+					PrismTracer:tracePixelAa4x(
+						px: px, py: py, width: traceW, height: traceH,
+						aspect: aspect, tanHalf: tanHalf,
+						cosP: cosP, sinP: sinP, cosY: cosY, sinY: sinY,
+						eye: eye, hasGeo: hasGeo, scene: scene
+					)
+				}, {
+					PrismTracer:tracePixelF(
+						fx: (px as Float) + 0.5, fy: fy, width: traceW, height: traceH,
+						aspect: aspect, tanHalf: tanHalf,
+						cosP: cosP, sinP: sinP, cosY: cosY, sinY: sinY,
+						eye: eye, hasGeo: hasGeo, scene: scene
+					)
+				});
 
 				local Int is baseOutX: px * scale;
 				local Int is sy: 0;
 				while { sy < scale } {
 					local Int is rowOff: ((baseOutY + sy) * outW + baseOutX) * 4;
-					local Int is sx: 0;
-					while { sx < scale } {
-						Mem:storeI32(ptr: dstAddr, byteOffset: rowOff + sx * 4, val: argb);
-						sx: sx + 1;
-					}
+					Simd:fillSpanI32(dst: dstAddr + rowOff, count: scale, argb: argb);
 					sy: sy + 1;
 				}
 				px: px + 1;

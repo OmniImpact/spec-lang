@@ -1,7 +1,7 @@
 #! Package base:mold:topo
 #! Slanted triangular-prism wedge primitive shared by Vulkan mesh packing and [base:mold:prism] ray tracing.
 
-## Axis-aligned 3D triangular wedge (ramp) within `[min..max]`, rotated by [rotYDeg] (`0/90/180/270`) and optional [flipY].
+## Axis-aligned 3D triangular wedge (ramp) within `[min..max]`, rotated in 90-degree steps by [rotXDeg], [rotYDeg], [rotZDeg].
 Form is Wedge3{
 	replace [String] is namespace: ['base', 'mold', 'topo'];
 
@@ -12,7 +12,9 @@ Form is Wedge3{
 
 	Vec3 is min: ();
 	Vec3 is max: (x: 1.0, y: 1.0, z: 1.0);
+	Int is rotXDeg: 0;
 	Int is rotYDeg: 0;
+	Int is rotZDeg: 0;
 	Boolean is flipY: false;
 	Color3 is color: (r: 0.75, g: 0.75, b: 0.78);
 	Boolean is selected: false;
@@ -23,26 +25,78 @@ Form is Wedge3{
 	Float is specularity: 0.15;
 	Float is density: 0.10;
 
-	## Maps unit wedge coordinates ([u], [v], [w]) in `[0, 1]` to world space applying [rotYDeg] and [flipY].
-	Function of Vec3 is cornerPoint(Float is u, Float is v, Float is w){
-		local Float is uu: u;
-		local Float is ww: w;
-		local Int is r: ((rotYDeg % 360) + 360) % 360;
-		if { r == 90 } then {
-			uu: w;
-			ww: 1.0 - u;
-		} else if { r == 180 } then {
-			uu: 1.0 - u;
-			ww: 1.0 - w;
-		} else if { r == 270 } then {
-			uu: 1.0 - w;
-			ww: u;
+	local held Function of Int is norm90(Int is deg){
+		local Int is r: ((deg % 360) + 360) % 360;
+		if { r == 90 || r == 180 || r == 270 } then { return r; }
+		return 0;
+	}
+
+	local held Function of Vec3 is rotAxisX(Vec3 is v, Int is deg){
+		local Int is r: Wedge3:norm90(deg: deg);
+		if { r == 90 } then { return Vec3(x: v:x, y: -v:z, z: v:y); }
+		if { r == 180 } then { return Vec3(x: v:x, y: -v:y, z: -v:z); }
+		if { r == 270 } then { return Vec3(x: v:x, y: v:z, z: -v:y); }
+		return v;
+	}
+
+	local held Function of Vec3 is rotAxisY(Vec3 is v, Int is deg){
+		local Int is r: Wedge3:norm90(deg: deg);
+		if { r == 90 } then { return Vec3(x: v:z, y: v:y, z: -v:x); }
+		if { r == 180 } then { return Vec3(x: -v:x, y: v:y, z: -v:z); }
+		if { r == 270 } then { return Vec3(x: -v:z, y: v:y, z: v:x); }
+		return v;
+	}
+
+	local held Function of Vec3 is rotAxisZ(Vec3 is v, Int is deg){
+		local Int is r: Wedge3:norm90(deg: deg);
+		if { r == 90 } then { return Vec3(x: -v:y, y: v:x, z: v:z); }
+		if { r == 180 } then { return Vec3(x: -v:x, y: -v:y, z: v:z); }
+		if { r == 270 } then { return Vec3(x: v:y, y: -v:x, z: v:z); }
+		return v;
+	}
+
+	## Returns `true` only when legacy mirrored `flipY` is active without explicit X/Z rotations.
+	Function of Boolean is usesLegacyFlip(){
+		return flipY && Wedge3:norm90(deg: rotXDeg) == 0 && Wedge3:norm90(deg: rotZDeg) == 0;
+	}
+
+	## Rotates a centered vector [v] from local wedge space into world space (`Rx -> Ry -> Rz`).
+	Function of Vec3 is rotateVec(Vec3 is v){
+		local Vec3 is cur: v;
+		if { usesLegacyFlip() } then {
+			cur: Vec3(x: cur:x, y: -cur:y, z: cur:z);
+		} else {
+			cur: Wedge3:rotAxisX(v: cur, deg: rotXDeg);
 		}
-		local Float is vv: if({ flipY }, { 1.0 - v }, { v });
+		cur: Wedge3:rotAxisY(v: cur, deg: rotYDeg);
+		if { !usesLegacyFlip() } then {
+			cur: Wedge3:rotAxisZ(v: cur, deg: rotZDeg);
+		}
+		return cur;
+	}
+
+	## Rotates a centered vector [v] from world space into local wedge space (`-Rz -> -Ry -> -Rx`).
+	Function of Vec3 is invRotateVec(Vec3 is v){
+		local Vec3 is cur: v;
+		if { !usesLegacyFlip() } then {
+			cur: Wedge3:rotAxisZ(v: cur, deg: -rotZDeg);
+		}
+		cur: Wedge3:rotAxisY(v: cur, deg: -rotYDeg);
+		if { usesLegacyFlip() } then {
+			cur: Vec3(x: cur:x, y: -cur:y, z: cur:z);
+		} else {
+			cur: Wedge3:rotAxisX(v: cur, deg: -rotXDeg);
+		}
+		return cur;
+	}
+
+	## Maps unit wedge coordinates ([u], [v], [w]) in `[0, 1]` to world space applying 90-degree XYZ rotations.
+	Function of Vec3 is cornerPoint(Float is u, Float is v, Float is w){
+		local Vec3 is rv: rotateVec(v: Vec3(x: u - 0.5, y: v - 0.5, z: w - 0.5));
 		return Vec3(
-			x: Math:lerp(a: min:x, b: max:x, t: uu),
-			y: Math:lerp(a: min:y, b: max:y, t: vv),
-			z: Math:lerp(a: min:z, b: max:z, t: ww)
+			x: Math:lerp(a: min:x, b: max:x, t: rv:x + 0.5),
+			y: Math:lerp(a: min:y, b: max:y, t: rv:y + 0.5),
+			z: Math:lerp(a: min:z, b: max:z, t: rv:z + 0.5)
 		);
 	}
 }

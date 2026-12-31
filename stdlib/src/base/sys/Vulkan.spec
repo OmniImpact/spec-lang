@@ -92,6 +92,20 @@ Class is Vulkan{
 		return ctx:setOverlayLineShader(fragSpvPtr: fragSpvAddr, fragSpvBytes: fragSpvBytes);
 	}
 
+	## Configures the 3D alpha-blended translucent triangle pipeline (`ShaderPresets:colorRgba()`).
+	Function of Boolean is setTranslucentPipeline(Int is vertSpvAddr, Int is vertSpvBytes, Int is fragSpvAddr, Int is fragSpvBytes){
+		return ctx:setTranslucentPipeline(
+			vertSpvPtr: vertSpvAddr, vertSpvBytes: vertSpvBytes, fragSpvPtr: fragSpvAddr, fragSpvBytes: fragSpvBytes
+		);
+	}
+
+	## Uploads 28-byte/vertex (`xyz + rgba`) buffers for alpha-blended 3D triangles (pass `0` to clear).
+	Function of Boolean is setTranslucentMesh(Int is vertAddr, Int is vertBytes, Int is idxAddr, Int is idxBytes, Int is idxCount){
+		return ctx:setTranslucentMesh(
+			vertPtr: vertAddr, vertBytes: vertBytes, idxPtr: idxAddr, idxBytes: idxBytes, idxCount: idxCount
+		);
+	}
+
 	## Uploads vertex and index buffers for selected-object GPU silhouette masking (pass `0` to clear).
 	Function of Boolean is setSelectionMesh(Int is vertAddr, Int is vertBytes, Int is idxAddr, Int is idxBytes, Int is idxCount){
 		return ctx:setSelectionMesh(vertPtr: vertAddr, vertBytes: vertBytes, idxPtr: idxAddr, idxBytes: idxBytes, idxCount: idxCount);
@@ -157,6 +171,29 @@ Class is Vulkan{
 	## Returns `true` if a Vulkan context is active.
 	Function of Boolean is isCreated(){
 		return ctx:active;
+	}
+
+	## Configures the two-pass 3D falloff-grid line pipelines (visible + occluded show-through).
+	Function of Boolean is setGridFalloffPipeline(Int is vertSpvAddr, Int is vertSpvBytes, Int is fragSpvAddr, Int is fragSpvBytes){
+		return ctx:setGridFalloffPipeline(
+			vertSpvPtr: vertSpvAddr, vertSpvBytes: vertSpvBytes,
+			fragSpvPtr: fragSpvAddr, fragSpvBytes: fragSpvBytes
+		);
+	}
+
+	## Updates the 3D falloff-grid fragment shader parameters (camera-depth band, radial fade, and occluded alpha scale).
+	Function is setGridFalloffParams(
+		Float is eyeX, Float is eyeY, Float is eyeZ, Float is bandDepth,
+		Float is fwdX, Float is fwdY, Float is fwdZ, Float is invNear,
+		Float is focusX, Float is focusY, Float is focusZ, Float is invFar,
+		Float is alphaScale, Float is invRadSq, Float is occludedScale: 0.28
+	){
+		ctx:setGridFalloffParams(
+			eyeX: eyeX, eyeY: eyeY, eyeZ: eyeZ, bandDepth: bandDepth,
+			fwdX: fwdX, fwdY: fwdY, fwdZ: fwdZ, invNear: invNear,
+			focusX: focusX, focusY: focusY, focusZ: focusZ, invFar: invFar,
+			alphaScale: alphaScale, invRadSq: invRadSq, occludedScale: occludedScale
+		);
 	}
 
 	## Returns the last Vulkan error message, or `''`.

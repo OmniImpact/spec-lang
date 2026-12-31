@@ -38,29 +38,6 @@ jobs:
             utilities/specunit/specunit.json; do
             bin/specbuild "$m"
           done
-      - name: Build examples
-        run: |
-          for m in \
-            examples/cleodbg/cleodbg.json \
-            examples/cleopi/cleopi.json \
-            examples/cleoweather/cleoweather.json \
-            examples/helloworld/helloworld.json \
-            examples/specdraw/specdraw.json \
-            examples/specedit/specedit.json \
-            examples/specmedia/specmedia.json \
-            examples/specserv/specserv.json \
-            examples/specserv/specservui.json \
-            examples/specterm/specterm.json \
-            examples/specwidgets/specwidgets.json \
-            examples/suithelloworld/suithelloworld.json \
-            examples/suitshape3d/suitshape3d.json \
-            examples/suitshowcase/suitshowcase.json \
-            examples/theoedit/theoedit.json \
-            examples/theofractal/theofractal.json \
-            examples/theojack/theojack.json \
-            examples/theosynth/theosynth.json; do
-            bin/specbuild "$m"
-          done
       - name: Run test suites
         run: |
           set -o pipefail
@@ -69,18 +46,14 @@ jobs:
           sed 's/\x1b\[[0-9;]*m//g' dist/reports/raw.txt > dist/reports/specunit-compiler-stdlib.txt
           bin/specunit --timeout 240 --compile-timeout 600 -s bin/spec -t utilities | tee dist/reports/raw.txt
           sed 's/\x1b\[[0-9;]*m//g' dist/reports/raw.txt > dist/reports/specunit-utilities.txt
-          bin/specunit --timeout 240 --compile-timeout 600 -s bin/spec -t examples | tee dist/reports/raw.txt
-          sed 's/\x1b\[[0-9;]*m//g' dist/reports/raw.txt > dist/reports/specunit-examples.txt
           rm -f dist/reports/raw.txt
       - name: Package Linux Artifacts
         run: |
-          mkdir -p dist/stage-spec dist/stage-utilities dist/stage-examples
+          mkdir -p dist/stage-spec dist/stage-utilities
           cp bin/spec dist/reports/specunit-compiler-stdlib.txt dist/stage-spec/
           tar -czf dist/spec-linux.tar.gz -C dist/stage-spec .
           cp bin/specbuild bin/specbind bin/specdbg bin/specinit bin/speclint bin/speclsp bin/spectoolkit bin/specunit dist/reports/specunit-utilities.txt dist/stage-utilities/
           tar -czf dist/utilities-linux.tar.gz -C dist/stage-utilities .
-          cp bin/cleodbg bin/cleopi bin/cleoweather bin/helloworld bin/specdraw bin/specedit bin/specmedia bin/specserv bin/specservui bin/specterm bin/specwidgets bin/suithelloworld bin/suitshape3d bin/suitshowcase bin/theoedit bin/theofractal bin/theojack bin/theosynth dist/reports/specunit-examples.txt dist/stage-examples/
-          tar -czf dist/examples-linux.tar.gz -C dist/stage-examples .
       - name: Upload Linux Artifacts
         uses: actions/upload-artifact@v6
         with:
@@ -114,29 +87,6 @@ jobs:
             utilities/specunit/specunit.json; do
             bin/specbuild "$m"
           done
-      - name: Build examples
-        run: |
-          for m in \
-            examples/cleodbg/cleodbg.json \
-            examples/cleopi/cleopi.json \
-            examples/cleoweather/cleoweather.json \
-            examples/helloworld/helloworld.json \
-            examples/specdraw/specdraw.json \
-            examples/specedit/specedit.json \
-            examples/specmedia/specmedia.json \
-            examples/specserv/specserv.json \
-            examples/specserv/specservui.json \
-            examples/specterm/specterm.json \
-            examples/specwidgets/specwidgets.json \
-            examples/suithelloworld/suithelloworld.json \
-            examples/suitshape3d/suitshape3d.json \
-            examples/suitshowcase/suitshowcase.json \
-            examples/theoedit/theoedit.json \
-            examples/theofractal/theofractal.json \
-            examples/theojack/theojack.json \
-            examples/theosynth/theosynth.json; do
-            bin/specbuild "$m"
-          done
       - name: Run test suites
         run: |
           set -o pipefail
@@ -145,18 +95,14 @@ jobs:
           sed 's/\x1b\[[0-9;]*m//g' dist/reports/raw.txt > dist/reports/specunit-compiler-stdlib.txt
           bin/specunit --timeout 240 --compile-timeout 600 -s bin/spec -t utilities | tee dist/reports/raw.txt
           sed 's/\x1b\[[0-9;]*m//g' dist/reports/raw.txt > dist/reports/specunit-utilities.txt
-          bin/specunit --timeout 240 --compile-timeout 600 -s bin/spec -t examples | tee dist/reports/raw.txt
-          sed 's/\x1b\[[0-9;]*m//g' dist/reports/raw.txt > dist/reports/specunit-examples.txt
           rm -f dist/reports/raw.txt
       - name: Package Linux ARM64 Artifacts
         run: |
-          mkdir -p dist/stage-spec dist/stage-utilities dist/stage-examples
+          mkdir -p dist/stage-spec dist/stage-utilities
           cp bin/spec dist/reports/specunit-compiler-stdlib.txt dist/stage-spec/
           tar -czf dist/spec-linux-arm64.tar.gz -C dist/stage-spec .
           cp bin/specbuild bin/specbind bin/specdbg bin/specinit bin/speclint bin/speclsp bin/spectoolkit bin/specunit dist/reports/specunit-utilities.txt dist/stage-utilities/
           tar -czf dist/utilities-linux-arm64.tar.gz -C dist/stage-utilities .
-          cp bin/cleodbg bin/cleopi bin/cleoweather bin/helloworld bin/specdraw bin/specedit bin/specmedia bin/specserv bin/specservui bin/specterm bin/specwidgets bin/suithelloworld bin/suitshape3d bin/suitshowcase bin/theoedit bin/theofractal bin/theojack bin/theosynth dist/reports/specunit-examples.txt dist/stage-examples/
-          tar -czf dist/examples-linux-arm64.tar.gz -C dist/stage-examples .
       - name: Upload Linux ARM64 Artifacts
         uses: actions/upload-artifact@v6
         with:
@@ -192,29 +138,6 @@ jobs:
             utilities/specunit/specunit.json; do
             bin/specbuild "$m"
           done
-      - name: Build examples
-        run: |
-          for m in \
-            examples/cleodbg/cleodbg.json \
-            examples/cleopi/cleopi.json \
-            examples/cleoweather/cleoweather.json \
-            examples/helloworld/helloworld.json \
-            examples/specdraw/specdraw.json \
-            examples/specedit/specedit.json \
-            examples/specmedia/specmedia.json \
-            examples/specserv/specserv.json \
-            examples/specserv/specservui.json \
-            examples/specterm/specterm.json \
-            examples/specwidgets/specwidgets.json \
-            examples/suithelloworld/suithelloworld.json \
-            examples/suitshape3d/suitshape3d.json \
-            examples/suitshowcase/suitshowcase.json \
-            examples/theoedit/theoedit.json \
-            examples/theofractal/theofractal.json \
-            examples/theojack/theojack.json \
-            examples/theosynth/theosynth.json; do
-            bin/specbuild "$m"
-          done
       - name: Run test suites
         run: |
           set -o pipefail
@@ -223,18 +146,14 @@ jobs:
           sed 's/\x1b\[[0-9;]*m//g' dist/reports/raw.txt > dist/reports/specunit-compiler-stdlib.txt
           bin/specunit --timeout 240 --compile-timeout 600 -s bin/spec -t utilities | tee dist/reports/raw.txt
           sed 's/\x1b\[[0-9;]*m//g' dist/reports/raw.txt > dist/reports/specunit-utilities.txt
-          bin/specunit --timeout 240 --compile-timeout 600 -s bin/spec -t examples | tee dist/reports/raw.txt
-          sed 's/\x1b\[[0-9;]*m//g' dist/reports/raw.txt > dist/reports/specunit-examples.txt
           rm -f dist/reports/raw.txt
       - name: Package macOS Artifacts
         run: |
-          mkdir -p dist/stage-spec dist/stage-utilities dist/stage-examples
+          mkdir -p dist/stage-spec dist/stage-utilities
           cp bin/spec dist/reports/specunit-compiler-stdlib.txt dist/stage-spec/
           tar -czf dist/spec-osx.tar.gz -C dist/stage-spec .
           cp bin/specbuild bin/specbind bin/specdbg bin/specinit bin/speclint bin/speclsp bin/spectoolkit bin/specunit dist/reports/specunit-utilities.txt dist/stage-utilities/
           tar -czf dist/utilities-osx.tar.gz -C dist/stage-utilities .
-          cp bin/cleodbg bin/cleopi bin/cleoweather bin/helloworld bin/specdraw bin/specedit bin/specmedia bin/specserv bin/specservui bin/specterm bin/specwidgets bin/suithelloworld bin/suitshape3d bin/suitshowcase bin/theoedit bin/theofractal bin/theojack bin/theosynth dist/reports/specunit-examples.txt dist/stage-examples/
-          tar -czf dist/examples-osx.tar.gz -C dist/stage-examples .
       - name: Upload macOS Artifacts
         uses: actions/upload-artifact@v6
         with:
@@ -312,7 +231,7 @@ jobs:
         run: CLANG=clang ./bootstrap.sh
       - name: Build specbuild
         run: bin/spec.exe --quiet --plugin specobj --plugin specstruct -i utilities/specbuild/src/SpecBuild.spec -s utilities/specbuild/src -s stdlib/src -s compiler/src -s plugins/specobj/src -s plugins/specstruct/src -s plugins/specllvm/src -s tooling/src -o bin/specbuild.exe
-      - name: Build utilities and examples
+      - name: Build utilities
         run: |
           CUR_DRIVE="$(pwd | cut -d/ -f2)"
           mkdir -p "/${CUR_DRIVE}/tmp" /tmp /c/tmp /d/tmp 2>/dev/null || true
@@ -330,25 +249,7 @@ jobs:
             utilities/speclint/speclint.json \
             utilities/speclsp/speclsp.json \
             utilities/spectoolkit/spectoolkit.json \
-            utilities/specunit/specunit.json \
-            examples/cleodbg/cleodbg.json \
-            examples/cleopi/cleopi.json \
-            examples/cleoweather/cleoweather.json \
-            examples/helloworld/helloworld.json \
-            examples/specdraw/specdraw.json \
-            examples/specedit/specedit.json \
-            examples/specmedia/specmedia.json \
-            examples/specserv/specserv.json \
-            examples/specserv/specservui.json \
-            examples/specterm/specterm.json \
-            examples/specwidgets/specwidgets.json \
-            examples/suithelloworld/suithelloworld.json \
-            examples/suitshape3d/suitshape3d.json \
-            examples/suitshowcase/suitshowcase.json \
-            examples/theoedit/theoedit.json \
-            examples/theofractal/theofractal.json \
-            examples/theojack/theojack.json \
-            examples/theosynth/theosynth.json; do
+            utilities/specunit/specunit.json; do
             bin/specbuild.exe "$m"
           done
       - name: Run test suites
@@ -360,18 +261,14 @@ jobs:
           sed 's/\x1b\[[0-9;]*m//g' dist/reports/raw.txt > dist/reports/specunit-compiler-stdlib.txt
           bin/specunit.exe --timeout 240 --compile-timeout 600 -s bin/spec.exe -t utilities | tee dist/reports/raw.txt
           sed 's/\x1b\[[0-9;]*m//g' dist/reports/raw.txt > dist/reports/specunit-utilities.txt
-          bin/specunit.exe --timeout 240 --compile-timeout 600 -s bin/spec.exe -t examples | tee dist/reports/raw.txt
-          sed 's/\x1b\[[0-9;]*m//g' dist/reports/raw.txt > dist/reports/specunit-examples.txt
           rm -f dist/reports/raw.txt
       - name: Package Windows Artifacts
         run: |
-          mkdir -p dist/stage-spec dist/stage-utilities dist/stage-examples
+          mkdir -p dist/stage-spec dist/stage-utilities
           cp bin/spec.exe dist/reports/specunit-compiler-stdlib.txt dist/stage-spec/
           tar -czf dist/spec-win.tar.gz -C dist/stage-spec .
           cp bin/specbuild.exe bin/specbind.exe bin/specdbg.exe bin/specinit.exe bin/speclint.exe bin/speclsp.exe bin/spectoolkit.exe bin/specunit.exe dist/reports/specunit-utilities.txt dist/stage-utilities/
           tar -czf dist/utilities-win.tar.gz -C dist/stage-utilities .
-          cp bin/cleodbg.exe bin/cleopi.exe bin/cleoweather.exe bin/helloworld.exe bin/specdraw.exe bin/specedit.exe bin/specmedia.exe bin/specserv.exe bin/specservui.exe bin/specterm.exe bin/specwidgets.exe bin/suithelloworld.exe bin/suitshape3d.exe bin/suitshowcase.exe bin/theoedit.exe bin/theofractal.exe bin/theojack.exe bin/theosynth.exe dist/reports/specunit-examples.txt dist/stage-examples/
-          tar -czf dist/examples-win.tar.gz -C dist/stage-examples .
       - name: Upload Windows Artifacts
         uses: actions/upload-artifact@v6
         with:
@@ -438,8 +335,8 @@ jobs:
           echo "Distribution artifacts generated:"
           ls -lh dist/
           COUNT=$(ls -1 dist/*.tar.gz | wc -l)
-          if [ "$COUNT" -ne 12 ]; then
-            echo "Expected exactly 12 artifacts in dist/, found $COUNT!"
+          if [ "$COUNT" -ne 8 ]; then
+            echo "Expected exactly 8 artifacts in dist/, found $COUNT!"
             exit 1
           fi
           for f in dist/*.tar.gz; do

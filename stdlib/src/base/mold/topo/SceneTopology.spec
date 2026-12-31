@@ -8,7 +8,8 @@ Class is SceneTopology{
 	merge [[String]] is using: [
 		['base', 'math', as Math()],
 		['base', 'mold', 'topo', [Box3, Color3, Light3, LineSeg3, Plane3, Vec3, Wedge3]],
-		['base', 'struct', Array]
+		['base', 'struct', Array],
+		['base', 'sys', as Mem()]
 	];
 
 	Color3 is skyColor: (r: 0.23, g: 0.49, b: 0.85);
@@ -20,6 +21,9 @@ Class is SceneTopology{
 	Array of Box3 is boxes: Array();
 	Array of Wedge3 is wedges: Array();
 	Array of LineSeg3 is lines: Array();
+	Int is boxSoaAddr: 0;
+	Int is boxSoaGroups: 0;
+	Int is simdScratchAddr: 0;
 
 	## Updates the environment sky and horizon colors.
 	Function is setSky(Color3 is sky, Color3 is horizon){
@@ -105,6 +109,69 @@ Class is SceneTopology{
 		addLinePts(a: Vec3(x: 0.0, y: 0.0, z: -maxCoord), b: Vec3(x: 0.0, y: 0.0, z: maxCoord), color: axisZColor);
 	}
 
+	## Appends a full 3D cubic voxel-boundary lattice (`X`, `Y`, `Z` edges) centered at ([centerX], [centerY], [centerZ])
+	## with half-radius [radius] voxels, highlighting lines every [majorEvery] voxels and world origin axes.
+	Function is addVolumeGrid3D(
+		Int is centerX,
+		Int is centerY,
+		Int is centerZ,
+		Int is radius: 14,
+		Float is step: 1.0,
+		Int is majorEvery: 10
+	){
+		if { radius <= 0 || step <= 0.0 } then { return; }
+		local Int is r: if({ radius > 12 }, { 12 }, { radius });
+		local Int is major: if({ majorEvery > 0 }, { majorEvery }, { 10 });
+		local Color3 is minorCol: (r: 0.28, g: 0.31, b: 0.36);
+		local Color3 is sheetCol: (r: 0.56, g: 0.60, b: 0.68);
+		local Color3 is majorCol: (r: 0.94, g: 0.97, b: 1.00);
+		local Color3 is axisXCol: (r: 0.95, g: 0.34, b: 0.34);
+		local Color3 is axisYCol: (r: 0.34, g: 0.90, b: 0.44);
+		local Color3 is axisZCol: (r: 0.38, g: 0.64, b: 0.98);
+		local Float is xMin: ((centerX - r) as Float) * step;
+		local Float is xMax: ((centerX + r) as Float) * step;
+		local Float is yMin: ((centerY - r) as Float) * step;
+		local Float is yMax: ((centerY + r) as Float) * step;
+		local Float is zMin: ((centerZ - r) as Float) * step;
+		local Float is zMax: ((centerZ + r) as Float) * step;
+		local Int is span: r * 2 + 1;
+		times span { (Int is a)
+			local Int is da: a - r;
+			times span { (Int is b)
+				local Int is db: b - r;
+				# X-parallel line at (y = centerY + da, z = centerZ + db)
+				local Int is yi: centerY + da;
+				local Int is zi: centerZ + db;
+				local Float is yf: (yi as Float) * step;
+				local Float is zf: (zi as Float) * step;
+				local Boolean is ym: (yi % major) == 0;
+				local Boolean is zm: (zi % major) == 0;
+				local Color3 is xCol: if({ yi == 0 && zi == 0 }, { axisXCol }, {
+					if({ ym && zm }, { majorCol }, { if({ ym || zm }, { sheetCol }, { minorCol }) })
+				});
+				addLinePts(a: Vec3(x: xMin, y: yf, z: zf), b: Vec3(x: xMax, y: yf, z: zf), color: xCol);
+
+				# Y-parallel line at (x = centerX + da, z = centerZ + db)
+				local Int is xi: centerX + da;
+				local Float is xf: (xi as Float) * step;
+				local Boolean is xm: (xi % major) == 0;
+				local Color3 is yCol: if({ xi == 0 && zi == 0 }, { axisYCol }, {
+					if({ xm && zm }, { majorCol }, { if({ xm || zm }, { sheetCol }, { minorCol }) })
+				});
+				addLinePts(a: Vec3(x: xf, y: yMin, z: zf), b: Vec3(x: xf, y: yMax, z: zf), color: yCol);
+
+				# Z-parallel line at (x = centerX + da, y = centerY + db)
+				local Int is y2i: centerY + db;
+				local Float is y2f: (y2i as Float) * step;
+				local Boolean is y2m: (y2i % major) == 0;
+				local Color3 is zCol: if({ xi == 0 && y2i == 0 }, { axisZCol }, {
+					if({ xm && y2m }, { majorCol }, { if({ xm || y2m }, { sheetCol }, { minorCol }) })
+				});
+				addLinePts(a: Vec3(x: xf, y: y2f, z: zMin), b: Vec3(x: xf, y: y2f, z: zMax), color: zCol);
+			}
+		}
+	}
+
 	## Appends GPU line-list outline edges in [accentColor] for all selected [Plane3] and [Box3] primitives.
 	Function is addSelectionOutlines(Color3 is accentColor){
 		local Int is pCount: planes:length();
@@ -162,11 +229,68 @@ Class is SceneTopology{
 		}
 	}
 
+	## Packs all [boxes] into 4-wide SoA `Float` (`f64`) AABB slabs (192 bytes per 4 boxes) and allocates
+	## a reusable 288-byte SIMD scratch buffer for fast 4-box ray slab culling. Call [dispose] when done.
+	Function is prepareSimdBounds(){
+		if { boxSoaAddr != 0 } then { Mem:free(ptr: boxSoaAddr); boxSoaAddr: 0; boxSoaGroups: 0; }
+		local Int is bCount: boxes:length();
+		if { bCount < 4 } then { return; }
+		local Int is groups: (bCount + 3) / 4;
+		local Int is addr: Mem:alloc(bytes: groups * 192);
+		if { addr == 0 } then { return; }
+		if { simdScratchAddr == 0 } then {
+			simdScratchAddr: Mem:alloc(bytes: 288);
+			if { simdScratchAddr == 0 } then {
+				Mem:free(ptr: addr);
+				return;
+			}
+		}
+		times groups { (Int is g)
+			local Int is baseOff: g * 192;
+			times 4 { (Int is k)
+				local Int is bi: g * 4 + k;
+				local Int is laneOff: k * 8;
+				if { bi < bCount } then {
+					local Box3 is b: boxes:get(index: bi);
+					Mem:storeF64(ptr: addr, byteOffset: baseOff + 0 + laneOff, val: b:min:x);
+					Mem:storeF64(ptr: addr, byteOffset: baseOff + 32 + laneOff, val: b:max:x);
+					Mem:storeF64(ptr: addr, byteOffset: baseOff + 64 + laneOff, val: b:min:y);
+					Mem:storeF64(ptr: addr, byteOffset: baseOff + 96 + laneOff, val: b:max:y);
+					Mem:storeF64(ptr: addr, byteOffset: baseOff + 128 + laneOff, val: b:min:z);
+					Mem:storeF64(ptr: addr, byteOffset: baseOff + 160 + laneOff, val: b:max:z);
+				} else {
+					Mem:storeF64(ptr: addr, byteOffset: baseOff + 0 + laneOff, val: 1000000000.0);
+					Mem:storeF64(ptr: addr, byteOffset: baseOff + 32 + laneOff, val: -1000000000.0);
+					Mem:storeF64(ptr: addr, byteOffset: baseOff + 64 + laneOff, val: 1000000000.0);
+					Mem:storeF64(ptr: addr, byteOffset: baseOff + 96 + laneOff, val: -1000000000.0);
+					Mem:storeF64(ptr: addr, byteOffset: baseOff + 128 + laneOff, val: 1000000000.0);
+					Mem:storeF64(ptr: addr, byteOffset: baseOff + 160 + laneOff, val: -1000000000.0);
+				}
+			}
+		}
+		boxSoaAddr: addr;
+		boxSoaGroups: groups;
+	}
+
+	## Releases native SIMD SoA bounds and scratch buffers allocated by [prepareSimdBounds].
+	Function is dispose(){
+		if { boxSoaAddr != 0 } then {
+			Mem:free(ptr: boxSoaAddr);
+			boxSoaAddr: 0;
+			boxSoaGroups: 0;
+		}
+		if { simdScratchAddr != 0 } then {
+			Mem:free(ptr: simdScratchAddr);
+			simdScratchAddr: 0;
+		}
+	}
+
 	## Clears all solid geometry primitives ([planes], [boxes], and [wedges]) while keeping [lines].
 	Function is clearGeometry(){
 		planes:clear();
 		boxes:clear();
 		wedges:clear();
+		if { boxSoaAddr != 0 } then { Mem:free(ptr: boxSoaAddr); boxSoaAddr: 0; boxSoaGroups: 0; }
 	}
 
 	## Clears all 3D line segments while keeping solid geometry.
@@ -180,5 +304,6 @@ Class is SceneTopology{
 		boxes:clear();
 		wedges:clear();
 		lines:clear();
+		if { boxSoaAddr != 0 } then { Mem:free(ptr: boxSoaAddr); boxSoaAddr: 0; boxSoaGroups: 0; }
 	}
 }

@@ -46,6 +46,24 @@ Class is ShaderPresets{
 		return ShaderProgram(vertSpv: vert, fragSpv: frag);
 	}
 
+	## Builds the 3D per-vertex RGBA (`xyz + rgba`, push-constant MVP) shader program for alpha-blended translucent geometry.
+	held Function of ShaderProgram is colorRgba(){
+		local SpirvBuilder is vert: ();
+		local SpirvBuilder is frag: ();
+		vert:buildColorRgbaVertexShader();
+		frag:buildColorRgbaFragmentShader();
+		return ShaderProgram(vertSpv: vert, fragSpv: frag);
+	}
+
+	## Builds the 3D falloff-grid (`xyz + rgb` + per-fragment camera-depth band & radial alpha falloff) shader program.
+	held Function of ShaderProgram is gridFalloff(){
+		local SpirvBuilder is vert: ();
+		local SpirvBuilder is frag: ();
+		vert:buildGridFalloffVertexShader();
+		frag:buildGridFalloffFragmentShader();
+		return ShaderProgram(vertSpv: vert, fragSpv: frag);
+	}
+
 	## Builds the 3D lit + sky-reflected (`xyz + normal + rgb`) shader program.
 	held Function of ShaderProgram is litReflect(){
 		local SpirvBuilder is vert: ();
