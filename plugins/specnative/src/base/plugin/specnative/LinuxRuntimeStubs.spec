@@ -33,9 +33,14 @@ Class is LinuxRuntimeStubs{
 	local Int is arcPruneOff: 0;
 	local Int is activeThreadsOff: 0;
 	local Int is threadSeqOff: 0;
+	local Int is inFlightTasksOff: 0;
+	local Int is classRegOff: 0;
+	local Int is classRegCountOff: 0;
+	local Int is heldRegOff: 0;
+	local Int is visitRegOff: 0;
+	local Int is visitRegCountOff: 0;
 	local Int is heapPtrOff: 0;
 	local Int is heapEndOff: 0;
-	local Int is emptyRegOff: 0;
 	local Int is nlOff: 0;
 	local Int is osOff: 0;
 	local Int is emptyStrOff: 0;
@@ -107,12 +112,17 @@ Class is LinuxRuntimeStubs{
 		arcPruneOff: dataOffs:get(key: '__arc_prune_state__', default: 0);
 		activeThreadsOff: dataOffs:get(key: '__active_threads__', default: 0);
 		threadSeqOff: dataOffs:get(key: '__thread_seq__', default: 0);
+		inFlightTasksOff: dataOffs:get(key: '__in_flight_tasks__', default: 0);
+		classRegOff: dataOffs:get(key: '__class_reg__', default: 0);
+		classRegCountOff: dataOffs:get(key: '__class_reg_count__', default: 0);
+		heldRegOff: dataOffs:get(key: '__held_reg__', default: 0);
+		visitRegOff: dataOffs:get(key: '__visit_reg__', default: 0);
+		visitRegCountOff: dataOffs:get(key: '__visit_reg_count__', default: 0);
 		cpuFeaturesOff: dataOffs:get(key: '__cpu_features__', default: 0);
 		cpuCeilingMask: features:runtimeCeilingMask;
 		activeFeatures: features;
 		heapPtrOff: dataOffs:get(key: '__heap_ptr__', default: 0);
 		heapEndOff: dataOffs:get(key: '__heap_end__', default: 0);
-		emptyRegOff: dataOffs:get(key: '__empty_reg__', default: 0);
 		nlOff: rodataOffs:get(key: '__nl__', default: 0);
 		osOff: rodataOffs:get(key: '__os__', default: 0);
 		emptyStrOff: rodataOffs:get(key: '__empty_hdr__', default: 0);
@@ -132,6 +142,9 @@ Class is LinuxRuntimeStubs{
 		emitFutexAndThreadCounters(enc: enc);
 		emitCloneSpawn(enc: enc);
 		emitCloneJoinAndHooks(enc: enc);
+		emitClosureArityAndRandom(enc: enc);
+		emitAsyncAndVisitors(enc: enc);
+		emitCivilTime(enc: enc);
 		emitBumpAlloc(enc: enc);
 		emitFallbackWrappers(enc: enc);
 		emitSpecBufHelpers(enc: enc);
@@ -282,26 +295,36 @@ Class is LinuxRuntimeStubs{
 		noopOff: enc:pos();
 		enc:xorRR(dst: X64Encoder:RAX, src: X64Encoder:RAX);
 		enc:ret();
-		runtimeOffsets:set(key: 'spec_rt_check_closure_arity', value: noopOff);
 		runtimeOffsets:set(key: 'spec_pool_frame', value: noopOff);
 		runtimeOffsets:set(key: 'spec_pool_release_to', value: noopOff);
 		runtimeOffsets:set(key: 'spec_pool_release_to_transfer', value: noopOff);
 		runtimeOffsets:set(key: 'spec_claim_pool', value: noopOff);
-		runtimeOffsets:set(key: 'spec_drain_async_tasks', value: noopOff);
 		runtimeOffsets:set(key: '__spec_mem_claim_pool_addr', value: noopOff);
-		runtimeOffsets:set(key: '__spec_mem_visit_reg_count', value: noopOff);
-		runtimeOffsets:set(key: '__spec_mem_class_reg_count', value: noopOff);
-		runtimeOffsets:set(key: 'localtime_r', value: noopOff);
-		runtimeOffsets:set(key: 'gmtime_r', value: noopOff);
 		runtimeOffsets:set(key: 'spec_rt_dynlib_close', value: noopOff);
 		runtimeOffsets:set(key: 'spec_rt_dynlib_open', value: noopOff);
 		runtimeOffsets:set(key: 'spec_rt_dynlib_sym', value: noopOff);
 		runtimeOffsets:set(key: 'spec_rt_capture_backtrace', value: noopOff);
 
-		runtimeOffsets:set(key: '__spec_mem_held_reg_addr', value: enc:pos());
-		runtimeOffsets:set(key: '__spec_mem_visit_reg_addr', value: enc:pos());
 		runtimeOffsets:set(key: '__spec_mem_class_reg_addr', value: enc:pos());
-		emitDataImm(enc: enc, dst: X64Encoder:RAX, dataOffset: emptyRegOff);
+		emitDataImm(enc: enc, dst: X64Encoder:RAX, dataOffset: classRegOff);
+		enc:ret();
+
+		runtimeOffsets:set(key: '__spec_mem_class_reg_count', value: enc:pos());
+		emitDataImm(enc: enc, dst: X64Encoder:R10, dataOffset: classRegCountOff);
+		enc:loadMem(dst: X64Encoder:RAX, base: X64Encoder:R10, disp: 0);
+		enc:ret();
+
+		runtimeOffsets:set(key: '__spec_mem_held_reg_addr', value: enc:pos());
+		emitDataImm(enc: enc, dst: X64Encoder:RAX, dataOffset: heldRegOff);
+		enc:ret();
+
+		runtimeOffsets:set(key: '__spec_mem_visit_reg_addr', value: enc:pos());
+		emitDataImm(enc: enc, dst: X64Encoder:RAX, dataOffset: visitRegOff);
+		enc:ret();
+
+		runtimeOffsets:set(key: '__spec_mem_visit_reg_count', value: enc:pos());
+		emitDataImm(enc: enc, dst: X64Encoder:R10, dataOffset: visitRegCountOff);
+		enc:loadMem(dst: X64Encoder:RAX, base: X64Encoder:R10, disp: 0);
 		enc:ret();
 	}
 
@@ -457,6 +480,7 @@ Class is LinuxRuntimeStubs{
 		enc:ret();
 
 		runtimeOffsets:set(key: '__spec_mem_load_i64', value: enc:pos());
+		runtimeOffsets:set(key: '__spec_mem_load_ptr', value: enc:pos());
 		enc:addRR(dst: X64Encoder:RDI, src: X64Encoder:RSI);
 		enc:loadMem(dst: X64Encoder:RAX, base: X64Encoder:RDI, disp: 0);
 		enc:ret();
@@ -919,6 +943,316 @@ Class is LinuxRuntimeStubs{
 		enc:patchRel32(patchPos: thNull, targetPos: enc:pos());
 		enc:xorRR(dst: X64Encoder:RAX, src: X64Encoder:RAX);
 		enc:ret();
+	}
+
+	local Function is emitClosureArityAndRandom(X64Encoder is enc){
+		# spec_rt_check_closure_arity(rdi=SpecClosure*, rsi=passed)
+		runtimeOffsets:set(key: 'spec_rt_check_closure_arity', value: enc:pos());
+		enc:testRR(lhs: X64Encoder:RDI, rhs: X64Encoder:RDI);
+		local Int is caNull: enc:jeRel32Placeholder();
+		enc:loadMem(dst: X64Encoder:RAX, base: X64Encoder:RDI, disp: 24);
+		enc:cmpRR(lhs: X64Encoder:RSI, rhs: X64Encoder:RAX);
+		local Int is caFail: enc:jlRel32Placeholder();
+		enc:patchRel32(patchPos: caFail, targetPos: runtimeOffsets:get(key: 'spec_panic_cast', default: 0));
+		enc:patchRel32(patchPos: caNull, targetPos: enc:pos());
+		enc:ret();
+
+		# spec_rt_random_bytes(rdi=dst_addr, rsi=len) -> 0 on success, -1 on error (SYS_getrandom = 318)
+		runtimeOffsets:set(key: 'spec_rt_random_bytes', value: enc:pos());
+		enc:testRR(lhs: X64Encoder:RDI, rhs: X64Encoder:RDI);
+		local Int is rbBad0: enc:jeRel32Placeholder();
+		enc:xorRR(dst: X64Encoder:RAX, src: X64Encoder:RAX);
+		enc:cmpRR(lhs: X64Encoder:RSI, rhs: X64Encoder:RAX);
+		local Int is rbBad1: enc:jleRel32Placeholder();
+		enc:movRR(dst: X64Encoder:R8, src: X64Encoder:RDI);
+		enc:movRR(dst: X64Encoder:R9, src: X64Encoder:RSI);
+		local Int is rbLoop: enc:pos();
+		enc:testRR(lhs: X64Encoder:R9, rhs: X64Encoder:R9);
+		local Int is rbOk: enc:jleRel32Placeholder();
+		enc:movRR(dst: X64Encoder:RDI, src: X64Encoder:R8);
+		enc:movRR(dst: X64Encoder:RSI, src: X64Encoder:R9);
+		enc:xorRR(dst: X64Encoder:RDX, src: X64Encoder:RDX);
+		enc:movRI64(dst: X64Encoder:RAX, imm: 318);
+		enc:syscall();
+		enc:xorRR(dst: X64Encoder:RCX, src: X64Encoder:RCX);
+		enc:cmpRR(lhs: X64Encoder:RAX, rhs: X64Encoder:RCX);
+		local Int is rbAdv: enc:jgRel32Placeholder();
+		enc:movRI64(dst: X64Encoder:RCX, imm: -4);
+		enc:cmpRR(lhs: X64Encoder:RAX, rhs: X64Encoder:RCX);
+		local Int is rbRetry: enc:jeRel32Placeholder();
+		enc:patchRel32(patchPos: rbRetry, targetPos: rbLoop);
+		enc:patchRel32(patchPos: rbBad0, targetPos: enc:pos());
+		enc:patchRel32(patchPos: rbBad1, targetPos: enc:pos());
+		enc:movRI64(dst: X64Encoder:RAX, imm: -1);
+		enc:ret();
+		enc:patchRel32(patchPos: rbAdv, targetPos: enc:pos());
+		enc:addRR(dst: X64Encoder:R8, src: X64Encoder:RAX);
+		enc:subRR(dst: X64Encoder:R9, src: X64Encoder:RAX);
+		local Int is rbBack: enc:jmpRel32Placeholder();
+		enc:patchRel32(patchPos: rbBack, targetPos: rbLoop);
+		enc:patchRel32(patchPos: rbOk, targetPos: enc:pos());
+		enc:xorRR(dst: X64Encoder:RAX, src: X64Encoder:RAX);
+		enc:ret();
+	}
+
+	local Function is emitAsyncAndVisitors(X64Encoder is enc){
+		# Futex-backed async task tracking (spec_async_task_started / finished / spec_drain_async_tasks)
+		runtimeOffsets:set(key: 'spec_async_task_started', value: enc:pos());
+		emitDataImm(enc: enc, dst: X64Encoder:RDI, dataOffset: activeThreadsOff);
+		enc:movRI64(dst: X64Encoder:RAX, imm: 1);
+		enc:lockXadd64(base: X64Encoder:RDI, reg: X64Encoder:RAX);
+		emitDataImm(enc: enc, dst: X64Encoder:RDI, dataOffset: inFlightTasksOff);
+		enc:movRI64(dst: X64Encoder:RAX, imm: 1);
+		enc:lockXadd64(base: X64Encoder:RDI, reg: X64Encoder:RAX);
+		enc:ret();
+
+		runtimeOffsets:set(key: 'spec_async_task_finished', value: enc:pos());
+		emitDataImm(enc: enc, dst: X64Encoder:RDI, dataOffset: inFlightTasksOff);
+		enc:movRI64(dst: X64Encoder:RAX, imm: -1);
+		enc:lockXadd64(base: X64Encoder:RDI, reg: X64Encoder:RAX);
+		enc:movRI64(dst: X64Encoder:RCX, imm: 1);
+		enc:cmpRR(lhs: X64Encoder:RAX, rhs: X64Encoder:RCX);
+		local Int is afDone: enc:jgRel32Placeholder();
+		enc:movRI64(dst: X64Encoder:RSI, imm: 129);
+		enc:movRI64(dst: X64Encoder:RDX, imm: 2147483647);
+		enc:xorRR(dst: X64Encoder:R10, src: X64Encoder:R10);
+		enc:xorRR(dst: X64Encoder:R8, src: X64Encoder:R8);
+		enc:xorRR(dst: X64Encoder:R9, src: X64Encoder:R9);
+		enc:movRI64(dst: X64Encoder:RAX, imm: 202);
+		enc:syscall();
+		enc:patchRel32(patchPos: afDone, targetPos: enc:pos());
+		enc:ret();
+
+		runtimeOffsets:set(key: 'spec_drain_async_tasks', value: enc:pos());
+		local Int is daLoop: enc:pos();
+		emitDataImm(enc: enc, dst: X64Encoder:RDI, dataOffset: inFlightTasksOff);
+		enc:loadU32(dst: X64Encoder:RDX, base: X64Encoder:RDI);
+		enc:testRR(lhs: X64Encoder:RDX, rhs: X64Encoder:RDX);
+		local Int is daDone: enc:jeRel32Placeholder();
+		enc:movRI64(dst: X64Encoder:RSI, imm: 128);
+		enc:xorRR(dst: X64Encoder:R10, src: X64Encoder:R10);
+		enc:xorRR(dst: X64Encoder:R8, src: X64Encoder:R8);
+		enc:xorRR(dst: X64Encoder:R9, src: X64Encoder:R9);
+		enc:movRI64(dst: X64Encoder:RAX, imm: 202);
+		enc:syscall();
+		local Int is daBack: enc:jmpRel32Placeholder();
+		enc:patchRel32(patchPos: daBack, targetPos: daLoop);
+		enc:patchRel32(patchPos: daDone, targetPos: enc:pos());
+		enc:ret();
+
+		# __spec_box_visit(rdi=self, rsi=cb) and __spec_closure_visit(rdi=self, rsi=cb)
+		runtimeOffsets:set(key: '__spec_box_visit', value: enc:pos());
+		enc:testRR(lhs: X64Encoder:RDI, rhs: X64Encoder:RDI);
+		local Int is bvN0: enc:jeRel32Placeholder();
+		enc:testRR(lhs: X64Encoder:RSI, rhs: X64Encoder:RSI);
+		local Int is bvN1: enc:jeRel32Placeholder();
+		enc:loadMem(dst: X64Encoder:RAX, base: X64Encoder:RDI, disp: 8);
+		enc:testRR(lhs: X64Encoder:RAX, rhs: X64Encoder:RAX);
+		local Int is bvN2: enc:jeRel32Placeholder();
+		enc:loadMem(dst: X64Encoder:RAX, base: X64Encoder:RDI, disp: 0);
+		enc:testRR(lhs: X64Encoder:RAX, rhs: X64Encoder:RAX);
+		local Int is bvN3: enc:jeRel32Placeholder();
+		enc:prologue(frameSize: 0);
+		enc:movRR(dst: X64Encoder:R11, src: X64Encoder:RSI);
+		enc:movRR(dst: X64Encoder:RDI, src: X64Encoder:RAX);
+		enc:callR(reg: X64Encoder:R11);
+		enc:epilogue();
+		enc:patchRel32(patchPos: bvN0, targetPos: enc:pos());
+		enc:patchRel32(patchPos: bvN1, targetPos: enc:pos());
+		enc:patchRel32(patchPos: bvN2, targetPos: enc:pos());
+		enc:patchRel32(patchPos: bvN3, targetPos: enc:pos());
+		enc:ret();
+
+		runtimeOffsets:set(key: '__spec_closure_visit', value: enc:pos());
+		enc:testRR(lhs: X64Encoder:RDI, rhs: X64Encoder:RDI);
+		local Int is cvN0: enc:jeRel32Placeholder();
+		enc:loadMem(dst: X64Encoder:RDX, base: X64Encoder:RDI, disp: 8);
+		enc:testRR(lhs: X64Encoder:RDX, rhs: X64Encoder:RDX);
+		local Int is cvN1: enc:jeRel32Placeholder();
+		enc:loadMem(dst: X64Encoder:R8, base: X64Encoder:RDI, disp: 16);
+		enc:testRR(lhs: X64Encoder:R8, rhs: X64Encoder:R8);
+		local Int is cvN2: enc:jeRel32Placeholder();
+		enc:prologue(frameSize: 0);
+		enc:movRR(dst: X64Encoder:RCX, src: X64Encoder:RSI);
+		enc:movRR(dst: X64Encoder:RSI, src: X64Encoder:R8);
+		enc:xorRR(dst: X64Encoder:RDI, src: X64Encoder:RDI);
+		emitExtAddr(enc: enc, dst: X64Encoder:R11, name: 'Arc_visitByDestroy');
+		enc:callR(reg: X64Encoder:R11);
+		enc:epilogue();
+		enc:patchRel32(patchPos: cvN0, targetPos: enc:pos());
+		enc:patchRel32(patchPos: cvN1, targetPos: enc:pos());
+		enc:patchRel32(patchPos: cvN2, targetPos: enc:pos());
+		enc:ret();
+	}
+
+	## Emits pure x86-64 Gregorian calendar `gmtime_r`/`localtime_r(rdi=time_t*, rsi=struct tm*) -> rax=tm*`.
+	local Function is emitCivilTime(X64Encoder is enc){
+		runtimeOffsets:set(key: 'gmtime_r', value: enc:pos());
+		runtimeOffsets:set(key: 'localtime_r', value: enc:pos());
+		enc:testRR(lhs: X64Encoder:RDI, rhs: X64Encoder:RDI);
+		local Int is ctN0: enc:jeRel32Placeholder();
+		enc:testRR(lhs: X64Encoder:RSI, rhs: X64Encoder:RSI);
+		local Int is ctN1: enc:jeRel32Placeholder();
+		enc:prologue(frameSize: 64);
+		enc:storeRbp(disp: -8, src: X64Encoder:RSI);
+		# days = floor(t / 86400), rem = t - days * 86400
+		enc:loadMem(dst: X64Encoder:RAX, base: X64Encoder:RDI, disp: 0);
+		enc:movRI64(dst: X64Encoder:RCX, imm: 86400);
+		enc:idivR(src: X64Encoder:RCX);
+		enc:xorRR(dst: X64Encoder:R8, src: X64Encoder:R8);
+		enc:cmpRR(lhs: X64Encoder:RDX, rhs: X64Encoder:R8);
+		local Int is ctRemOk: enc:jgeRel32Placeholder();
+		enc:addRR(dst: X64Encoder:RDX, src: X64Encoder:RCX);
+		enc:movRI64(dst: X64Encoder:R8, imm: -1);
+		enc:addRR(dst: X64Encoder:RAX, src: X64Encoder:R8);
+		enc:patchRel32(patchPos: ctRemOk, targetPos: enc:pos());
+		enc:storeRbp(disp: -16, src: X64Encoder:RAX); # days
+		# hh/mm/ss from rem (RDX)
+		enc:movRR(dst: X64Encoder:RAX, src: X64Encoder:RDX);
+		enc:movRI64(dst: X64Encoder:RCX, imm: 3600);
+		enc:idivR(src: X64Encoder:RCX);
+		enc:loadRbp(dst: X64Encoder:R10, disp: -8);
+		enc:movRI64(dst: X64Encoder:R8, imm: 8);
+		enc:addRR(dst: X64Encoder:R10, src: X64Encoder:R8);
+		enc:storeU32(base: X64Encoder:R10, src: X64Encoder:RAX); # tm_hour
+		enc:movRR(dst: X64Encoder:RAX, src: X64Encoder:RDX);
+		enc:movRI64(dst: X64Encoder:RCX, imm: 60);
+		enc:idivR(src: X64Encoder:RCX);
+		enc:loadRbp(dst: X64Encoder:R10, disp: -8);
+		enc:storeU32(base: X64Encoder:R10, src: X64Encoder:RDX); # tm_sec
+		enc:movRI64(dst: X64Encoder:R8, imm: 4);
+		enc:addRR(dst: X64Encoder:R10, src: X64Encoder:R8);
+		enc:storeU32(base: X64Encoder:R10, src: X64Encoder:RAX); # tm_min
+		# tm_wday = ((days + 4) % 7 + 7) % 7
+		enc:loadRbp(dst: X64Encoder:RAX, disp: -16);
+		enc:movRI64(dst: X64Encoder:RCX, imm: 4);
+		enc:addRR(dst: X64Encoder:RAX, src: X64Encoder:RCX);
+		enc:movRI64(dst: X64Encoder:RCX, imm: 7);
+		enc:idivR(src: X64Encoder:RCX);
+		enc:xorRR(dst: X64Encoder:R8, src: X64Encoder:R8);
+		enc:cmpRR(lhs: X64Encoder:RDX, rhs: X64Encoder:R8);
+		local Int is ctWdOk: enc:jgeRel32Placeholder();
+		enc:addRR(dst: X64Encoder:RDX, src: X64Encoder:RCX);
+		enc:patchRel32(patchPos: ctWdOk, targetPos: enc:pos());
+		enc:loadRbp(dst: X64Encoder:R10, disp: -8);
+		enc:movRI64(dst: X64Encoder:R8, imm: 24);
+		enc:addRR(dst: X64Encoder:R10, src: X64Encoder:R8);
+		enc:storeU32(base: X64Encoder:R10, src: X64Encoder:RDX); # tm_wday
+		emitCivilYmd(enc: enc);
+		enc:loadRbp(dst: X64Encoder:RAX, disp: -8);
+		enc:epilogue();
+		enc:patchRel32(patchPos: ctN0, targetPos: enc:pos());
+		enc:patchRel32(patchPos: ctN1, targetPos: enc:pos());
+		enc:xorRR(dst: X64Encoder:RAX, src: X64Encoder:RAX);
+		enc:ret();
+	}
+
+	local Function is emitCivilYmd(X64Encoder is enc){
+		# Civil-from-days (Hinnant): z = days + 719468
+		enc:loadRbp(dst: X64Encoder:RAX, disp: -16);
+		enc:movRI64(dst: X64Encoder:RCX, imm: 719468);
+		enc:addRR(dst: X64Encoder:RAX, src: X64Encoder:RCX);
+		enc:storeRbp(disp: -24, src: X64Encoder:RAX); # z
+		enc:xorRR(dst: X64Encoder:R8, src: X64Encoder:R8);
+		enc:cmpRR(lhs: X64Encoder:RAX, rhs: X64Encoder:R8);
+		local Int is ctZPos: enc:jgeRel32Placeholder();
+		enc:movRI64(dst: X64Encoder:RCX, imm: -146096);
+		enc:addRR(dst: X64Encoder:RAX, src: X64Encoder:RCX);
+		enc:patchRel32(patchPos: ctZPos, targetPos: enc:pos());
+		enc:movRI64(dst: X64Encoder:RCX, imm: 146097);
+		enc:idivR(src: X64Encoder:RCX);
+		enc:storeRbp(disp: -32, src: X64Encoder:RAX); # era
+		enc:imulRR(dst: X64Encoder:RAX, src: X64Encoder:RCX);
+		enc:loadRbp(dst: X64Encoder:R9, disp: -24);
+		enc:subRR(dst: X64Encoder:R9, src: X64Encoder:RAX); # doe = z - era * 146097
+		enc:storeRbp(disp: -40, src: X64Encoder:R9);
+		# yoe = (doe - doe/1460 + doe/36524 - doe/146096) / 365
+		enc:movRR(dst: X64Encoder:R11, src: X64Encoder:R9);
+		enc:movRR(dst: X64Encoder:RAX, src: X64Encoder:R9);
+		enc:movRI64(dst: X64Encoder:RCX, imm: 1460);
+		enc:idivR(src: X64Encoder:RCX);
+		enc:subRR(dst: X64Encoder:R11, src: X64Encoder:RAX);
+		enc:movRR(dst: X64Encoder:RAX, src: X64Encoder:R9);
+		enc:movRI64(dst: X64Encoder:RCX, imm: 36524);
+		enc:idivR(src: X64Encoder:RCX);
+		enc:addRR(dst: X64Encoder:R11, src: X64Encoder:RAX);
+		enc:movRR(dst: X64Encoder:RAX, src: X64Encoder:R9);
+		enc:movRI64(dst: X64Encoder:RCX, imm: 146096);
+		enc:idivR(src: X64Encoder:RCX);
+		enc:subRR(dst: X64Encoder:R11, src: X64Encoder:RAX);
+		enc:movRR(dst: X64Encoder:RAX, src: X64Encoder:R11);
+		enc:movRI64(dst: X64Encoder:RCX, imm: 365);
+		enc:idivR(src: X64Encoder:RCX);
+		enc:storeRbp(disp: -48, src: X64Encoder:RAX); # yoe
+		# doy = doe - (365*yoe + yoe/4 - yoe/100)
+		enc:movRR(dst: X64Encoder:R11, src: X64Encoder:RAX);
+		enc:imulRR(dst: X64Encoder:R11, src: X64Encoder:RCX);
+		enc:movRR(dst: X64Encoder:R8, src: X64Encoder:RAX);
+		enc:movRI64(dst: X64Encoder:RCX, imm: 2);
+		enc:shiftCl(dst: X64Encoder:R8, subOp: 5);
+		enc:addRR(dst: X64Encoder:R11, src: X64Encoder:R8);
+		enc:movRI64(dst: X64Encoder:RCX, imm: 100);
+		enc:idivR(src: X64Encoder:RCX);
+		enc:subRR(dst: X64Encoder:R11, src: X64Encoder:RAX);
+		enc:loadRbp(dst: X64Encoder:R9, disp: -40);
+		enc:subRR(dst: X64Encoder:R9, src: X64Encoder:R11); # doy
+		enc:storeRbp(disp: -56, src: X64Encoder:R9);
+		# mp = (5*doy + 2) / 153
+		enc:movRR(dst: X64Encoder:RAX, src: X64Encoder:R9);
+		enc:movRI64(dst: X64Encoder:RCX, imm: 5);
+		enc:imulRR(dst: X64Encoder:RAX, src: X64Encoder:RCX);
+		enc:movRI64(dst: X64Encoder:RCX, imm: 2);
+		enc:addRR(dst: X64Encoder:RAX, src: X64Encoder:RCX);
+		enc:movRI64(dst: X64Encoder:RCX, imm: 153);
+		enc:idivR(src: X64Encoder:RCX);
+		enc:movRR(dst: X64Encoder:R8, src: X64Encoder:RAX); # mp
+		# d = doy - (153*mp + 2)/5 + 1
+		enc:imulRR(dst: X64Encoder:RAX, src: X64Encoder:RCX);
+		enc:movRI64(dst: X64Encoder:RCX, imm: 2);
+		enc:addRR(dst: X64Encoder:RAX, src: X64Encoder:RCX);
+		enc:movRI64(dst: X64Encoder:RCX, imm: 5);
+		enc:idivR(src: X64Encoder:RCX);
+		enc:subRR(dst: X64Encoder:R9, src: X64Encoder:RAX);
+		enc:incR(reg: X64Encoder:R9); # mday
+		enc:loadRbp(dst: X64Encoder:R10, disp: -8);
+		enc:movRI64(dst: X64Encoder:RCX, imm: 12);
+		enc:addRR(dst: X64Encoder:R10, src: X64Encoder:RCX);
+		enc:storeU32(base: X64Encoder:R10, src: X64Encoder:R9); # tm_mday
+		# y = yoe + era*400; m = mp + (mp < 10 ? 3 : -9); if (m <= 2) y += 1
+		enc:loadRbp(dst: X64Encoder:RAX, disp: -32);
+		enc:movRI64(dst: X64Encoder:RCX, imm: 400);
+		enc:imulRR(dst: X64Encoder:RAX, src: X64Encoder:RCX);
+		enc:loadRbp(dst: X64Encoder:RCX, disp: -48);
+		enc:addRR(dst: X64Encoder:RAX, src: X64Encoder:RCX);
+		enc:movRI64(dst: X64Encoder:RCX, imm: 10);
+		enc:cmpRR(lhs: X64Encoder:R8, rhs: X64Encoder:RCX);
+		local Int is ctMpGe: enc:jgeRel32Placeholder();
+		enc:movRI64(dst: X64Encoder:RCX, imm: 3);
+		enc:addRR(dst: X64Encoder:R8, src: X64Encoder:RCX);
+		local Int is ctMDone: enc:jmpRel32Placeholder();
+		enc:patchRel32(patchPos: ctMpGe, targetPos: enc:pos());
+		enc:movRI64(dst: X64Encoder:RCX, imm: -9);
+		enc:addRR(dst: X64Encoder:R8, src: X64Encoder:RCX);
+		enc:incR(reg: X64Encoder:RAX);
+		enc:patchRel32(patchPos: ctMDone, targetPos: enc:pos());
+		# Store tm_mon = m - 1 ([16]), tm_year = y - 1900 ([20]), tm_isdst = 0 ([32])
+		enc:movRI64(dst: X64Encoder:RCX, imm: -1);
+		enc:addRR(dst: X64Encoder:R8, src: X64Encoder:RCX);
+		enc:loadRbp(dst: X64Encoder:R10, disp: -8);
+		enc:movRI64(dst: X64Encoder:RCX, imm: 16);
+		enc:addRR(dst: X64Encoder:R10, src: X64Encoder:RCX);
+		enc:storeU32(base: X64Encoder:R10, src: X64Encoder:R8);
+		enc:movRI64(dst: X64Encoder:RCX, imm: -1900);
+		enc:addRR(dst: X64Encoder:RAX, src: X64Encoder:RCX);
+		enc:loadRbp(dst: X64Encoder:R10, disp: -8);
+		enc:movRI64(dst: X64Encoder:RCX, imm: 20);
+		enc:addRR(dst: X64Encoder:R10, src: X64Encoder:RCX);
+		enc:storeU32(base: X64Encoder:R10, src: X64Encoder:RAX);
+		enc:loadRbp(dst: X64Encoder:R10, disp: -8);
+		enc:movRI64(dst: X64Encoder:RCX, imm: 32);
+		enc:addRR(dst: X64Encoder:R10, src: X64Encoder:RCX);
+		enc:xorRR(dst: X64Encoder:RAX, src: X64Encoder:RAX);
+		enc:storeU32(base: X64Encoder:R10, src: X64Encoder:RAX);
 	}
 
 	## Minimal mmap-backed bump allocator used ONLY for core-only binaries without Heap/Arc.
@@ -1388,6 +1722,7 @@ Class is LinuxRuntimeStubs{
 
 	local Function is emitVtableDispatch(X64Encoder is enc){
 		runtimeOffsets:set(key: '__spec_mem_call_destroy', value: enc:pos());
+		runtimeOffsets:set(key: '__spec_mem_call_visit', value: enc:pos());
 		runtimeOffsets:set(key: '__spec_mem_call_visit_arc', value: enc:pos());
 		runtimeOffsets:set(key: '__spec_mem_call_visit_cb', value: enc:pos());
 		runtimeOffsets:set(key: '__spec_mem_call_construct', value: enc:pos());

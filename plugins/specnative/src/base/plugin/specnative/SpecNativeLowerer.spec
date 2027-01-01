@@ -8,7 +8,7 @@ Class is SpecNativeLowerer{
 
 	merge [[String]] is using: [
 		['base', 'compiler', 'ir', [IrBlock, IrFunction, IrInst, IrModule, IrParam, IrStruct, IrType]],
-		['base', 'plugin', 'specnative', [AddrReloc, ByteBuf, Elf64Writer, LinuxRuntimeStubs, StaticStringSlot, SymReloc, X64Encoder, X64Features]],
+		['base', 'plugin', 'specnative', [AddrReloc, ByteBuf, Elf64Writer, LinuxRegistryEmitter, LinuxRuntimeStubs, StaticStringSlot, SymReloc, X64Encoder, X64Features]],
 		['base', 'struct', [Array, Map]],
 		['base', 'sys', as Mem()]
 	];
@@ -18,6 +18,7 @@ Class is SpecNativeLowerer{
 	local Elf64Writer is elf: ();
 	local X64Encoder is enc: ();
 	local LinuxRuntimeStubs is rt: ();
+	local LinuxRegistryEmitter is regs: ();
 	local Map of Int is fnOffsets: Map();
 	local Map of Int is stringHdrOffsets: Map();
 	local Map of Int is stringCstrOffsets: Map();
@@ -145,10 +146,16 @@ Class is SpecNativeLowerer{
 		globalDataOffsets:set(key: '__intern_state__', value: elf:reserveDataBytes(bytes: 16));
 		globalDataOffsets:set(key: '__active_threads__', value: elf:reserveDataWord());
 		globalDataOffsets:set(key: '__thread_seq__', value: elf:reserveDataWord());
+		globalDataOffsets:set(key: '__in_flight_tasks__', value: elf:reserveDataWord());
 		globalDataOffsets:set(key: '__cpu_features__', value: elf:reserveDataWord());
 		globalDataOffsets:set(key: '__heap_ptr__', value: elf:reserveDataWord());
 		globalDataOffsets:set(key: '__heap_end__', value: elf:reserveDataWord());
-		globalDataOffsets:set(key: '__empty_reg__', value: elf:reserveDataBytes(bytes: 32));
+		regs:prepare(mod: mod, elf: elf);
+		globalDataOffsets:set(key: '__class_reg__', value: regs:classRegOff);
+		globalDataOffsets:set(key: '__class_reg_count__', value: regs:classRegCountOff);
+		globalDataOffsets:set(key: '__held_reg__', value: regs:heldRegOff);
+		globalDataOffsets:set(key: '__visit_reg__', value: regs:visitRegOff);
+		globalDataOffsets:set(key: '__visit_reg_count__', value: regs:visitRegCountOff);
 
 		times mod:stringLiterals:length() { (Int is si)
 			local String is lit: mod:stringLiterals:get(index: si, default: '');
@@ -594,6 +601,52 @@ Class is SpecNativeLowerer{
 		]
 	}
 
+	local Function is enqueueReflectionRoots(
+		IrModule is mod,
+		Map of IrFunction is fnByName,
+		Map of Boolean is visited,
+		Array of String is queue,
+		Map of Boolean is visitedStructs,
+		Boolean is classReg,
+		Boolean is heldReg,
+		Boolean is visitReg
+	){
+		if { classReg } then {
+			times mod:structs:length() { (Int is si)
+				local IrStruct is st: mod:structs:get(index: si);
+				if { !st:isAnonymous } then {
+					enqueueReachable(fnByName: fnByName, visited: visited, queue: queue, fnName: st:constructFn);
+					enqueueStructMethods(
+						mod: mod, structName: st:name, fnByName: fnByName,
+						visited: visited, queue: queue, visitedStructs: visitedStructs
+					);
+					if { mod:emitMethodMeta } then {
+						times st:metaMethodFns:length() { (Int is mi)
+							enqueueReachable(fnByName: fnByName, visited: visited, queue: queue, fnName: st:metaMethodFns:get(index: mi));
+						}
+					}
+				}
+			}
+		}
+		if { heldReg } then {
+			times mod:structs:length() { (Int is si)
+				local IrStruct is st: mod:structs:get(index: si);
+				if { !st:isAnonymous } then {
+					times st:heldGetters:length() { (Int is hi)
+						enqueueReachable(fnByName: fnByName, visited: visited, queue: queue, fnName: st:heldGetters:get(index: hi));
+					}
+				}
+			}
+		}
+		if { visitReg } then {
+			enqueueReachable(fnByName: fnByName, visited: visited, queue: queue, fnName: 'Arc_visitByDestroy');
+			times mod:visitFns:length() { (Int is vi)
+				enqueueReachable(fnByName: fnByName, visited: visited, queue: queue, fnName: mod:visitDestroyFns:get(index: vi));
+				enqueueReachable(fnByName: fnByName, visited: visited, queue: queue, fnName: mod:visitFns:get(index: vi));
+			}
+		}
+	}
+
 	local Function of Array of IrFunction is collectReachable(IrModule is mod, String is entryName){
 		local Map of IrFunction is fnByName: Map();
 		times mod:functions:length() { (Int is fi)
@@ -606,6 +659,9 @@ Class is SpecNativeLowerer{
 		local Map of Boolean is visited: Map();
 		local Map of Boolean is visitedStructs: Map();
 		local Array of String is queue: Array();
+		local Boolean is addedClassReg: false;
+		local Boolean is addedHeldReg: false;
+		local Boolean is addedVisitReg: false;
 		local [String] is seeds: [
 			entryName, 'Heap_allocMem', 'Heap_freeMem', 'Heap_reallocMem',
 			'Arc_allocObj', 'Arc_allocObjAcyclic', 'Arc_retain', 'Arc_release',
@@ -624,10 +680,36 @@ Class is SpecNativeLowerer{
 			times fn:blocks:length() { (Int is bi)
 				local IrBlock is blk: fn:blocks:get(index: bi);
 				times blk:insts:length() { (Int is ii)
+					local IrInst is inst: blk:insts:get(index: ii);
 					scanInstReachable(
-						mod: mod, inst: blk:insts:get(index: ii),
+						mod: mod, inst: inst,
 						fnByName: fnByName, visited: visited, queue: queue, visitedStructs: visitedStructs
 					);
+					match inst when [
+						IrInst:IrCall: local Function(String is _d, Boolean is _h, IrType is _r, String is callee, [IrType] is _at, [String] is _args){
+							local String is bare: stripAt(sym: callee);
+							if { !addedClassReg && (bare == '__spec_mem_class_reg_addr' || bare == '__spec_mem_class_reg_count') } then {
+								addedClassReg: true;
+								enqueueReflectionRoots(
+									mod: mod, fnByName: fnByName, visited: visited, queue: queue, visitedStructs: visitedStructs,
+									classReg: true, heldReg: false, visitReg: false
+								);
+							} else if { !addedHeldReg && bare == '__spec_mem_held_reg_addr' } then {
+								addedHeldReg: true;
+								enqueueReflectionRoots(
+									mod: mod, fnByName: fnByName, visited: visited, queue: queue, visitedStructs: visitedStructs,
+									classReg: false, heldReg: true, visitReg: false
+								);
+							} else if { !addedVisitReg && (bare == '__spec_mem_visit_reg_addr' || bare == '__spec_mem_visit_reg_count') } then {
+								addedVisitReg: true;
+								enqueueReflectionRoots(
+									mod: mod, fnByName: fnByName, visited: visited, queue: queue, visitedStructs: visitedStructs,
+									classReg: false, heldReg: false, visitReg: true
+								);
+							}
+						},
+						else: {}
+					]
 				}
 			}
 		}
@@ -1350,6 +1432,7 @@ Class is SpecNativeLowerer{
 		elf: Elf64Writer();
 		enc: X64Encoder();
 		rt: LinuxRuntimeStubs();
+		regs: LinuxRegistryEmitter();
 		fnOffsets: Map();
 		stringHdrOffsets: Map();
 		stringCstrOffsets: Map();
@@ -1410,6 +1493,12 @@ Class is SpecNativeLowerer{
 		patchStaticStrings(rodataVaddr: rodataVaddr);
 		patchRttiPairs(mod: mod, rodataVaddr: rodataVaddr);
 		patchStructTables(mod: mod, rodataVaddr: rodataVaddr, dataVaddr: dataVaddr);
+		regs:patchAll(
+			mod: mod, elf: elf, rodataVaddr: rodataVaddr, dataVaddr: dataVaddr,
+			resolveSym: local Function of Int(String is sym){
+				return resolveSymVaddr(sym: sym, rodataVaddr: rodataVaddr, dataVaddr: dataVaddr);
+			}
+		);
 		rt:patchRelocations(enc: enc, textVaddr: textVaddr, rodataVaddr: rodataVaddr, dataVaddr: dataVaddr);
 
 		if { !fnOffsets:has(key: entryName) } then {
