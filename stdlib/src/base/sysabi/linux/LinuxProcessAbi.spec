@@ -7,7 +7,7 @@ Class of ProcessAbi is LinuxProcessAbi{
 
 	merge [[String]] is using: [
 		['base', 'struct', Map],
-		['base', 'sys', [CStructBuf, as DynLib(), as Mem(), as Time()]],
+		['base', 'sys', [CStructBuf, as DynLib(), as Mem(), as Syscall(), as Time()]],
 		['base', 'sysabi', 'interfaces', ProcessAbi],
 		['base', 'sysabi', 'linux', [LinuxDirAbi, LinuxLibcProcess, LinuxProcessLayout]]
 	];
@@ -490,12 +490,9 @@ Class of ProcessAbi is LinuxProcessAbi{
 		return DynLib:callI32(lc:fnGetpid);
 	}
 
-	## Terminates the process via `exit(status)`.
+	## Terminates the process via `exit_group(status)`.
 	Function is exit(Int is status){
-		local LinuxLibcProcess is lc: ();
-		if { lc:load() && lc:fnLibcExit != 0 } then {
-			DynLib:callVoid(lc:fnLibcExit, status);
-		}
+		Syscall:call5(nr: 231, a1: status);
 	}
 
 	## Returns cumulative process CPU time (user + system) in microseconds via `getrusage(RUSAGE_SELF)`.

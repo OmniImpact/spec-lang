@@ -40,7 +40,9 @@ Class is SpecNativeLowerer{
 		local Int is bytes: 16;
 		if { mod:structMap:has(key: structName) } then {
 			local IrStruct is st: mod:structMap:get(key: structName, default: IrStruct(name: ''));
-			bytes: st:fieldNames:length() * 8;
+			local Int is nf: st:fieldTypes:length();
+			if { st:fieldNames:length() > nf } then { nf: st:fieldNames:length(); }
+			bytes: nf * 8;
 			if { bytes < 16 } then { bytes: 16; }
 		}
 		structSizes:set(key: structName, value: bytes);
@@ -52,16 +54,37 @@ Class is SpecNativeLowerer{
 		stringCstrOffsets:set(key: '__nl__', value: nlOff);
 		local Int is osOff: elf:addRodataCstr(text: 'linux');
 		stringCstrOffsets:set(key: '__os__', value: osOff);
+		local Int is emptyStrC: elf:addRodataCstr(text: '');
+		local Int is typeStrC: elf:addRodataCstr(text: 'String');
+		elf:rodata:alignTo(alignment: 8);
+		local Int is emptyTagOff: elf:rodata:length();
+		elf:rodata:writeU64(v: 0x53545242);
+		local Int is emptyHdrOff: elf:reserveStringHeader();
+		stringCstrOffsets:set(key: '__empty_hdr__', value: emptyHdrOff);
+		stringCstrOffsets:set(key: '__empty_c__', value: emptyStrC);
+		stringCstrOffsets:set(key: '__empty_tag__', value: emptyTagOff);
+		elf:rodata:alignTo(alignment: 8);
+		local Int is typeTagOff: elf:rodata:length();
+		elf:rodata:writeU64(v: 0x53545242);
+		local Int is typeHdrOff: elf:reserveStringHeader();
+		stringCstrOffsets:set(key: '__type_hdr__', value: typeHdrOff);
+		stringCstrOffsets:set(key: '__type_c__', value: typeStrC);
+		stringCstrOffsets:set(key: '__type_tag__', value: typeTagOff);
 		local Int is argcOff: elf:reserveDataWord();
 		local Int is argvOff: elf:reserveDataWord();
 		local Int is heapPtrOff: elf:reserveDataWord();
+		local Int is emptyRegOff: elf:reserveDataWord();
+		elf:data:writeZeros(count: 24);
 		globalDataOffsets:set(key: '__argc__', value: argcOff);
 		globalDataOffsets:set(key: '__argv__', value: argvOff);
 		globalDataOffsets:set(key: '__heap_ptr__', value: heapPtrOff);
+		globalDataOffsets:set(key: '__empty_reg__', value: emptyRegOff);
 
 		times mod:stringLiterals:length() { (Int is si)
 			local String is lit: mod:stringLiterals:get(index: si, default: '');
 			local Int is cOff: elf:addRodataCstr(text: lit);
+			elf:rodata:alignTo(alignment: 8);
+			elf:rodata:writeU64(v: 0x53545242);
 			local Int is hOff: elf:reserveStringHeader();
 			stringCstrOffsets:set(key: "{{si}}", value: cOff);
 			stringHdrOffsets:set(key: "{{si}}", value: hOff);
@@ -414,7 +437,12 @@ Class is SpecNativeLowerer{
 				local Int is sz: structSize(mod: mod, structName: structName);
 				local Int is addrDisp: assignSlot(slots: slots, nextOff: nextOff, name: dst, bytes: 8);
 				local Int is storageDisp: assignSlot(slots: slots, nextOff: nextOff, name: "{{dst}}__buf", bytes: sz);
-				enc:leaRbp(dst: X64Encoder:RAX, disp: storageDisp);
+				enc:leaRbp(dst: X64Encoder:RDI, disp: storageDisp);
+				enc:push(reg: X64Encoder:RDI);
+				enc:xorRR(dst: X64Encoder:RAX, src: X64Encoder:RAX);
+				enc:movRI64(dst: X64Encoder:RCX, imm: sz);
+				enc:repStosb();
+				enc:pop(reg: X64Encoder:RAX);
 				emitInitObjHeader(structName: structName, objReg: X64Encoder:RAX);
 				enc:storeRbp(disp: addrDisp, src: X64Encoder:RAX);
 			},
@@ -513,10 +541,10 @@ Class is SpecNativeLowerer{
 				else if { op == '<=' || op == 'sle' } then { cc: 0x9E; }
 				else if { op == '>' || op == 'sgt' } then { cc: 0x9F; }
 				else if { op == '>=' || op == 'sge' } then { cc: 0x9D; }
-				else if { op == 'ult' } then { cc: 0x92; }
-				else if { op == 'ule' } then { cc: 0x96; }
-				else if { op == 'ugt' } then { cc: 0x97; }
-				else if { op == 'uge' } then { cc: 0x93; }
+				else if { op == 'ult' || op == 'u<' } then { cc: 0x92; }
+				else if { op == 'ule' || op == 'u<=' } then { cc: 0x96; }
+				else if { op == 'ugt' || op == 'u>' } then { cc: 0x97; }
+				else if { op == 'uge' || op == 'u>=' } then { cc: 0x93; }
 				enc:setccRax(cc: cc);
 				enc:storeRbp(disp: d, src: X64Encoder:RAX);
 			},
@@ -690,7 +718,10 @@ Class is SpecNativeLowerer{
 			argvSlotVaddr: 0,
 			heapPtrSlotVaddr: 0,
 			nlByteVaddr: 0,
-			osNameVaddr: 0
+			osNameVaddr: 0,
+			emptyRegTableVaddr: 0,
+			emptyStrHdrVaddr: 0,
+			typeStrHdrVaddr: 0
 		);
 
 		# Collect reachable defined IR functions starting from 'main' (or entryFunction).
@@ -732,6 +763,14 @@ Class is SpecNativeLowerer{
 
 		# Populate heap pointer initial value, Spec String headers, and struct vtables/itables.
 		elf:data:patchU64(offset: globalDataOffsets:get(key: '__heap_ptr__', default: 0), v: heapVaddr);
+		local Int is eHdrOff: stringCstrOffsets:get(key: '__empty_hdr__', default: 0);
+		elf:rodata:patchU64(offset: eHdrOff, v: rodataVaddr + stringCstrOffsets:get(key: '__empty_c__', default: 0));
+		elf:rodata:patchU64(offset: eHdrOff + 24, v: 1);
+		local Int is tHdrOff: stringCstrOffsets:get(key: '__type_hdr__', default: 0);
+		elf:rodata:patchU64(offset: tHdrOff, v: rodataVaddr + stringCstrOffsets:get(key: '__type_c__', default: 0));
+		elf:rodata:patchU64(offset: tHdrOff + 8, v: 6);
+		elf:rodata:patchU64(offset: tHdrOff + 16, v: 6);
+		elf:rodata:patchU64(offset: tHdrOff + 24, v: 1);
 		patchStructTables(mod: mod, rodataVaddr: rodataVaddr, dataVaddr: dataVaddr);
 		times strHdrPatchOff:length() { (Int is si)
 			local Int is hOff: strHdrPatchOff:get(index: si);
@@ -739,6 +778,8 @@ Class is SpecNativeLowerer{
 			local Int is sLen: stringLengths:get(key: "{{si}}", default: 0);
 			elf:rodata:patchU64(offset: hOff, v: rodataVaddr + cOff);
 			elf:rodata:patchU64(offset: hOff + 8, v: sLen);
+			elf:rodata:patchU64(offset: hOff + 16, v: sLen);
+			elf:rodata:patchU64(offset: hOff + 24, v: 1);
 		}
 
 		# Re-emit runtime stubs with exact resolved virtual addresses (same byte length!).
@@ -750,7 +791,10 @@ Class is SpecNativeLowerer{
 			argvSlotVaddr: dataVaddr + globalDataOffsets:get(key: '__argv__', default: 0),
 			heapPtrSlotVaddr: dataVaddr + globalDataOffsets:get(key: '__heap_ptr__', default: 0),
 			nlByteVaddr: rodataVaddr + stringCstrOffsets:get(key: '__nl__', default: 0),
-			osNameVaddr: rodataVaddr + stringCstrOffsets:get(key: '__os__', default: 0)
+			osNameVaddr: rodataVaddr + stringCstrOffsets:get(key: '__os__', default: 0),
+			emptyRegTableVaddr: dataVaddr + globalDataOffsets:get(key: '__empty_reg__', default: 0),
+			emptyStrHdrVaddr: rodataVaddr + stringCstrOffsets:get(key: '__empty_hdr__', default: 0),
+			typeStrHdrVaddr: rodataVaddr + stringCstrOffsets:get(key: '__type_hdr__', default: 0)
 		);
 		times rtEnc:code:length() { (Int is ri)
 			enc:code:data:set(index: ri, item: rtEnc:code:byteAt(index: ri));
