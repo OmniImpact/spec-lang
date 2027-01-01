@@ -20,11 +20,22 @@ Class is LlvmLinuxRuntime{
 		parts:add(item: LlvmRuntimeShared:emitOsName(osGlobal: '@.str.linux'));
 		parts:add(item: LlvmLinuxRuntime:emitPlatformAndRng());
 		parts:add(item: LlvmRuntimeShared:emitPosixErrorLine());
+		parts:add(item: LlvmLinuxRuntime:emitSyscall());
 		parts:add(item: LlvmRuntimeShared:emitPosixAsyncTasks());
 		parts:add(item: LlvmLinuxRuntime:emitWaitWake());
 		parts:add(item: LlvmLinuxRuntime:emitBacktrace());
 		parts:add(item: LlvmRuntimeShared:emitPanics(exitFn: 'exit'));
 		return parts:join(separator: "\n");
+	}
+
+	local held Function of String is emitSyscall(){
+		return '''
+define i64 @spec_rt_syscall5(i64 %nr, i64 %a1, i64 %a2, i64 %a3, i64 %a4, i64 %a5) nounwind {
+entry:
+  %r = call i64 asm sideeffect "syscall", "={rax},{rax},{rdi},{rsi},{rdx},{r10},{r8},~{rcx},~{r11},~{memory}"(i64 %nr, i64 %a1, i64 %a2, i64 %a3, i64 %a4, i64 %a5)
+  ret i64 %r
+}
+''';
 	}
 
 	local held Function of String is emitDeclarations(){

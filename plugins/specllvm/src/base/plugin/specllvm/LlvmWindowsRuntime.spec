@@ -418,6 +418,11 @@ load:
 oob:
   ret i64 0
 }
+
+define i64 @spec_rt_syscall5(i64 %nr, i64 %a1, i64 %a2, i64 %a3, i64 %a4, i64 %a5) nounwind {
+entry:
+  ret i64 -38
+}
 ''';
 	}
 

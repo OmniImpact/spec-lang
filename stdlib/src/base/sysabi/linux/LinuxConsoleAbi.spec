@@ -5,7 +5,7 @@ Class of ConsoleAbi is LinuxConsoleAbi{
 	replace [String] is namespace: ['base', 'sysabi', 'linux'];
 
 	merge [[String]] is using: [
-		['base', 'sys', [as DynLib(), as Mem(), SpinLock]],
+		['base', 'sys', [as DynLib(), as Mem(), SpinLock, as Syscall()]],
 		['base', 'sysabi', 'interfaces', ConsoleAbi],
 		['base', 'sysabi', 'linux', [LinuxConsoleLayout, LinuxLibc]]
 	];
@@ -59,25 +59,20 @@ Class of ConsoleAbi is LinuxConsoleAbi{
 	}
 
 	local Function is writeAll(Int is fd, Int is dataAddr, Int is len){
-		ensureLoaded();
-		local Int is f: fnWrite;
-		if { f == 0 || dataAddr == 0 || len <= 0 } then { return; }
+		if { dataAddr == 0 || len <= 0 } then { return; }
 		local Int is off: 0;
 		while { off < len } {
-			local Int is n: DynLib:callI64(f, fd, (dataAddr + off) as RawPtr, len - off);
+			local Int is n: Syscall:call5(nr: 1, a1: fd, a2: dataAddr + off, a3: len - off);
 			if { n <= 0 } then { return; }
 			off: off + n;
 		}
 	}
 
 	local Function is writeNewline(Int is fd){
-		ensureLoaded();
-		local Int is f: fnWrite;
-		if { f == 0 } then { return; }
 		local Int is nl: Mem:alloc(bytes: 1);
 		if { nl == 0 } then { return; }
 		Mem:storeByte(ptr: nl, byteOffset: 0, val: 10);
-		DynLib:callI64(f, fd, nl as RawPtr, 1);
+		Syscall:call5(nr: 1, a1: fd, a2: nl, a3: 1);
 		Mem:free(ptr: nl);
 	}
 
@@ -147,13 +142,11 @@ Class of ConsoleAbi is LinuxConsoleAbi{
 	}
 
 	replace Function of Int is readBytes(Int is dstAddr, Int is count){
-		ensureLoaded();
-		local Int is f: fnRead;
-		if { f == 0 || dstAddr == 0 || count <= 0 } then { return 0; }
+		if { dstAddr == 0 || count <= 0 } then { return 0; }
 		local Int is got: 0;
 		while { got < count } {
-			local Int is n: DynLib:callI64(
-				f, LinuxConsoleLayout:STDIN_FILENO, (dstAddr + got) as RawPtr, count - got
+			local Int is n: Syscall:call5(
+				nr: 0, a1: LinuxConsoleLayout:STDIN_FILENO, a2: dstAddr + got, a3: count - got
 			);
 			if { n <= 0 } then { return got; }
 			got: got + n;

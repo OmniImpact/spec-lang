@@ -300,38 +300,15 @@ Class is Elf64Writer{
 		enc:movRI64(dst: X64Encoder:RAX, imm: 60);
 		enc:syscall();
 
-		# _specnative_sys_write(rdi=fd, rsi=buf, rdx=len) -> rax (Linux syscall 1)
-		local Int is sysWriteOff: enc:pos();
-		local Int is sysWriteVaddr: Elf64Writer:BASE_VADDR + Elf64Writer:CODE_OFFSET + sysWriteOff;
-		enc:movRI64(dst: X64Encoder:RAX, imm: 1);
+		# spec_rt_syscall5(rdi=nr, rsi=a1, rdx=a2, rcx=a3, r8=a4, r9=a5) -> rax
+		runtimeOffsets:set(key: 'spec_rt_syscall5', value: enc:pos());
+		enc:movRR(dst: X64Encoder:RAX, src: X64Encoder:RDI);
+		enc:movRR(dst: X64Encoder:RDI, src: X64Encoder:RSI);
+		enc:movRR(dst: X64Encoder:RSI, src: X64Encoder:RDX);
+		enc:movRR(dst: X64Encoder:RDX, src: X64Encoder:RCX);
+		enc:movRR(dst: X64Encoder:R10, src: X64Encoder:R8);
+		enc:movRR(dst: X64Encoder:R8, src: X64Encoder:R9);
 		enc:syscall();
-		enc:ret();
-
-		# spec_rt_dynlib_open(rdi=name) -> fake handle 1 (static syscall bridge)
-		runtimeOffsets:set(key: 'spec_rt_dynlib_open', value: enc:pos());
-		enc:movRI64(dst: X64Encoder:RAX, imm: 1);
-		enc:ret();
-
-		# spec_rt_dynlib_sym(rdi=handle, rsi=nameCstr) -> resolves "write" to _specnative_sys_write
-		runtimeOffsets:set(key: 'spec_rt_dynlib_sym', value: enc:pos());
-		enc:testRR(lhs: X64Encoder:RSI, rhs: X64Encoder:RSI);
-		local Int is dsMiss0: enc:jeRel32Placeholder();
-		enc:loadU8(dst: X64Encoder:RAX, base: X64Encoder:RSI);
-		enc:movRI64(dst: X64Encoder:RCX, imm: 119); # 'w'
-		enc:cmpRR(lhs: X64Encoder:RAX, rhs: X64Encoder:RCX);
-		local Int is dsMiss1: enc:jneRel32Placeholder();
-		enc:movRI64(dst: X64Encoder:R8, imm: 1);
-		enc:addRR(dst: X64Encoder:RSI, src: X64Encoder:R8);
-		enc:loadU8(dst: X64Encoder:RAX, base: X64Encoder:RSI);
-		enc:movRI64(dst: X64Encoder:RCX, imm: 114); # 'r'
-		enc:cmpRR(lhs: X64Encoder:RAX, rhs: X64Encoder:RCX);
-		local Int is dsMiss2: enc:jneRel32Placeholder();
-		enc:movRI64(dst: X64Encoder:RAX, imm: sysWriteVaddr);
-		enc:ret();
-		enc:patchRel32(patchPos: dsMiss0, targetPos: enc:pos());
-		enc:patchRel32(patchPos: dsMiss1, targetPos: enc:pos());
-		enc:patchRel32(patchPos: dsMiss2, targetPos: enc:pos());
-		enc:xorRR(dst: X64Encoder:RAX, src: X64Encoder:RAX);
 		enc:ret();
 
 		# __spec_mem_tls_set_i64(rdi=slot, rsi=val) (slots 12=argc, 13=argv)
@@ -419,6 +396,8 @@ Class is Elf64Writer{
 		runtimeOffsets:set(key: 'gmtime_r', value: noopOff);
 		runtimeOffsets:set(key: 'spec_thread_rt_hooks', value: noopOff);
 		runtimeOffsets:set(key: 'spec_rt_dynlib_close', value: noopOff);
+		runtimeOffsets:set(key: 'spec_rt_dynlib_open', value: noopOff);
+		runtimeOffsets:set(key: 'spec_rt_dynlib_sym', value: noopOff);
 		runtimeOffsets:set(key: 'spec_rt_is_subclass_of', value: noopOff);
 		runtimeOffsets:set(key: 'spec_type_name', value: noopOff);
 
