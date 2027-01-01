@@ -34,6 +34,11 @@ Class is LinuxRuntimeStubs{
 	local Int is activeThreadsOff: 0;
 	local Int is threadSeqOff: 0;
 	local Int is inFlightTasksOff: 0;
+	local Int is tlsKeyOff: 0;
+	local Int is osLastErrnoOff: 0;
+	local Int is osLastErrorCstrOff: 0;
+	local Boolean is isDynamicMode: false;
+	local Map of Int is gotOffs: Map();
 	local Int is classRegOff: 0;
 	local Int is classRegCountOff: 0;
 	local Int is heldRegOff: 0;
@@ -95,17 +100,28 @@ Class is LinuxRuntimeStubs{
 		enc:syscall();
 	}
 
+	local Function is emitGotCall(X64Encoder is enc, String is symName){
+		local Int is gOff: gotOffs:get(key: symName, default: 0);
+		emitDataImm(enc: enc, dst: X64Encoder:R10, dataOffset: gOff);
+		enc:loadMem(dst: X64Encoder:R11, base: X64Encoder:R10, disp: 0);
+		enc:callR(reg: X64Encoder:R11);
+	}
+
 	## Emits all Linux x86-64 runtime stubs in a single pass.
 	Function is emitAll(
 		X64Encoder is enc,
 		Map of Int is dataOffs,
 		Map of Int is rodataOffs,
-		X64Features is features
+		X64Features is features,
+		Map of Int is gotOffsets: Map(),
+		Boolean is isDynamic: false
 	){
 		runtimeOffsets: Map();
 		addrRelocs: Array();
 		extCalls: Array();
 		extAddrs: Array();
+		isDynamicMode: isDynamic;
+		gotOffs: gotOffsets;
 		argcOff: dataOffs:get(key: '__argc__', default: 0);
 		argvOff: dataOffs:get(key: '__argv__', default: 0);
 		tlsOff: dataOffs:get(key: '__main_tls__', default: 0);
@@ -113,6 +129,9 @@ Class is LinuxRuntimeStubs{
 		activeThreadsOff: dataOffs:get(key: '__active_threads__', default: 0);
 		threadSeqOff: dataOffs:get(key: '__thread_seq__', default: 0);
 		inFlightTasksOff: dataOffs:get(key: '__in_flight_tasks__', default: 0);
+		tlsKeyOff: dataOffs:get(key: '__tls_key__', default: 0);
+		osLastErrnoOff: dataOffs:get(key: '__os_last_errno__', default: 0);
+		osLastErrorCstrOff: dataOffs:get(key: '__os_last_error_cstr__', default: 0);
 		classRegOff: dataOffs:get(key: '__class_reg__', default: 0);
 		classRegCountOff: dataOffs:get(key: '__class_reg_count__', default: 0);
 		heldRegOff: dataOffs:get(key: '__held_reg__', default: 0);
@@ -133,7 +152,9 @@ Class is LinuxRuntimeStubs{
 		infStrOff: rodataOffs:get(key: '__inf_hdr__', default: 0);
 		negInfStrOff: rodataOffs:get(key: '__neginf_hdr__', default: 0);
 
+		emitStart(enc: enc);
 		emitEntryAndOs(enc: enc);
+		emitRegistryAccessors(enc: enc);
 		emitMemOps(enc: enc);
 		emitMemTypedAccess(enc: enc);
 		emitPtrOrHelpers(enc: enc);
@@ -144,6 +165,7 @@ Class is LinuxRuntimeStubs{
 		emitCloneJoinAndHooks(enc: enc);
 		emitClosureArityAndRandom(enc: enc);
 		emitAsyncAndVisitors(enc: enc);
+		emitDynLibAndOsError(enc: enc);
 		emitCivilTime(enc: enc);
 		emitBumpAlloc(enc: enc);
 		emitFallbackWrappers(enc: enc);
@@ -209,36 +231,82 @@ Class is LinuxRuntimeStubs{
 		enc:ret();
 	}
 
-	local Function is emitEntryAndOs(X64Encoder is enc){
-		startOffset: enc:pos();
-		enc:loadMem(dst: X64Encoder:RDI, base: X64Encoder:RSP, disp: 0);
-		enc:movRR(dst: X64Encoder:RSI, src: X64Encoder:RSP);
-		enc:movRI64(dst: X64Encoder:RAX, imm: 8);
-		enc:addRR(dst: X64Encoder:RSI, src: X64Encoder:RAX);
-		emitDataImm(enc: enc, dst: X64Encoder:R10, dataOffset: argcOff);
-		enc:storeMem(base: X64Encoder:R10, disp: 0, src: X64Encoder:RDI);
-		emitDataImm(enc: enc, dst: X64Encoder:R10, dataOffset: argvOff);
-		enc:storeMem(base: X64Encoder:R10, disp: 0, src: X64Encoder:RSI);
-		emitDataImm(enc: enc, dst: X64Encoder:R10, dataOffset: tlsOff);
-		enc:storeMem(base: X64Encoder:R10, disp: 96, src: X64Encoder:RDI);
-		enc:storeMem(base: X64Encoder:R10, disp: 104, src: X64Encoder:RSI);
-		enc:storeMem(base: X64Encoder:R10, disp: 264, src: X64Encoder:R10);
-		# arch_prctl(ARCH_SET_FS = 0x1002, &__main_tls__)
-		enc:movRI64(dst: X64Encoder:RDI, imm: 0x1002);
-		enc:movRR(dst: X64Encoder:RSI, src: X64Encoder:R10);
-		enc:movRI64(dst: X64Encoder:RAX, imm: 158);
-		enc:syscall();
-		# Probe CPUID/XGETBV once at startup, masked by compile-time ceiling
-		enc:movRI64(dst: X64Encoder:RDI, imm: cpuCeilingMask);
-		detectCpuCallPatch: enc:callRel32Placeholder();
-		# Restore argc/argv for main(rdi=argc, rsi=argv) from the initialized TLS block
-		enc:fsLoadMem(dst: X64Encoder:RDI, disp: 96);
-		enc:fsLoadMem(dst: X64Encoder:RSI, disp: 104);
-		mainCallPatch: enc:callRel32Placeholder();
-		enc:movRR(dst: X64Encoder:RDI, src: X64Encoder:RAX);
-		enc:movRI64(dst: X64Encoder:RAX, imm: 231);
-		enc:syscall();
+	local Function is emitStart(X64Encoder is enc){
+		if { isDynamicMode } then {
+			# Dynamic ELF64 entry: route through glibc __libc_start_main(spec_dyn_main, argc, argv, 0, 0, rtld_fini, stack_end)
+			local Int is dynMainOff: enc:pos();
+			enc:prologue(frameSize: 0);
+			emitDataImm(enc: enc, dst: X64Encoder:R10, dataOffset: argcOff);
+			enc:storeMem(base: X64Encoder:R10, disp: 0, src: X64Encoder:RDI);
+			emitDataImm(enc: enc, dst: X64Encoder:R10, dataOffset: argvOff);
+			enc:storeMem(base: X64Encoder:R10, disp: 0, src: X64Encoder:RSI);
+			emitDataImm(enc: enc, dst: X64Encoder:R10, dataOffset: tlsOff);
+			enc:storeMem(base: X64Encoder:R10, disp: 96, src: X64Encoder:RDI);
+			enc:storeMem(base: X64Encoder:R10, disp: 104, src: X64Encoder:RSI);
+			enc:storeMem(base: X64Encoder:R10, disp: 264, src: X64Encoder:R10);
+			emitDataImm(enc: enc, dst: X64Encoder:RDI, dataOffset: tlsKeyOff);
+			enc:xorRR(dst: X64Encoder:RSI, src: X64Encoder:RSI);
+			emitGotCall(enc: enc, symName: 'pthread_key_create');
+			emitDataImm(enc: enc, dst: X64Encoder:R10, dataOffset: tlsKeyOff);
+			enc:loadU32(dst: X64Encoder:RDI, base: X64Encoder:R10);
+			emitDataImm(enc: enc, dst: X64Encoder:RSI, dataOffset: tlsOff);
+			emitGotCall(enc: enc, symName: 'pthread_setspecific');
+			enc:movRI64(dst: X64Encoder:RDI, imm: cpuCeilingMask);
+			detectCpuCallPatch: enc:callRel32Placeholder();
+			emitDataImm(enc: enc, dst: X64Encoder:R10, dataOffset: argcOff);
+			enc:loadMem(dst: X64Encoder:RDI, base: X64Encoder:R10, disp: 0);
+			emitDataImm(enc: enc, dst: X64Encoder:R10, dataOffset: argvOff);
+			enc:loadMem(dst: X64Encoder:RSI, base: X64Encoder:R10, disp: 0);
+			mainCallPatch: enc:callRel32Placeholder();
+			enc:epilogue();
 
+			startOffset: enc:pos();
+			enc:xorRR(dst: X64Encoder:RBP, src: X64Encoder:RBP);
+			enc:movRR(dst: X64Encoder:R9, src: X64Encoder:RDX);
+			enc:pop(reg: X64Encoder:RSI);
+			enc:movRR(dst: X64Encoder:RDX, src: X64Encoder:RSP);
+			enc:movRI64(dst: X64Encoder:RAX, imm: -16);
+			enc:andRR(dst: X64Encoder:RSP, src: X64Encoder:RAX);
+			enc:push(reg: X64Encoder:RAX);
+			enc:push(reg: X64Encoder:RSP);
+			enc:xorRR(dst: X64Encoder:R8, src: X64Encoder:R8);
+			enc:xorRR(dst: X64Encoder:RCX, src: X64Encoder:RCX);
+			emitCodeImm(enc: enc, dst: X64Encoder:RDI, codeOffset: dynMainOff);
+			emitGotCall(enc: enc, symName: '__libc_start_main');
+			enc:movRI64(dst: X64Encoder:RDI, imm: 1);
+			enc:movRI64(dst: X64Encoder:RAX, imm: 231);
+			enc:syscall();
+		} else {
+			startOffset: enc:pos();
+			enc:loadMem(dst: X64Encoder:RDI, base: X64Encoder:RSP, disp: 0);
+			enc:movRR(dst: X64Encoder:RSI, src: X64Encoder:RSP);
+			enc:movRI64(dst: X64Encoder:RAX, imm: 8);
+			enc:addRR(dst: X64Encoder:RSI, src: X64Encoder:RAX);
+			emitDataImm(enc: enc, dst: X64Encoder:R10, dataOffset: argcOff);
+			enc:storeMem(base: X64Encoder:R10, disp: 0, src: X64Encoder:RDI);
+			emitDataImm(enc: enc, dst: X64Encoder:R10, dataOffset: argvOff);
+			enc:storeMem(base: X64Encoder:R10, disp: 0, src: X64Encoder:RSI);
+			emitDataImm(enc: enc, dst: X64Encoder:R10, dataOffset: tlsOff);
+			enc:storeMem(base: X64Encoder:R10, disp: 96, src: X64Encoder:RDI);
+			enc:storeMem(base: X64Encoder:R10, disp: 104, src: X64Encoder:RSI);
+			enc:storeMem(base: X64Encoder:R10, disp: 264, src: X64Encoder:R10);
+			# Static ELF64: specnative owns fs:0 via arch_prctl(ARCH_SET_FS = 0x1002, &__main_tls__)
+			enc:movRI64(dst: X64Encoder:RDI, imm: 0x1002);
+			enc:movRR(dst: X64Encoder:RSI, src: X64Encoder:R10);
+			enc:movRI64(dst: X64Encoder:RAX, imm: 158);
+			enc:syscall();
+			enc:movRI64(dst: X64Encoder:RDI, imm: cpuCeilingMask);
+			detectCpuCallPatch: enc:callRel32Placeholder();
+			enc:fsLoadMem(dst: X64Encoder:RDI, disp: 96);
+			enc:fsLoadMem(dst: X64Encoder:RSI, disp: 104);
+			mainCallPatch: enc:callRel32Placeholder();
+			enc:movRR(dst: X64Encoder:RDI, src: X64Encoder:RAX);
+			enc:movRI64(dst: X64Encoder:RAX, imm: 231);
+			enc:syscall();
+		}
+	}
+
+	local Function is emitEntryAndOs(X64Encoder is enc){
 		emitWriteLineStub(enc: enc, name: 'spec_rt_line', fd: 1);
 		emitWriteLineStub(enc: enc, name: 'spec_rt_error_line', fd: 2);
 
@@ -300,11 +368,10 @@ Class is LinuxRuntimeStubs{
 		runtimeOffsets:set(key: 'spec_pool_release_to_transfer', value: noopOff);
 		runtimeOffsets:set(key: 'spec_claim_pool', value: noopOff);
 		runtimeOffsets:set(key: '__spec_mem_claim_pool_addr', value: noopOff);
-		runtimeOffsets:set(key: 'spec_rt_dynlib_close', value: noopOff);
-		runtimeOffsets:set(key: 'spec_rt_dynlib_open', value: noopOff);
-		runtimeOffsets:set(key: 'spec_rt_dynlib_sym', value: noopOff);
 		runtimeOffsets:set(key: 'spec_rt_capture_backtrace', value: noopOff);
+	}
 
+	local Function is emitRegistryAccessors(X64Encoder is enc){
 		runtimeOffsets:set(key: '__spec_mem_class_reg_addr', value: enc:pos());
 		emitDataImm(enc: enc, dst: X64Encoder:RAX, dataOffset: classRegOff);
 		enc:ret();
@@ -633,27 +700,88 @@ Class is LinuxRuntimeStubs{
 		enc:addRR(dst: X64Encoder:RCX, src: X64Encoder:RCX);
 	}
 
-	local Function is emitAtomicsAndTls(X64Encoder is enc){
-		# Per-thread TLS via fs:[((slot & 31) << 3)] (320-byte TLS block: [0..255]=slots, [256]=errno, [264]=selfPtr)
+	local Function is emitTlsAccessStubs(X64Encoder is enc){
+		if { !isDynamicMode } then {
+			# Static mode: per-thread TLS directly via fs:[((slot & 31) << 3)]
+			runtimeOffsets:set(key: '__spec_mem_tls_set_i64', value: enc:pos());
+			emitTlsSlotOffset(enc: enc);
+			enc:fsStoreMemReg(idxReg: X64Encoder:RCX, src: X64Encoder:RSI);
+			enc:ret();
+
+			runtimeOffsets:set(key: '__spec_mem_tls_get_i64', value: enc:pos());
+			emitTlsSlotOffset(enc: enc);
+			enc:fsLoadMemReg(dst: X64Encoder:RAX, idxReg: X64Encoder:RCX);
+			enc:ret();
+
+			runtimeOffsets:set(key: '__errno_location', value: enc:pos());
+			enc:fsLoadMem(dst: X64Encoder:RAX, disp: 264);
+			enc:movRI64(dst: X64Encoder:RCX, imm: 256);
+			enc:addRR(dst: X64Encoder:RAX, src: X64Encoder:RCX);
+			enc:ret();
+			return;
+		}
+		# Dynamic mode: per-thread TLS via glibc pthread_key_t (preserves glibc fs:0 TCB)
+		local Int is getBlkOff: enc:pos();
+		enc:prologue(frameSize: 16);
+		emitDataImm(enc: enc, dst: X64Encoder:R10, dataOffset: tlsKeyOff);
+		enc:loadU32(dst: X64Encoder:RDI, base: X64Encoder:R10);
+		emitGotCall(enc: enc, symName: 'pthread_getspecific');
+		enc:testRR(lhs: X64Encoder:RAX, rhs: X64Encoder:RAX);
+		local Int is blkOk: enc:jneRel32Placeholder();
+		enc:movRI64(dst: X64Encoder:RSI, imm: 4096);
+		emitMmapAnon(enc: enc);
+		enc:storeRbp(disp: -8, src: X64Encoder:RAX);
+		emitDataImm(enc: enc, dst: X64Encoder:R10, dataOffset: argcOff);
+		enc:loadMem(dst: X64Encoder:RCX, base: X64Encoder:R10, disp: 0);
+		enc:storeMem(base: X64Encoder:RAX, disp: 96, src: X64Encoder:RCX);
+		emitDataImm(enc: enc, dst: X64Encoder:R10, dataOffset: argvOff);
+		enc:loadMem(dst: X64Encoder:RCX, base: X64Encoder:R10, disp: 0);
+		enc:storeMem(base: X64Encoder:RAX, disp: 104, src: X64Encoder:RCX);
+		emitDataImm(enc: enc, dst: X64Encoder:R10, dataOffset: tlsKeyOff);
+		enc:loadU32(dst: X64Encoder:RDI, base: X64Encoder:R10);
+		enc:movRR(dst: X64Encoder:RSI, src: X64Encoder:RAX);
+		emitGotCall(enc: enc, symName: 'pthread_setspecific');
+		enc:loadRbp(dst: X64Encoder:RAX, disp: -8);
+		enc:patchRel32(patchPos: blkOk, targetPos: enc:pos());
+		enc:epilogue();
+
 		runtimeOffsets:set(key: '__spec_mem_tls_set_i64', value: enc:pos());
+		enc:prologue(frameSize: 16);
+		enc:storeRbp(disp: -8, src: X64Encoder:RDI);
+		enc:storeRbp(disp: -16, src: X64Encoder:RSI);
+		local Int is tsCall: enc:callRel32Placeholder();
+		enc:patchRel32(patchPos: tsCall, targetPos: getBlkOff);
+		enc:movRR(dst: X64Encoder:R10, src: X64Encoder:RAX);
+		enc:loadRbp(dst: X64Encoder:RDI, disp: -8);
 		emitTlsSlotOffset(enc: enc);
-		enc:fsStoreMemReg(idxReg: X64Encoder:RCX, src: X64Encoder:RSI);
-		enc:ret();
+		enc:addRR(dst: X64Encoder:R10, src: X64Encoder:RCX);
+		enc:loadRbp(dst: X64Encoder:RSI, disp: -16);
+		enc:storeMem(base: X64Encoder:R10, disp: 0, src: X64Encoder:RSI);
+		enc:epilogue();
 
 		runtimeOffsets:set(key: '__spec_mem_tls_get_i64', value: enc:pos());
+		enc:prologue(frameSize: 16);
+		enc:storeRbp(disp: -8, src: X64Encoder:RDI);
+		local Int is tgCall: enc:callRel32Placeholder();
+		enc:patchRel32(patchPos: tgCall, targetPos: getBlkOff);
+		enc:movRR(dst: X64Encoder:R10, src: X64Encoder:RAX);
+		enc:loadRbp(dst: X64Encoder:RDI, disp: -8);
 		emitTlsSlotOffset(enc: enc);
-		enc:fsLoadMemReg(dst: X64Encoder:RAX, idxReg: X64Encoder:RCX);
-		enc:ret();
+		enc:addRR(dst: X64Encoder:R10, src: X64Encoder:RCX);
+		enc:loadMem(dst: X64Encoder:RAX, base: X64Encoder:R10, disp: 0);
+		enc:epilogue();
+
+		runtimeOffsets:set(key: '__errno_location', value: enc:pos());
+		enc:prologue(frameSize: 0);
+		emitGotCall(enc: enc, symName: '__errno_location');
+		enc:epilogue();
+	}
+
+	local Function is emitAtomicsAndTls(X64Encoder is enc){
+		emitTlsAccessStubs(enc: enc);
 
 		runtimeOffsets:set(key: '__spec_mem_arc_prune_state_addr', value: enc:pos());
 		emitDataImm(enc: enc, dst: X64Encoder:RAX, dataOffset: arcPruneOff);
-		enc:ret();
-
-		# __errno_location() -> &fs:[256] (via fs:[264] selfPtr + 256)
-		runtimeOffsets:set(key: '__errno_location', value: enc:pos());
-		enc:fsLoadMem(dst: X64Encoder:RAX, disp: 264);
-		enc:movRI64(dst: X64Encoder:RCX, imm: 256);
-		enc:addRR(dst: X64Encoder:RAX, src: X64Encoder:RCX);
 		enc:ret();
 
 		runtimeOffsets:set(key: '__spec_mem_atomic_load_i64', value: enc:pos());
@@ -936,10 +1064,17 @@ Class is LinuxRuntimeStubs{
 		enc:storeMem(base: X64Encoder:RDI, disp: 40, src: X64Encoder:RAX);
 		emitCodeImm(enc: enc, dst: X64Encoder:RAX, codeOffset: threadNextSeqOff);
 		enc:storeMem(base: X64Encoder:RDI, disp: 48, src: X64Encoder:RAX);
-		emitCodeImm(enc: enc, dst: X64Encoder:RAX, codeOffset: cloneSpawnOff);
-		enc:storeMem(base: X64Encoder:RDI, disp: 56, src: X64Encoder:RAX);
-		emitCodeImm(enc: enc, dst: X64Encoder:RAX, codeOffset: cloneJoinOff);
-		enc:storeMem(base: X64Encoder:RDI, disp: 64, src: X64Encoder:RAX);
+		if { isDynamicMode } then {
+			# Dynamic mode: leave slots 7-8 as 0 so LinuxThreadAbi uses pthread_create (glibc fs:0)
+			enc:xorRR(dst: X64Encoder:RAX, src: X64Encoder:RAX);
+			enc:storeMem(base: X64Encoder:RDI, disp: 56, src: X64Encoder:RAX);
+			enc:storeMem(base: X64Encoder:RDI, disp: 64, src: X64Encoder:RAX);
+		} else {
+			emitCodeImm(enc: enc, dst: X64Encoder:RAX, codeOffset: cloneSpawnOff);
+			enc:storeMem(base: X64Encoder:RDI, disp: 56, src: X64Encoder:RAX);
+			emitCodeImm(enc: enc, dst: X64Encoder:RAX, codeOffset: cloneJoinOff);
+			enc:storeMem(base: X64Encoder:RDI, disp: 64, src: X64Encoder:RAX);
+		}
 		enc:patchRel32(patchPos: thNull, targetPos: enc:pos());
 		enc:xorRR(dst: X64Encoder:RAX, src: X64Encoder:RAX);
 		enc:ret();
@@ -1082,6 +1217,90 @@ Class is LinuxRuntimeStubs{
 		enc:patchRel32(patchPos: cvN0, targetPos: enc:pos());
 		enc:patchRel32(patchPos: cvN1, targetPos: enc:pos());
 		enc:patchRel32(patchPos: cvN2, targetPos: enc:pos());
+		enc:ret();
+	}
+
+	local Function is emitDynLibAndOsError(X64Encoder is enc){
+		runtimeOffsets:set(key: 'spec_rt_os_last_errno', value: enc:pos());
+		emitDataImm(enc: enc, dst: X64Encoder:R10, dataOffset: osLastErrnoOff);
+		enc:loadMem(dst: X64Encoder:RAX, base: X64Encoder:R10, disp: 0);
+		enc:ret();
+
+		runtimeOffsets:set(key: 'spec_rt_os_last_error_cstr', value: enc:pos());
+		emitDataImm(enc: enc, dst: X64Encoder:R10, dataOffset: osLastErrorCstrOff);
+		enc:loadMem(dst: X64Encoder:RAX, base: X64Encoder:R10, disp: 0);
+		enc:ret();
+
+		if { !isDynamicMode } then {
+			runtimeOffsets:set(key: 'spec_rt_dynlib_open', value: noopOff);
+			runtimeOffsets:set(key: 'spec_rt_dynlib_sym', value: noopOff);
+			runtimeOffsets:set(key: 'spec_rt_dynlib_close', value: noopOff);
+			return;
+		}
+		# spec_rt_dynlib_open(rdi=pathCstr) -> rax=handle (or 0, capturing dlerror)
+		runtimeOffsets:set(key: 'spec_rt_dynlib_open', value: enc:pos());
+		enc:testRR(lhs: X64Encoder:RDI, rhs: X64Encoder:RDI);
+		local Int is doNull: enc:jeRel32Placeholder();
+		enc:loadU8(dst: X64Encoder:RAX, base: X64Encoder:RDI);
+		enc:testRR(lhs: X64Encoder:RAX, rhs: X64Encoder:RAX);
+		local Int is doEmpty: enc:jeRel32Placeholder();
+		enc:prologue(frameSize: 0);
+		enc:movRI64(dst: X64Encoder:RSI, imm: 1); # RTLD_LAZY
+		emitGotCall(enc: enc, symName: 'dlopen');
+		enc:testRR(lhs: X64Encoder:RAX, rhs: X64Encoder:RAX);
+		local Int is doOk: enc:jneRel32Placeholder();
+		emitGotCall(enc: enc, symName: 'dlerror');
+		emitDataImm(enc: enc, dst: X64Encoder:R10, dataOffset: osLastErrorCstrOff);
+		enc:storeMem(base: X64Encoder:R10, disp: 0, src: X64Encoder:RAX);
+		emitDataImm(enc: enc, dst: X64Encoder:R10, dataOffset: osLastErrnoOff);
+		enc:movRI64(dst: X64Encoder:RCX, imm: -1);
+		enc:storeMem(base: X64Encoder:R10, disp: 0, src: X64Encoder:RCX);
+		enc:xorRR(dst: X64Encoder:RAX, src: X64Encoder:RAX);
+		enc:patchRel32(patchPos: doOk, targetPos: enc:pos());
+		enc:epilogue();
+		enc:patchRel32(patchPos: doNull, targetPos: enc:pos());
+		enc:patchRel32(patchPos: doEmpty, targetPos: enc:pos());
+		enc:xorRR(dst: X64Encoder:RAX, src: X64Encoder:RAX);
+		enc:ret();
+
+		# spec_rt_dynlib_sym(rdi=handle, rsi=nameCstr) -> rax=fnPtr (or 0, capturing dlerror)
+		runtimeOffsets:set(key: 'spec_rt_dynlib_sym', value: enc:pos());
+		enc:testRR(lhs: X64Encoder:RDI, rhs: X64Encoder:RDI);
+		local Int is dsN0: enc:jeRel32Placeholder();
+		enc:testRR(lhs: X64Encoder:RSI, rhs: X64Encoder:RSI);
+		local Int is dsN1: enc:jeRel32Placeholder();
+		enc:loadU8(dst: X64Encoder:RAX, base: X64Encoder:RSI);
+		enc:testRR(lhs: X64Encoder:RAX, rhs: X64Encoder:RAX);
+		local Int is dsEmpty: enc:jeRel32Placeholder();
+		enc:prologue(frameSize: 0);
+		emitGotCall(enc: enc, symName: 'dlsym');
+		enc:testRR(lhs: X64Encoder:RAX, rhs: X64Encoder:RAX);
+		local Int is dsOk: enc:jneRel32Placeholder();
+		emitGotCall(enc: enc, symName: 'dlerror');
+		emitDataImm(enc: enc, dst: X64Encoder:R10, dataOffset: osLastErrorCstrOff);
+		enc:storeMem(base: X64Encoder:R10, disp: 0, src: X64Encoder:RAX);
+		emitDataImm(enc: enc, dst: X64Encoder:R10, dataOffset: osLastErrnoOff);
+		enc:movRI64(dst: X64Encoder:RCX, imm: -1);
+		enc:storeMem(base: X64Encoder:R10, disp: 0, src: X64Encoder:RCX);
+		enc:xorRR(dst: X64Encoder:RAX, src: X64Encoder:RAX);
+		enc:patchRel32(patchPos: dsOk, targetPos: enc:pos());
+		enc:epilogue();
+		enc:patchRel32(patchPos: dsN0, targetPos: enc:pos());
+		enc:patchRel32(patchPos: dsN1, targetPos: enc:pos());
+		enc:patchRel32(patchPos: dsEmpty, targetPos: enc:pos());
+		enc:xorRR(dst: X64Encoder:RAX, src: X64Encoder:RAX);
+		enc:ret();
+
+		# spec_rt_dynlib_close(rdi=handle)
+		runtimeOffsets:set(key: 'spec_rt_dynlib_close', value: enc:pos());
+		enc:testRR(lhs: X64Encoder:RDI, rhs: X64Encoder:RDI);
+		local Int is dcNull: enc:jeRel32Placeholder();
+		enc:prologue(frameSize: 0);
+		emitGotCall(enc: enc, symName: 'dlclose');
+		enc:xorRR(dst: X64Encoder:RAX, src: X64Encoder:RAX);
+		enc:epilogue();
+		enc:patchRel32(patchPos: dcNull, targetPos: enc:pos());
+		enc:xorRR(dst: X64Encoder:RAX, src: X64Encoder:RAX);
 		enc:ret();
 	}
 

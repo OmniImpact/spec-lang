@@ -128,7 +128,7 @@ Class is SpecNativeLowerer{
 		}
 	}
 
-	local Function is prepareDataSections(IrModule is mod){
+	local Function is prepareDataSections(IrModule is mod, Boolean is needsDynLib){
 		stringCstrOffsets:set(key: '__nl__', value: elf:addRodataCstr(text: "\n"));
 		stringCstrOffsets:set(key: '__os__', value: elf:addRodataCstr(text: 'linux'));
 		registerBuiltinString(keyPrefix: '__empty', text: '');
@@ -147,7 +147,21 @@ Class is SpecNativeLowerer{
 		globalDataOffsets:set(key: '__active_threads__', value: elf:reserveDataWord());
 		globalDataOffsets:set(key: '__thread_seq__', value: elf:reserveDataWord());
 		globalDataOffsets:set(key: '__in_flight_tasks__', value: elf:reserveDataWord());
+		globalDataOffsets:set(key: '__tls_key__', value: elf:reserveDataWord());
+		globalDataOffsets:set(key: '__os_last_errno__', value: elf:reserveDataWord());
+		globalDataOffsets:set(key: '__os_last_error_cstr__', value: elf:reserveDataWord());
 		globalDataOffsets:set(key: '__cpu_features__', value: elf:reserveDataWord());
+		if { needsDynLib } then {
+			elf:prepareDynamicImports(
+				neededLib: 'libc.so.6',
+				symNames: [
+					'__libc_start_main',
+					'dlopen', 'dlsym', 'dlclose', 'dlerror',
+					'pthread_key_create', 'pthread_getspecific', 'pthread_setspecific',
+					'__errno_location'
+				]
+			);
+		}
 		globalDataOffsets:set(key: '__heap_ptr__', value: elf:reserveDataWord());
 		globalDataOffsets:set(key: '__heap_end__', value: elf:reserveDataWord());
 		regs:prepare(mod: mod, elf: elf);
@@ -227,7 +241,7 @@ Class is SpecNativeLowerer{
 		}
 		local Int is codeOff: resolveCodeOffset(sym: sym);
 		if { codeOff >= 0 } then {
-			return Elf64Writer:BASE_VADDR + Elf64Writer:CODE_OFFSET + codeOff;
+			return Elf64Writer:BASE_VADDR + elf:codeOffset() + codeOff;
 		}
 		return 0;
 	}
@@ -1048,15 +1062,236 @@ Class is SpecNativeLowerer{
 		IrType is retType,
 		String is callee,
 		[IrType] is argTypes,
-		[String] is args
+		[String] is args,
+		Boolean is setAlFpCount: false
 	){
+		local String is bareCallee: stripAt(sym: callee);
+		if { bareCallee:startsWith(prefix: '__spec_dynlib_call_') && args:length() >= 1 } then {
+			local [IrType] is subTypes: [];
+			local [String] is subArgs: [];
+			local Int is ai: 1;
+			while { ai < args:length() } {
+				subTypes:push(item: if({ ai < argTypes:length() }, { argTypes:get(index: ai) }, { IrType:I64 }));
+				subArgs:push(item: args:get(index: ai, default: '0'));
+				ai++;
+			}
+			emitIndirectCall(
+				slots: slots, nextOff: nextOff, dst: dst, hasDst: hasDst, retType: retType,
+				fnPtr: args:get(index: 0, default: '0'), argTypes: subTypes, args: subArgs, setAlFpCount: false
+			);
+			if { hasDst && dst != '' && (bareCallee:startsWith(prefix: '__spec_dynlib_call_i32_') || bareCallee:startsWith(prefix: '__spec_dynlib_call_u32_')) } then {
+				local Int is dExt: slots:get(key: dst, default: -8);
+				enc:loadRbp(dst: X64Encoder:RAX, disp: dExt);
+				if { bareCallee:startsWith(prefix: '__spec_dynlib_call_i32_') } then {
+					emitSignExtendBits(bits: 32);
+				} else {
+					emitMaskBits(bits: 32);
+				}
+				enc:storeRbp(disp: dExt, src: X64Encoder:RAX);
+			}
+			return;
+		}
 		local Int is clean: pushStackArgsTyped(slots: slots, argTypes: argTypes, args: args);
-		emitArgRegsTyped(slots: slots, argTypes: argTypes, args: args);
+		local Int is fpUsed: emitArgRegsTyped(slots: slots, argTypes: argTypes, args: args);
+		if { setAlFpCount } then {
+			enc:movRI64(dst: X64Encoder:RAX, imm: fpUsed);
+		}
 		callRelocs:add(item: SymReloc(patchPos: enc:callRel32Placeholder(), name: callee));
 		popStackArgs(cleanupBytes: clean);
 		if { hasDst && dst != '' } then {
 			local Int is d: assignSlot(slots: slots, nextOff: nextOff, name: dst, bytes: 8);
 			if { isFloatType(ty: retType) } then {
+				enc:movsdStoreRbp(disp: d, xmm: X64Encoder:XMM0);
+			} else {
+				enc:storeRbp(disp: d, src: X64Encoder:RAX);
+			}
+		}
+	}
+
+	local Function of IrType is abiStrToIrType(String is ab){
+		local String is t: ab:trim();
+		if { t == 'double' || t == 'f64' || t == '<2 x float>' } then { return IrType:F64; }
+		if { t == 'float' || t == 'f32' } then { return IrType:F32; }
+		return IrType:I64;
+	}
+
+	local Function of [IrType] is parseRegEightbytes(String is rty){
+		local String is t: rty:trim();
+		if { t:startsWith(prefix: '{') && t:endsWith(suffix: '}') } then {
+			local String is inner: t:substring(start: 1, end: t:length() - 1);
+			local Array of String is parts: inner:split(delimiter: ',');
+			local [IrType] is res: [];
+			times parts:length() { (Int is pi)
+				res:push(item: abiStrToIrType(ab: parts:get(index: pi, default: 'i64')));
+			}
+			if { res:length() > 0 } then { return res; }
+		}
+		if { t == 'i128' } then { return [IrType:I64, IrType:I64]; }
+		return [abiStrToIrType(ab: t)];
+	}
+
+	local Function is storeRegAbiReturn(Map of Int is slots, String is retOutPtr, String is rrt){
+		local [IrType] is eb: parseRegEightbytes(rty: rrt);
+		enc:push(reg: X64Encoder:RDX);
+		enc:push(reg: X64Encoder:RAX);
+		enc:subRsp(imm: 16);
+		enc:movsdStoreMem(base: X64Encoder:RSP, disp: 0, xmm: X64Encoder:XMM0);
+		enc:movsdStoreMem(base: X64Encoder:RSP, disp: 8, xmm: X64Encoder:XMM1);
+		emitLoadVal(slots: slots, val: retOutPtr, dstReg: X64Encoder:R10);
+		local Int is gpIdx: 0;
+		local Int is fpIdx: 0;
+		times eb:length() { (Int is ei)
+			if { isFloatType(ty: eb:get(index: ei)) } then {
+				enc:loadMem(dst: X64Encoder:RCX, base: X64Encoder:RSP, disp: fpIdx * 8);
+				enc:storeMem(base: X64Encoder:R10, disp: ei * 8, src: X64Encoder:RCX);
+				fpIdx++;
+			} else {
+				enc:loadMem(dst: X64Encoder:RCX, base: X64Encoder:RSP, disp: 16 + gpIdx * 8);
+				enc:storeMem(base: X64Encoder:R10, disp: ei * 8, src: X64Encoder:RCX);
+				gpIdx++;
+			}
+		}
+		enc:movRI64(dst: X64Encoder:RCX, imm: 32);
+		enc:addRR(dst: X64Encoder:RSP, src: X64Encoder:RCX);
+	}
+
+	local Function of Int is emitAbiStackArgs(Map of Int is slots, [Int] is stackKinds, [String] is stackVals){
+		local Int is totalStack: 0;
+		times stackKinds:length() { (Int is si)
+			local Int is sk: stackKinds:get(index: si, default: 0);
+			totalStack: totalStack + if({ sk >= 2 }, { sk - 2 }, { 8 });
+		}
+		local Int is alignedStack: (totalStack + 15) & -16;
+		if { alignedStack <= 0 } then { return 0; }
+		enc:subRsp(imm: alignedStack);
+		local Int is curOff: 0;
+		times stackKinds:length() { (Int is si)
+			local Int is sk: stackKinds:get(index: si, default: 0);
+			local String is sv: stackVals:get(index: si, default: '0');
+			if { sk >= 2 } then {
+				local Int is bsz: sk - 2;
+				enc:movRR(dst: X64Encoder:RDI, src: X64Encoder:RSP);
+				if { curOff > 0 } then {
+					enc:movRI64(dst: X64Encoder:RCX, imm: curOff);
+					enc:addRR(dst: X64Encoder:RDI, src: X64Encoder:RCX);
+				}
+				emitLoadVal(slots: slots, val: sv, dstReg: X64Encoder:RSI);
+				enc:movRI64(dst: X64Encoder:RCX, imm: bsz);
+				enc:repMovsb();
+				curOff: curOff + bsz;
+			} else {
+				if { sk == 1 } then {
+					emitLoadFloatVal(slots: slots, val: sv, ty: IrType:F64, dstXmm: X64Encoder:XMM0);
+					enc:movqRXmm(gp: X64Encoder:RAX, xmm: X64Encoder:XMM0);
+				} else {
+					emitLoadVal(slots: slots, val: sv, dstReg: X64Encoder:RAX);
+				}
+				enc:storeMem(base: X64Encoder:RSP, disp: curOff, src: X64Encoder:RAX);
+				curOff: curOff + 8;
+			}
+		}
+		return alignedStack;
+	}
+
+	local Function is lowerIndirectCallAbi(
+		Map of Int is slots,
+		Array of Int is nextOff,
+		String is dst,
+		Boolean is hasDst,
+		String is retAbi,
+		String is retOutPtr,
+		String is fnPtr,
+		[String] is argAbis,
+		[String] is args
+	){
+		local Boolean is isSret: retAbi:startsWith(prefix: 'sret:');
+		local Boolean is isRegRet: retAbi:startsWith(prefix: 'reg:');
+		local [IrType] is regTypes: [];
+		local [String] is regVals: [];
+		local [Int] is stackKinds: []; # 0=scalar GP, 1=scalar FP, >0 = byval byte size (stored as 2+sz)
+		local [String] is stackVals: [];
+		local Int is gpCount: 0;
+		local Int is fpCount: 0;
+		if { isSret } then {
+			regTypes:push(item: IrType:Ptr);
+			regVals:push(item: retOutPtr);
+			gpCount++;
+		}
+		times argAbis:length() { (Int is ai)
+			local String is ab: argAbis:get(index: ai, default: 'i64');
+			local String is av: args:get(index: ai, default: '0');
+			if { ab:startsWith(prefix: 'byval:') } then {
+				local Int is bsz: parseIntOrZero(s: ab:substring(start: 6, end: ab:length()));
+				if { bsz < 8 } then { bsz: 8; }
+				stackKinds:push(item: 2 + ((bsz + 7) & -8));
+				stackVals:push(item: av);
+			} else if { ab:startsWith(prefix: 'reg:') } then {
+				local [IrType] is eb: parseRegEightbytes(rty: ab:substring(start: 4, end: ab:length()));
+				local Int is needGp: 0;
+				local Int is needFp: 0;
+				times eb:length() { (Int is ei)
+					if { isFloatType(ty: eb:get(index: ei)) } then { needFp++; } else { needGp++; }
+				}
+				local Boolean is fitsRegs: (gpCount + needGp <= 6) && (fpCount + needFp <= 8);
+				emitLoadVal(slots: slots, val: av, dstReg: X64Encoder:R10);
+				times eb:length() { (Int is ei)
+					local IrType is ety: eb:get(index: ei);
+					local Int is ldDisp: assignSlot(slots: slots, nextOff: nextOff, name: "__abi_r_{{ai}}_{{ei}}_{{enc:pos()}}", bytes: 8);
+					enc:loadMem(dst: X64Encoder:RAX, base: X64Encoder:R10, disp: ei * 8);
+					enc:storeRbp(disp: ldDisp, src: X64Encoder:RAX);
+					local String is rk: "__abi_rk_{{ai}}_{{ei}}_{{enc:pos()}}";
+					slots:set(key: rk, value: ldDisp);
+					if { fitsRegs } then {
+						regTypes:push(item: ety);
+						regVals:push(item: rk);
+						if { isFloatType(ty: ety) } then { fpCount++; } else { gpCount++; }
+					} else {
+						stackKinds:push(item: if({ isFloatType(ty: ety) }, { 1 }, { 0 }));
+						stackVals:push(item: rk);
+					}
+				}
+			} else if { ab:startsWith(prefix: 'copyptr:') } then {
+				local Int is sz: parseIntOrZero(s: ab:substring(start: 8, end: ab:length()));
+				if { sz < 8 } then { sz: 8; }
+				local Int is bufDisp: assignSlot(slots: slots, nextOff: nextOff, name: "__abi_cp_{{ai}}_{{enc:pos()}}", bytes: sz);
+				enc:leaRbp(dst: X64Encoder:RDI, disp: bufDisp);
+				emitLoadVal(slots: slots, val: av, dstReg: X64Encoder:RSI);
+				enc:movRI64(dst: X64Encoder:RCX, imm: sz);
+				enc:repMovsb();
+				local Int is ptrDisp: assignSlot(slots: slots, nextOff: nextOff, name: "__abi_cp_p_{{ai}}_{{enc:pos()}}", bytes: 8);
+				enc:leaRbp(dst: X64Encoder:RAX, disp: bufDisp);
+				enc:storeRbp(disp: ptrDisp, src: X64Encoder:RAX);
+				local String is kp: "__abi_cpk_{{ai}}_{{enc:pos()}}";
+				slots:set(key: kp, value: ptrDisp);
+				if { gpCount < 6 } then {
+					regTypes:push(item: IrType:Ptr);
+					regVals:push(item: kp);
+					gpCount++;
+				} else {
+					stackKinds:push(item: 0);
+					stackVals:push(item: kp);
+				}
+			} else {
+				local IrType is sty: abiStrToIrType(ab: ab);
+				if { isFloatType(ty: sty) } then {
+					if { fpCount < 8 } then { regTypes:push(item: sty); regVals:push(item: av); fpCount++; }
+					else { stackKinds:push(item: 1); stackVals:push(item: av); }
+				} else {
+					if { gpCount < 6 } then { regTypes:push(item: sty); regVals:push(item: av); gpCount++; }
+					else { stackKinds:push(item: 0); stackVals:push(item: av); }
+				}
+			}
+		}
+		local Int is alignedStack: emitAbiStackArgs(slots: slots, stackKinds: stackKinds, stackVals: stackVals);
+		emitLoadVal(slots: slots, val: fnPtr, dstReg: X64Encoder:R11);
+		emitArgRegsTyped(slots: slots, argTypes: regTypes, args: regVals);
+		enc:callR(reg: X64Encoder:R11);
+		popStackArgs(cleanupBytes: alignedStack);
+		if { isRegRet } then {
+			storeRegAbiReturn(slots: slots, retOutPtr: retOutPtr, rrt: retAbi:substring(start: 4, end: retAbi:length()));
+		} else if { hasDst && dst != '' && !isSret } then {
+			local Int is d: assignSlot(slots: slots, nextOff: nextOff, name: dst, bytes: 8);
+			if { isFloatType(ty: abiStrToIrType(ab: retAbi)) } then {
 				enc:movsdStoreRbp(disp: d, xmm: X64Encoder:XMM0);
 			} else {
 				enc:storeRbp(disp: d, src: X64Encoder:RAX);
@@ -1255,11 +1490,23 @@ Class is SpecNativeLowerer{
 				enc:movdRXmm(gp: X64Encoder:RAX, xmm: X64Encoder:XMM0);
 				enc:storeRbp(disp: d, src: X64Encoder:RAX);
 			},
-			IrInst:IrCallVariadic: local Function(String is _d, Boolean is _h, IrType is _r, String is _c, [IrType] is _ft, [IrType] is _at, [String] is _a){
-				recordUnsupported(label: 'IrCallVariadic');
+			IrInst:IrCallVariadic: local Function(
+				String is dst, Boolean is hasDst, IrType is retType, String is callee,
+				[IrType] is _ft, [IrType] is argTypes, [String] is args
+			){
+				lowerDirectCall(
+					slots: slots, nextOff: nextOff, dst: dst, hasDst: hasDst, retType: retType,
+					callee: callee, argTypes: argTypes, args: args, setAlFpCount: true
+				);
 			},
-			IrInst:IndirectCallAbi: local Function(String is _d, Boolean is _h, String is _ra, String is _ro, String is _fp, [String] is _aa, [String] is _a){
-				recordUnsupported(label: 'IndirectCallAbi');
+			IrInst:IndirectCallAbi: local Function(
+				String is dst, Boolean is hasDst, String is retAbi, String is retOutPtr,
+				String is fnPtr, [String] is argAbis, [String] is args
+			){
+				lowerIndirectCallAbi(
+					slots: slots, nextOff: nextOff, dst: dst, hasDst: hasDst, retAbi: retAbi,
+					retOutPtr: retOutPtr, fnPtr: fnPtr, argAbis: argAbis, args: args
+				);
 			},
 			else: {}
 		]
@@ -1450,13 +1697,34 @@ Class is SpecNativeLowerer{
 		unresolvedGlobals: '';
 	}
 
-	## Lowers [mod] into a runnable static Linux x86-64 ELF64 executable buffer.
+	local Function of Boolean is detectDynLibUsage(Array of IrFunction is reachable){
+		times reachable:length() { (Int is fi)
+			local IrFunction is fn: reachable:get(index: fi);
+			# LinuxThreadAbi only probes libc for pthread_create fallback; static specnative uses SYS_clone.
+			if { !fn:name:startsWith(prefix: 'LinuxThreadAbi_') && !fn:name:startsWith(prefix: 'DynLib_') } then {
+				times fn:blocks:length() { (Int is bi)
+					local IrBlock is blk: fn:blocks:get(index: bi);
+					times blk:insts:length() { (Int is ii)
+						local Boolean is hit: match blk:insts:get(index: ii) when [
+							IrInst:IrCall: local Function of Boolean(String is _d, Boolean is _h, IrType is _r, String is callee, [IrType] is _at, [String] is _args){
+								local String is b: stripAt(sym: callee);
+								return b == 'spec_rt_dynlib_open' || b == 'spec_rt_dynlib_sym' || b == 'spec_rt_dynlib_close'
+									|| b == 'DynLib_open' || b == 'DynLib_sym' || b == 'DynLib_close';
+							},
+							else: { false }
+						];
+						if { hit } then { return true; }
+					}
+				}
+			}
+		}
+		return false;
+	}
+
+	## Lowers [mod] into a runnable Linux x86-64 ELF64 executable buffer (static by default, dynamic when using `DynLib`).
 	## Returns an empty [ByteBuf] with [errorMessage] set on failure.
 	Function of ByteBuf is buildExecutable(IrModule is mod, X64Features is features: ()){
 		resetState();
-		prepareDataSections(mod: mod);
-		rt:emitAll(enc: enc, dataOffs: globalDataOffsets, rodataOffs: stringCstrOffsets, features: features);
-
 		local String is entryName: 'main';
 		local Array of IrFunction is reachable: collectReachable(mod: mod, entryName: entryName);
 		if { reachable:length() == 0 && mod:entryFunction != '' } then {
@@ -1467,6 +1735,12 @@ Class is SpecNativeLowerer{
 			errorMessage: "specnative: entry function '{{entryName}}' not found in IR module.";
 			return ByteBuf();
 		}
+		local Boolean is needsDynLib: detectDynLibUsage(reachable: reachable);
+		prepareDataSections(mod: mod, needsDynLib: needsDynLib);
+		rt:emitAll(
+			enc: enc, dataOffs: globalDataOffsets, rodataOffs: stringCstrOffsets,
+			features: features, gotOffsets: elf:gotSymOffsets, isDynamic: elf:isDynamic
+		);
 		times reachable:length() { (Int is ri)
 			knownFnNames:set(key: reachable:get(index: ri):name, value: true);
 		}
@@ -1486,10 +1760,11 @@ Class is SpecNativeLowerer{
 		emitAllocatorTrampolines();
 
 		local Int is textLen: enc:pos();
-		local Int is textVaddr: Elf64Writer:BASE_VADDR + Elf64Writer:CODE_OFFSET;
+		local Int is textVaddr: Elf64Writer:BASE_VADDR + elf:codeOffset();
 		local Int is rodataVaddr: Elf64Writer:BASE_VADDR + elf:rodataOffset(textLen: textLen);
 		local Int is dataVaddr: Elf64Writer:BASE_VADDR + elf:dataOffset(textLen: textLen);
 
+		elf:patchDynamicTables(rodataVaddr: rodataVaddr, dataVaddr: dataVaddr);
 		patchStaticStrings(rodataVaddr: rodataVaddr);
 		patchRttiPairs(mod: mod, rodataVaddr: rodataVaddr);
 		patchStructTables(mod: mod, rodataVaddr: rodataVaddr, dataVaddr: dataVaddr);
