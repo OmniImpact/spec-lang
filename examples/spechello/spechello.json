@@ -1,0 +1,24 @@
+{
+  "name": "spechello",
+  "version": "0.1.0",
+  "description": "Minimal zero-stdlib Spec program using Any + sysinternal only",
+  "plugins": [],
+  "libraries": [
+    "../../stdlib/stdlib.json"
+  ],
+  "backends": [
+    "specnative",
+    "specllvm"
+  ],
+  "source": "src/SpecHello.spec",
+  "sourceDirs": [
+    "src"
+  ],
+  "output": "../../bin/spechello",
+  "tests": {
+    "dirs": [
+      "tests"
+    ],
+    "runner": "specunit"
+  }
+}

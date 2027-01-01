@@ -8,6 +8,14 @@ Class is Process{
 	## Bound to `spec_rt_os_name`.
 	Function of Int is rt_os_name();
 
+	## Returns the process argument count (`argc`).
+	## Bound to `spec_rt_argc`.
+	Function of Int is rt_argc();
+
+	## Returns the C-string address of `argv[index]`, or 0 when out of bounds.
+	## Bound to `spec_rt_argv`.
+	Function of Int is rt_argv(Int is index);
+
 	## Atomically adds [value] to the slot at [slot] and returns the previous value.
 	## Bound to `spec_atomic_add`.
 	Function of Int is atomic_add(Int is slot, Int is value);

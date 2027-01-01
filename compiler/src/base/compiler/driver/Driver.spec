@@ -116,6 +116,18 @@ Class is Driver{
 		return 'dev';
 	}
 
+	local Function of String is peekBackendName(String is targetOs, String is buildMode){
+		if { backendOrder:length() == 0 } then { return 'specllvm'; }
+		times backendOrder:length() { (Int is bi)
+			registerBuiltinBackend(name: backendOrder:get(index: bi, default: ''));
+		}
+		local Int is pickedIdx: backends:findFirstSupportedIndex(
+			order: backendOrder, targetOs: targetOs, buildMode: buildMode
+		);
+		if { pickedIdx < 0 } then { return ''; }
+		return backendOrder:get(index: pickedIdx, default: '');
+	}
+
 	local Function of IBackendPlugin is activeBackend(String is targetOs, String is buildMode){
 		if { backendOrder:length() == 0 } then {
 			backendOrder: Array(['specllvm']);
@@ -2262,8 +2274,11 @@ Class is Driver{
 		local Boolean is isReleaseOpt: useThinLto || optFlag == '-O2' || optFlag == '-O3' || optFlag == '-Os' || optFlag == '-Oz';
 		local String is targetOs: args:getString(key: 'target-os');
 		local String is emitOsShardsDir: args:getString(key: 'emit-os-shards');
-		local Boolean is useLibCache: useShardsCfg && !cli:getBool(name: 'debug') && !cli:getBool(name: 'no-cache') && !isReleaseOpt && emitOsShardsDir == '';
 		local String is effOs: if({ targetOs != '' }, { targetOs }, { Process:osName() });
+		local String is buildMode: resolveBuildMode(debugMode: debugMode, optFlag: optFlag, useThinLto: useThinLto);
+		local String is peekedBackend: peekBackendName(targetOs: effOs, buildMode: buildMode);
+		local Boolean is useLibCache: useShardsCfg && !cli:getBool(name: 'debug') && !cli:getBool(name: 'no-cache') && !isReleaseOpt && emitOsShardsDir == ''
+			&& (peekedBackend == '' || peekedBackend == 'specllvm');
 		local String is libFlagsKey: LibCachePolicy:formatLibFlagsKey(
 			optFlag: optFlag, useThinLto: useThinLto, debugMode: debugMode,
 			noOpt: cli:getBool(name: 'no-opt'), nativeCpu: nativeCpu, targetOs: effOs

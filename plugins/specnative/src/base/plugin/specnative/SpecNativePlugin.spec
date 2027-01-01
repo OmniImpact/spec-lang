@@ -1,6 +1,6 @@
 #! Package base:plugin:specnative
-#! Placeholder pure-Spec native code-generation backend plugin.
-#! Reports no supported OS or build mode so configured fallback backends (e.g. `specllvm`) handle compilation.
+#! Pure-Spec native code-generation backend plugin (v0.1: Linux x86-64 `dev` mode).
+#! Emits a runnable static ELF64 executable directly with zero external linker.
 
 Class of IBackendPlugin is SpecNativePlugin{
 	replace [String] is namespace: ['base', 'plugin', 'specnative'];
@@ -8,7 +8,9 @@ Class of IBackendPlugin is SpecNativePlugin{
 	merge [[String]] is using: [
 		['base', 'compiler', 'ir', IrModule],
 		['base', 'compiler', 'plugin', [BackendBuildConfig, IBackendPlugin]],
-		['base', 'struct', Map],
+		['base', 'plugin', 'specnative', [ByteBuf, SpecNativeLowerer]],
+		['base', 'struct', [Array, Map]],
+		['base', 'sys', [as File(), as Process()]],
 		['base', 'sys', 'thread', ThreadScope]
 	];
 
@@ -17,11 +19,11 @@ Class of IBackendPlugin is SpecNativePlugin{
 	}
 
 	replace Function of String is description(){
-		return 'Pure-Spec native code generation backend (placeholder)';
+		return 'Pure-Spec native ELF64 x86-64 code generation backend (Linux dev)';
 	}
 
 	replace Function of Boolean is supports(String is targetOs, String is buildMode){
-		return false;
+		return targetOs == 'linux' && buildMode == 'dev';
 	}
 
 	replace Function of String is emitText(IrModule is mod, String is targetOs: ''){
@@ -62,7 +64,25 @@ Class of IBackendPlugin is SpecNativePlugin{
 	){}
 
 	replace Function of Int is compileAndLink(IrModule is mod, BackendBuildConfig is config, ThreadScope is scope){
-		config:errorMessage: 'specnative does not yet support this OS or build mode.';
-		return 1;
+		local Int is t0: Process:clockMs();
+		if { config:outputPath == '' } then {
+			config:errorMessage: 'specnative: missing outputPath';
+			return 1;
+		}
+		local SpecNativeLowerer is lowerer: ();
+		local ByteBuf is exeBuf: lowerer:buildExecutable(mod: mod);
+		if { exeBuf:length() == 0 } then {
+			config:errorMessage: lowerer:errorMessage;
+			return 1;
+		}
+		local String is raw: exeBuf:toRawString();
+		if { !fileWrite(path: config:outputPath, content: raw) } then {
+			config:errorMessage: "specnative: failed to write '{{config:outputPath}}'";
+			return 1;
+		}
+		Process:execute(command: 'chmod', args: Array(['+x', config:outputPath]));
+		config:compileMs: Process:clockMs() - t0;
+		config:onSubstep(label: "emitted static ELF64 directly -> {{config:outputPath}}", detail: "{{exeBuf:length()}} bytes");
+		return 0;
 	}
 }

@@ -226,9 +226,26 @@ done:
 		return tpl:replaceAll(search: '__ERRNO_FN__', replacement: errnoFn):replaceAll(search: '__DF__', replacement: df);
 	}
 
-	## Emits POSIX `spec_rt_error_line` (minimal lock-free, allocation-free stderr writer for `Arc`).
+	## Emits POSIX `spec_rt_line`, `spec_rt_error_line`, `spec_rt_argc`, and `spec_rt_argv`.
 	held Function of String is emitPosixErrorLine(){
 		return '''
+@_spec_tls_i64 = external thread_local global [32 x i64]
+
+define void @spec_rt_line(i64 %data_addr, i64 %len) nounwind {
+entry:
+  %nz = icmp ne i64 %data_addr, 0
+  %pos = icmp sgt i64 %len, 0
+  %wr_ok = and i1 %nz, %pos
+  br i1 %wr_ok, label %do_wr, label %nl
+do_wr:
+  %p = inttoptr i64 %data_addr to ptr
+  call i64 @write(i32 1, ptr %p, i64 %len)
+  br label %nl
+nl:
+  call i64 @write(i32 1, ptr @.str.nl, i64 1)
+  ret void
+}
+
 define void @spec_rt_error_line(i64 %data_addr, i64 %len) nounwind {
 entry:
   %nz = icmp ne i64 %data_addr, 0
@@ -242,6 +259,37 @@ do_wr:
 nl:
   call i64 @write(i32 2, ptr @.str.nl, i64 1)
   ret void
+}
+
+define i64 @spec_rt_argc() nounwind {
+entry:
+  %p = getelementptr [32 x i64], ptr @_spec_tls_i64, i64 0, i64 12
+  %c = load i64, ptr %p
+  ret i64 %c
+}
+
+define i64 @spec_rt_argv(i64 %index) nounwind {
+entry:
+  %neg = icmp slt i64 %index, 0
+  br i1 %neg, label %oob, label %chk
+chk:
+  %cp = getelementptr [32 x i64], ptr @_spec_tls_i64, i64 0, i64 12
+  %c = load i64, ptr %cp
+  %ge = icmp sge i64 %index, %c
+  br i1 %ge, label %oob, label %ok
+ok:
+  %ap = getelementptr [32 x i64], ptr @_spec_tls_i64, i64 0, i64 13
+  %argv = load i64, ptr %ap
+  %az = icmp eq i64 %argv, 0
+  br i1 %az, label %oob, label %load
+load:
+  %base = inttoptr i64 %argv to ptr
+  %slot = getelementptr inbounds ptr, ptr %base, i64 %index
+  %s = load ptr, ptr %slot
+  %si = ptrtoint ptr %s to i64
+  ret i64 %si
+oob:
+  ret i64 0
 }
 ''';
 	}
