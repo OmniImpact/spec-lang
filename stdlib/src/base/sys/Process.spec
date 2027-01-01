@@ -12,7 +12,7 @@ Class is Process{
 		['base', 'struct', Array],
 		['base', 'sys', CliArgs],
 		['base', 'sys', 'thread', ThreadScope],
-		['base', 'sys', [as Arc(), as Mem(), ProcessAction, ProcessInfo, TargetOs, as Time()]],
+		['base', 'sys', [as Arc(), as Mem(), ProcessAction, ProcessInfo, TargetOs, as Thread(), as Time()]],
 		['base', 'sysabi', 'interfaces', ProcessAbi],
 		['base', 'sysabi', 'linux', LinuxProcessAbi],
 		['base', 'sysabi', 'macos', MacOsProcessAbi],
@@ -431,6 +431,7 @@ Class is Process{
 		times 9 { (Int is i)
 			monStore(slot: i, val: 0);
 		}
+		if { Thread:currentId() == 0 } then { return; }
 		local Int is startWall: Time:monotonicNs() / 1000;
 		local Int is startCpu: cpuTimeUs();
 		monStore(slot: 5, val: startWall);
