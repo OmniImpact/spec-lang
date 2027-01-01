@@ -243,6 +243,14 @@ Class is X64Encoder{
 		code:writeU8(v: 0xF8 | (src & 7));
 	}
 
+	## Emits `xor rdx, rdx; div src` (unsigned quotient in `RAX`, remainder in `RDX`).
+	Function is udivR(Int is src){
+		xorRR(dst: X64Encoder:RDX, src: X64Encoder:RDX);
+		rex(w: true, reg: 0, rm: src);
+		code:writeU8(v: 0xF7);
+		code:writeU8(v: 0xF0 | (src & 7));
+	}
+
 	## Emits `and dst, src` (64-bit).
 	Function is andRR(Int is dst, Int is src){
 		rex(w: true, reg: src, rm: dst);

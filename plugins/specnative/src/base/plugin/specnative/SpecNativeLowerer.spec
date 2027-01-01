@@ -57,6 +57,7 @@ Class is SpecNativeLowerer{
 		local Int is emptyStrC: elf:addRodataCstr(text: '');
 		local Int is typeStrC: elf:addRodataCstr(text: 'String');
 		elf:rodata:alignTo(alignment: 8);
+		elf:rodata:writeU64(v: 0x100000001);
 		local Int is emptyTagOff: elf:rodata:length();
 		elf:rodata:writeU64(v: 0x53545242);
 		local Int is emptyHdrOff: elf:reserveStringHeader();
@@ -64,6 +65,7 @@ Class is SpecNativeLowerer{
 		stringCstrOffsets:set(key: '__empty_c__', value: emptyStrC);
 		stringCstrOffsets:set(key: '__empty_tag__', value: emptyTagOff);
 		elf:rodata:alignTo(alignment: 8);
+		elf:rodata:writeU64(v: 0x100000001);
 		local Int is typeTagOff: elf:rodata:length();
 		elf:rodata:writeU64(v: 0x53545242);
 		local Int is typeHdrOff: elf:reserveStringHeader();
@@ -84,6 +86,7 @@ Class is SpecNativeLowerer{
 			local String is lit: mod:stringLiterals:get(index: si, default: '');
 			local Int is cOff: elf:addRodataCstr(text: lit);
 			elf:rodata:alignTo(alignment: 8);
+			elf:rodata:writeU64(v: 0x100000001);
 			elf:rodata:writeU64(v: 0x53545242);
 			local Int is hOff: elf:reserveStringHeader();
 			stringCstrOffsets:set(key: "{{si}}", value: cOff);
@@ -603,8 +606,16 @@ Class is SpecNativeLowerer{
 					enc:storeRbp(disp: d, src: X64Encoder:RAX);
 				}
 			},
-			IrInst:Retain: local Function(String is _val){},
-			IrInst:Release: local Function(String is _val){},
+			IrInst:Retain: local Function(String is val){
+				emitLoadVal(slots: slots, val: val, dstReg: X64Encoder:RDI);
+				callPatchPos:add(item: enc:callRel32Placeholder());
+				callPatchNames:add(item: 'spec_rt_retain');
+			},
+			IrInst:Release: local Function(String is val){
+				emitLoadVal(slots: slots, val: val, dstReg: X64Encoder:RDI);
+				callPatchPos:add(item: enc:callRel32Placeholder());
+				callPatchNames:add(item: 'spec_rt_release');
+			},
 			IrInst:Br: local Function(String is target){
 				brPatchPos:add(item: enc:jmpRel32Placeholder());
 				brPatchLabels:add(item: target);
