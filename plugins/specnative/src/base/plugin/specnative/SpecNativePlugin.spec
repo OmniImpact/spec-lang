@@ -9,8 +9,8 @@ Class of IBackendPlugin is SpecNativePlugin{
 		['base', 'compiler', 'ir', IrModule],
 		['base', 'compiler', 'plugin', [BackendBuildConfig, IBackendPlugin]],
 		['base', 'plugin', 'specnative', [ByteBuf, SpecNativeLowerer]],
-		['base', 'struct', [Array, Map]],
-		['base', 'sys', [as File(), as Process()]],
+		['base', 'struct', Map],
+		['base', 'sys', [as File(), as Mem(), as Process(), as Syscall()]],
 		['base', 'sys', 'thread', ThreadScope]
 	];
 
@@ -80,7 +80,19 @@ Class of IBackendPlugin is SpecNativePlugin{
 			config:errorMessage: "specnative: failed to write '{{config:outputPath}}'";
 			return 1;
 		}
-		Process:execute(command: 'chmod', args: Array(['+x', config:outputPath]));
+		local Int is pathLen: config:outputPath:byteLength();
+		local Int is pathPtr: Mem:loadI64(ptr: Mem:objToAddr(obj: config:outputPath), byteOffset: 0);
+		local Int is pathBuf: Mem:alloc(bytes: pathLen + 1);
+		if { pathBuf != 0 && pathPtr != 0 } then {
+			Mem:copy(dst: pathBuf, src: pathPtr, bytes: pathLen);
+			Mem:storeByte(ptr: pathBuf, byteOffset: pathLen, val: 0);
+			local Int is rc: Syscall:call5(nr: 268, a1: -100, a2: pathBuf, a3: 493, a4: 0, a5: 0);
+			Mem:free(ptr: pathBuf);
+			if { rc != 0 } then {
+				config:errorMessage: "specnative: failed to chmod '{{config:outputPath}}'";
+				return 1;
+			}
+		}
 		config:compileMs: Process:clockMs() - t0;
 		config:onSubstep(label: "emitted static ELF64 directly -> {{config:outputPath}}", detail: "{{exeBuf:length()}} bytes");
 		return 0;
