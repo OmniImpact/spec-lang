@@ -13,7 +13,7 @@ Class is Elf64Writer{
 
 	held Int is BASE_VADDR: 0x400000;
 	held Int is CODE_OFFSET: 0x80;
-	held Int is HEAP_BYTES: 0x100000;
+	held Int is HEAP_BYTES: 0x40000000;
 
 	ByteBuf is rodata: ();
 	ByteBuf is data: ();
@@ -362,13 +362,15 @@ Class is Elf64Writer{
 		enc:xorRR(dst: X64Encoder:RAX, src: X64Encoder:RAX);
 		enc:ret();
 
-		# malloc(rdi=bytes) -> 16-byte guard prefix + 8-byte aligned bump allocation from zero-filled BSS tail.
+		# malloc(rdi=bytes) -> 16-byte guard prefix (immortal SpecHeader + HeapHeader kind=1) + 8-byte aligned bump allocation.
 		runtimeOffsets:set(key: 'malloc', value: enc:pos());
 		runtimeOffsets:set(key: '__spec_mem_alloc', value: enc:pos());
 		enc:movRI64(dst: X64Encoder:R10, imm: heapPtrVaddr);
 		enc:loadMem(dst: X64Encoder:RAX, base: X64Encoder:R10, disp: 0);
 		enc:movRI64(dst: X64Encoder:RCX, imm: 0x100000001);
 		enc:storeMem(base: X64Encoder:RAX, disp: 0, src: X64Encoder:RCX);
+		enc:movRI64(dst: X64Encoder:RCX, imm: 1);
+		enc:storeMem(base: X64Encoder:RAX, disp: 8, src: X64Encoder:RCX);
 		enc:movRI64(dst: X64Encoder:RCX, imm: 16);
 		enc:addRR(dst: X64Encoder:RAX, src: X64Encoder:RCX);
 		enc:movRI64(dst: X64Encoder:RCX, imm: 7);
