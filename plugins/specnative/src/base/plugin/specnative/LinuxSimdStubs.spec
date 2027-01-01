@@ -307,28 +307,59 @@ Class is LinuxSimdStubs{
 		);
 	}
 
-	## Emits an optional AVX2 32-byte-per-iteration copy loop for `rdi=dst, rsi=src, rdx=bytes`
-	## (updates `rdi`, `rsi`, `rdx` to remaining tail < 32 bytes; zero VEX emitted under `v1`/`v2`).
+	local Function of Int is emitFeatureGuard(
+		X64Encoder is enc,
+		Array of AddrReloc is addrRelocs,
+		X64Features is features,
+		Int is cpuFeaturesOff,
+		Int is needBits
+	){
+		if { !features:useRuntimeDispatch } then { return -1; }
+		addrRelocs:add(item: AddrReloc(patchPos: enc:movRI64Placeholder(dst: X64Encoder:R10), kind: AddrReloc:DATA, offset: cpuFeaturesOff));
+		enc:loadMem(dst: X64Encoder:RAX, base: X64Encoder:R10, disp: 0);
+		enc:movRI64(dst: X64Encoder:R11, imm: needBits);
+		enc:andRR(dst: X64Encoder:RAX, src: X64Encoder:R11);
+		enc:cmpRR(lhs: X64Encoder:RAX, rhs: X64Encoder:R11);
+		return enc:jneRel32Placeholder();
+	}
+
+	## Emits tiered AVX-512 (64B/iter) -> AVX2 (32B/iter) copy prefixes for `rdi=dst, rsi=src, rdx=bytes`.
+	## Updates `rdi`, `rsi`, `rdx` to remaining tail bytes; emits zero VEX/EVEX under `v1`/`v2`.
 	Function is emitAvx2MemCopyPrefix(
 		X64Encoder is enc,
 		Array of AddrReloc is addrRelocs,
 		X64Features is features,
 		Int is cpuFeaturesOff
 	){
+		if { features:allowsRuntime(bits: X64Features:AVX512F) } then {
+			enc:movRI64(dst: X64Encoder:R8, imm: 64);
+			enc:cmpRR(lhs: X64Encoder:RDX, rhs: X64Encoder:R8);
+			local Int is sm512: enc:jbRel32Placeholder();
+			local Int is no512: emitFeatureGuard(
+				enc: enc, addrRelocs: addrRelocs, features: features,
+				cpuFeaturesOff: cpuFeaturesOff, needBits: X64Features:AVX512F
+			);
+			local Int is lp512: enc:pos();
+			enc:vmovdqu32LoadMem512(zmm: X64Encoder:XMM0, base: X64Encoder:RSI);
+			enc:vmovdqu32StoreMem512(base: X64Encoder:RDI, zmm: X64Encoder:XMM0);
+			enc:addRR(dst: X64Encoder:RSI, src: X64Encoder:R8);
+			enc:addRR(dst: X64Encoder:RDI, src: X64Encoder:R8);
+			enc:subRR(dst: X64Encoder:RDX, src: X64Encoder:R8);
+			enc:cmpRR(lhs: X64Encoder:RDX, rhs: X64Encoder:R8);
+			local Int is bk512: enc:jaeRel32Placeholder();
+			enc:patchRel32(patchPos: bk512, targetPos: lp512);
+			enc:vzeroupper();
+			if { no512 >= 0 } then { enc:patchRel32(patchPos: no512, targetPos: enc:pos()); }
+			enc:patchRel32(patchPos: sm512, targetPos: enc:pos());
+		}
 		if { !features:allowsRuntime(bits: X64Features:AVX | X64Features:AVX2) } then { return; }
 		enc:movRI64(dst: X64Encoder:R8, imm: 32);
 		enc:cmpRR(lhs: X64Encoder:RDX, rhs: X64Encoder:R8);
 		local Int is tooSmall: enc:jbRel32Placeholder();
-		local Int is noAvx2: -1;
-		if { features:useRuntimeDispatch } then {
-			local Int is need: X64Features:AVX | X64Features:AVX2;
-			addrRelocs:add(item: AddrReloc(patchPos: enc:movRI64Placeholder(dst: X64Encoder:R10), kind: AddrReloc:DATA, offset: cpuFeaturesOff));
-			enc:loadMem(dst: X64Encoder:RAX, base: X64Encoder:R10, disp: 0);
-			enc:movRI64(dst: X64Encoder:R11, imm: need);
-			enc:andRR(dst: X64Encoder:RAX, src: X64Encoder:R11);
-			enc:cmpRR(lhs: X64Encoder:RAX, rhs: X64Encoder:R11);
-			noAvx2: enc:jneRel32Placeholder();
-		}
+		local Int is noAvx2: emitFeatureGuard(
+			enc: enc, addrRelocs: addrRelocs, features: features,
+			cpuFeaturesOff: cpuFeaturesOff, needBits: X64Features:AVX | X64Features:AVX2
+		);
 		local Int is lp: enc:pos();
 		enc:vmovdquLoadMem(ymm: X64Encoder:XMM0, base: X64Encoder:RSI);
 		enc:vmovdquStoreMem(base: X64Encoder:RDI, ymm: X64Encoder:XMM0);
@@ -343,28 +374,44 @@ Class is LinuxSimdStubs{
 		enc:patchRel32(patchPos: tooSmall, targetPos: enc:pos());
 	}
 
-	## Emits an optional AVX2 32-byte-per-iteration memset loop for `rdi=dst, rsi=byteVal, rdx=bytes`
-	## (updates `rdi`, `rdx` to remaining tail < 32 bytes; zero VEX emitted under `v1`/`v2`).
+	## Emits tiered AVX-512 (64B/iter) -> AVX2 (32B/iter) memset prefixes for `rdi=dst, rsi=byteVal, rdx=bytes`.
+	## Updates `rdi`, `rdx` to remaining tail bytes; emits zero VEX/EVEX under `v1`/`v2`.
 	Function is emitAvx2MemSetPrefix(
 		X64Encoder is enc,
 		Array of AddrReloc is addrRelocs,
 		X64Features is features,
 		Int is cpuFeaturesOff
 	){
+		local Int is avx512SetBits: X64Features:AVX512F | X64Features:AVX512BW;
+		if { features:allowsRuntime(bits: avx512SetBits) } then {
+			enc:movRI64(dst: X64Encoder:R8, imm: 64);
+			enc:cmpRR(lhs: X64Encoder:RDX, rhs: X64Encoder:R8);
+			local Int is sm512: enc:jbRel32Placeholder();
+			local Int is no512: emitFeatureGuard(
+				enc: enc, addrRelocs: addrRelocs, features: features,
+				cpuFeaturesOff: cpuFeaturesOff, needBits: avx512SetBits
+			);
+			enc:movdXmmR(xmm: X64Encoder:XMM0, gp: X64Encoder:RSI);
+			enc:vpbroadcastb512(dstZmm: X64Encoder:XMM0, srcXmm: X64Encoder:XMM0);
+			local Int is lp512: enc:pos();
+			enc:vmovdqu32StoreMem512(base: X64Encoder:RDI, zmm: X64Encoder:XMM0);
+			enc:addRR(dst: X64Encoder:RDI, src: X64Encoder:R8);
+			enc:subRR(dst: X64Encoder:RDX, src: X64Encoder:R8);
+			enc:cmpRR(lhs: X64Encoder:RDX, rhs: X64Encoder:R8);
+			local Int is bk512: enc:jaeRel32Placeholder();
+			enc:patchRel32(patchPos: bk512, targetPos: lp512);
+			enc:vzeroupper();
+			if { no512 >= 0 } then { enc:patchRel32(patchPos: no512, targetPos: enc:pos()); }
+			enc:patchRel32(patchPos: sm512, targetPos: enc:pos());
+		}
 		if { !features:allowsRuntime(bits: X64Features:AVX | X64Features:AVX2) } then { return; }
 		enc:movRI64(dst: X64Encoder:R8, imm: 32);
 		enc:cmpRR(lhs: X64Encoder:RDX, rhs: X64Encoder:R8);
 		local Int is tooSmall: enc:jbRel32Placeholder();
-		local Int is noAvx2: -1;
-		if { features:useRuntimeDispatch } then {
-			local Int is need: X64Features:AVX | X64Features:AVX2;
-			addrRelocs:add(item: AddrReloc(patchPos: enc:movRI64Placeholder(dst: X64Encoder:R10), kind: AddrReloc:DATA, offset: cpuFeaturesOff));
-			enc:loadMem(dst: X64Encoder:RAX, base: X64Encoder:R10, disp: 0);
-			enc:movRI64(dst: X64Encoder:R11, imm: need);
-			enc:andRR(dst: X64Encoder:RAX, src: X64Encoder:R11);
-			enc:cmpRR(lhs: X64Encoder:RAX, rhs: X64Encoder:R11);
-			noAvx2: enc:jneRel32Placeholder();
-		}
+		local Int is noAvx2: emitFeatureGuard(
+			enc: enc, addrRelocs: addrRelocs, features: features,
+			cpuFeaturesOff: cpuFeaturesOff, needBits: X64Features:AVX | X64Features:AVX2
+		);
 		enc:movdXmmR(xmm: X64Encoder:XMM0, gp: X64Encoder:RSI);
 		enc:vpbroadcastb256(dstYmm: X64Encoder:XMM0, srcXmm: X64Encoder:XMM0);
 		local Int is lp: enc:pos();

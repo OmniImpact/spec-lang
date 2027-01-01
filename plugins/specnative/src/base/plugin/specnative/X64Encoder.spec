@@ -759,6 +759,86 @@ Class is X64Encoder{
 		code:writeU8(v: 0xC0 | ((dst & 7) << 3) | (src & 7));
 	}
 
+	## Emits `pshufd dstXmm, srcXmm, imm8` (SSE2 128-bit 4x i32 shuffle/broadcast).
+	Function is pshufd(Int is dstXmm, Int is srcXmm, Int is imm8){
+		code:writeU8(v: 0x66);
+		rex(w: false, reg: dstXmm, rm: srcXmm);
+		code:writeU8(v: 0x0F);
+		code:writeU8(v: 0x70);
+		code:writeU8(v: 0xC0 | ((dstXmm & 7) << 3) | (srcXmm & 7));
+		code:writeU8(v: imm8 & 0xFF);
+	}
+
+	## Emits `movdqu [base], xmm` (SSE2 128-bit unaligned integer store).
+	Function is movdquStoreMem(Int is base, Int is xmm){
+		code:writeU8(v: 0xF3);
+		rex(w: false, reg: xmm, rm: base);
+		code:writeU8(v: 0x0F);
+		code:writeU8(v: 0x7F);
+		emitIndirectModRm(reg: xmm, base: base);
+	}
+
+	## Emits `vpbroadcastd ymm, xmm` (AVX2 256-bit 8x i32 broadcast).
+	Function is vpbroadcastd256(Int is dstYmm, Int is srcXmm){
+		vex3(pp: 1, mapSel: 2, w: 0, l: 1, reg: dstYmm, vvvv: 0, rm: srcXmm);
+		code:writeU8(v: 0x58);
+		code:writeU8(v: 0xC0 | ((dstYmm & 7) << 3) | (srcXmm & 7));
+	}
+
+	## Emits 4-byte EVEX prefix (`0x62`) for AVX-512F/DQ/BW/VL.
+	## `pp`: 0=none, 1=66, 2=F3, 3=F2; `mapSel`: 1=0F, 2=0F38, 3=0F3A; `ll`: 0=128-bit, 1=256-bit, 2=512-bit.
+	Function is evex(
+		Int is pp,
+		Int is mapSel,
+		Int is w,
+		Int is ll,
+		Int is reg,
+		Int is vvvv,
+		Int is rm,
+		Int is aaa: 0,
+		Int is z: 0
+	){
+		local Int is rInv: if({ (reg & 8) != 0 }, { 0 }, { 128 });
+		local Int is bInv: if({ (rm & 8) != 0 }, { 0 }, { 32 });
+		local Int is rpInv: if({ (reg & 16) != 0 }, { 0 }, { 16 });
+		code:writeU8(v: 0x62);
+		code:writeU8(v: rInv | 64 | bInv | rpInv | (mapSel & 3));
+		local Int is wBit: if({ w != 0 }, { 128 }, { 0 });
+		local Int is vInv: (15 - (vvvv & 15)) << 3;
+		code:writeU8(v: wBit | vInv | 4 | (pp & 3));
+		local Int is zBit: if({ z != 0 }, { 128 }, { 0 });
+		local Int is vpInv: if({ (vvvv & 16) != 0 }, { 0 }, { 8 });
+		code:writeU8(v: zBit | ((ll & 3) << 5) | vpInv | (aaa & 7));
+	}
+
+	## Emits `vmovdqu32 zmm, [base]` (AVX-512F 512-bit unaligned load).
+	Function is vmovdqu32LoadMem512(Int is zmm, Int is base){
+		evex(pp: 2, mapSel: 1, w: 0, ll: 2, reg: zmm, vvvv: 0, rm: base);
+		code:writeU8(v: 0x6F);
+		emitIndirectModRm(reg: zmm, base: base);
+	}
+
+	## Emits `vmovdqu32 [base], zmm` (AVX-512F 512-bit unaligned store).
+	Function is vmovdqu32StoreMem512(Int is base, Int is zmm){
+		evex(pp: 2, mapSel: 1, w: 0, ll: 2, reg: zmm, vvvv: 0, rm: base);
+		code:writeU8(v: 0x7F);
+		emitIndirectModRm(reg: zmm, base: base);
+	}
+
+	## Emits `vpbroadcastb zmm, xmm` (AVX-512BW 512-bit 64x byte broadcast).
+	Function is vpbroadcastb512(Int is dstZmm, Int is srcXmm){
+		evex(pp: 1, mapSel: 2, w: 0, ll: 2, reg: dstZmm, vvvv: 0, rm: srcXmm);
+		code:writeU8(v: 0x78);
+		code:writeU8(v: 0xC0 | ((dstZmm & 7) << 3) | (srcXmm & 7));
+	}
+
+	## Emits `vpbroadcastd zmm, xmm` (AVX-512F 512-bit 16x i32 broadcast).
+	Function is vpbroadcastd512(Int is dstZmm, Int is srcXmm){
+		evex(pp: 1, mapSel: 2, w: 0, ll: 2, reg: dstZmm, vvvv: 0, rm: srcXmm);
+		code:writeU8(v: 0x58);
+		code:writeU8(v: 0xC0 | ((dstZmm & 7) << 3) | (srcXmm & 7));
+	}
+
 	## Emits `mov dst, qword fs:[disp32]`.
 	Function is fsLoadMem(Int is dst, Int is disp){
 		code:writeU8(v: 0x64);

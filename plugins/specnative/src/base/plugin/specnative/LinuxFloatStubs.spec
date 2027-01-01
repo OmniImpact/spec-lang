@@ -378,6 +378,8 @@ Class is LinuxFloatStubs{
 		enc:loadRbp(dst: X64Encoder:RSI, disp: -24);
 		enc:loadRbp(dst: X64Encoder:RCX, disp: -32);
 		enc:repMovsb();
+		enc:xorRR(dst: X64Encoder:RAX, src: X64Encoder:RAX);
+		enc:storeU8(base: X64Encoder:RDI, src: X64Encoder:RAX);
 		enc:loadRbp(dst: X64Encoder:RAX, disp: -8);
 		enc:epilogue();
 	}

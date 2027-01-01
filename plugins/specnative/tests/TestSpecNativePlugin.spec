@@ -9,7 +9,7 @@ Class of SpecUnitTest is TestSpecNativePlugin{
 		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'compiler', 'plugin', BackendRegistry],
 		['base', 'plugin', 'specllvm', SpecLlvmPlugin],
-		['base', 'plugin', 'specnative', [ByteBuf, Elf64Writer, SpecNativePlugin]],
+		['base', 'plugin', 'specnative', [ByteBuf, Elf64Writer, SpecNativePlugin, X64Features]],
 		['base', 'struct', Array]
 	];
 
@@ -55,5 +55,32 @@ Class of SpecUnitTest is TestSpecNativePlugin{
 		Assert:areEqualInt(2, exe:byteAt(index: 4)); # ELFCLASS64
 		Assert:areEqualInt(2, exe:byteAt(index: 16)); # ET_EXEC
 		Assert:areEqualInt(62, exe:byteAt(index: 18)); # EM_X86_64
+	}
+
+	Function is testX64FeaturesTiers(){
+		local X64Features is port: X64Features:fromCpuMode(mode: '');
+		Assert:isTrue(port:useRuntimeDispatch);
+		Assert:areEqualInt(X64Features:V1_MASK, port:staticMask);
+		Assert:areEqualInt(X64Features:ALL_MASK, port:runtimeCeilingMask);
+
+		local X64Features is v1: X64Features:fromCpuMode(mode: 'x86-64-v1');
+		Assert:isFalse(v1:useRuntimeDispatch);
+		Assert:isTrue(v1:hasStatic(bits: X64Features:SSE2));
+		Assert:isFalse(v1:allowsV3());
+		Assert:isFalse(v1:allowsV4());
+
+		local X64Features is v3: X64Features:fromCpuMode(mode: 'x86-64-v3');
+		Assert:isFalse(v3:useRuntimeDispatch);
+		Assert:isTrue(v3:hasStaticV3());
+		Assert:isFalse(v3:allowsV4());
+
+		local X64Features is v4: X64Features:fromCpuMode(mode: 'x86-64-v4');
+		Assert:isFalse(v4:useRuntimeDispatch);
+		Assert:isTrue(v4:hasStaticV3());
+		Assert:isTrue(v4:hasStaticV4());
+
+		local X64Features is nat: X64Features:fromCpuMode(mode: 'native');
+		Assert:isFalse(nat:useRuntimeDispatch);
+		Assert:isTrue(nat:hasStatic(bits: X64Features:SSE2));
 	}
 }

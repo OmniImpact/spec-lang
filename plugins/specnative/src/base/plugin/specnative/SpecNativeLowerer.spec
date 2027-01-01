@@ -1034,9 +1034,14 @@ Class is SpecNativeLowerer{
 				enc:loadMem(dst: X64Encoder:RAX, base: X64Encoder:R10, disp: 0);
 				enc:storeRbp(disp: d, src: X64Encoder:RAX);
 			},
-			IrInst:Store: local Function(String is slot, String is val, IrType is _ty){
+			IrInst:Store: local Function(String is slot, String is val, IrType is ty){
 				emitLoadVal(slots: slots, val: slot, dstReg: X64Encoder:R10);
-				emitLoadVal(slots: slots, val: val, dstReg: X64Encoder:RAX);
+				if { isFloatType(ty: ty) } then {
+					emitLoadFloatVal(slots: slots, val: val, ty: ty, dstXmm: X64Encoder:XMM0);
+					enc:movqRXmm(gp: X64Encoder:RAX, xmm: X64Encoder:XMM0);
+				} else {
+					emitLoadVal(slots: slots, val: val, dstReg: X64Encoder:RAX);
+				}
 				enc:storeMem(base: X64Encoder:R10, disp: 0, src: X64Encoder:RAX);
 			},
 			IrInst:FieldPtr: local Function(String is dst, String is objPtr, String is _structName, Int is fieldIndex){
