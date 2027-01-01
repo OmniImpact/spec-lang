@@ -13,7 +13,7 @@ Class is Elf64Writer{
 
 	held Int is BASE_VADDR: 0x400000;
 	held Int is CODE_OFFSET: 0x80;
-	held Int is HEAP_BYTES: 0x40000000;
+	held Int is MMAP_CHUNK_BYTES: 0x100000;
 
 	ByteBuf is rodata: ();
 	ByteBuf is data: ();
@@ -26,8 +26,10 @@ Class is Elf64Writer{
 	Int is typeStrVaddr: 0;
 	Int is argcVaddr: 0;
 	Int is argvVaddr: 0;
+	Int is tlsTableVaddr: 0;
 	Int is heapPtrVaddr: 0;
-	Int is heapBaseOffset: 0;
+	Int is heapEndVaddr: 0;
+	Int is bumpAllocOff: 0;
 
 	## Adds a NUL-terminated byte string to `.rodata` and returns its offset within `.rodata`.
 	Function of Int is addRodataCstr(String is text){
@@ -58,7 +60,9 @@ Class is Elf64Writer{
 		X64Encoder is enc,
 		Int is argcSlotVaddr,
 		Int is argvSlotVaddr,
+		Int is tlsBaseVaddr,
 		Int is heapPtrSlotVaddr,
+		Int is heapEndSlotVaddr,
 		Int is nlByteVaddr,
 		Int is osNameVaddr,
 		Int is emptyRegTableVaddr,
@@ -67,7 +71,9 @@ Class is Elf64Writer{
 	){
 		argcVaddr: argcSlotVaddr;
 		argvVaddr: argvSlotVaddr;
+		tlsTableVaddr: tlsBaseVaddr;
 		heapPtrVaddr: heapPtrSlotVaddr;
+		heapEndVaddr: heapEndSlotVaddr;
 		nlVaddr: nlByteVaddr;
 		linuxStrVaddr: osNameVaddr;
 		emptyRegVaddr: emptyRegTableVaddr;
@@ -84,6 +90,9 @@ Class is Elf64Writer{
 		enc:storeMem(base: X64Encoder:R10, disp: 0, src: X64Encoder:RDI);
 		enc:movRI64(dst: X64Encoder:R10, imm: argvVaddr);
 		enc:storeMem(base: X64Encoder:R10, disp: 0, src: X64Encoder:RSI);
+		enc:movRI64(dst: X64Encoder:R10, imm: tlsTableVaddr);
+		enc:storeMem(base: X64Encoder:R10, disp: 96, src: X64Encoder:RDI);  # slot 12 = argc
+		enc:storeMem(base: X64Encoder:R10, disp: 104, src: X64Encoder:RSI); # slot 13 = argv
 		local Int is mainCallPatch: enc:callRel32Placeholder();
 		enc:movRR(dst: X64Encoder:RDI, src: X64Encoder:RAX);
 		enc:movRI64(dst: X64Encoder:RAX, imm: 231);
@@ -247,18 +256,91 @@ Class is Elf64Writer{
 		enc:repMovsb();
 		enc:ret();
 
-		# __spec_mem_realloc(rdi=ptr, rsi=bytes) -> bump alloc new block and copy `bytes` bytes
-		runtimeOffsets:set(key: '__spec_mem_realloc', value: enc:pos());
+		# Shared mmap-backed bump allocator: __spec_bump_alloc(rdi=bytes) -> rax=zeroed 8-byte aligned ptr.
+		# Preserves rdi, rsi, rdx, rcx, r8, r9. Allocates anonymous pages in >=1 MiB chunks on demand.
+		bumpAllocOff: enc:pos();
+		enc:push(reg: X64Encoder:RCX);
+		enc:movRR(dst: X64Encoder:RAX, src: X64Encoder:RDI);
+		enc:movRI64(dst: X64Encoder:RCX, imm: 7);
+		enc:addRR(dst: X64Encoder:RAX, src: X64Encoder:RCX);
+		enc:movRI64(dst: X64Encoder:RCX, imm: -8);
+		enc:andRR(dst: X64Encoder:RAX, src: X64Encoder:RCX);
+		enc:testRR(lhs: X64Encoder:RAX, rhs: X64Encoder:RAX);
+		local Int is baNonZero: enc:jneRel32Placeholder();
+		enc:movRI64(dst: X64Encoder:RAX, imm: 8);
+		enc:patchRel32(patchPos: baNonZero, targetPos: enc:pos());
+		enc:movRR(dst: X64Encoder:RCX, src: X64Encoder:RAX);      # rcx = alignedBytes
 		enc:movRI64(dst: X64Encoder:R10, imm: heapPtrVaddr);
 		enc:loadMem(dst: X64Encoder:RAX, base: X64Encoder:R10, disp: 0);
-		enc:movRR(dst: X64Encoder:R8, src: X64Encoder:RSI);
-		enc:movRI64(dst: X64Encoder:RCX, imm: 7);
-		enc:addRR(dst: X64Encoder:R8, src: X64Encoder:RCX);
-		enc:movRI64(dst: X64Encoder:RCX, imm: -8);
-		enc:andRR(dst: X64Encoder:R8, src: X64Encoder:RCX);
 		enc:movRR(dst: X64Encoder:R11, src: X64Encoder:RAX);
-		enc:addRR(dst: X64Encoder:R11, src: X64Encoder:R8);
+		enc:addRR(dst: X64Encoder:R11, src: X64Encoder:RCX);      # r11 = next
+		enc:push(reg: X64Encoder:R10);
+		enc:movRI64(dst: X64Encoder:R10, imm: heapEndVaddr);
+		enc:loadMem(dst: X64Encoder:R10, base: X64Encoder:R10, disp: 0);
+		enc:cmpRR(lhs: X64Encoder:R11, rhs: X64Encoder:R10);
+		local Int is baSlow: enc:jaRel32Placeholder();
+		enc:pop(reg: X64Encoder:R10);
 		enc:storeMem(base: X64Encoder:R10, disp: 0, src: X64Encoder:R11);
+		enc:pop(reg: X64Encoder:RCX);
+		enc:ret();
+		enc:patchRel32(patchPos: baSlow, targetPos: enc:pos());
+		enc:pop(reg: X64Encoder:R10);
+		enc:push(reg: X64Encoder:RDI);
+		enc:push(reg: X64Encoder:RSI);
+		enc:push(reg: X64Encoder:RDX);
+		enc:push(reg: X64Encoder:R8);
+		enc:push(reg: X64Encoder:R9);
+		enc:push(reg: X64Encoder:RCX);                            # save alignedBytes
+		enc:movRR(dst: X64Encoder:RSI, src: X64Encoder:RCX);
+		enc:movRI64(dst: X64Encoder:RAX, imm: Elf64Writer:MMAP_CHUNK_BYTES);
+		enc:cmpRR(lhs: X64Encoder:RSI, rhs: X64Encoder:RAX);
+		local Int is baBig: enc:jgeRel32Placeholder();
+		enc:movRR(dst: X64Encoder:RSI, src: X64Encoder:RAX);
+		enc:patchRel32(patchPos: baBig, targetPos: enc:pos());
+		enc:movRI64(dst: X64Encoder:RCX, imm: 4095);
+		enc:addRR(dst: X64Encoder:RSI, src: X64Encoder:RCX);
+		enc:movRI64(dst: X64Encoder:RCX, imm: -4096);
+		enc:andRR(dst: X64Encoder:RSI, src: X64Encoder:RCX);      # rsi = page-aligned chunk
+		enc:push(reg: X64Encoder:RSI);
+		enc:xorRR(dst: X64Encoder:RDI, src: X64Encoder:RDI);
+		enc:movRI64(dst: X64Encoder:RDX, imm: 3);                 # PROT_READ | PROT_WRITE
+		enc:movRI64(dst: X64Encoder:R10, imm: 0x22);              # MAP_PRIVATE | MAP_ANONYMOUS
+		enc:movRI64(dst: X64Encoder:R8, imm: -1);
+		enc:xorRR(dst: X64Encoder:R9, src: X64Encoder:R9);
+		enc:movRI64(dst: X64Encoder:RAX, imm: 9);                 # SYS_mmap
+		enc:syscall();
+		enc:xorRR(dst: X64Encoder:RCX, src: X64Encoder:RCX);
+		enc:cmpRR(lhs: X64Encoder:RAX, rhs: X64Encoder:RCX);
+		local Int is baOk: enc:jgeRel32Placeholder();
+		enc:movRI64(dst: X64Encoder:RDI, imm: 1);
+		enc:movRI64(dst: X64Encoder:RAX, imm: 231);
+		enc:syscall();
+		enc:patchRel32(patchPos: baOk, targetPos: enc:pos());
+		enc:pop(reg: X64Encoder:RSI);                             # chunk
+		enc:pop(reg: X64Encoder:RCX);                             # alignedBytes
+		enc:movRR(dst: X64Encoder:R11, src: X64Encoder:RAX);
+		enc:addRR(dst: X64Encoder:R11, src: X64Encoder:RSI);
+		enc:movRI64(dst: X64Encoder:R10, imm: heapEndVaddr);
+		enc:storeMem(base: X64Encoder:R10, disp: 0, src: X64Encoder:R11);
+		enc:movRR(dst: X64Encoder:R11, src: X64Encoder:RAX);
+		enc:addRR(dst: X64Encoder:R11, src: X64Encoder:RCX);
+		enc:movRI64(dst: X64Encoder:R10, imm: heapPtrVaddr);
+		enc:storeMem(base: X64Encoder:R10, disp: 0, src: X64Encoder:R11);
+		enc:pop(reg: X64Encoder:R9);
+		enc:pop(reg: X64Encoder:R8);
+		enc:pop(reg: X64Encoder:RDX);
+		enc:pop(reg: X64Encoder:RSI);
+		enc:pop(reg: X64Encoder:RDI);
+		enc:pop(reg: X64Encoder:RCX);
+		enc:ret();
+
+		# __spec_mem_realloc(rdi=ptr, rsi=bytes) -> mmap-backed alloc new block and copy `bytes` bytes
+		runtimeOffsets:set(key: '__spec_mem_realloc', value: enc:pos());
+		enc:push(reg: X64Encoder:RDI);
+		enc:movRR(dst: X64Encoder:RDI, src: X64Encoder:RSI);
+		local Int is raCall: enc:callRel32Placeholder();
+		enc:patchRel32(patchPos: raCall, targetPos: bumpAllocOff);
+		enc:pop(reg: X64Encoder:RDI);
 		enc:testRR(lhs: X64Encoder:RDI, rhs: X64Encoder:RDI);
 		local Int is raDone: enc:jeRel32Placeholder();
 		enc:movRR(dst: X64Encoder:R9, src: X64Encoder:RAX);
@@ -272,8 +354,13 @@ Class is Elf64Writer{
 
 		# __spec_mem_str_from_bytes(rdi=srcAddr, rsi=len) -> rax (SpecBuf, tagged [rax-8]=0x53545242, [rax-16]=rc:1|flags:1)
 		runtimeOffsets:set(key: '__spec_mem_str_from_bytes', value: enc:pos());
-		enc:movRI64(dst: X64Encoder:R10, imm: heapPtrVaddr);
-		enc:loadMem(dst: X64Encoder:RAX, base: X64Encoder:R10, disp: 0);
+		enc:push(reg: X64Encoder:RDI);
+		enc:movRR(dst: X64Encoder:RDI, src: X64Encoder:RSI);
+		enc:movRI64(dst: X64Encoder:RCX, imm: 81);
+		enc:addRR(dst: X64Encoder:RDI, src: X64Encoder:RCX);
+		local Int is sfbCall: enc:callRel32Placeholder();
+		enc:patchRel32(patchPos: sfbCall, targetPos: bumpAllocOff);
+		enc:pop(reg: X64Encoder:RDI);
 		enc:movRI64(dst: X64Encoder:RCX, imm: 0x100000001);
 		enc:storeMem(base: X64Encoder:RAX, disp: 0, src: X64Encoder:RCX);
 		enc:movRI64(dst: X64Encoder:RCX, imm: 0x53545242);
@@ -284,13 +371,6 @@ Class is Elf64Writer{
 		enc:movRI64(dst: X64Encoder:RCX, imm: 64);
 		enc:addRR(dst: X64Encoder:RAX, src: X64Encoder:RCX);
 		enc:movRR(dst: X64Encoder:R9, src: X64Encoder:RAX);
-		enc:movRR(dst: X64Encoder:R11, src: X64Encoder:RSI);
-		enc:movRI64(dst: X64Encoder:RCX, imm: 8);
-		enc:addRR(dst: X64Encoder:R11, src: X64Encoder:RCX);
-		enc:movRI64(dst: X64Encoder:RCX, imm: -8);
-		enc:andRR(dst: X64Encoder:R11, src: X64Encoder:RCX);
-		enc:addRR(dst: X64Encoder:RAX, src: X64Encoder:R11);
-		enc:storeMem(base: X64Encoder:R10, disp: 0, src: X64Encoder:RAX);
 		enc:storeMem(base: X64Encoder:R8, disp: 0, src: X64Encoder:R9);
 		enc:storeMem(base: X64Encoder:R8, disp: 8, src: X64Encoder:RSI);
 		enc:storeMem(base: X64Encoder:R8, disp: 16, src: X64Encoder:RSI);
@@ -326,60 +406,45 @@ Class is Elf64Writer{
 		enc:syscall();
 		enc:ret();
 
-		# __spec_mem_tls_set_i64(rdi=slot, rsi=val) (slots 12=argc, 13=argv)
+		# __spec_mem_tls_set_i64(rdi=slot, rsi=val) -> tlsTable[slot & 31] = val
 		runtimeOffsets:set(key: '__spec_mem_tls_set_i64', value: enc:pos());
-		enc:movRI64(dst: X64Encoder:RAX, imm: 12);
-		enc:cmpRR(lhs: X64Encoder:RDI, rhs: X64Encoder:RAX);
-		local Int is s12: enc:jneRel32Placeholder();
-		enc:movRI64(dst: X64Encoder:R10, imm: argcVaddr);
+		enc:movRR(dst: X64Encoder:RCX, src: X64Encoder:RDI);
+		enc:movRI64(dst: X64Encoder:RAX, imm: 31);
+		enc:andRR(dst: X64Encoder:RCX, src: X64Encoder:RAX);
+		enc:addRR(dst: X64Encoder:RCX, src: X64Encoder:RCX);
+		enc:addRR(dst: X64Encoder:RCX, src: X64Encoder:RCX);
+		enc:addRR(dst: X64Encoder:RCX, src: X64Encoder:RCX);
+		enc:movRI64(dst: X64Encoder:R10, imm: tlsTableVaddr);
+		enc:addRR(dst: X64Encoder:R10, src: X64Encoder:RCX);
 		enc:storeMem(base: X64Encoder:R10, disp: 0, src: X64Encoder:RSI);
-		enc:ret();
-		enc:patchRel32(patchPos: s12, targetPos: enc:pos());
-		enc:movRI64(dst: X64Encoder:RAX, imm: 13);
-		enc:cmpRR(lhs: X64Encoder:RDI, rhs: X64Encoder:RAX);
-		local Int is s13: enc:jneRel32Placeholder();
-		enc:movRI64(dst: X64Encoder:R10, imm: argvVaddr);
-		enc:storeMem(base: X64Encoder:R10, disp: 0, src: X64Encoder:RSI);
-		enc:patchRel32(patchPos: s13, targetPos: enc:pos());
 		enc:ret();
 
-		# __spec_mem_tls_get_i64(rdi=slot) -> rax (slots 12=argc, 13=argv)
+		# __spec_mem_tls_get_i64(rdi=slot) -> rax = tlsTable[slot & 31]
 		runtimeOffsets:set(key: '__spec_mem_tls_get_i64', value: enc:pos());
-		enc:movRI64(dst: X64Encoder:RAX, imm: 12);
-		enc:cmpRR(lhs: X64Encoder:RDI, rhs: X64Encoder:RAX);
-		local Int is g12: enc:jneRel32Placeholder();
-		enc:movRI64(dst: X64Encoder:R10, imm: argcVaddr);
+		enc:movRR(dst: X64Encoder:RCX, src: X64Encoder:RDI);
+		enc:movRI64(dst: X64Encoder:RAX, imm: 31);
+		enc:andRR(dst: X64Encoder:RCX, src: X64Encoder:RAX);
+		enc:addRR(dst: X64Encoder:RCX, src: X64Encoder:RCX);
+		enc:addRR(dst: X64Encoder:RCX, src: X64Encoder:RCX);
+		enc:addRR(dst: X64Encoder:RCX, src: X64Encoder:RCX);
+		enc:movRI64(dst: X64Encoder:R10, imm: tlsTableVaddr);
+		enc:addRR(dst: X64Encoder:R10, src: X64Encoder:RCX);
 		enc:loadMem(dst: X64Encoder:RAX, base: X64Encoder:R10, disp: 0);
-		enc:ret();
-		enc:patchRel32(patchPos: g12, targetPos: enc:pos());
-		enc:movRI64(dst: X64Encoder:RAX, imm: 13);
-		enc:cmpRR(lhs: X64Encoder:RDI, rhs: X64Encoder:RAX);
-		local Int is g13: enc:jneRel32Placeholder();
-		enc:movRI64(dst: X64Encoder:R10, imm: argvVaddr);
-		enc:loadMem(dst: X64Encoder:RAX, base: X64Encoder:R10, disp: 0);
-		enc:ret();
-		enc:patchRel32(patchPos: g13, targetPos: enc:pos());
-		enc:xorRR(dst: X64Encoder:RAX, src: X64Encoder:RAX);
 		enc:ret();
 
-		# malloc(rdi=bytes) -> 16-byte guard prefix (immortal SpecHeader + HeapHeader kind=1) + 8-byte aligned bump allocation.
+		# malloc(rdi=bytes) -> 16-byte guard prefix (immortal SpecHeader + HeapHeader kind=1) + mmap-backed bump allocation.
 		runtimeOffsets:set(key: 'malloc', value: enc:pos());
 		runtimeOffsets:set(key: '__spec_mem_alloc', value: enc:pos());
-		enc:movRI64(dst: X64Encoder:R10, imm: heapPtrVaddr);
-		enc:loadMem(dst: X64Encoder:RAX, base: X64Encoder:R10, disp: 0);
+		enc:movRI64(dst: X64Encoder:RCX, imm: 16);
+		enc:addRR(dst: X64Encoder:RDI, src: X64Encoder:RCX);
+		local Int is malCall: enc:callRel32Placeholder();
+		enc:patchRel32(patchPos: malCall, targetPos: bumpAllocOff);
 		enc:movRI64(dst: X64Encoder:RCX, imm: 0x100000001);
 		enc:storeMem(base: X64Encoder:RAX, disp: 0, src: X64Encoder:RCX);
 		enc:movRI64(dst: X64Encoder:RCX, imm: 1);
 		enc:storeMem(base: X64Encoder:RAX, disp: 8, src: X64Encoder:RCX);
 		enc:movRI64(dst: X64Encoder:RCX, imm: 16);
 		enc:addRR(dst: X64Encoder:RAX, src: X64Encoder:RCX);
-		enc:movRI64(dst: X64Encoder:RCX, imm: 7);
-		enc:addRR(dst: X64Encoder:RDI, src: X64Encoder:RCX);
-		enc:movRI64(dst: X64Encoder:RCX, imm: -8);
-		enc:andRR(dst: X64Encoder:RDI, src: X64Encoder:RCX);
-		enc:movRR(dst: X64Encoder:R11, src: X64Encoder:RAX);
-		enc:addRR(dst: X64Encoder:R11, src: X64Encoder:RDI);
-		enc:storeMem(base: X64Encoder:R10, disp: 0, src: X64Encoder:R11);
 		enc:ret();
 
 		# No-op stubs for minimal bring-up (free, ARC, pool).
@@ -473,35 +538,29 @@ Class is Elf64Writer{
 		runtimeOffsets:set(key: 'spec_rt_alloc', value: enc:pos());
 		runtimeOffsets:set(key: 'spec_rt_alloc_acyclic', value: enc:pos());
 		# spec_alloc_obj(rdi=size, rsi=destroyFn) -> reserve 16-byte SpecHeader + aligned(size), return hdr+16.
-		enc:movRI64(dst: X64Encoder:R10, imm: heapPtrVaddr);
-		enc:loadMem(dst: X64Encoder:RAX, base: X64Encoder:R10, disp: 0);
+		enc:movRI64(dst: X64Encoder:RCX, imm: 16);
+		enc:addRR(dst: X64Encoder:RDI, src: X64Encoder:RCX);
+		local Int is aoCall: enc:callRel32Placeholder();
+		enc:patchRel32(patchPos: aoCall, targetPos: bumpAllocOff);
 		enc:movRI64(dst: X64Encoder:RCX, imm: 0x100000001);
 		enc:storeMem(base: X64Encoder:RAX, disp: 0, src: X64Encoder:RCX);
 		enc:storeMem(base: X64Encoder:RAX, disp: 8, src: X64Encoder:RSI);
 		enc:movRI64(dst: X64Encoder:RCX, imm: 16);
 		enc:addRR(dst: X64Encoder:RAX, src: X64Encoder:RCX);
-		enc:movRI64(dst: X64Encoder:RCX, imm: 7);
-		enc:addRR(dst: X64Encoder:RDI, src: X64Encoder:RCX);
-		enc:movRI64(dst: X64Encoder:RCX, imm: -8);
-		enc:andRR(dst: X64Encoder:RDI, src: X64Encoder:RCX);
-		enc:movRR(dst: X64Encoder:R11, src: X64Encoder:RAX);
-		enc:addRR(dst: X64Encoder:R11, src: X64Encoder:RDI);
-		enc:storeMem(base: X64Encoder:R10, disp: 0, src: X64Encoder:R11);
 		enc:ret();
 
 		# spec_rt_closure_new_arity(rdi=fn, rsi=env, rdx=destroy_env, rcx=arity) -> 16-byte SpecHeader + 32-byte closure
 		runtimeOffsets:set(key: 'spec_rt_closure_new_arity', value: enc:pos());
 		runtimeOffsets:set(key: 'spec_rt_closure_new', value: enc:pos());
-		enc:movRI64(dst: X64Encoder:R10, imm: heapPtrVaddr);
-		enc:loadMem(dst: X64Encoder:RAX, base: X64Encoder:R10, disp: 0);
+		enc:push(reg: X64Encoder:RDI);
+		enc:movRI64(dst: X64Encoder:RDI, imm: 48);
+		local Int is clCall: enc:callRel32Placeholder();
+		enc:patchRel32(patchPos: clCall, targetPos: bumpAllocOff);
+		enc:pop(reg: X64Encoder:RDI);
 		enc:movRI64(dst: X64Encoder:R8, imm: 0x100000001);
 		enc:storeMem(base: X64Encoder:RAX, disp: 0, src: X64Encoder:R8);
 		enc:movRI64(dst: X64Encoder:R8, imm: 16);
 		enc:addRR(dst: X64Encoder:RAX, src: X64Encoder:R8);
-		enc:movRR(dst: X64Encoder:R11, src: X64Encoder:RAX);
-		enc:movRI64(dst: X64Encoder:R8, imm: 32);
-		enc:addRR(dst: X64Encoder:R11, src: X64Encoder:R8);
-		enc:storeMem(base: X64Encoder:R10, disp: 0, src: X64Encoder:R11);
 		enc:storeMem(base: X64Encoder:RAX, disp: 0, src: X64Encoder:RDI);
 		enc:storeMem(base: X64Encoder:RAX, disp: 8, src: X64Encoder:RSI);
 		enc:storeMem(base: X64Encoder:RAX, disp: 16, src: X64Encoder:RDX);
@@ -741,30 +800,23 @@ Class is Elf64Writer{
 		enc:patchRel32(patchPos: cbZ, targetPos: enc:pos());
 		enc:movRR(dst: X64Encoder:RDX, src: X64Encoder:R8);
 		enc:addRR(dst: X64Encoder:RDX, src: X64Encoder:R9);  # totalLen
-		# bump alloc 16 (SpecHeader) + 64 (hdr) + aligned(totalLen + 1)
-		enc:movRI64(dst: X64Encoder:R10, imm: heapPtrVaddr);
-		enc:loadMem(dst: X64Encoder:RAX, base: X64Encoder:R10, disp: 0);
+		# alloc 16 (SpecHeader) + 64 (hdr) + totalLen + 1
+		enc:push(reg: X64Encoder:RDI);
+		enc:movRR(dst: X64Encoder:RDI, src: X64Encoder:RDX);
+		enc:movRI64(dst: X64Encoder:RCX, imm: 81);
+		enc:addRR(dst: X64Encoder:RDI, src: X64Encoder:RCX);
+		local Int is scCall: enc:callRel32Placeholder();
+		enc:patchRel32(patchPos: scCall, targetPos: bumpAllocOff);
+		enc:pop(reg: X64Encoder:RDI);
 		enc:movRI64(dst: X64Encoder:RCX, imm: 0x100000001);
 		enc:storeMem(base: X64Encoder:RAX, disp: 0, src: X64Encoder:RCX);
 		enc:movRI64(dst: X64Encoder:RCX, imm: 0x53545242);
 		enc:storeMem(base: X64Encoder:RAX, disp: 8, src: X64Encoder:RCX);
 		enc:movRI64(dst: X64Encoder:RCX, imm: 16);
 		enc:addRR(dst: X64Encoder:RAX, src: X64Encoder:RCX);
-		enc:push(reg: X64Encoder:RAX);                       # hdr
 		enc:movRI64(dst: X64Encoder:RCX, imm: 64);
 		enc:movRR(dst: X64Encoder:R11, src: X64Encoder:RAX);
 		enc:addRR(dst: X64Encoder:R11, src: X64Encoder:RCX); # dataPtr
-		enc:push(reg: X64Encoder:R11);
-		enc:movRR(dst: X64Encoder:RCX, src: X64Encoder:RDX);
-		enc:movRI64(dst: X64Encoder:R10, imm: 8);
-		enc:addRR(dst: X64Encoder:RCX, src: X64Encoder:R10);
-		enc:movRI64(dst: X64Encoder:R10, imm: -8);
-		enc:andRR(dst: X64Encoder:RCX, src: X64Encoder:R10);
-		enc:addRR(dst: X64Encoder:R11, src: X64Encoder:RCX);
-		enc:movRI64(dst: X64Encoder:R10, imm: heapPtrVaddr);
-		enc:storeMem(base: X64Encoder:R10, disp: 0, src: X64Encoder:R11);
-		enc:pop(reg: X64Encoder:R11);                        # dataPtr
-		enc:pop(reg: X64Encoder:RAX);                        # hdr
 		enc:storeMem(base: X64Encoder:RAX, disp: 0, src: X64Encoder:R11);
 		enc:storeMem(base: X64Encoder:RAX, disp: 8, src: X64Encoder:RDX);
 		enc:storeMem(base: X64Encoder:RAX, disp: 16, src: X64Encoder:RDX);
@@ -824,16 +876,15 @@ Class is Elf64Writer{
 	local Function is emitMiscExtStubs(X64Encoder is enc, Int is noopOff){
 		# spec_rt_box_new(rdi=val, rsi=is_arc) -> 16-byte SpecHeader + 16-byte box
 		runtimeOffsets:set(key: 'spec_rt_box_new', value: enc:pos());
-		enc:movRI64(dst: X64Encoder:R10, imm: heapPtrVaddr);
-		enc:loadMem(dst: X64Encoder:RAX, base: X64Encoder:R10, disp: 0);
+		enc:push(reg: X64Encoder:RDI);
+		enc:movRI64(dst: X64Encoder:RDI, imm: 32);
+		local Int is bxCall: enc:callRel32Placeholder();
+		enc:patchRel32(patchPos: bxCall, targetPos: bumpAllocOff);
+		enc:pop(reg: X64Encoder:RDI);
 		enc:movRI64(dst: X64Encoder:RCX, imm: 0x100000001);
 		enc:storeMem(base: X64Encoder:RAX, disp: 0, src: X64Encoder:RCX);
 		enc:movRI64(dst: X64Encoder:RCX, imm: 16);
 		enc:addRR(dst: X64Encoder:RAX, src: X64Encoder:RCX);
-		enc:movRR(dst: X64Encoder:R11, src: X64Encoder:RAX);
-		enc:movRI64(dst: X64Encoder:RCX, imm: 16);
-		enc:addRR(dst: X64Encoder:R11, src: X64Encoder:RCX);
-		enc:storeMem(base: X64Encoder:R10, disp: 0, src: X64Encoder:R11);
 		enc:storeMem(base: X64Encoder:RAX, disp: 0, src: X64Encoder:RDI);
 		enc:storeMem(base: X64Encoder:RAX, disp: 8, src: X64Encoder:RSI);
 		enc:ret();
@@ -1033,8 +1084,7 @@ Class is Elf64Writer{
 		local Int is padData: (8 - (dataOff % 8)) % 8;
 		dataOff: dataOff + padData;
 		local Int is fileSize: dataOff + data:length();
-		local Int is memSize: fileSize + Elf64Writer:HEAP_BYTES;
-		heapBaseOffset: dataOff;
+		local Int is memSize: fileSize;
 
 		# 64-byte ELF64 header
 		out:writeU8(v: 0x7F);

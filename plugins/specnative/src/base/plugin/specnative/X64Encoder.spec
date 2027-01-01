@@ -365,6 +365,15 @@ Class is X64Encoder{
 		return p;
 	}
 
+	## Emits `ja rel32` (unsigned above) and returns the byte offset of the 4-byte displacement for patching.
+	Function of Int is jaRel32Placeholder(){
+		code:writeU8(v: 0x0F);
+		code:writeU8(v: 0x87);
+		local Int is p: code:length();
+		code:writeI32(v: 0);
+		return p;
+	}
+
 	## Emits `call rel32` and returns the byte offset of the 4-byte displacement for patching.
 	Function of Int is callRel32Placeholder(){
 		code:writeU8(v: 0xE8);

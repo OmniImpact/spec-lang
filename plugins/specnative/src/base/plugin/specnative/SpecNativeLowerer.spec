@@ -74,12 +74,17 @@ Class is SpecNativeLowerer{
 		stringCstrOffsets:set(key: '__type_tag__', value: typeTagOff);
 		local Int is argcOff: elf:reserveDataWord();
 		local Int is argvOff: elf:reserveDataWord();
+		local Int is tlsOff: elf:reserveDataWord();
+		elf:data:writeZeros(count: 248); # 32 * 8-byte TLS slots (slot 12=argc, 13=argv, 9-11=Cleanup, 14=Slab)
 		local Int is heapPtrOff: elf:reserveDataWord();
+		local Int is heapEndOff: elf:reserveDataWord();
 		local Int is emptyRegOff: elf:reserveDataWord();
 		elf:data:writeZeros(count: 24);
 		globalDataOffsets:set(key: '__argc__', value: argcOff);
 		globalDataOffsets:set(key: '__argv__', value: argvOff);
+		globalDataOffsets:set(key: '__tls_i64__', value: tlsOff);
 		globalDataOffsets:set(key: '__heap_ptr__', value: heapPtrOff);
+		globalDataOffsets:set(key: '__heap_end__', value: heapEndOff);
 		globalDataOffsets:set(key: '__empty_reg__', value: emptyRegOff);
 
 		times mod:stringLiterals:length() { (Int is si)
@@ -763,7 +768,9 @@ Class is SpecNativeLowerer{
 			enc: enc,
 			argcSlotVaddr: 0,
 			argvSlotVaddr: 0,
+			tlsBaseVaddr: 0,
 			heapPtrSlotVaddr: 0,
+			heapEndSlotVaddr: 0,
 			nlByteVaddr: 0,
 			osNameVaddr: 0,
 			emptyRegTableVaddr: 0,
@@ -806,10 +813,8 @@ Class is SpecNativeLowerer{
 		local Int is padData: (8 - (dataOff % 8)) % 8;
 		dataOff: dataOff + padData;
 		local Int is dataVaddr: Elf64Writer:BASE_VADDR + dataOff;
-		local Int is heapVaddr: dataVaddr + elf:data:length();
 
-		# Populate heap pointer initial value, Spec String headers, and struct vtables/itables.
-		elf:data:patchU64(offset: globalDataOffsets:get(key: '__heap_ptr__', default: 0), v: heapVaddr);
+		# Populate Spec String headers and struct vtables/itables.
 		local Int is eHdrOff: stringCstrOffsets:get(key: '__empty_hdr__', default: 0);
 		elf:rodata:patchU64(offset: eHdrOff, v: rodataVaddr + stringCstrOffsets:get(key: '__empty_c__', default: 0));
 		elf:rodata:patchU64(offset: eHdrOff + 24, v: 1);
@@ -836,7 +841,9 @@ Class is SpecNativeLowerer{
 			enc: rtEnc,
 			argcSlotVaddr: dataVaddr + globalDataOffsets:get(key: '__argc__', default: 0),
 			argvSlotVaddr: dataVaddr + globalDataOffsets:get(key: '__argv__', default: 0),
+			tlsBaseVaddr: dataVaddr + globalDataOffsets:get(key: '__tls_i64__', default: 0),
 			heapPtrSlotVaddr: dataVaddr + globalDataOffsets:get(key: '__heap_ptr__', default: 0),
+			heapEndSlotVaddr: dataVaddr + globalDataOffsets:get(key: '__heap_end__', default: 0),
 			nlByteVaddr: rodataVaddr + stringCstrOffsets:get(key: '__nl__', default: 0),
 			osNameVaddr: rodataVaddr + stringCstrOffsets:get(key: '__os__', default: 0),
 			emptyRegTableVaddr: dataVaddr + globalDataOffsets:get(key: '__empty_reg__', default: 0),

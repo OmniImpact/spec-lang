@@ -20,7 +20,7 @@ Class is InfixRegistry{
 	## `stdlib/src/base/sys/{Conditional,Loops}.spec` headers for standalone single-file callers.
 	held Mutex is builtinInitLock: ();
 	held |Boolean| is builtinLoaded: false;
-	held |Int| is builtinInitOwnerTid: 0;
+	held |Int| is builtinInitOwnerTid: -1;
 	held Map[String, [InfixSignature]] is builtinCache: Map();
 
 	## Provider class key (`ns:ClassName`) -> all `as Function` overloads declared on that provider.
@@ -212,7 +212,7 @@ Class is InfixRegistry{
 			}
 			Process:mapFreeze(m: InfixRegistry:builtinCache);
 			InfixRegistry:builtinLoaded:set(value: true);
-			InfixRegistry:builtinInitOwnerTid:set(value: 0);
+			InfixRegistry:builtinInitOwnerTid:set(value: -1);
 		}
 		InfixRegistry:builtinInitLock:unlock();
 	}
