@@ -298,6 +298,29 @@ Class is SpecNativeLowerer{
 		enc:storeMem(base: objReg, disp: 8, src: X64Encoder:RCX);
 	}
 
+	local Function of Int is pushStackArgs(Map of Int is slots, [String] is args){
+		local Int is n: args:length();
+		if { n <= 6 } then { return 0; }
+		local Int is extra: n - 6;
+		local Int is pad: if({ (extra % 2) == 1 }, { 1 }, { 0 });
+		if { pad == 1 } then {
+			enc:push(reg: X64Encoder:RAX);
+		}
+		local Int is ai: n - 1;
+		while { ai >= 6 } {
+			emitLoadVal(slots: slots, val: args:get(index: ai, default: ''), dstReg: X64Encoder:RAX);
+			enc:push(reg: X64Encoder:RAX);
+			ai: ai - 1;
+		}
+		return (extra + pad) * 8;
+	}
+
+	local Function is popStackArgs(Int is cleanupBytes){
+		if { cleanupBytes <= 0 } then { return; }
+		enc:movRI64(dst: X64Encoder:R10, imm: cleanupBytes);
+		enc:addRR(dst: X64Encoder:RSP, src: X64Encoder:R10);
+	}
+
 	local Function is emitArgRegs(Map of Int is slots, [String] is args){
 		local [Int] is regOrder: [X64Encoder:RDI, X64Encoder:RSI, X64Encoder:RDX, X64Encoder:RCX, X64Encoder:R8, X64Encoder:R9];
 		local Int is n: args:length();
@@ -559,18 +582,22 @@ Class is SpecNativeLowerer{
 				enc:storeRbp(disp: d, src: X64Encoder:RAX);
 			},
 			IrInst:IrCall: local Function(String is dst, Boolean is hasDst, IrType is _retType, String is callee, [IrType] is _argTypes, [String] is args){
+				local Int is clean: pushStackArgs(slots: slots, args: args);
 				emitArgRegs(slots: slots, args: args);
 				callPatchPos:add(item: enc:callRel32Placeholder());
 				callPatchNames:add(item: callee);
+				popStackArgs(cleanupBytes: clean);
 				if { hasDst && dst != '' } then {
 					local Int is d: assignSlot(slots: slots, nextOff: nextOff, name: dst, bytes: 8);
 					enc:storeRbp(disp: d, src: X64Encoder:RAX);
 				}
 			},
 			IrInst:IndirectCall: local Function(String is dst, Boolean is hasDst, IrType is _retType, String is fnPtr, [IrType] is _argTypes, [String] is args){
+				local Int is clean: pushStackArgs(slots: slots, args: args);
 				emitLoadVal(slots: slots, val: fnPtr, dstReg: X64Encoder:R11);
 				emitArgRegs(slots: slots, args: args);
 				enc:callR(reg: X64Encoder:R11);
+				popStackArgs(cleanupBytes: clean);
 				if { hasDst && dst != '' } then {
 					local Int is d: assignSlot(slots: slots, nextOff: nextOff, name: dst, bytes: 8);
 					enc:storeRbp(disp: d, src: X64Encoder:RAX);
@@ -607,11 +634,16 @@ Class is SpecNativeLowerer{
 			IrInst:IrCallVariadic: local Function(String is _d, Boolean is _h, IrType is _r, String is _c, [IrType] is _ft, [IrType] is _at, [String] is _args){
 				recordUnsupported(label: 'IrCallVariadic');
 			},
-			IrInst:IndirectCallVariadic: local Function(String is dst, Boolean is hasDst, IrType is _r, String is fnPtr, [IrType] is _ft, [IrType] is _at, [String] is args){
+			IrInst:IndirectCallVariadic: local Function(
+				String is dst, Boolean is hasDst, IrType is _r, String is fnPtr,
+				[IrType] is _ft, [IrType] is _at, [String] is args
+			){
+				local Int is clean: pushStackArgs(slots: slots, args: args);
 				emitLoadVal(slots: slots, val: fnPtr, dstReg: X64Encoder:R11);
 				emitArgRegs(slots: slots, args: args);
 				enc:xorRR(dst: X64Encoder:RAX, src: X64Encoder:RAX);
 				enc:callR(reg: X64Encoder:R11);
+				popStackArgs(cleanupBytes: clean);
 				if { hasDst && dst != '' } then {
 					local Int is d: assignSlot(slots: slots, nextOff: nextOff, name: dst, bytes: 8);
 					enc:storeRbp(disp: d, src: X64Encoder:RAX);
@@ -642,13 +674,17 @@ Class is SpecNativeLowerer{
 		local Int is framePatchPos: enc:pos();
 		enc:code:writeI32(v: 0);
 
-		# Spill incoming SysV register arguments into rbp-relative slots.
+		# Spill incoming SysV register arguments (0..5) and stack arguments (6+) into rbp-relative slots.
 		local Int is pn: fn:params:length();
-		if { pn > 6 } then { pn: 6; }
 		times pn { (Int is pi)
 			local IrParam is p: fn:params:get(index: pi);
 			local Int is d: assignSlot(slots: slots, nextOff: nextOff, name: p:name, bytes: 8);
-			enc:storeRbp(disp: d, src: regOrder:get(index: pi));
+			if { pi < 6 } then {
+				enc:storeRbp(disp: d, src: regOrder:get(index: pi));
+			} else {
+				enc:loadMem(dst: X64Encoder:RAX, base: X64Encoder:RBP, disp: 16 + (pi - 6) * 8);
+				enc:storeRbp(disp: d, src: X64Encoder:RAX);
+			}
 		}
 
 		local Map of Int is labelPositions: Map();
