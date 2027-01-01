@@ -34,19 +34,43 @@ Class is SpecNativeLowerer{
 	local Map of Int is structSizes: Map();
 
 	local Function of Int is structSize(IrModule is mod, String is structName){
-		if { structSizes:has(key: structName) } then {
-			return structSizes:get(key: structName, default: 16);
-		}
 		local Int is bytes: 16;
+		if { structSizes:has(key: structName) } then {
+			bytes: structSizes:get(key: structName, default: 16);
+		}
 		if { mod:structMap:has(key: structName) } then {
 			local IrStruct is st: mod:structMap:get(key: structName, default: IrStruct(name: ''));
 			local Int is nf: st:fieldTypes:length();
 			if { st:fieldNames:length() > nf } then { nf: st:fieldNames:length(); }
-			bytes: nf * 8;
-			if { bytes < 16 } then { bytes: 16; }
+			local Int is mapBytes: nf * 8;
+			if { mapBytes > bytes } then { bytes: mapBytes; }
 		}
+		if { bytes < 16 } then { bytes: 16; }
 		structSizes:set(key: structName, value: bytes);
 		return bytes;
+	}
+
+	## Records minimum struct byte sizes from `FieldPtr` indices so built-in IR structs
+	## absent from `mod:structMap` (e.g. `SpecUnion`, `SpecClosure`, `SpecBuf`) are never under-allocated.
+	local Function is collectFieldPtrStructSizes(Array of IrFunction is fns){
+		times fns:length() { (Int is fi)
+			local IrFunction is fn: fns:get(index: fi);
+			times fn:blocks:length() { (Int is bi)
+				local IrBlock is blk: fn:blocks:get(index: bi);
+				times blk:insts:length() { (Int is ii)
+					match(on: blk:insts:get(index: ii), when: [
+						IrInst:FieldPtr: local Function(String is _dst, String is _objPtr, String is structName, Int is fieldIndex){
+							local Int is need: (fieldIndex + 1) * 8;
+							if { need < 16 } then { need: 16; }
+							if { need > structSizes:get(key: structName, default: 0) } then {
+								structSizes:set(key: structName, value: need);
+							}
+						},
+						else: {}
+					]);
+				}
+			}
+		}
 	}
 
 	local Function is prepareDataSections(IrModule is mod){
@@ -776,6 +800,9 @@ Class is SpecNativeLowerer{
 		local Int is jpRealloc: enc:jmpRel32Placeholder();
 		enc:patchRel32(patchPos: jpRealloc, targetPos: fnOffsets:get(key: 'Heap_reallocMem', default: 0));
 		fnOffsets:set(key: '__spec_mem_realloc', value: reallocOff);
+
+		# NOTE: Arc_allocObj/Arc_destroyObj trampolines stay disabled until the
+		# deterministic Class.spec [17:29] ('i' instead of ']') regression is isolated.
 	}
 
 	## Lowers [mod] into a runnable static Linux x86-64 ELF64 executable buffer.
@@ -837,6 +864,7 @@ Class is SpecNativeLowerer{
 		times reachable:length() { (Int is ri)
 			knownFnNames:set(key: reachable:get(index: ri):name, value: true);
 		}
+		collectFieldPtrStructSizes(fns: reachable);
 
 		# Lower all reachable IR functions.
 		times reachable:length() { (Int is fi)

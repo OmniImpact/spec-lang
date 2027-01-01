@@ -514,8 +514,8 @@ Class is Elf64Writer{
 		runtimeOffsets:set(key: 'spec_rt_mark_immortal', value: noopOff);
 		runtimeOffsets:set(key: 'spec_rt_wake_word', value: noopOff);
 		runtimeOffsets:set(key: 'spec_rt_wait_word', value: noopOff);
-		runtimeOffsets:set(key: '__spec_mem_retain_addr', value: noopOff);
-		runtimeOffsets:set(key: '__spec_mem_release_addr', value: noopOff);
+		runtimeOffsets:set(key: '__spec_mem_retain_addr', value: runtimeOffsets:get(key: 'spec_rt_retain', default: noopOff));
+		runtimeOffsets:set(key: '__spec_mem_release_addr', value: runtimeOffsets:get(key: 'spec_rt_release', default: noopOff));
 		runtimeOffsets:set(key: '__spec_mem_claim_pool_addr', value: noopOff);
 		runtimeOffsets:set(key: '__spec_mem_is_multithreaded', value: noopOff);
 		runtimeOffsets:set(key: '__spec_mem_slab_free', value: noopOff);
