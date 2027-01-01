@@ -35,9 +35,9 @@ Class is Thread{
 	}
 
 	local held Function of Int is initRtHooks(){
-		local Int is buf: Mem:alloc(bytes: 56);
+		local Int is buf: Mem:alloc(bytes: 72);
 		if { buf == 0 } then { return 0; }
-		Mem:set(dst: buf, byteVal: 0, bytes: 56);
+		Mem:set(dst: buf, byteVal: 0, bytes: 72);
 		base:sysinternal:Thread:thread_rt_hooks(out_addr: buf);
 		return buf;
 	}

@@ -136,10 +136,11 @@ Class is SpecNativeLowerer{
 
 		globalDataOffsets:set(key: '__argc__', value: elf:reserveDataWord());
 		globalDataOffsets:set(key: '__argv__', value: elf:reserveDataWord());
-		globalDataOffsets:set(key: '__tls_i64__', value: elf:reserveDataBytes(bytes: 256));
+		globalDataOffsets:set(key: '__main_tls__', value: elf:reserveDataBytes(bytes: 320));
 		globalDataOffsets:set(key: '__arc_prune_state__', value: elf:reserveDataBytes(bytes: 64));
 		globalDataOffsets:set(key: '__intern_state__', value: elf:reserveDataBytes(bytes: 16));
-		globalDataOffsets:set(key: '__errno__', value: elf:reserveDataWord());
+		globalDataOffsets:set(key: '__active_threads__', value: elf:reserveDataWord());
+		globalDataOffsets:set(key: '__thread_seq__', value: elf:reserveDataWord());
 		globalDataOffsets:set(key: '__heap_ptr__', value: elf:reserveDataWord());
 		globalDataOffsets:set(key: '__heap_end__', value: elf:reserveDataWord());
 		globalDataOffsets:set(key: '__empty_reg__', value: elf:reserveDataBytes(bytes: 32));
@@ -505,7 +506,7 @@ Class is SpecNativeLowerer{
 			entryName, 'Heap_allocMem', 'Heap_freeMem', 'Heap_reallocMem',
 			'Arc_allocObj', 'Arc_allocObjAcyclic', 'Arc_retain', 'Arc_release',
 			'Pool_poolFrame', 'Pool_poolReleaseTo', 'Pool_releaseToTransferring', 'Pool_claimPool',
-			'Intern_internCstr'
+			'Pool_threadCleanup', 'Intern_internCstr'
 		];
 		times seeds:length() { (Int is si)
 			enqueueReachable(fnByName: fnByName, visited: visited, queue: queue, fnName: seeds:get(index: si));
@@ -968,6 +969,9 @@ Class is SpecNativeLowerer{
 			fnOffsets:set(key: 'spec_claim_pool', value: cpOff);
 			fnOffsets:set(key: '__spec_mem_claim_pool_addr', value: cpOff);
 		}
+		if { fnOffsets:has(key: 'Pool_threadCleanup') } then {
+			fnOffsets:set(key: 'spec_pool_thread_cleanup', value: emitSelfNullTrampoline0(targetFn: 'Pool_threadCleanup'));
+		}
 		if { fnOffsets:has(key: 'Intern_internCstr') } then {
 			local Int is intOff: enc:pos();
 			enc:testRR(lhs: X64Encoder:RDI, rhs: X64Encoder:RDI);
@@ -1097,6 +1101,13 @@ Class is SpecNativeLowerer{
 			if { fOff >= 0 } then {
 				enc:code:patchU64(offset: r:patchPos, v: textVaddr + fOff);
 			}
+		}
+
+		times rt:extAddrs:length() { (Int is ei)
+			local SymReloc is r: rt:extAddrs:get(index: ei);
+			local Int is fOff: resolveCodeOffset(sym: r:name);
+			local Int is targetOff: if({ fOff >= 0 }, { fOff }, { rt:noopOff });
+			enc:code:patchU64(offset: r:patchPos, v: textVaddr + targetOff);
 		}
 
 		times dataRelocs:length() { (Int is di)

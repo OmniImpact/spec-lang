@@ -342,6 +342,11 @@ Class is X64Encoder{
 		return jccRel32Placeholder(opcode2: 0x8F);
 	}
 
+	## Emits `jl rel32` and returns the byte offset of the 4-byte displacement for patching.
+	Function of Int is jlRel32Placeholder(){
+		return jccRel32Placeholder(opcode2: 0x8C);
+	}
+
 	## Emits `ja rel32` (unsigned above) and returns the byte offset of the 4-byte displacement for patching.
 	Function of Int is jaRel32Placeholder(){
 		return jccRel32Placeholder(opcode2: 0x87);
@@ -388,6 +393,85 @@ Class is X64Encoder{
 	Function is repMovsb(){
 		code:writeU8(v: 0xF3);
 		code:writeU8(v: 0xA4);
+	}
+
+	## Emits `mfence`.
+	Function is mfence(){
+		code:writeU8(v: 0x0F);
+		code:writeU8(v: 0xAE);
+		code:writeU8(v: 0xF0);
+	}
+
+	## Emits `mov dst, qword fs:[disp32]`.
+	Function is fsLoadMem(Int is dst, Int is disp){
+		code:writeU8(v: 0x64);
+		rex(w: true, reg: dst, rm: 0);
+		code:writeU8(v: 0x8B);
+		code:writeU8(v: 0x04 | ((dst & 7) << 3));
+		code:writeU8(v: 0x25);
+		code:writeI32(v: disp);
+	}
+
+	## Emits `mov qword fs:[disp32], src`.
+	Function is fsStoreMem(Int is disp, Int is src){
+		code:writeU8(v: 0x64);
+		rex(w: true, reg: src, rm: 0);
+		code:writeU8(v: 0x89);
+		code:writeU8(v: 0x04 | ((src & 7) << 3));
+		code:writeU8(v: 0x25);
+		code:writeI32(v: disp);
+	}
+
+	## Emits `mov dst, qword fs:[idxReg]`.
+	Function is fsLoadMemReg(Int is dst, Int is idxReg){
+		code:writeU8(v: 0x64);
+		rex(w: true, reg: dst, rm: idxReg);
+		code:writeU8(v: 0x8B);
+		emitIndirectModRm(reg: dst, base: idxReg);
+	}
+
+	## Emits `mov qword fs:[idxReg], src`.
+	Function is fsStoreMemReg(Int is idxReg, Int is src){
+		code:writeU8(v: 0x64);
+		rex(w: true, reg: src, rm: idxReg);
+		code:writeU8(v: 0x89);
+		emitIndirectModRm(reg: src, base: idxReg);
+	}
+
+	## Emits `lock xadd qword [base], reg` (atomically adds [reg] to `[base]`; old value returned in [reg]).
+	Function is lockXadd64(Int is base, Int is reg){
+		code:writeU8(v: 0xF0);
+		rex(w: true, reg: reg, rm: base);
+		code:writeU8(v: 0x0F);
+		code:writeU8(v: 0xC1);
+		emitIndirectModRm(reg: reg, base: base);
+	}
+
+	## Emits `lock xadd dword [base], reg32` (atomically adds low 32 bits of [reg] to `[base]`; old u32 returned in [reg]).
+	Function is lockXadd32(Int is base, Int is reg){
+		code:writeU8(v: 0xF0);
+		rex(w: false, reg: reg, rm: base);
+		code:writeU8(v: 0x0F);
+		code:writeU8(v: 0xC1);
+		emitIndirectModRm(reg: reg, base: base);
+	}
+
+	## Emits `lock cmpxchg qword [base], desiredReg` (compares `[base]` with `RAX`, sets `ZF=1` on swap).
+	Function is lockCmpxchg64(Int is base, Int is desiredReg){
+		code:writeU8(v: 0xF0);
+		rex(w: true, reg: desiredReg, rm: base);
+		code:writeU8(v: 0x0F);
+		code:writeU8(v: 0xB1);
+		emitIndirectModRm(reg: desiredReg, base: base);
+	}
+
+	## Emits `lock or dword [base], imm8`.
+	Function is lockOr32Imm8(Int is base, Int is imm8){
+		code:writeU8(v: 0xF0);
+		rex(w: false, reg: 0, rm: base);
+		code:writeU8(v: 0x83);
+		emitIndirectModRm(reg: 1, base: base);
+		code:writeU8(v: imm8 & 0xFF);
 	}
 
 	## Emits standard function prologue `push rbp; mov rbp, rsp; sub rsp, frameSize`.
