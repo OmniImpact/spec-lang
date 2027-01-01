@@ -113,7 +113,7 @@
       "long": "cpu",
       "type": "string",
       "arg": "mode",
-      "description": "Target CPU tuning (e.g. native)"
+      "description": "Target CPU tier or tuning (baseline, x86-64-v1..v4, native)"
     },
     {
       "long": "link-arg",

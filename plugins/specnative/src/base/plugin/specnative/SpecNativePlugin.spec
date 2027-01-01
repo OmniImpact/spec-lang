@@ -8,7 +8,7 @@ Class of IBackendPlugin is SpecNativePlugin{
 	merge [[String]] is using: [
 		['base', 'compiler', 'ir', IrModule],
 		['base', 'compiler', 'plugin', [BackendBuildConfig, IBackendPlugin]],
-		['base', 'plugin', 'specnative', [ByteBuf, SpecNativeLowerer]],
+		['base', 'plugin', 'specnative', [ByteBuf, SpecNativeLowerer, X64Features]],
 		['base', 'struct', Map],
 		['base', 'sys', [as File(), as Mem(), as Process(), as Syscall()]],
 		['base', 'sys', 'thread', ThreadScope]
@@ -73,8 +73,9 @@ Class of IBackendPlugin is SpecNativePlugin{
 			config:errorMessage: 'specnative: missing outputPath';
 			return 1;
 		}
+		local X64Features is features: X64Features:fromCpuMode(mode: config:cpuMode, nativeFlag: config:nativeCpu);
 		local SpecNativeLowerer is lowerer: ();
-		local ByteBuf is exeBuf: lowerer:buildExecutable(mod: mod);
+		local ByteBuf is exeBuf: lowerer:buildExecutable(mod: mod, features: features);
 		if { exeBuf:length() == 0 } then {
 			config:errorMessage: lowerer:errorMessage;
 			return 1;

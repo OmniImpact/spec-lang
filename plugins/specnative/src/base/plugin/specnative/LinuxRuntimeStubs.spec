@@ -7,7 +7,7 @@ Class is LinuxRuntimeStubs{
 	replace [String] is namespace: ['base', 'plugin', 'specnative'];
 
 	merge [[String]] is using: [
-		['base', 'plugin', 'specnative', [AddrReloc, SymReloc, X64Encoder]],
+		['base', 'plugin', 'specnative', [AddrReloc, LinuxFloatStubs, SymReloc, X64Encoder, X64Features]],
 		['base', 'struct', [Array, Map]]
 	];
 
@@ -42,6 +42,12 @@ Class is LinuxRuntimeStubs{
 	local Int is typeStrOff: 0;
 	local Int is trueStrOff: 0;
 	local Int is falseStrOff: 0;
+	local Int is nanStrOff: 0;
+	local Int is infStrOff: 0;
+	local Int is negInfStrOff: 0;
+	local Int is cpuFeaturesOff: 0;
+	local Int is detectCpuCallPatch: 0;
+	local Int is cpuCeilingMask: 16383;
 	local Int is threadEnterOff: 0;
 	local Int is threadLeaveOff: 0;
 	local Int is threadNextSeqOff: 0;
@@ -87,7 +93,8 @@ Class is LinuxRuntimeStubs{
 	Function is emitAll(
 		X64Encoder is enc,
 		Map of Int is dataOffs,
-		Map of Int is rodataOffs
+		Map of Int is rodataOffs,
+		X64Features is features
 	){
 		runtimeOffsets: Map();
 		addrRelocs: Array();
@@ -99,6 +106,8 @@ Class is LinuxRuntimeStubs{
 		arcPruneOff: dataOffs:get(key: '__arc_prune_state__', default: 0);
 		activeThreadsOff: dataOffs:get(key: '__active_threads__', default: 0);
 		threadSeqOff: dataOffs:get(key: '__thread_seq__', default: 0);
+		cpuFeaturesOff: dataOffs:get(key: '__cpu_features__', default: 0);
+		cpuCeilingMask: features:runtimeCeilingMask;
 		heapPtrOff: dataOffs:get(key: '__heap_ptr__', default: 0);
 		heapEndOff: dataOffs:get(key: '__heap_end__', default: 0);
 		emptyRegOff: dataOffs:get(key: '__empty_reg__', default: 0);
@@ -108,10 +117,14 @@ Class is LinuxRuntimeStubs{
 		typeStrOff: rodataOffs:get(key: '__type_hdr__', default: 0);
 		trueStrOff: rodataOffs:get(key: '__true_hdr__', default: 0);
 		falseStrOff: rodataOffs:get(key: '__false_hdr__', default: 0);
+		nanStrOff: rodataOffs:get(key: '__nan_hdr__', default: 0);
+		infStrOff: rodataOffs:get(key: '__inf_hdr__', default: 0);
+		negInfStrOff: rodataOffs:get(key: '__neginf_hdr__', default: 0);
 
 		emitEntryAndOs(enc: enc);
 		emitMemOps(enc: enc);
 		emitMemTypedAccess(enc: enc);
+		emitPtrOrHelpers(enc: enc);
 		emitVmAndSlab(enc: enc);
 		emitAtomicsAndTls(enc: enc);
 		emitFutexAndThreadCounters(enc: enc);
@@ -127,6 +140,15 @@ Class is LinuxRuntimeStubs{
 		emitVtableDispatch(enc: enc);
 		emitSubclassCheck(enc: enc);
 		emitFmtI64(enc: enc);
+
+		local LinuxFloatStubs is flt: ();
+		flt:emitCpuFeatureProbe(enc: enc, runtimeOffsets: runtimeOffsets, addrRelocs: addrRelocs, cpuFeaturesOff: cpuFeaturesOff);
+		enc:patchRel32(patchPos: detectCpuCallPatch, targetPos: flt:detectCpuOff);
+		flt:emitFloatMemAndMath(enc: enc, runtimeOffsets: runtimeOffsets);
+		flt:emitFloatToString(
+			enc: enc, runtimeOffsets: runtimeOffsets, addrRelocs: addrRelocs,
+			bufAllocOff: bufAllocOff, nanStrOff: nanStrOff, infStrOff: infStrOff, negInfStrOff: negInfStrOff
+		);
 	}
 
 	## Patches all absolute `.rodata`/`.data`/`.text` immediates recorded during [emitAll].
@@ -179,6 +201,9 @@ Class is LinuxRuntimeStubs{
 		enc:movRR(dst: X64Encoder:RSI, src: X64Encoder:R10);
 		enc:movRI64(dst: X64Encoder:RAX, imm: 158);
 		enc:syscall();
+		# Probe CPUID/XGETBV once at startup, masked by compile-time ceiling
+		enc:movRI64(dst: X64Encoder:RDI, imm: cpuCeilingMask);
+		detectCpuCallPatch: enc:callRel32Placeholder();
 		# Restore argc/argv for main(rdi=argc, rsi=argv) from the initialized TLS block
 		enc:fsLoadMem(dst: X64Encoder:RDI, disp: 96);
 		enc:fsLoadMem(dst: X64Encoder:RSI, disp: 104);
@@ -257,6 +282,7 @@ Class is LinuxRuntimeStubs{
 		runtimeOffsets:set(key: 'spec_rt_dynlib_close', value: noopOff);
 		runtimeOffsets:set(key: 'spec_rt_dynlib_open', value: noopOff);
 		runtimeOffsets:set(key: 'spec_rt_dynlib_sym', value: noopOff);
+		runtimeOffsets:set(key: 'spec_rt_capture_backtrace', value: noopOff);
 
 		runtimeOffsets:set(key: '__spec_mem_held_reg_addr', value: enc:pos());
 		runtimeOffsets:set(key: '__spec_mem_visit_reg_addr', value: enc:pos());
@@ -457,13 +483,28 @@ Class is LinuxRuntimeStubs{
 		runtimeOffsets:set(key: '__spec_mem_check_ptr_nz', value: enc:pos());
 		enc:movRR(dst: X64Encoder:RAX, src: X64Encoder:RDI);
 		enc:ret();
+	}
 
+	local Function is emitPtrOrHelpers(X64Encoder is enc){
 		runtimeOffsets:set(key: '__spec_mem_addr_to_obj_or', value: enc:pos());
 		enc:movRR(dst: X64Encoder:RAX, src: X64Encoder:RDI);
 		enc:testRR(lhs: X64Encoder:RAX, rhs: X64Encoder:RAX);
 		local Int is aoOk: enc:jneRel32Placeholder();
 		enc:movRR(dst: X64Encoder:RAX, src: X64Encoder:RSI);
 		enc:patchRel32(patchPos: aoOk, targetPos: enc:pos());
+		enc:ret();
+
+		runtimeOffsets:set(key: '__spec_mem_load_ptr_or', value: enc:pos());
+		enc:testRR(lhs: X64Encoder:RDI, rhs: X64Encoder:RDI);
+		local Int is lpoDef0: enc:jeRel32Placeholder();
+		enc:addRR(dst: X64Encoder:RDI, src: X64Encoder:RSI);
+		enc:loadMem(dst: X64Encoder:RAX, base: X64Encoder:RDI, disp: 0);
+		enc:testRR(lhs: X64Encoder:RAX, rhs: X64Encoder:RAX);
+		local Int is lpoDef1: enc:jeRel32Placeholder();
+		enc:ret();
+		enc:patchRel32(patchPos: lpoDef0, targetPos: enc:pos());
+		enc:patchRel32(patchPos: lpoDef1, targetPos: enc:pos());
+		enc:movRR(dst: X64Encoder:RAX, src: X64Encoder:RDX);
 		enc:ret();
 	}
 
@@ -594,7 +635,14 @@ Class is LinuxRuntimeStubs{
 		enc:ret();
 
 		runtimeOffsets:set(key: '__spec_mem_atomic_add_i64', value: enc:pos());
+		runtimeOffsets:set(key: '__spec_atomic_cell_add', value: enc:pos());
 		enc:movRR(dst: X64Encoder:RAX, src: X64Encoder:RSI);
+		enc:lockXadd64(base: X64Encoder:RDI, reg: X64Encoder:RAX);
+		enc:ret();
+
+		runtimeOffsets:set(key: '__spec_atomic_cell_sub', value: enc:pos());
+		enc:movRR(dst: X64Encoder:RAX, src: X64Encoder:RSI);
+		enc:negR(dst: X64Encoder:RAX);
 		enc:lockXadd64(base: X64Encoder:RDI, reg: X64Encoder:RAX);
 		enc:ret();
 

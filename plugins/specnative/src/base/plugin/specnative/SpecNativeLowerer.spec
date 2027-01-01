@@ -8,8 +8,9 @@ Class is SpecNativeLowerer{
 
 	merge [[String]] is using: [
 		['base', 'compiler', 'ir', [IrBlock, IrFunction, IrInst, IrModule, IrParam, IrStruct, IrType]],
-		['base', 'plugin', 'specnative', [AddrReloc, ByteBuf, Elf64Writer, LinuxRuntimeStubs, StaticStringSlot, SymReloc, X64Encoder]],
-		['base', 'struct', [Array, Map]]
+		['base', 'plugin', 'specnative', [AddrReloc, ByteBuf, Elf64Writer, LinuxRuntimeStubs, StaticStringSlot, SymReloc, X64Encoder, X64Features]],
+		['base', 'struct', [Array, Map]],
+		['base', 'sys', as Mem()]
 	];
 
 	String is errorMessage: '';
@@ -133,6 +134,9 @@ Class is SpecNativeLowerer{
 		registerBuiltinString(keyPrefix: '__type', text: 'String');
 		registerBuiltinString(keyPrefix: '__true', text: 'true');
 		registerBuiltinString(keyPrefix: '__false', text: 'false');
+		registerBuiltinString(keyPrefix: '__nan', text: 'NaN');
+		registerBuiltinString(keyPrefix: '__inf', text: 'Infinity');
+		registerBuiltinString(keyPrefix: '__neginf', text: '-Infinity');
 
 		globalDataOffsets:set(key: '__argc__', value: elf:reserveDataWord());
 		globalDataOffsets:set(key: '__argv__', value: elf:reserveDataWord());
@@ -141,6 +145,7 @@ Class is SpecNativeLowerer{
 		globalDataOffsets:set(key: '__intern_state__', value: elf:reserveDataBytes(bytes: 16));
 		globalDataOffsets:set(key: '__active_threads__', value: elf:reserveDataWord());
 		globalDataOffsets:set(key: '__thread_seq__', value: elf:reserveDataWord());
+		globalDataOffsets:set(key: '__cpu_features__', value: elf:reserveDataWord());
 		globalDataOffsets:set(key: '__heap_ptr__', value: elf:reserveDataWord());
 		globalDataOffsets:set(key: '__heap_end__', value: elf:reserveDataWord());
 		globalDataOffsets:set(key: '__empty_reg__', value: elf:reserveDataBytes(bytes: 32));
@@ -364,19 +369,100 @@ Class is SpecNativeLowerer{
 		enc:storeMem(base: objReg, disp: 8, src: X64Encoder:RCX);
 	}
 
-	local Function of Int is pushStackArgs(Map of Int is slots, [String] is args){
+	local Function of Boolean is isFloatType(IrType is ty){
+		return ty == IrType:F64 || ty == IrType:F32;
+	}
+
+	local Function of Float is parseFloatExact(String is text){
+		local String is t: text:trim();
+		if { t == '' } then { return 0.0; }
+		local Int is n: t:length();
+		local Int is i: 0;
+		local Boolean is neg: false;
+		if { t:byteAt(index: 0) == 45 } then { neg: true; i: 1; }
+		else if { t:byteAt(index: 0) == 43 } then { i: 1; }
+		local Int is mant: 0;
+		local Int is digits: 0;
+		local Int is fracDigits: 0;
+		local Boolean is seenDot: false;
+		local Boolean is simple: true;
+		while { i < n && simple } {
+			local Int is ch: t:byteAt(index: i);
+			if { ch >= 48 && ch <= 57 } then {
+				if { digits < 18 } then {
+					mant: mant * 10 + (ch - 48);
+					digits++;
+					if { seenDot } then { fracDigits++; }
+				} else {
+					simple: false;
+				}
+			} else if { ch == 46 && !seenDot } then {
+				seenDot: true;
+			} else if { ch == 95 } then {
+				# skip underscore separator
+			} else {
+				simple: false;
+			}
+			i++;
+		}
+		if { !simple || digits == 0 || fracDigits > 18 } then {
+			return t:toFloat(default: 0.0);
+		}
+		local Float is v: mant as Float;
+		if { fracDigits > 0 } then {
+			local Int is p10: 1;
+			times fracDigits { p10: p10 * 10; }
+			v: v / (p10 as Float);
+		}
+		return if({ neg }, { -v }, { v });
+	}
+
+	local Function is emitLoadFloatVal(Map of Int is slots, String is val, IrType is ty, Int is dstXmm){
+		if { slots:has(key: val) } then {
+			enc:movsdLoadRbp(xmm: dstXmm, disp: slots:get(key: val, default: -8));
+			return;
+		}
+		local Int is bits: Mem:floatToBits(val: parseFloatExact(text: val));
+		enc:movRI64(dst: X64Encoder:RAX, imm: bits);
+		enc:movqXmmR(xmm: dstXmm, gp: X64Encoder:RAX);
+		if { ty == IrType:F32 } then {
+			enc:cvtsd2ss(dstXmm: dstXmm, srcXmm: dstXmm);
+		}
+	}
+
+	local Function of Int is pushStackArgsTyped(Map of Int is slots, [IrType] is argTypes, [String] is args){
 		local Int is n: args:length();
-		if { n <= 6 } then { return 0; }
-		local Int is extra: n - 6;
+		local Array of Int is stackIndices: Array();
+		local Int is gpCount: 0;
+		local Int is fpCount: 0;
+		times n { (Int is ai)
+			local IrType is aty: if({ ai < argTypes:length() }, { argTypes:get(index: ai) }, { IrType:I64 });
+			if { isFloatType(ty: aty) } then {
+				if { fpCount >= 8 } then { stackIndices:add(item: ai); }
+				fpCount++;
+			} else {
+				if { gpCount >= 6 } then { stackIndices:add(item: ai); }
+				gpCount++;
+			}
+		}
+		local Int is extra: stackIndices:length();
+		if { extra == 0 } then { return 0; }
 		local Int is pad: if({ (extra % 2) == 1 }, { 1 }, { 0 });
 		if { pad == 1 } then {
 			enc:push(reg: X64Encoder:RAX);
 		}
-		local Int is ai: n - 1;
-		while { ai >= 6 } {
-			emitLoadVal(slots: slots, val: args:get(index: ai, default: ''), dstReg: X64Encoder:RAX);
+		local Int is si: extra - 1;
+		while { si >= 0 } {
+			local Int is ai: stackIndices:get(index: si, default: 0);
+			local IrType is aty: if({ ai < argTypes:length() }, { argTypes:get(index: ai) }, { IrType:I64 });
+			if { isFloatType(ty: aty) } then {
+				emitLoadFloatVal(slots: slots, val: args:get(index: ai, default: '0.0'), ty: aty, dstXmm: X64Encoder:XMM0);
+				enc:movqRXmm(gp: X64Encoder:RAX, xmm: X64Encoder:XMM0);
+			} else {
+				emitLoadVal(slots: slots, val: args:get(index: ai, default: ''), dstReg: X64Encoder:RAX);
+			}
 			enc:push(reg: X64Encoder:RAX);
-			ai: ai - 1;
+			si: si - 1;
 		}
 		return (extra + pad) * 8;
 	}
@@ -387,13 +473,25 @@ Class is SpecNativeLowerer{
 		enc:addRR(dst: X64Encoder:RSP, src: X64Encoder:R10);
 	}
 
-	local Function is emitArgRegs(Map of Int is slots, [String] is args){
+	local Function of Int is emitArgRegsTyped(Map of Int is slots, [IrType] is argTypes, [String] is args){
 		local [Int] is regOrder: [X64Encoder:RDI, X64Encoder:RSI, X64Encoder:RDX, X64Encoder:RCX, X64Encoder:R8, X64Encoder:R9];
-		local Int is n: args:length();
-		if { n > 6 } then { n: 6; }
-		times n { (Int is ai)
-			emitLoadVal(slots: slots, val: args:get(index: ai, default: ''), dstReg: regOrder:get(index: ai));
+		local Int is gpCount: 0;
+		local Int is fpCount: 0;
+		times args:length() { (Int is ai)
+			local IrType is aty: if({ ai < argTypes:length() }, { argTypes:get(index: ai) }, { IrType:I64 });
+			if { isFloatType(ty: aty) } then {
+				if { fpCount < 8 } then {
+					emitLoadFloatVal(slots: slots, val: args:get(index: ai, default: '0.0'), ty: aty, dstXmm: fpCount);
+					fpCount++;
+				}
+			} else {
+				if { gpCount < 6 } then {
+					emitLoadVal(slots: slots, val: args:get(index: ai, default: ''), dstReg: regOrder:get(index: gpCount));
+					gpCount++;
+				}
+			}
 		}
+		return fpCount;
 	}
 
 	local Function is emitIndirectCall(
@@ -401,21 +499,27 @@ Class is SpecNativeLowerer{
 		Array of Int is nextOff,
 		String is dst,
 		Boolean is hasDst,
+		IrType is retType,
 		String is fnPtr,
+		[IrType] is argTypes,
 		[String] is args,
-		Boolean is clearAl
+		Boolean is setAlFpCount
 	){
-		local Int is clean: pushStackArgs(slots: slots, args: args);
+		local Int is clean: pushStackArgsTyped(slots: slots, argTypes: argTypes, args: args);
 		emitLoadVal(slots: slots, val: fnPtr, dstReg: X64Encoder:R11);
-		emitArgRegs(slots: slots, args: args);
-		if { clearAl } then {
-			enc:xorRR(dst: X64Encoder:RAX, src: X64Encoder:RAX);
+		local Int is fpUsed: emitArgRegsTyped(slots: slots, argTypes: argTypes, args: args);
+		if { setAlFpCount } then {
+			enc:movRI64(dst: X64Encoder:RAX, imm: fpUsed);
 		}
 		enc:callR(reg: X64Encoder:R11);
 		popStackArgs(cleanupBytes: clean);
 		if { hasDst && dst != '' } then {
 			local Int is d: assignSlot(slots: slots, nextOff: nextOff, name: dst, bytes: 8);
-			enc:storeRbp(disp: d, src: X64Encoder:RAX);
+			if { isFloatType(ty: retType) } then {
+				enc:movsdStoreRbp(disp: d, xmm: X64Encoder:XMM0);
+			} else {
+				enc:storeRbp(disp: d, src: X64Encoder:RAX);
+			}
 		}
 	}
 
@@ -593,6 +697,164 @@ Class is SpecNativeLowerer{
 		enc:storeRbp(disp: d, src: X64Encoder:RAX);
 	}
 
+	local Function is lowerFloatCast(
+		Map of Int is slots,
+		Array of Int is nextOff,
+		String is dst,
+		String is val,
+		IrType is fromType,
+		IrType is toType,
+		Boolean is isUnsigned
+	){
+		local Int is d: assignSlot(slots: slots, nextOff: nextOff, name: dst, bytes: 8);
+		local Boolean is fromF: isFloatType(ty: fromType);
+		local Boolean is toF: isFloatType(ty: toType);
+		if { fromF && toF } then {
+			emitLoadFloatVal(slots: slots, val: val, ty: fromType, dstXmm: X64Encoder:XMM0);
+			if { fromType == IrType:F32 && toType == IrType:F64 } then {
+				enc:cvtss2sd(dstXmm: X64Encoder:XMM0, srcXmm: X64Encoder:XMM0);
+				enc:movsdStoreRbp(disp: d, xmm: X64Encoder:XMM0);
+			} else if { fromType == IrType:F64 && toType == IrType:F32 } then {
+				enc:cvtsd2ss(dstXmm: X64Encoder:XMM0, srcXmm: X64Encoder:XMM0);
+				enc:movdRXmm(gp: X64Encoder:RAX, xmm: X64Encoder:XMM0);
+				enc:storeRbp(disp: d, src: X64Encoder:RAX);
+			} else {
+				enc:movsdStoreRbp(disp: d, xmm: X64Encoder:XMM0);
+			}
+			return;
+		}
+		if { !fromF && toF } then {
+			emitLoadVal(slots: slots, val: val, dstReg: X64Encoder:RAX);
+			local Int is fromBits: intBitWidth(ty: fromType);
+			if { fromBits > 0 && fromBits < 64 } then {
+				if { fromBits == 1 || isUnsigned } then {
+					emitMaskBits(bits: fromBits);
+				} else {
+					emitSignExtendBits(bits: fromBits);
+				}
+			}
+			if { toType == IrType:F32 } then {
+				enc:cvtsi2ss(dstXmm: X64Encoder:XMM0, srcGp: X64Encoder:RAX);
+				enc:movdRXmm(gp: X64Encoder:RAX, xmm: X64Encoder:XMM0);
+				enc:storeRbp(disp: d, src: X64Encoder:RAX);
+			} else {
+				enc:cvtsi2sd(dstXmm: X64Encoder:XMM0, srcGp: X64Encoder:RAX);
+				enc:movsdStoreRbp(disp: d, xmm: X64Encoder:XMM0);
+			}
+			return;
+		}
+		emitLoadFloatVal(slots: slots, val: val, ty: fromType, dstXmm: X64Encoder:XMM0);
+		if { fromType == IrType:F32 } then {
+			enc:cvttss2si(dstGp: X64Encoder:RAX, srcXmm: X64Encoder:XMM0);
+		} else {
+			enc:cvttsd2si(dstGp: X64Encoder:RAX, srcXmm: X64Encoder:XMM0);
+		}
+		local Int is toBits: intBitWidth(ty: toType);
+		if { toBits > 0 && toBits < 64 } then {
+			if { toBits == 1 || isUnsigned } then {
+				emitMaskBits(bits: toBits);
+			} else {
+				emitSignExtendBits(bits: toBits);
+			}
+		}
+		enc:storeRbp(disp: d, src: X64Encoder:RAX);
+	}
+
+	local Function is lowerCast(
+		Map of Int is slots,
+		Array of Int is nextOff,
+		String is dst,
+		String is val,
+		IrType is fromType,
+		IrType is toType,
+		Boolean is isUnsigned
+	){
+		if { isFloatType(ty: fromType) || isFloatType(ty: toType) } then {
+			lowerFloatCast(slots: slots, nextOff: nextOff, dst: dst, val: val, fromType: fromType, toType: toType, isUnsigned: isUnsigned);
+			return;
+		}
+		lowerIntCast(slots: slots, nextOff: nextOff, dst: dst, val: val, fromType: fromType, toType: toType, isUnsigned: isUnsigned);
+	}
+
+	local Function is lowerFloatBinOp(
+		Map of Int is slots,
+		Array of Int is nextOff,
+		String is dst,
+		String is op,
+		String is lhs,
+		String is rhs,
+		IrType is ty
+	){
+		local Int is d: assignSlot(slots: slots, nextOff: nextOff, name: dst, bytes: 8);
+		local Int is pfx: if({ ty == IrType:F32 }, { 0xF3 }, { 0xF2 });
+		emitLoadFloatVal(slots: slots, val: lhs, ty: ty, dstXmm: X64Encoder:XMM0);
+		emitLoadFloatVal(slots: slots, val: rhs, ty: ty, dstXmm: X64Encoder:XMM1);
+		if { op == '+' } then { enc:sseScalarOp(prefix: pfx, op: 0x58, dstXmm: X64Encoder:XMM0, srcXmm: X64Encoder:XMM1); }
+		else if { op == '-' } then { enc:sseScalarOp(prefix: pfx, op: 0x5C, dstXmm: X64Encoder:XMM0, srcXmm: X64Encoder:XMM1); }
+		else if { op == '*' } then { enc:sseScalarOp(prefix: pfx, op: 0x59, dstXmm: X64Encoder:XMM0, srcXmm: X64Encoder:XMM1); }
+		else if { op == '/' } then { enc:sseScalarOp(prefix: pfx, op: 0x5E, dstXmm: X64Encoder:XMM0, srcXmm: X64Encoder:XMM1); }
+		else if { op == '%' } then {
+			if { ty == IrType:F32 } then {
+				enc:cvtss2sd(dstXmm: X64Encoder:XMM0, srcXmm: X64Encoder:XMM0);
+				enc:cvtss2sd(dstXmm: X64Encoder:XMM1, srcXmm: X64Encoder:XMM1);
+			}
+			callRelocs:add(item: SymReloc(patchPos: enc:callRel32Placeholder(), name: 'fmod'));
+			if { ty == IrType:F32 } then {
+				enc:cvtsd2ss(dstXmm: X64Encoder:XMM0, srcXmm: X64Encoder:XMM0);
+			}
+		} else {
+			recordUnsupported(label: "FloatBinOp:{{op}}");
+		}
+		if { ty == IrType:F32 } then {
+			enc:movdRXmm(gp: X64Encoder:RAX, xmm: X64Encoder:XMM0);
+			enc:storeRbp(disp: d, src: X64Encoder:RAX);
+		} else {
+			enc:movsdStoreRbp(disp: d, xmm: X64Encoder:XMM0);
+		}
+	}
+
+	local Function is lowerFloatCmp(
+		Map of Int is slots,
+		Array of Int is nextOff,
+		String is dst,
+		String is op,
+		String is lhs,
+		String is rhs,
+		IrType is ty
+	){
+		local Int is d: assignSlot(slots: slots, nextOff: nextOff, name: dst, bytes: 8);
+		emitLoadFloatVal(slots: slots, val: lhs, ty: ty, dstXmm: X64Encoder:XMM0);
+		emitLoadFloatVal(slots: slots, val: rhs, ty: ty, dstXmm: X64Encoder:XMM1);
+		local Boolean is swap: op == '<' || op == 'olt' || op == '<=' || op == 'ole';
+		local Int is aX: if({ swap }, { X64Encoder:XMM1 }, { X64Encoder:XMM0 });
+		local Int is bX: if({ swap }, { X64Encoder:XMM0 }, { X64Encoder:XMM1 });
+		if { ty == IrType:F32 } then {
+			enc:ucomiss(lhsXmm: aX, rhsXmm: bX);
+		} else {
+			enc:ucomisd(lhsXmm: aX, rhsXmm: bX);
+		}
+		if { op == '>' || op == 'ogt' || op == '<' || op == 'olt' } then {
+			enc:setccRax(cc: 0x97);
+		} else if { op == '>=' || op == 'oge' || op == '<=' || op == 'ole' } then {
+			enc:setccRax(cc: 0x93);
+		} else if { op == '!=' || op == 'ne' || op == 'une' } then {
+			enc:setccRax(cc: 0x95);
+			local Int is fneNan: enc:jpRel32Placeholder();
+			local Int is fneEnd: enc:jmpRel32Placeholder();
+			enc:patchRel32(patchPos: fneNan, targetPos: enc:pos());
+			enc:movRI64(dst: X64Encoder:RAX, imm: 1);
+			enc:patchRel32(patchPos: fneEnd, targetPos: enc:pos());
+		} else {
+			enc:setccRax(cc: 0x94);
+			local Int is feqNan: enc:jpRel32Placeholder();
+			local Int is feqEnd: enc:jmpRel32Placeholder();
+			enc:patchRel32(patchPos: feqNan, targetPos: enc:pos());
+			enc:xorRR(dst: X64Encoder:RAX, src: X64Encoder:RAX);
+			enc:patchRel32(patchPos: feqEnd, targetPos: enc:pos());
+		}
+		enc:storeRbp(disp: d, src: X64Encoder:RAX);
+	}
+
 	local Function is lowerBinOp(String is op){
 		if { op == '+' } then { enc:addRR(dst: X64Encoder:RAX, src: X64Encoder:RCX); return; }
 		if { op == '-' } then { enc:subRR(dst: X64Encoder:RAX, src: X64Encoder:RCX); return; }
@@ -669,8 +931,17 @@ Class is SpecNativeLowerer{
 		enc:storeRbp(disp: addrDisp, src: X64Encoder:RAX);
 	}
 
-	local Function is lowerUnaryOp(Map of Int is slots, Array of Int is nextOff, String is dst, String is op, String is operand){
+	local Function is lowerUnaryOp(Map of Int is slots, Array of Int is nextOff, String is dst, String is op, String is operand, IrType is ty){
 		local Int is d: assignSlot(slots: slots, nextOff: nextOff, name: dst, bytes: 8);
+		if { isFloatType(ty: ty) && op == '-' } then {
+			emitLoadFloatVal(slots: slots, val: operand, ty: ty, dstXmm: X64Encoder:XMM0);
+			enc:movqRXmm(gp: X64Encoder:RAX, xmm: X64Encoder:XMM0);
+			local Int is signBit: if({ ty == IrType:F32 }, { 1 << 31 }, { 1 << 63 });
+			enc:movRI64(dst: X64Encoder:RCX, imm: signBit);
+			enc:xorRR(dst: X64Encoder:RAX, src: X64Encoder:RCX);
+			enc:storeRbp(disp: d, src: X64Encoder:RAX);
+			return;
+		}
 		emitLoadVal(slots: slots, val: operand, dstReg: X64Encoder:RAX);
 		if { op == '-' } then { enc:negR(dst: X64Encoder:RAX); }
 		else if { op == '~' } then {
@@ -687,14 +958,27 @@ Class is SpecNativeLowerer{
 		enc:storeRbp(disp: d, src: X64Encoder:RAX);
 	}
 
-	local Function is lowerDirectCall(Map of Int is slots, Array of Int is nextOff, String is dst, Boolean is hasDst, String is callee, [String] is args){
-		local Int is clean: pushStackArgs(slots: slots, args: args);
-		emitArgRegs(slots: slots, args: args);
+	local Function is lowerDirectCall(
+		Map of Int is slots,
+		Array of Int is nextOff,
+		String is dst,
+		Boolean is hasDst,
+		IrType is retType,
+		String is callee,
+		[IrType] is argTypes,
+		[String] is args
+	){
+		local Int is clean: pushStackArgsTyped(slots: slots, argTypes: argTypes, args: args);
+		emitArgRegsTyped(slots: slots, argTypes: argTypes, args: args);
 		callRelocs:add(item: SymReloc(patchPos: enc:callRel32Placeholder(), name: callee));
 		popStackArgs(cleanupBytes: clean);
 		if { hasDst && dst != '' } then {
 			local Int is d: assignSlot(slots: slots, nextOff: nextOff, name: dst, bytes: 8);
-			enc:storeRbp(disp: d, src: X64Encoder:RAX);
+			if { isFloatType(ty: retType) } then {
+				enc:movsdStoreRbp(disp: d, xmm: X64Encoder:XMM0);
+			} else {
+				enc:storeRbp(disp: d, src: X64Encoder:RAX);
+			}
 		}
 	}
 
@@ -790,17 +1074,25 @@ Class is SpecNativeLowerer{
 		Array of SymReloc is brRelocs
 	){
 		match inst when [
-			IrInst:BinOp: local Function(String is dst, String is op, String is lhs, String is rhs, IrType is _ty){
+			IrInst:BinOp: local Function(String is dst, String is op, String is lhs, String is rhs, IrType is ty){
+				if { isFloatType(ty: ty) } then {
+					lowerFloatBinOp(slots: slots, nextOff: nextOff, dst: dst, op: op, lhs: lhs, rhs: rhs, ty: ty);
+					return;
+				}
 				local Int is d: assignSlot(slots: slots, nextOff: nextOff, name: dst, bytes: 8);
 				emitLoadVal(slots: slots, val: lhs, dstReg: X64Encoder:RAX);
 				emitLoadVal(slots: slots, val: rhs, dstReg: X64Encoder:RCX);
 				lowerBinOp(op: op);
 				enc:storeRbp(disp: d, src: X64Encoder:RAX);
 			},
-			IrInst:UnaryOp: local Function(String is dst, String is op, String is operand, IrType is _ty){
-				lowerUnaryOp(slots: slots, nextOff: nextOff, dst: dst, op: op, operand: operand);
+			IrInst:UnaryOp: local Function(String is dst, String is op, String is operand, IrType is ty){
+				lowerUnaryOp(slots: slots, nextOff: nextOff, dst: dst, op: op, operand: operand, ty: ty);
 			},
-			IrInst:Cmp: local Function(String is dst, String is op, String is lhs, String is rhs, IrType is _ty){
+			IrInst:Cmp: local Function(String is dst, String is op, String is lhs, String is rhs, IrType is ty){
+				if { isFloatType(ty: ty) } then {
+					lowerFloatCmp(slots: slots, nextOff: nextOff, dst: dst, op: op, lhs: lhs, rhs: rhs, ty: ty);
+					return;
+				}
 				local Int is d: assignSlot(slots: slots, nextOff: nextOff, name: dst, bytes: 8);
 				emitLoadVal(slots: slots, val: lhs, dstReg: X64Encoder:RAX);
 				emitLoadVal(slots: slots, val: rhs, dstReg: X64Encoder:RCX);
@@ -809,22 +1101,28 @@ Class is SpecNativeLowerer{
 				enc:storeRbp(disp: d, src: X64Encoder:RAX);
 			},
 			IrInst:IrCast: local Function(String is dst, String is val, IrType is fromType, IrType is toType){
-				lowerIntCast(slots: slots, nextOff: nextOff, dst: dst, val: val, fromType: fromType, toType: toType, isUnsigned: false);
+				lowerCast(slots: slots, nextOff: nextOff, dst: dst, val: val, fromType: fromType, toType: toType, isUnsigned: false);
 			},
 			IrInst:IrCastU: local Function(String is dst, String is val, IrType is fromType, IrType is toType){
-				lowerIntCast(slots: slots, nextOff: nextOff, dst: dst, val: val, fromType: fromType, toType: toType, isUnsigned: true);
+				lowerCast(slots: slots, nextOff: nextOff, dst: dst, val: val, fromType: fromType, toType: toType, isUnsigned: true);
 			},
-			IrInst:IrCall: local Function(String is dst, Boolean is hasDst, IrType is _r, String is callee, [IrType] is _at, [String] is args){
-				lowerDirectCall(slots: slots, nextOff: nextOff, dst: dst, hasDst: hasDst, callee: callee, args: args);
+			IrInst:IrCall: local Function(String is dst, Boolean is hasDst, IrType is retType, String is callee, [IrType] is argTypes, [String] is args){
+				lowerDirectCall(slots: slots, nextOff: nextOff, dst: dst, hasDst: hasDst, retType: retType, callee: callee, argTypes: argTypes, args: args);
 			},
-			IrInst:IndirectCall: local Function(String is dst, Boolean is hasDst, IrType is _r, String is fnPtr, [IrType] is _at, [String] is args){
-				emitIndirectCall(slots: slots, nextOff: nextOff, dst: dst, hasDst: hasDst, fnPtr: fnPtr, args: args, clearAl: false);
+			IrInst:IndirectCall: local Function(String is dst, Boolean is hasDst, IrType is retType, String is fnPtr, [IrType] is argTypes, [String] is args){
+				emitIndirectCall(
+					slots: slots, nextOff: nextOff, dst: dst, hasDst: hasDst, retType: retType,
+					fnPtr: fnPtr, argTypes: argTypes, args: args, setAlFpCount: false
+				);
 			},
 			IrInst:IndirectCallVariadic: local Function(
-				String is dst, Boolean is hasDst, IrType is _r, String is fnPtr,
-				[IrType] is _ft, [IrType] is _at, [String] is args
+				String is dst, Boolean is hasDst, IrType is retType, String is fnPtr,
+				[IrType] is _ft, [IrType] is argTypes, [String] is args
 			){
-				emitIndirectCall(slots: slots, nextOff: nextOff, dst: dst, hasDst: hasDst, fnPtr: fnPtr, args: args, clearAl: true);
+				emitIndirectCall(
+					slots: slots, nextOff: nextOff, dst: dst, hasDst: hasDst, retType: retType,
+					fnPtr: fnPtr, argTypes: argTypes, args: args, setAlFpCount: true
+				);
 			},
 			IrInst:Retain: local Function(String is val){
 				emitLoadVal(slots: slots, val: val, dstReg: X64Encoder:RDI);
@@ -843,16 +1141,33 @@ Class is SpecNativeLowerer{
 				brRelocs:add(item: SymReloc(patchPos: enc:jneRel32Placeholder(), name: thenLabel));
 				brRelocs:add(item: SymReloc(patchPos: enc:jmpRel32Placeholder(), name: elseLabel));
 			},
-			IrInst:Ret: local Function(Boolean is hasVal, String is val, IrType is _ty){
+			IrInst:Ret: local Function(Boolean is hasVal, String is val, IrType is ty){
 				if { hasVal } then {
-					emitLoadVal(slots: slots, val: val, dstReg: X64Encoder:RAX);
+					if { isFloatType(ty: ty) } then {
+						emitLoadFloatVal(slots: slots, val: val, ty: ty, dstXmm: X64Encoder:XMM0);
+					} else {
+						emitLoadVal(slots: slots, val: val, dstReg: X64Encoder:RAX);
+					}
 				} else {
 					enc:xorRR(dst: X64Encoder:RAX, src: X64Encoder:RAX);
 				}
 				enc:epilogue();
 			},
-			IrInst:ConstFloat: local Function(String is _d, String is _t){ recordUnsupported(label: 'ConstFloat'); },
-			IrInst:ConstFloat32: local Function(String is _d, String is _t){ recordUnsupported(label: 'ConstFloat32'); },
+			IrInst:ConstFloat: local Function(String is dst, String is text){
+				local Int is d: assignSlot(slots: slots, nextOff: nextOff, name: dst, bytes: 8);
+				local Int is bits: Mem:floatToBits(val: parseFloatExact(text: text));
+				enc:movRI64(dst: X64Encoder:RAX, imm: bits);
+				enc:storeRbp(disp: d, src: X64Encoder:RAX);
+			},
+			IrInst:ConstFloat32: local Function(String is dst, String is text){
+				local Int is d: assignSlot(slots: slots, nextOff: nextOff, name: dst, bytes: 8);
+				local Int is bits: Mem:floatToBits(val: parseFloatExact(text: text));
+				enc:movRI64(dst: X64Encoder:RAX, imm: bits);
+				enc:movqXmmR(xmm: X64Encoder:XMM0, gp: X64Encoder:RAX);
+				enc:cvtsd2ss(dstXmm: X64Encoder:XMM0, srcXmm: X64Encoder:XMM0);
+				enc:movdRXmm(gp: X64Encoder:RAX, xmm: X64Encoder:XMM0);
+				enc:storeRbp(disp: d, src: X64Encoder:RAX);
+			},
 			IrInst:IrCallVariadic: local Function(String is _d, Boolean is _h, IrType is _r, String is _c, [IrType] is _ft, [IrType] is _at, [String] is _a){
 				recordUnsupported(label: 'IrCallVariadic');
 			},
@@ -874,14 +1189,30 @@ Class is SpecNativeLowerer{
 		local Int is framePatchPos: enc:subRspPlaceholder();
 
 		local Int is pn: fn:params:length();
+		local Int is gpIdx: 0;
+		local Int is fpIdx: 0;
+		local Int is stackIdx: 0;
 		times pn { (Int is pi)
 			local IrParam is p: fn:params:get(index: pi);
 			local Int is d: assignSlot(slots: slots, nextOff: nextOff, name: p:name, bytes: 8);
-			if { pi < 6 } then {
-				enc:storeRbp(disp: d, src: regOrder:get(index: pi));
+			if { isFloatType(ty: p:ty) } then {
+				if { fpIdx < 8 } then {
+					enc:movsdStoreRbp(disp: d, xmm: fpIdx);
+					fpIdx++;
+				} else {
+					enc:loadMem(dst: X64Encoder:RAX, base: X64Encoder:RBP, disp: 16 + stackIdx * 8);
+					enc:storeRbp(disp: d, src: X64Encoder:RAX);
+					stackIdx++;
+				}
 			} else {
-				enc:loadMem(dst: X64Encoder:RAX, base: X64Encoder:RBP, disp: 16 + (pi - 6) * 8);
-				enc:storeRbp(disp: d, src: X64Encoder:RAX);
+				if { gpIdx < 6 } then {
+					enc:storeRbp(disp: d, src: regOrder:get(index: gpIdx));
+					gpIdx++;
+				} else {
+					enc:loadMem(dst: X64Encoder:RAX, base: X64Encoder:RBP, disp: 16 + stackIdx * 8);
+					enc:storeRbp(disp: d, src: X64Encoder:RAX);
+					stackIdx++;
+				}
 			}
 		}
 
@@ -1033,10 +1364,10 @@ Class is SpecNativeLowerer{
 
 	## Lowers [mod] into a runnable static Linux x86-64 ELF64 executable buffer.
 	## Returns an empty [ByteBuf] with [errorMessage] set on failure.
-	Function of ByteBuf is buildExecutable(IrModule is mod){
+	Function of ByteBuf is buildExecutable(IrModule is mod, X64Features is features: ()){
 		resetState();
 		prepareDataSections(mod: mod);
-		rt:emitAll(enc: enc, dataOffs: globalDataOffsets, rodataOffs: stringCstrOffsets);
+		rt:emitAll(enc: enc, dataOffs: globalDataOffsets, rodataOffs: stringCstrOffsets, features: features);
 
 		local String is entryName: 'main';
 		local Array of IrFunction is reachable: collectReachable(mod: mod, entryName: entryName);

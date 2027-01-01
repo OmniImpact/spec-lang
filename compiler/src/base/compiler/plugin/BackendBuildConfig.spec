@@ -17,6 +17,7 @@ Class is BackendBuildConfig{
 	Boolean is useThinLto: false;
 	Boolean is debugMode: false;
 	Boolean is nativeCpu: false;
+	String is cpuMode: '';
 	Boolean is noCache: false;
 	Boolean is cleanCache: false;
 	Boolean is usesWindow: false;

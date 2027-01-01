@@ -2457,6 +2457,7 @@ Class is Driver{
 			useThinLto: useThinLto,
 			debugMode: debugMode,
 			nativeCpu: nativeCpu,
+			cpuMode: args:getString(key: 'cpu'),
 			cleanCache: args:has(key: 'clean-cache'),
 			usesWindow: br:usesWindow,
 			jsonMode: report:jsonMode,

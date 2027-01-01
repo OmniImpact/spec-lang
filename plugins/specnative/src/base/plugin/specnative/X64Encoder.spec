@@ -13,6 +13,7 @@ Class is X64Encoder{
 	held Int is RAX: 0;
 	held Int is RCX: 1;
 	held Int is RDX: 2;
+	held Int is RBX: 3;
 	held Int is RSP: 4;
 	held Int is RBP: 5;
 	held Int is RSI: 6;
@@ -21,6 +22,15 @@ Class is X64Encoder{
 	held Int is R9: 9;
 	held Int is R10: 10;
 	held Int is R11: 11;
+
+	held Int is XMM0: 0;
+	held Int is XMM1: 1;
+	held Int is XMM2: 2;
+	held Int is XMM3: 3;
+	held Int is XMM4: 4;
+	held Int is XMM5: 5;
+	held Int is XMM6: 6;
+	held Int is XMM7: 7;
 
 	ByteBuf is code: ();
 
@@ -362,6 +372,16 @@ Class is X64Encoder{
 		return jccRel32Placeholder(opcode2: 0x82);
 	}
 
+	## Emits `jae rel32` (unsigned above or equal) and returns the byte offset of the 4-byte displacement for patching.
+	Function of Int is jaeRel32Placeholder(){
+		return jccRel32Placeholder(opcode2: 0x83);
+	}
+
+	## Emits `jp rel32` (parity / unordered NaN) and returns the 4-byte patch offset.
+	Function of Int is jpRel32Placeholder(){
+		return jccRel32Placeholder(opcode2: 0x8A);
+	}
+
 	## Emits `call rel32` and returns the byte offset of the 4-byte displacement for patching.
 	Function of Int is callRel32Placeholder(){
 		code:writeU8(v: 0xE8);
@@ -400,6 +420,186 @@ Class is X64Encoder{
 		code:writeU8(v: 0x0F);
 		code:writeU8(v: 0xAE);
 		code:writeU8(v: 0xF0);
+	}
+
+	## Emits `cpuid` (reads `EAX`/`ECX`; clobbers `EAX`, `EBX`, `ECX`, `EDX`).
+	Function is cpuid(){
+		code:writeU8(v: 0x0F);
+		code:writeU8(v: 0xA2);
+	}
+
+	## Emits `xgetbv` (reads `ECX`; returns `XCR0` in `EDX:EAX`).
+	Function is xgetbv(){
+		code:writeU8(v: 0x0F);
+		code:writeU8(v: 0x01);
+		code:writeU8(v: 0xD0);
+	}
+
+	## Emits `vzeroupper` (clears upper YMM bits before legacy SSE transitions).
+	Function is vzeroupper(){
+		code:writeU8(v: 0xC5);
+		code:writeU8(v: 0xF8);
+		code:writeU8(v: 0x77);
+	}
+
+	## Emits `movq xmm, gp` (copies 64-bit integer register bits into XMM).
+	Function is movqXmmR(Int is xmm, Int is gp){
+		code:writeU8(v: 0x66);
+		rex(w: true, reg: xmm, rm: gp);
+		code:writeU8(v: 0x0F);
+		code:writeU8(v: 0x6E);
+		code:writeU8(v: 0xC0 | ((xmm & 7) << 3) | (gp & 7));
+	}
+
+	## Emits `movq gp, xmm` (copies low 64-bit XMM bits into GP register).
+	Function is movqRXmm(Int is gp, Int is xmm){
+		code:writeU8(v: 0x66);
+		rex(w: true, reg: xmm, rm: gp);
+		code:writeU8(v: 0x0F);
+		code:writeU8(v: 0x7E);
+		code:writeU8(v: 0xC0 | ((xmm & 7) << 3) | (gp & 7));
+	}
+
+	## Emits `movd xmm, gp32` (copies low 32-bit GP bits into XMM, zeroing upper lanes).
+	Function is movdXmmR(Int is xmm, Int is gp){
+		code:writeU8(v: 0x66);
+		rex(w: false, reg: xmm, rm: gp);
+		code:writeU8(v: 0x0F);
+		code:writeU8(v: 0x6E);
+		code:writeU8(v: 0xC0 | ((xmm & 7) << 3) | (gp & 7));
+	}
+
+	## Emits `movd gp32, xmm` (copies low 32-bit XMM bits into GP register, zero-extended).
+	Function is movdRXmm(Int is gp, Int is xmm){
+		code:writeU8(v: 0x66);
+		rex(w: false, reg: xmm, rm: gp);
+		code:writeU8(v: 0x0F);
+		code:writeU8(v: 0x7E);
+		code:writeU8(v: 0xC0 | ((xmm & 7) << 3) | (gp & 7));
+	}
+
+	## Emits `movsd xmm, [rbp + disp]`.
+	Function is movsdLoadRbp(Int is xmm, Int is disp){
+		code:writeU8(v: 0xF2);
+		rex(w: false, reg: xmm, rm: X64Encoder:RBP);
+		code:writeU8(v: 0x0F);
+		code:writeU8(v: 0x10);
+		code:writeU8(v: 0x85 | ((xmm & 7) << 3));
+		code:writeI32(v: disp);
+	}
+
+	## Emits `movsd [rbp + disp], xmm`.
+	Function is movsdStoreRbp(Int is disp, Int is xmm){
+		code:writeU8(v: 0xF2);
+		rex(w: false, reg: xmm, rm: X64Encoder:RBP);
+		code:writeU8(v: 0x0F);
+		code:writeU8(v: 0x11);
+		code:writeU8(v: 0x85 | ((xmm & 7) << 3));
+		code:writeI32(v: disp);
+	}
+
+	## Emits `movsd xmm, [base + disp]`.
+	Function is movsdLoadMem(Int is xmm, Int is base, Int is disp){
+		code:writeU8(v: 0xF2);
+		rex(w: false, reg: xmm, rm: base);
+		code:writeU8(v: 0x0F);
+		code:writeU8(v: 0x10);
+		local Int is b7: base & 7;
+		code:writeU8(v: 0x80 | ((xmm & 7) << 3) | b7);
+		if { b7 == 4 } then { code:writeU8(v: 0x24); }
+		code:writeI32(v: disp);
+	}
+
+	## Emits `movsd [base + disp], xmm`.
+	Function is movsdStoreMem(Int is base, Int is disp, Int is xmm){
+		code:writeU8(v: 0xF2);
+		rex(w: false, reg: xmm, rm: base);
+		code:writeU8(v: 0x0F);
+		code:writeU8(v: 0x11);
+		local Int is b7: base & 7;
+		code:writeU8(v: 0x80 | ((xmm & 7) << 3) | b7);
+		if { b7 == 4 } then { code:writeU8(v: 0x24); }
+		code:writeI32(v: disp);
+	}
+
+	## Emits SSE2 scalar FP op (`prefix`: `0xF2`=double, `0xF3`=float; `op`: `0x58`=add, `0x5C`=sub, `0x59`=mul, `0x5E`=div, `0x51`=sqrt, `0x5D`=min, `0x5F`=max).
+	Function is sseScalarOp(Int is prefix, Int is op, Int is dstXmm, Int is srcXmm){
+		code:writeU8(v: prefix);
+		rex(w: false, reg: dstXmm, rm: srcXmm);
+		code:writeU8(v: 0x0F);
+		code:writeU8(v: op);
+		code:writeU8(v: 0xC0 | ((dstXmm & 7) << 3) | (srcXmm & 7));
+	}
+
+	## Emits `ucomisd lhsXmm, rhsXmm` (64-bit float compare setting EFLAGS).
+	Function is ucomisd(Int is lhsXmm, Int is rhsXmm){
+		code:writeU8(v: 0x66);
+		rex(w: false, reg: lhsXmm, rm: rhsXmm);
+		code:writeU8(v: 0x0F);
+		code:writeU8(v: 0x2E);
+		code:writeU8(v: 0xC0 | ((lhsXmm & 7) << 3) | (rhsXmm & 7));
+	}
+
+	## Emits `ucomiss lhsXmm, rhsXmm` (32-bit float compare setting EFLAGS).
+	Function is ucomiss(Int is lhsXmm, Int is rhsXmm){
+		rex(w: false, reg: lhsXmm, rm: rhsXmm);
+		code:writeU8(v: 0x0F);
+		code:writeU8(v: 0x2E);
+		code:writeU8(v: 0xC0 | ((lhsXmm & 7) << 3) | (rhsXmm & 7));
+	}
+
+	## Emits `cvtsi2sd dstXmm, srcGp` (signed 64-bit int -> f64).
+	Function is cvtsi2sd(Int is dstXmm, Int is srcGp){
+		code:writeU8(v: 0xF2);
+		rex(w: true, reg: dstXmm, rm: srcGp);
+		code:writeU8(v: 0x0F);
+		code:writeU8(v: 0x2A);
+		code:writeU8(v: 0xC0 | ((dstXmm & 7) << 3) | (srcGp & 7));
+	}
+
+	## Emits `cvttsd2si dstGp, srcXmm` (f64 -> signed 64-bit int, truncating).
+	Function is cvttsd2si(Int is dstGp, Int is srcXmm){
+		code:writeU8(v: 0xF2);
+		rex(w: true, reg: dstGp, rm: srcXmm);
+		code:writeU8(v: 0x0F);
+		code:writeU8(v: 0x2C);
+		code:writeU8(v: 0xC0 | ((dstGp & 7) << 3) | (srcXmm & 7));
+	}
+
+	## Emits `cvtsi2ss dstXmm, srcGp` (signed 64-bit int -> f32).
+	Function is cvtsi2ss(Int is dstXmm, Int is srcGp){
+		code:writeU8(v: 0xF3);
+		rex(w: true, reg: dstXmm, rm: srcGp);
+		code:writeU8(v: 0x0F);
+		code:writeU8(v: 0x2A);
+		code:writeU8(v: 0xC0 | ((dstXmm & 7) << 3) | (srcGp & 7));
+	}
+
+	## Emits `cvttss2si dstGp, srcXmm` (f32 -> signed 64-bit int, truncating).
+	Function is cvttss2si(Int is dstGp, Int is srcXmm){
+		code:writeU8(v: 0xF3);
+		rex(w: true, reg: dstGp, rm: srcXmm);
+		code:writeU8(v: 0x0F);
+		code:writeU8(v: 0x2C);
+		code:writeU8(v: 0xC0 | ((dstGp & 7) << 3) | (srcXmm & 7));
+	}
+
+	## Emits `cvtss2sd dstXmm, srcXmm` (f32 -> f64).
+	Function is cvtss2sd(Int is dstXmm, Int is srcXmm){
+		code:writeU8(v: 0xF3);
+		rex(w: false, reg: dstXmm, rm: srcXmm);
+		code:writeU8(v: 0x0F);
+		code:writeU8(v: 0x5A);
+		code:writeU8(v: 0xC0 | ((dstXmm & 7) << 3) | (srcXmm & 7));
+	}
+
+	## Emits `cvtsd2ss dstXmm, srcXmm` (f64 -> f32).
+	Function is cvtsd2ss(Int is dstXmm, Int is srcXmm){
+		code:writeU8(v: 0xF2);
+		rex(w: false, reg: dstXmm, rm: srcXmm);
+		code:writeU8(v: 0x0F);
+		code:writeU8(v: 0x5A);
+		code:writeU8(v: 0xC0 | ((dstXmm & 7) << 3) | (srcXmm & 7));
 	}
 
 	## Emits `mov dst, qword fs:[disp32]`.
