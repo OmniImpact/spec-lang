@@ -27,6 +27,8 @@ Class is Elf64Writer{
 	Int is argcVaddr: 0;
 	Int is argvVaddr: 0;
 	Int is tlsTableVaddr: 0;
+	Int is arcPruneVaddr: 0;
+	Int is errnoVaddr: 0;
 	Int is heapPtrVaddr: 0;
 	Int is heapEndVaddr: 0;
 	Int is bumpAllocOff: 0;
@@ -61,6 +63,8 @@ Class is Elf64Writer{
 		Int is argcSlotVaddr,
 		Int is argvSlotVaddr,
 		Int is tlsBaseVaddr,
+		Int is arcPruneStateVaddr,
+		Int is errnoSlotVaddr,
 		Int is heapPtrSlotVaddr,
 		Int is heapEndSlotVaddr,
 		Int is nlByteVaddr,
@@ -72,6 +76,8 @@ Class is Elf64Writer{
 		argcVaddr: argcSlotVaddr;
 		argvVaddr: argvSlotVaddr;
 		tlsTableVaddr: tlsBaseVaddr;
+		arcPruneVaddr: arcPruneStateVaddr;
+		errnoVaddr: errnoSlotVaddr;
 		heapPtrVaddr: heapPtrSlotVaddr;
 		heapEndVaddr: heapEndSlotVaddr;
 		nlVaddr: nlByteVaddr;
@@ -583,9 +589,25 @@ Class is Elf64Writer{
 		enc:syscall();
 		enc:ret();
 
-		# __spec_mem_vm_free(rdi=addr, rsi=bytes) -> no-op while using bump allocation
+		# __spec_mem_vm_free(rdi=addr, rsi=bytes) -> munmap(addr, bytes) when addr != 0 && bytes > 0
 		runtimeOffsets:set(key: '__spec_mem_vm_free', value: enc:pos());
+		enc:testRR(lhs: X64Encoder:RDI, rhs: X64Encoder:RDI);
+		local Int is vfNull: enc:jeRel32Placeholder();
 		enc:xorRR(dst: X64Encoder:RAX, src: X64Encoder:RAX);
+		enc:cmpRR(lhs: X64Encoder:RSI, rhs: X64Encoder:RAX);
+		local Int is vfZero: enc:jleRel32Placeholder();
+		enc:movRI64(dst: X64Encoder:RAX, imm: 11); # SYS_munmap
+		enc:syscall();
+		enc:patchRel32(patchPos: vfNull, targetPos: enc:pos());
+		enc:patchRel32(patchPos: vfZero, targetPos: enc:pos());
+		enc:xorRR(dst: X64Encoder:RAX, src: X64Encoder:RAX);
+		enc:ret();
+
+		# __spec_mem_vm_realloc(rdi=addr, rsi=oldBytes, rdx=newBytes) -> mremap(addr, oldBytes, newBytes, MREMAP_MAYMOVE=1)
+		runtimeOffsets:set(key: '__spec_mem_vm_realloc', value: enc:pos());
+		enc:movRI64(dst: X64Encoder:R10, imm: 1);
+		enc:movRI64(dst: X64Encoder:RAX, imm: 25); # SYS_mremap
+		enc:syscall();
 		enc:ret();
 
 		# __spec_mem_slab_alloc() -> mmap(0, 131072, PROT_READ|PROT_WRITE=3, MAP_PRIVATE|MAP_ANONYMOUS=0x22, -1, 0), 64KB aligned
@@ -727,14 +749,13 @@ Class is Elf64Writer{
 		enc:storeU32(base: X64Encoder:RDI, src: X64Encoder:RSI);
 		enc:ret();
 
-		# __spec_atomic_cell_new(rdi=init) -> rax=ptr
+		# __spec_atomic_cell_new(rdi=init) -> rax=ptr (8-byte aligned mmap-backed cell)
 		runtimeOffsets:set(key: '__spec_atomic_cell_new', value: enc:pos());
-		enc:movRI64(dst: X64Encoder:R10, imm: heapPtrVaddr);
-		enc:loadMem(dst: X64Encoder:RAX, base: X64Encoder:R10, disp: 0);
-		enc:movRR(dst: X64Encoder:R11, src: X64Encoder:RAX);
-		enc:movRI64(dst: X64Encoder:RCX, imm: 8);
-		enc:addRR(dst: X64Encoder:R11, src: X64Encoder:RCX);
-		enc:storeMem(base: X64Encoder:R10, disp: 0, src: X64Encoder:R11);
+		enc:push(reg: X64Encoder:RDI);
+		enc:movRI64(dst: X64Encoder:RDI, imm: 8);
+		local Int is acCall: enc:callRel32Placeholder();
+		enc:patchRel32(patchPos: acCall, targetPos: bumpAllocOff);
+		enc:pop(reg: X64Encoder:RDI);
 		enc:storeMem(base: X64Encoder:RAX, disp: 0, src: X64Encoder:RDI);
 		enc:ret();
 
@@ -743,10 +764,14 @@ Class is Elf64Writer{
 		runtimeOffsets:set(key: '__spec_atomic_cell_store', value: runtimeOffsets:get(key: '__spec_mem_atomic_store_i64', default: 0));
 		runtimeOffsets:set(key: '__spec_atomic_cell_cas', value: runtimeOffsets:get(key: '__spec_mem_atomic_cas_i64', default: 0));
 
-		# __spec_mem_arc_prune_state_addr() / __errno_location() -> address of a data word
+		# __spec_mem_arc_prune_state_addr() -> dedicated 64-byte zeroed [8 x i64] slot in .data
 		runtimeOffsets:set(key: '__spec_mem_arc_prune_state_addr', value: enc:pos());
+		enc:movRI64(dst: X64Encoder:RAX, imm: arcPruneVaddr);
+		enc:ret();
+
+		# __errno_location() -> dedicated 8-byte slot in .data
 		runtimeOffsets:set(key: '__errno_location', value: enc:pos());
-		enc:movRI64(dst: X64Encoder:RAX, imm: argcVaddr);
+		enc:movRI64(dst: X64Encoder:RAX, imm: errnoVaddr);
 		enc:ret();
 	}
 

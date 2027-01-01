@@ -76,6 +76,9 @@ Class is SpecNativeLowerer{
 		local Int is argvOff: elf:reserveDataWord();
 		local Int is tlsOff: elf:reserveDataWord();
 		elf:data:writeZeros(count: 248); # 32 * 8-byte TLS slots (slot 12=argc, 13=argv, 9-11=Cleanup, 14=Slab)
+		local Int is arcPruneOff: elf:reserveDataWord();
+		elf:data:writeZeros(count: 56); # 8 * 8-byte _spec_arc_prune_state
+		local Int is errnoOff: elf:reserveDataWord();
 		local Int is heapPtrOff: elf:reserveDataWord();
 		local Int is heapEndOff: elf:reserveDataWord();
 		local Int is emptyRegOff: elf:reserveDataWord();
@@ -83,6 +86,8 @@ Class is SpecNativeLowerer{
 		globalDataOffsets:set(key: '__argc__', value: argcOff);
 		globalDataOffsets:set(key: '__argv__', value: argvOff);
 		globalDataOffsets:set(key: '__tls_i64__', value: tlsOff);
+		globalDataOffsets:set(key: '__arc_prune_state__', value: arcPruneOff);
+		globalDataOffsets:set(key: '__errno__', value: errnoOff);
 		globalDataOffsets:set(key: '__heap_ptr__', value: heapPtrOff);
 		globalDataOffsets:set(key: '__heap_end__', value: heapEndOff);
 		globalDataOffsets:set(key: '__empty_reg__', value: emptyRegOff);
@@ -362,6 +367,9 @@ Class is SpecNativeLowerer{
 		local Map of Boolean is visited: Map();
 		local Array of String is queue: Array();
 		enqueueReachable(fnByName: fnByName, visited: visited, queue: queue, fnName: entryName);
+		enqueueReachable(fnByName: fnByName, visited: visited, queue: queue, fnName: 'Heap_allocMem');
+		enqueueReachable(fnByName: fnByName, visited: visited, queue: queue, fnName: 'Heap_freeMem');
+		enqueueReachable(fnByName: fnByName, visited: visited, queue: queue, fnName: 'Heap_reallocMem');
 		# Ensure vtable/itable targets for all structs are emitted in .text.
 		times mod:structs:length() { (Int is si)
 			local IrStruct is st: mod:structs:get(index: si);
@@ -735,6 +743,41 @@ Class is SpecNativeLowerer{
 		return true;
 	}
 
+	## When `Heap` is present in the IR module, routes `malloc`/`free`/`__spec_mem_realloc`
+	## through the real pure-Spec `Heap_allocMem`/`Heap_freeMem`/`Heap_reallocMem` functions
+	## so buffers are reclaimed via `Slab` and `munmap` instead of leaking in the arena.
+	local Function is emitAllocatorTrampolines(){
+		if { !fnOffsets:has(key: 'Heap_allocMem') || !fnOffsets:has(key: 'Heap_freeMem') || !fnOffsets:has(key: 'Heap_reallocMem') } then {
+			return;
+		}
+		# malloc(rdi=bytes) -> Heap_allocMem(rdi=0, rsi=bytes)
+		local Int is mallocOff: enc:pos();
+		enc:movRR(dst: X64Encoder:RSI, src: X64Encoder:RDI);
+		enc:xorRR(dst: X64Encoder:RDI, src: X64Encoder:RDI);
+		local Int is jpMalloc: enc:jmpRel32Placeholder();
+		enc:patchRel32(patchPos: jpMalloc, targetPos: fnOffsets:get(key: 'Heap_allocMem', default: 0));
+		fnOffsets:set(key: 'malloc', value: mallocOff);
+		fnOffsets:set(key: '__spec_mem_alloc', value: mallocOff);
+
+		# free(rdi=ptr) -> Heap_freeMem(rdi=0, rsi=ptr)
+		local Int is freeOff: enc:pos();
+		enc:movRR(dst: X64Encoder:RSI, src: X64Encoder:RDI);
+		enc:xorRR(dst: X64Encoder:RDI, src: X64Encoder:RDI);
+		local Int is jpFree: enc:jmpRel32Placeholder();
+		enc:patchRel32(patchPos: jpFree, targetPos: fnOffsets:get(key: 'Heap_freeMem', default: 0));
+		fnOffsets:set(key: 'free', value: freeOff);
+		fnOffsets:set(key: '__spec_mem_free', value: freeOff);
+
+		# __spec_mem_realloc(rdi=ptr, rsi=bytes) -> Heap_reallocMem(rdi=0, rsi=ptr, rdx=bytes)
+		local Int is reallocOff: enc:pos();
+		enc:movRR(dst: X64Encoder:RDX, src: X64Encoder:RSI);
+		enc:movRR(dst: X64Encoder:RSI, src: X64Encoder:RDI);
+		enc:xorRR(dst: X64Encoder:RDI, src: X64Encoder:RDI);
+		local Int is jpRealloc: enc:jmpRel32Placeholder();
+		enc:patchRel32(patchPos: jpRealloc, targetPos: fnOffsets:get(key: 'Heap_reallocMem', default: 0));
+		fnOffsets:set(key: '__spec_mem_realloc', value: reallocOff);
+	}
+
 	## Lowers [mod] into a runnable static Linux x86-64 ELF64 executable buffer.
 	## Returns an empty [ByteBuf] with [errorMessage] set on failure.
 	Function of ByteBuf is buildExecutable(IrModule is mod){
@@ -769,6 +812,8 @@ Class is SpecNativeLowerer{
 			argcSlotVaddr: 0,
 			argvSlotVaddr: 0,
 			tlsBaseVaddr: 0,
+			arcPruneStateVaddr: 0,
+			errnoSlotVaddr: 0,
 			heapPtrSlotVaddr: 0,
 			heapEndSlotVaddr: 0,
 			nlByteVaddr: 0,
@@ -802,6 +847,7 @@ Class is SpecNativeLowerer{
 			errorMessage: "specnative: unsupported IR op(s): {{unsupportedList}}.";
 			return ByteBuf();
 		}
+		emitAllocatorTrampolines();
 
 		# Compute final section virtual addresses now that code size is fixed.
 		local Int is textLen: enc:pos();
@@ -842,6 +888,8 @@ Class is SpecNativeLowerer{
 			argcSlotVaddr: dataVaddr + globalDataOffsets:get(key: '__argc__', default: 0),
 			argvSlotVaddr: dataVaddr + globalDataOffsets:get(key: '__argv__', default: 0),
 			tlsBaseVaddr: dataVaddr + globalDataOffsets:get(key: '__tls_i64__', default: 0),
+			arcPruneStateVaddr: dataVaddr + globalDataOffsets:get(key: '__arc_prune_state__', default: 0),
+			errnoSlotVaddr: dataVaddr + globalDataOffsets:get(key: '__errno__', default: 0),
 			heapPtrSlotVaddr: dataVaddr + globalDataOffsets:get(key: '__heap_ptr__', default: 0),
 			heapEndSlotVaddr: dataVaddr + globalDataOffsets:get(key: '__heap_end__', default: 0),
 			nlByteVaddr: rodataVaddr + stringCstrOffsets:get(key: '__nl__', default: 0),
