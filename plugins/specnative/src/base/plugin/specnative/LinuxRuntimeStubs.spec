@@ -7,7 +7,7 @@ Class is LinuxRuntimeStubs{
 	replace [String] is namespace: ['base', 'plugin', 'specnative'];
 
 	merge [[String]] is using: [
-		['base', 'plugin', 'specnative', [AddrReloc, LinuxFloatStubs, SymReloc, X64Encoder, X64Features]],
+		['base', 'plugin', 'specnative', [AddrReloc, LinuxFloatStubs, LinuxSimdStubs, SymReloc, X64Encoder, X64Features]],
 		['base', 'struct', [Array, Map]]
 	];
 
@@ -48,6 +48,7 @@ Class is LinuxRuntimeStubs{
 	local Int is cpuFeaturesOff: 0;
 	local Int is detectCpuCallPatch: 0;
 	local Int is cpuCeilingMask: 16383;
+	local X64Features is activeFeatures: ();
 	local Int is threadEnterOff: 0;
 	local Int is threadLeaveOff: 0;
 	local Int is threadNextSeqOff: 0;
@@ -108,6 +109,7 @@ Class is LinuxRuntimeStubs{
 		threadSeqOff: dataOffs:get(key: '__thread_seq__', default: 0);
 		cpuFeaturesOff: dataOffs:get(key: '__cpu_features__', default: 0);
 		cpuCeilingMask: features:runtimeCeilingMask;
+		activeFeatures: features;
 		heapPtrOff: dataOffs:get(key: '__heap_ptr__', default: 0);
 		heapEndOff: dataOffs:get(key: '__heap_end__', default: 0);
 		emptyRegOff: dataOffs:get(key: '__empty_reg__', default: 0);
@@ -148,6 +150,12 @@ Class is LinuxRuntimeStubs{
 		flt:emitFloatToString(
 			enc: enc, runtimeOffsets: runtimeOffsets, addrRelocs: addrRelocs,
 			bufAllocOff: bufAllocOff, nanStrOff: nanStrOff, infStrOff: infStrOff, negInfStrOff: negInfStrOff
+		);
+
+		local LinuxSimdStubs is simd: ();
+		simd:emitAll(
+			enc: enc, runtimeOffsets: runtimeOffsets, addrRelocs: addrRelocs,
+			features: features, cpuFeaturesOff: cpuFeaturesOff
 		);
 	}
 
@@ -354,6 +362,7 @@ Class is LinuxRuntimeStubs{
 		enc:xorRR(dst: X64Encoder:RAX, src: X64Encoder:RAX);
 		enc:cmpRR(lhs: X64Encoder:RDX, rhs: X64Encoder:RAX);
 		local Int is cpZ: enc:jleRel32Placeholder();
+		LinuxSimdStubs():emitAvx2MemCopyPrefix(enc: enc, addrRelocs: addrRelocs, features: activeFeatures, cpuFeaturesOff: cpuFeaturesOff);
 		enc:movRR(dst: X64Encoder:RCX, src: X64Encoder:RDX);
 		enc:repMovsb();
 		enc:patchRel32(patchPos: cpD, targetPos: enc:pos());
@@ -373,6 +382,7 @@ Class is LinuxRuntimeStubs{
 		enc:xorRR(dst: X64Encoder:RAX, src: X64Encoder:RAX);
 		enc:cmpRR(lhs: X64Encoder:RDX, rhs: X64Encoder:RAX);
 		local Int is msZero: enc:jleRel32Placeholder();
+		LinuxSimdStubs():emitAvx2MemSetPrefix(enc: enc, addrRelocs: addrRelocs, features: activeFeatures, cpuFeaturesOff: cpuFeaturesOff);
 		enc:movRR(dst: X64Encoder:RAX, src: X64Encoder:RSI);
 		enc:movRR(dst: X64Encoder:RCX, src: X64Encoder:RDX);
 		enc:repStosb();

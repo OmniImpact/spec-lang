@@ -602,6 +602,163 @@ Class is X64Encoder{
 		code:writeU8(v: 0xC0 | ((dstXmm & 7) << 3) | (srcXmm & 7));
 	}
 
+	## Emits `movupd xmm, [base + disp]` (128-bit unaligned 2x f64 load, SSE2).
+	Function is movupdLoadMem(Int is xmm, Int is base, Int is disp){
+		code:writeU8(v: 0x66);
+		rex(w: false, reg: xmm, rm: base);
+		code:writeU8(v: 0x0F);
+		code:writeU8(v: 0x10);
+		local Int is b7: base & 7;
+		code:writeU8(v: 0x80 | ((xmm & 7) << 3) | b7);
+		if { b7 == 4 } then { code:writeU8(v: 0x24); }
+		code:writeI32(v: disp);
+	}
+
+	## Emits `movupd [base + disp], xmm` (128-bit unaligned 2x f64 store, SSE2).
+	Function is movupdStoreMem(Int is base, Int is disp, Int is xmm){
+		code:writeU8(v: 0x66);
+		rex(w: false, reg: xmm, rm: base);
+		code:writeU8(v: 0x0F);
+		code:writeU8(v: 0x11);
+		local Int is b7: base & 7;
+		code:writeU8(v: 0x80 | ((xmm & 7) << 3) | b7);
+		if { b7 == 4 } then { code:writeU8(v: 0x24); }
+		code:writeI32(v: disp);
+	}
+
+	## Emits SSE2 128-bit packed double op (`op`: `0x58`=addpd, `0x5C`=subpd, `0x59`=mulpd, `0x51`=sqrtpd,
+	## `0x5D`=minpd, `0x5F`=maxpd, `0x54`=andpd, `0x14`=unpcklpd, `0x15`=unpckhpd).
+	Function is ssePackedPdOp(Int is op, Int is dstXmm, Int is srcXmm){
+		code:writeU8(v: 0x66);
+		rex(w: false, reg: dstXmm, rm: srcXmm);
+		code:writeU8(v: 0x0F);
+		code:writeU8(v: op);
+		code:writeU8(v: 0xC0 | ((dstXmm & 7) << 3) | (srcXmm & 7));
+	}
+
+	## Emits 3-byte VEX prefix (`0xC4`) for AVX/AVX2/FMA3/BMI1/BMI2.
+	## `pp`: 0=none, 1=66, 2=F3, 3=F2; `mapSel`: 1=0F, 2=0F38, 3=0F3A; `l`: 0=128-bit, 1=256-bit.
+	Function is vex3(Int is pp, Int is mapSel, Int is w, Int is l, Int is reg, Int is vvvv, Int is rm){
+		local Int is rInv: if({ reg >= 8 }, { 0 }, { 128 });
+		local Int is bInv: if({ rm >= 8 }, { 0 }, { 32 });
+		code:writeU8(v: 0xC4);
+		code:writeU8(v: rInv | 64 | bInv | (mapSel & 31));
+		local Int is wBit: if({ w != 0 }, { 128 }, { 0 });
+		local Int is vInv: (15 - (vvvv & 15)) << 3;
+		local Int is lBit: if({ l != 0 }, { 4 }, { 0 });
+		code:writeU8(v: wBit | vInv | lBit | (pp & 3));
+	}
+
+	## Emits `vmovupd ymm, [base + disp]` (256-bit unaligned 4x f64 load, AVX).
+	Function is vmovupdLoadMem(Int is ymm, Int is base, Int is disp){
+		vex3(pp: 1, mapSel: 1, w: 0, l: 1, reg: ymm, vvvv: 0, rm: base);
+		code:writeU8(v: 0x10);
+		local Int is b7: base & 7;
+		code:writeU8(v: 0x80 | ((ymm & 7) << 3) | b7);
+		if { b7 == 4 } then { code:writeU8(v: 0x24); }
+		code:writeI32(v: disp);
+	}
+
+	## Emits `vmovupd [base + disp], ymm` (256-bit unaligned 4x f64 store, AVX).
+	Function is vmovupdStoreMem(Int is base, Int is disp, Int is ymm){
+		vex3(pp: 1, mapSel: 1, w: 0, l: 1, reg: ymm, vvvv: 0, rm: base);
+		code:writeU8(v: 0x11);
+		local Int is b7: base & 7;
+		code:writeU8(v: 0x80 | ((ymm & 7) << 3) | b7);
+		if { b7 == 4 } then { code:writeU8(v: 0x24); }
+		code:writeI32(v: disp);
+	}
+
+	## Emits `vbroadcastsd ymm, xmm` (broadcasts low f64 of [srcXmm] into all 4 lanes of [dstYmm], AVX2).
+	Function is vbroadcastsdRR(Int is dstYmm, Int is srcXmm){
+		vex3(pp: 1, mapSel: 2, w: 0, l: 1, reg: dstYmm, vvvv: 0, rm: srcXmm);
+		code:writeU8(v: 0x19);
+		code:writeU8(v: 0xC0 | ((dstYmm & 7) << 3) | (srcXmm & 7));
+	}
+
+	## Emits VEX 256-bit 3-operand packed double op (`op`: `0x58`=vaddpd, `0x5C`=vsubpd, `0x59`=vmulpd,
+	## `0x51`=vsqrtpd (src1=0), `0x5D`=vminpd, `0x5F`=vmaxpd, `0x54`=vandpd).
+	Function is vexPdOp256(Int is op, Int is dstYmm, Int is src1Ymm, Int is src2Ymm){
+		vex3(pp: 1, mapSel: 1, w: 0, l: 1, reg: dstYmm, vvvv: src1Ymm, rm: src2Ymm);
+		code:writeU8(v: op);
+		code:writeU8(v: 0xC0 | ((dstYmm & 7) << 3) | (src2Ymm & 7));
+	}
+
+	## Emits `vfmadd213pd dstYmm, mulYmm, addYmm` (`dst = dst * mul + add`, FMA3 256-bit).
+	Function is vfmadd213pd256(Int is dstYmm, Int is mulYmm, Int is addYmm){
+		vex3(pp: 1, mapSel: 2, w: 1, l: 1, reg: dstYmm, vvvv: mulYmm, rm: addYmm);
+		code:writeU8(v: 0xA8);
+		code:writeU8(v: 0xC0 | ((dstYmm & 7) << 3) | (addYmm & 7));
+	}
+
+	## Emits `vextractf128 dstXmm, srcYmm, imm8` (AVX).
+	Function is vextractf128(Int is dstXmm, Int is srcYmm, Int is imm8){
+		vex3(pp: 1, mapSel: 3, w: 0, l: 1, reg: srcYmm, vvvv: 0, rm: dstXmm);
+		code:writeU8(v: 0x19);
+		code:writeU8(v: 0xC0 | ((srcYmm & 7) << 3) | (dstXmm & 7));
+		code:writeU8(v: imm8 & 1);
+	}
+
+	## Emits `vmovdqu ymm, [base]` (256-bit unaligned integer load, AVX).
+	Function is vmovdquLoadMem(Int is ymm, Int is base){
+		vex3(pp: 2, mapSel: 1, w: 0, l: 1, reg: ymm, vvvv: 0, rm: base);
+		code:writeU8(v: 0x6F);
+		emitIndirectModRm(reg: ymm, base: base);
+	}
+
+	## Emits `vmovdqu [base], ymm` (256-bit unaligned integer store, AVX).
+	Function is vmovdquStoreMem(Int is base, Int is ymm){
+		vex3(pp: 2, mapSel: 1, w: 0, l: 1, reg: ymm, vvvv: 0, rm: base);
+		code:writeU8(v: 0x7F);
+		emitIndirectModRm(reg: ymm, base: base);
+	}
+
+	## Emits `vpbroadcastb ymm, xmm` (AVX2).
+	Function is vpbroadcastb256(Int is dstYmm, Int is srcXmm){
+		vex3(pp: 1, mapSel: 2, w: 0, l: 1, reg: dstYmm, vvvv: 0, rm: srcXmm);
+		code:writeU8(v: 0x78);
+		code:writeU8(v: 0xC0 | ((dstYmm & 7) << 3) | (srcXmm & 7));
+	}
+
+	## Emits `vpcmpeqb dstYmm, src1Ymm, src2Ymm` (AVX2).
+	Function is vpcmpeqb256(Int is dstYmm, Int is src1Ymm, Int is src2Ymm){
+		vex3(pp: 1, mapSel: 1, w: 0, l: 1, reg: dstYmm, vvvv: src1Ymm, rm: src2Ymm);
+		code:writeU8(v: 0x74);
+		code:writeU8(v: 0xC0 | ((dstYmm & 7) << 3) | (src2Ymm & 7));
+	}
+
+	## Emits `vpmovmskb dstGp, srcYmm` (extracts 32-bit sign-bit mask of 32 bytes into [dstGp], AVX2).
+	Function is vpmovmskb256(Int is dstGp, Int is srcYmm){
+		vex3(pp: 1, mapSel: 1, w: 0, l: 1, reg: dstGp, vvvv: 0, rm: srcYmm);
+		code:writeU8(v: 0xD7);
+		code:writeU8(v: 0xC0 | ((dstGp & 7) << 3) | (srcYmm & 7));
+	}
+
+	## Emits `vpxor dstYmm, src1Ymm, src2Ymm` (AVX2).
+	Function is vpxor256(Int is dstYmm, Int is src1Ymm, Int is src2Ymm){
+		vex3(pp: 1, mapSel: 1, w: 0, l: 1, reg: dstYmm, vvvv: src1Ymm, rm: src2Ymm);
+		code:writeU8(v: 0xEF);
+		code:writeU8(v: 0xC0 | ((dstYmm & 7) << 3) | (src2Ymm & 7));
+	}
+
+	## Emits `tzcnt dst, src` (64-bit, BMI1).
+	Function is tzcnt64(Int is dst, Int is src){
+		code:writeU8(v: 0xF3);
+		rex(w: true, reg: dst, rm: src);
+		code:writeU8(v: 0x0F);
+		code:writeU8(v: 0xBC);
+		code:writeU8(v: 0xC0 | ((dst & 7) << 3) | (src & 7));
+	}
+
+	## Emits `popcnt dst, src` (64-bit, SSE4.2/POPCNT).
+	Function is popcnt64(Int is dst, Int is src){
+		code:writeU8(v: 0xF3);
+		rex(w: true, reg: dst, rm: src);
+		code:writeU8(v: 0x0F);
+		code:writeU8(v: 0xB8);
+		code:writeU8(v: 0xC0 | ((dst & 7) << 3) | (src & 7));
+	}
+
 	## Emits `mov dst, qword fs:[disp32]`.
 	Function is fsLoadMem(Int is dst, Int is disp){
 		code:writeU8(v: 0x64);
