@@ -68,6 +68,25 @@ Class is X64Encoder{
 		code:writeU8(v: 0xC0 | ((src & 7) << 3) | (dst & 7));
 	}
 
+	## Emits `mov dst, imm64` with a zero placeholder and returns the 8-byte patch offset.
+	Function of Int is movRI64Placeholder(Int is dst){
+		rex(w: true, reg: 0, rm: dst);
+		code:writeU8(v: 0xB8 + (dst & 7));
+		local Int is p: code:length();
+		code:writeU64(v: 0);
+		return p;
+	}
+
+	## Emits `sub rsp, imm32` with a zero placeholder and returns the 4-byte patch offset.
+	Function of Int is subRspPlaceholder(){
+		code:writeU8(v: 0x48);
+		code:writeU8(v: 0x81);
+		code:writeU8(v: 0xEC);
+		local Int is p: code:length();
+		code:writeI32(v: 0);
+		return p;
+	}
+
 	## Emits `mov dst, imm64`.
 	Function is movRI64(Int is dst, Int is imm){
 		rex(w: true, reg: 0, rm: dst);
@@ -290,76 +309,52 @@ Class is X64Encoder{
 		return p;
 	}
 
-	## Emits `je rel32` and returns the byte offset of the 4-byte displacement for patching.
-	Function of Int is jeRel32Placeholder(){
+	local Function of Int is jccRel32Placeholder(Int is opcode2){
 		code:writeU8(v: 0x0F);
-		code:writeU8(v: 0x84);
+		code:writeU8(v: opcode2);
 		local Int is p: code:length();
 		code:writeI32(v: 0);
 		return p;
+	}
+
+	## Emits `je rel32` and returns the byte offset of the 4-byte displacement for patching.
+	Function of Int is jeRel32Placeholder(){
+		return jccRel32Placeholder(opcode2: 0x84);
 	}
 
 	## Emits `jge rel32` and returns the byte offset of the 4-byte displacement for patching.
 	Function of Int is jgeRel32Placeholder(){
-		code:writeU8(v: 0x0F);
-		code:writeU8(v: 0x8D);
-		local Int is p: code:length();
-		code:writeI32(v: 0);
-		return p;
+		return jccRel32Placeholder(opcode2: 0x8D);
 	}
 
 	## Emits `jle rel32` and returns the byte offset of the 4-byte displacement for patching.
 	Function of Int is jleRel32Placeholder(){
-		code:writeU8(v: 0x0F);
-		code:writeU8(v: 0x8E);
-		local Int is p: code:length();
-		code:writeI32(v: 0);
-		return p;
+		return jccRel32Placeholder(opcode2: 0x8E);
 	}
 
 	## Emits `jne rel32` and returns the byte offset of the 4-byte displacement for patching.
 	Function of Int is jneRel32Placeholder(){
-		code:writeU8(v: 0x0F);
-		code:writeU8(v: 0x85);
-		local Int is p: code:length();
-		code:writeI32(v: 0);
-		return p;
+		return jccRel32Placeholder(opcode2: 0x85);
 	}
 
 	## Emits `jg rel32` and returns the byte offset of the 4-byte displacement for patching.
 	Function of Int is jgRel32Placeholder(){
-		code:writeU8(v: 0x0F);
-		code:writeU8(v: 0x8F);
-		local Int is p: code:length();
-		code:writeI32(v: 0);
-		return p;
+		return jccRel32Placeholder(opcode2: 0x8F);
 	}
 
 	## Emits `ja rel32` (unsigned above) and returns the byte offset of the 4-byte displacement for patching.
 	Function of Int is jaRel32Placeholder(){
-		code:writeU8(v: 0x0F);
-		code:writeU8(v: 0x87);
-		local Int is p: code:length();
-		code:writeI32(v: 0);
-		return p;
+		return jccRel32Placeholder(opcode2: 0x87);
 	}
 
 	## Emits `jbe rel32` (unsigned below or equal) and returns the byte offset of the 4-byte displacement for patching.
 	Function of Int is jbeRel32Placeholder(){
-		code:writeU8(v: 0x0F);
-		code:writeU8(v: 0x86);
-		local Int is p: code:length();
-		code:writeI32(v: 0);
-		return p;
+		return jccRel32Placeholder(opcode2: 0x86);
 	}
 
 	## Emits `jb rel32` (unsigned below) and returns the byte offset of the 4-byte displacement for patching.
 	Function of Int is jbRel32Placeholder(){
-		code:writeU8(v: 0x0F);
-		code:writeU8(v: 0x82);
-		local Int is p: code:length();
-		code:writeI32(v: 0);
-		return p;
+		return jccRel32Placeholder(opcode2: 0x82);
 	}
 
 	## Emits `call rel32` and returns the byte offset of the 4-byte displacement for patching.

@@ -14,6 +14,10 @@ Class of IBackendPlugin is SpecNativePlugin{
 		['base', 'sys', 'thread', ThreadScope]
 	];
 
+	held Int is SYS_FCHMODAT: 268;
+	held Int is AT_FDCWD: -100;
+	held Int is MODE_0755: 493;
+
 	replace Function of String is name(){
 		return 'specnative';
 	}
@@ -88,7 +92,14 @@ Class of IBackendPlugin is SpecNativePlugin{
 			if { pathPtr != 0 } then {
 				Mem:copy(dst: pathBuf, src: pathPtr, bytes: pathLen);
 				Mem:storeByte(ptr: pathBuf, byteOffset: pathLen, val: 0);
-				rc: Syscall:call5(nr: 268, a1: -100, a2: pathBuf, a3: 493, a4: 0, a5: 0);
+				rc: Syscall:call5(
+					nr: SpecNativePlugin:SYS_FCHMODAT,
+					a1: SpecNativePlugin:AT_FDCWD,
+					a2: pathBuf,
+					a3: SpecNativePlugin:MODE_0755,
+					a4: 0,
+					a5: 0
+				);
 			}
 			Mem:free(ptr: pathBuf);
 			if { rc != 0 } then {

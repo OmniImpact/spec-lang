@@ -22,12 +22,17 @@ Class is Elf64Writer{
 		return off;
 	}
 
+	## Reserves [bytes] zeroed bytes in `.rodata` aligned to 8 bytes and returns the offset.
+	Function of Int is reserveRodataBytes(Int is bytes){
+		rodata:alignTo(alignment: 8);
+		local Int is off: rodata:length();
+		rodata:writeZeros(count: bytes);
+		return off;
+	}
+
 	## Reserves an 8-byte aligned zeroed word in `.data` and returns its offset within `.data`.
 	Function of Int is reserveDataWord(){
-		data:alignTo(alignment: 8);
-		local Int is off: data:length();
-		data:writeU64(v: 0);
-		return off;
+		return reserveDataBytes(bytes: 8);
 	}
 
 	## Reserves [bytes] zeroed bytes in `.data` aligned to 8 bytes and returns the offset.
@@ -38,25 +43,28 @@ Class is Elf64Writer{
 		return off;
 	}
 
-	## Reserves a 64-byte aligned `SpecBuf` string header in `.rodata` and returns its offset.
-	Function of Int is reserveStringHeader(){
-		rodata:alignTo(alignment: 8);
-		local Int is off: rodata:length();
-		rodata:writeZeros(count: 64);
-		return off;
+	## Returns the 8-byte aligned file offset of `.rodata` given [textLen].
+	Function of Int is rodataOffset(Int is textLen){
+		local Int is raw: Elf64Writer:CODE_OFFSET + textLen;
+		return raw + ((8 - (raw % 8)) % 8);
+	}
+
+	## Returns the 8-byte aligned file offset of `.data` given [textLen].
+	Function of Int is dataOffset(Int is textLen){
+		local Int is raw: rodataOffset(textLen: textLen) + rodata:length();
+		return raw + ((8 - (raw % 8)) % 8);
 	}
 
 	## Packages [textBuf], `.rodata`, and `.data` into a runnable static ELF64 executable buffer.
 	Function of ByteBuf is buildExecutable(ByteBuf is textBuf, Int is entryCodeOffset){
 		local ByteBuf is out: ();
+		local Int is textLen: textBuf:length();
 		local Int is entryVaddr: Elf64Writer:BASE_VADDR + Elf64Writer:CODE_OFFSET + entryCodeOffset;
-		local Int is rodataOff: Elf64Writer:CODE_OFFSET + textBuf:length();
-		local Int is padRodata: (8 - (rodataOff % 8)) % 8;
-		rodataOff: rodataOff + padRodata;
-		local Int is dataOff: rodataOff + rodata:length();
-		local Int is padData: (8 - (dataOff % 8)) % 8;
-		dataOff: dataOff + padData;
-		local Int is fileSize: dataOff + data:length();
+		local Int is roOff: rodataOffset(textLen: textLen);
+		local Int is padRodata: roOff - (Elf64Writer:CODE_OFFSET + textLen);
+		local Int is daOff: dataOffset(textLen: textLen);
+		local Int is padData: daOff - (roOff + rodata:length());
+		local Int is fileSize: daOff + data:length();
 
 		# 64-byte ELF64 header
 		out:writeU8(v: 0x7F);

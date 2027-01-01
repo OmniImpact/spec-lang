@@ -7,7 +7,7 @@ Class is LinuxRuntimeStubs{
 	replace [String] is namespace: ['base', 'plugin', 'specnative'];
 
 	merge [[String]] is using: [
-		['base', 'plugin', 'specnative', X64Encoder],
+		['base', 'plugin', 'specnative', [AddrReloc, SymReloc, X64Encoder]],
 		['base', 'struct', [Array, Map]]
 	];
 
@@ -23,11 +23,8 @@ Class is LinuxRuntimeStubs{
 	Int is boxDestroyOff: 0;
 	Int is noopOff: 0;
 
-	Array of Int is relocPos: Array();
-	Array of Int is relocKind: Array(); # 0 = rodata, 1 = data, 2 = code
-	Array of Int is relocOff: Array();
-	Array of Int is extCallPos: Array();
-	Array of String is extCallNames: Array();
+	Array of AddrReloc is addrRelocs: Array();
+	Array of SymReloc is extCalls: Array();
 
 	local Int is argcOff: 0;
 	local Int is argvOff: 0;
@@ -45,29 +42,34 @@ Class is LinuxRuntimeStubs{
 	local Int is falseStrOff: 0;
 
 	local Function is emitRelocImm(X64Encoder is enc, Int is dst, Int is kind, Int is off){
-		enc:rex(w: true, reg: 0, rm: dst);
-		enc:code:writeU8(v: 0xB8 + (dst & 7));
-		relocPos:add(item: enc:pos());
-		relocKind:add(item: kind);
-		relocOff:add(item: off);
-		enc:code:writeU64(v: 0);
+		addrRelocs:add(item: AddrReloc(patchPos: enc:movRI64Placeholder(dst: dst), kind: kind, offset: off));
 	}
 
 	local Function is emitRodataImm(X64Encoder is enc, Int is dst, Int is rodataOffset){
-		emitRelocImm(enc: enc, dst: dst, kind: 0, off: rodataOffset);
+		emitRelocImm(enc: enc, dst: dst, kind: AddrReloc:RODATA, off: rodataOffset);
 	}
 
 	local Function is emitDataImm(X64Encoder is enc, Int is dst, Int is dataOffset){
-		emitRelocImm(enc: enc, dst: dst, kind: 1, off: dataOffset);
+		emitRelocImm(enc: enc, dst: dst, kind: AddrReloc:DATA, off: dataOffset);
 	}
 
 	local Function is emitCodeImm(X64Encoder is enc, Int is dst, Int is codeOffset){
-		emitRelocImm(enc: enc, dst: dst, kind: 2, off: codeOffset);
+		emitRelocImm(enc: enc, dst: dst, kind: AddrReloc:CODE, off: codeOffset);
 	}
 
 	local Function is emitExtCall(X64Encoder is enc, String is name){
-		extCallPos:add(item: enc:callRel32Placeholder());
-		extCallNames:add(item: name);
+		extCalls:add(item: SymReloc(patchPos: enc:callRel32Placeholder(), name: name));
+	}
+
+	## Emits `mmap(0, rsi, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0)`.
+	local Function is emitMmapAnon(X64Encoder is enc){
+		enc:xorRR(dst: X64Encoder:RDI, src: X64Encoder:RDI);
+		enc:movRI64(dst: X64Encoder:RDX, imm: 3);
+		enc:movRI64(dst: X64Encoder:R10, imm: 0x22);
+		enc:movRI64(dst: X64Encoder:R8, imm: -1);
+		enc:xorRR(dst: X64Encoder:R9, src: X64Encoder:R9);
+		enc:movRI64(dst: X64Encoder:RAX, imm: 9);
+		enc:syscall();
 	}
 
 	## Emits all Linux x86-64 runtime stubs in a single pass.
@@ -77,11 +79,8 @@ Class is LinuxRuntimeStubs{
 		Map of Int is rodataOffs
 	){
 		runtimeOffsets: Map();
-		relocPos: Array();
-		relocKind: Array();
-		relocOff: Array();
-		extCallPos: Array();
-		extCallNames: Array();
+		addrRelocs: Array();
+		extCalls: Array();
 		argcOff: dataOffs:get(key: '__argc__', default: 0);
 		argvOff: dataOffs:get(key: '__argv__', default: 0);
 		tlsOff: dataOffs:get(key: '__tls_i64__', default: 0);
@@ -116,11 +115,10 @@ Class is LinuxRuntimeStubs{
 
 	## Patches all absolute `.rodata`/`.data`/`.text` immediates recorded during [emitAll].
 	Function is patchRelocations(X64Encoder is enc, Int is textVaddr, Int is rodataVaddr, Int is dataVaddr){
-		times relocPos:length() { (Int is i)
-			local Int is kind: relocKind:get(index: i, default: 0);
-			local Int is off: relocOff:get(index: i, default: 0);
-			local Int is base: if({ kind == 0 }, { rodataVaddr }, { if({ kind == 1 }, { dataVaddr }, { textVaddr }) });
-			enc:code:patchU64(offset: relocPos:get(index: i), v: base + off);
+		times addrRelocs:length() { (Int is i)
+			local AddrReloc is r: addrRelocs:get(index: i);
+			local Int is base: if({ r:kind == AddrReloc:RODATA }, { rodataVaddr }, { if({ r:kind == AddrReloc:DATA }, { dataVaddr }, { textVaddr }) });
+			enc:code:patchU64(offset: r:patchPos, v: base + r:offset);
 		}
 	}
 
@@ -230,7 +228,6 @@ Class is LinuxRuntimeStubs{
 		runtimeOffsets:set(key: 'spec_rt_wait_word', value: noopOff);
 		runtimeOffsets:set(key: '__spec_mem_claim_pool_addr', value: noopOff);
 		runtimeOffsets:set(key: '__spec_mem_is_multithreaded', value: noopOff);
-		runtimeOffsets:set(key: '__spec_check_byte', value: noopOff);
 		runtimeOffsets:set(key: '__spec_mem_visit_reg_count', value: noopOff);
 		runtimeOffsets:set(key: '__spec_mem_class_reg_count', value: noopOff);
 		runtimeOffsets:set(key: 'localtime_r', value: noopOff);
@@ -292,6 +289,15 @@ Class is LinuxRuntimeStubs{
 		enc:movRI64(dst: X64Encoder:RDI, imm: 1);
 		enc:movRI64(dst: X64Encoder:RAX, imm: 231);
 		enc:syscall();
+
+		# __spec_check_byte(rdi=v) -> range-check unsigned 0..255, return v in rax
+		runtimeOffsets:set(key: '__spec_check_byte', value: enc:pos());
+		enc:movRI64(dst: X64Encoder:RCX, imm: 255);
+		enc:cmpRR(lhs: X64Encoder:RDI, rhs: X64Encoder:RCX);
+		local Int is cbOob: enc:jaRel32Placeholder();
+		enc:patchRel32(patchPos: cbOob, targetPos: runtimeOffsets:get(key: 'spec_panic_cast', default: 0));
+		enc:movRR(dst: X64Encoder:RAX, src: X64Encoder:RDI);
+		enc:ret();
 
 		runtimeOffsets:set(key: '__spec_mem_copy', value: enc:pos());
 		enc:testRR(lhs: X64Encoder:RDI, rhs: X64Encoder:RDI);
@@ -443,13 +449,7 @@ Class is LinuxRuntimeStubs{
 	local Function is emitVmAndSlab(X64Encoder is enc){
 		runtimeOffsets:set(key: '__spec_mem_vm_alloc', value: enc:pos());
 		enc:movRR(dst: X64Encoder:RSI, src: X64Encoder:RDI);
-		enc:xorRR(dst: X64Encoder:RDI, src: X64Encoder:RDI);
-		enc:movRI64(dst: X64Encoder:RDX, imm: 3);
-		enc:movRI64(dst: X64Encoder:R10, imm: 0x22);
-		enc:movRI64(dst: X64Encoder:R8, imm: -1);
-		enc:xorRR(dst: X64Encoder:R9, src: X64Encoder:R9);
-		enc:movRI64(dst: X64Encoder:RAX, imm: 9);
-		enc:syscall();
+		emitMmapAnon(enc: enc);
 		enc:ret();
 
 		runtimeOffsets:set(key: '__spec_mem_vm_free', value: enc:pos());
@@ -474,14 +474,8 @@ Class is LinuxRuntimeStubs{
 		# __spec_mem_slab_alloc() -> 64 KiB aligned anonymous mapping, trimming unaligned head/tail pages.
 		runtimeOffsets:set(key: '__spec_mem_slab_alloc', value: enc:pos());
 		enc:prologue(frameSize: 32);
-		enc:xorRR(dst: X64Encoder:RDI, src: X64Encoder:RDI);
 		enc:movRI64(dst: X64Encoder:RSI, imm: 131072);
-		enc:movRI64(dst: X64Encoder:RDX, imm: 3);
-		enc:movRI64(dst: X64Encoder:R10, imm: 0x22);
-		enc:movRI64(dst: X64Encoder:R8, imm: -1);
-		enc:xorRR(dst: X64Encoder:R9, src: X64Encoder:R9);
-		enc:movRI64(dst: X64Encoder:RAX, imm: 9);
-		enc:syscall();
+		emitMmapAnon(enc: enc);
 		enc:xorRR(dst: X64Encoder:RCX, src: X64Encoder:RCX);
 		enc:cmpRR(lhs: X64Encoder:RAX, rhs: X64Encoder:RCX);
 		local Int is slOk: enc:jgeRel32Placeholder();
@@ -668,13 +662,7 @@ Class is LinuxRuntimeStubs{
 		enc:movRI64(dst: X64Encoder:RCX, imm: -4096);
 		enc:andRR(dst: X64Encoder:RSI, src: X64Encoder:RCX);
 		enc:storeRbp(disp: -16, src: X64Encoder:RSI);
-		enc:xorRR(dst: X64Encoder:RDI, src: X64Encoder:RDI);
-		enc:movRI64(dst: X64Encoder:RDX, imm: 3);
-		enc:movRI64(dst: X64Encoder:R10, imm: 0x22);
-		enc:movRI64(dst: X64Encoder:R8, imm: -1);
-		enc:xorRR(dst: X64Encoder:R9, src: X64Encoder:R9);
-		enc:movRI64(dst: X64Encoder:RAX, imm: 9);
-		enc:syscall();
+		emitMmapAnon(enc: enc);
 		enc:xorRR(dst: X64Encoder:RCX, src: X64Encoder:RCX);
 		enc:cmpRR(lhs: X64Encoder:RAX, rhs: X64Encoder:RCX);
 		local Int is baOk: enc:jgeRel32Placeholder();
@@ -696,14 +684,16 @@ Class is LinuxRuntimeStubs{
 	}
 
 	local Function is emitFallbackWrappers(X64Encoder is enc){
-		runtimeOffsets:set(key: 'malloc', value: enc:pos());
-		runtimeOffsets:set(key: '__spec_mem_alloc', value: enc:pos());
+		local Int is fbMallocOff: enc:pos();
+		runtimeOffsets:set(key: 'malloc', value: fbMallocOff);
+		runtimeOffsets:set(key: '__spec_mem_alloc', value: fbMallocOff);
 		enc:prologue(frameSize: 16);
+		enc:storeRbp(disp: -8, src: X64Encoder:RDI); # requested payload size
 		enc:movRI64(dst: X64Encoder:RCX, imm: 16);
 		enc:addRR(dst: X64Encoder:RDI, src: X64Encoder:RCX);
 		local Int is malCall: enc:callRel32Placeholder();
 		enc:patchRel32(patchPos: malCall, targetPos: bumpAllocOff);
-		enc:movRI64(dst: X64Encoder:RCX, imm: 0x100000001);
+		enc:loadRbp(dst: X64Encoder:RCX, disp: -8);
 		enc:storeMem(base: X64Encoder:RAX, disp: 0, src: X64Encoder:RCX);
 		enc:movRI64(dst: X64Encoder:RCX, imm: 1);
 		enc:storeMem(base: X64Encoder:RAX, disp: 8, src: X64Encoder:RCX);
@@ -715,18 +705,25 @@ Class is LinuxRuntimeStubs{
 		runtimeOffsets:set(key: '__spec_mem_free', value: noopOff);
 
 		runtimeOffsets:set(key: '__spec_mem_realloc', value: enc:pos());
-		enc:prologue(frameSize: 16);
-		enc:storeRbp(disp: -8, src: X64Encoder:RDI);
-		enc:storeRbp(disp: -16, src: X64Encoder:RSI);
+		enc:prologue(frameSize: 32);
+		enc:storeRbp(disp: -8, src: X64Encoder:RDI);  # oldPtr
+		enc:storeRbp(disp: -16, src: X64Encoder:RSI); # newBytes
 		enc:movRR(dst: X64Encoder:RDI, src: X64Encoder:RSI);
 		local Int is raCall: enc:callRel32Placeholder();
-		enc:patchRel32(patchPos: raCall, targetPos: bumpAllocOff);
+		enc:patchRel32(patchPos: raCall, targetPos: fbMallocOff);
+		enc:storeRbp(disp: -24, src: X64Encoder:RAX); # newPtr
 		enc:loadRbp(dst: X64Encoder:RSI, disp: -8);
 		enc:testRR(lhs: X64Encoder:RSI, rhs: X64Encoder:RSI);
 		local Int is raDone: enc:jeRel32Placeholder();
+		enc:loadMem(dst: X64Encoder:RCX, base: X64Encoder:RSI, disp: -16); # oldBytes
+		enc:loadRbp(dst: X64Encoder:RDX, disp: -16);                       # newBytes
+		enc:cmpRR(lhs: X64Encoder:RCX, rhs: X64Encoder:RDX);
+		local Int is raUseOld: enc:jbeRel32Placeholder();
+		enc:movRR(dst: X64Encoder:RCX, src: X64Encoder:RDX);
+		enc:patchRel32(patchPos: raUseOld, targetPos: enc:pos());
 		enc:movRR(dst: X64Encoder:RDI, src: X64Encoder:RAX);
-		enc:loadRbp(dst: X64Encoder:RCX, disp: -16);
 		enc:repMovsb();
+		enc:loadRbp(dst: X64Encoder:RAX, disp: -24);
 		enc:patchRel32(patchPos: raDone, targetPos: enc:pos());
 		enc:epilogue();
 
@@ -777,6 +774,7 @@ Class is LinuxRuntimeStubs{
 		enc:loadRbp(dst: X64Encoder:RDI, disp: -8);
 		enc:xorRR(dst: X64Encoder:RAX, src: X64Encoder:RAX);
 		enc:storeMem(base: X64Encoder:RDI, disp: 0, src: X64Encoder:RAX);
+		# Only heap-backed SpecBufs store a cache_key at [self+40]; SBO buffers store inline chars at [self+36..59].
 		enc:loadMem(dst: X64Encoder:RAX, base: X64Encoder:RDI, disp: 40);
 		enc:xorRR(dst: X64Encoder:RCX, src: X64Encoder:RCX);
 		enc:cmpRR(lhs: X64Encoder:RAX, rhs: X64Encoder:RCX);
