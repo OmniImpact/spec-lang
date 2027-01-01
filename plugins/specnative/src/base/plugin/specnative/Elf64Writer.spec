@@ -31,6 +31,13 @@ Class is Elf64Writer{
 	local Int is relaCount: 0;
 	local Int is gotOff: 0;
 	local Int is dynamicOff: 0;
+	local Array of String is extraSecNames: Array();
+	local Array of Int is extraSecTypes: Array();
+	local Array of Int is extraSecLinks: Array();
+	local Array of Int is extraSecInfos: Array();
+	local Array of Int is extraSecAligns: Array();
+	local Array of Int is extraSecEntSizes: Array();
+	local Array of ByteBuf is extraSecData: Array();
 
 	## Returns the file offset where `.text` begins (`0x80` static, `0x180` dynamic).
 	Function of Int is codeOffset(){
@@ -167,7 +174,127 @@ Class is Elf64Writer{
 		out:writeU64(v: pAlign);
 	}
 
-	## Packages [textBuf], `.rodata`, and `.data` into a runnable static or dynamic ELF64 executable buffer.
+	## Registers a non-loaded ELF64 section (e.g. `.symtab`, `.strtab`, `.debug_*`) to append after `.data`.
+	Function is addExtraSection(
+		String is name,
+		Int is shType,
+		Int is shLink,
+		Int is shInfo,
+		Int is shAlign,
+		Int is shEntSize,
+		ByteBuf is payload
+	){
+		extraSecNames:add(item: name);
+		extraSecTypes:add(item: shType);
+		extraSecLinks:add(item: shLink);
+		extraSecInfos:add(item: shInfo);
+		extraSecAligns:add(item: shAlign);
+		extraSecEntSizes:add(item: shEntSize);
+		extraSecData:add(item: payload);
+	}
+
+	local Function is writeShdr(
+		ByteBuf is out,
+		Int is shName,
+		Int is shType,
+		Int is shFlags,
+		Int is shAddr,
+		Int is shOff,
+		Int is shSize,
+		Int is shLink,
+		Int is shInfo,
+		Int is shAlign,
+		Int is shEntSize
+	){
+		out:writeI32(v: shName);
+		out:writeI32(v: shType);
+		out:writeU64(v: shFlags);
+		out:writeU64(v: shAddr);
+		out:writeU64(v: shOff);
+		out:writeU64(v: shSize);
+		out:writeI32(v: shLink);
+		out:writeI32(v: shInfo);
+		out:writeU64(v: shAlign);
+		out:writeU64(v: shEntSize);
+	}
+
+	local Function is appendSectionTable(ByteBuf is out, Int is cOff, Int is textLen, Int is roOff, Int is daOff){
+		local ByteBuf is shstrtab: ();
+		shstrtab:writeU8(v: 0);
+		local Int is textNameOff: shstrtab:length();
+		shstrtab:writeString(text: '.text', nulTerminate: true);
+		local Int is rodataNameOff: shstrtab:length();
+		shstrtab:writeString(text: '.rodata', nulTerminate: true);
+		local Int is dataNameOff: shstrtab:length();
+		shstrtab:writeString(text: '.data', nulTerminate: true);
+		local Array of Int is extraNameOffs: Array();
+		local Array of Int is extraFileOffs: Array();
+		times extraSecNames:length() { (Int is ei)
+			extraNameOffs:add(item: shstrtab:length());
+			shstrtab:writeString(text: extraSecNames:get(index: ei, default: ''), nulTerminate: true);
+			local Int is al: extraSecAligns:get(index: ei, default: 1);
+			if { al > 1 } then { out:alignTo(alignment: al); }
+			extraFileOffs:add(item: out:length());
+			out:writeBuf(other: extraSecData:get(index: ei, default: ByteBuf()));
+		}
+		local Int is shstrNameOff: shstrtab:length();
+		shstrtab:writeString(text: '.shstrtab', nulTerminate: true);
+		local Int is shstrFileOff: out:length();
+		out:writeBuf(other: shstrtab);
+
+		out:alignTo(alignment: 8);
+		local Int is shdrOff: out:length();
+		# [0] SHT_NULL
+		writeShdr(out: out, shName: 0, shType: 0, shFlags: 0, shAddr: 0, shOff: 0, shSize: 0, shLink: 0, shInfo: 0, shAlign: 0, shEntSize: 0);
+		# [1] .text
+		writeShdr(
+			out: out, shName: textNameOff, shType: 1, shFlags: 6,
+			shAddr: Elf64Writer:BASE_VADDR + cOff, shOff: cOff, shSize: textLen,
+			shLink: 0, shInfo: 0, shAlign: 16, shEntSize: 0
+		);
+		# [2] .rodata
+		writeShdr(
+			out: out, shName: rodataNameOff, shType: 1, shFlags: 2,
+			shAddr: Elf64Writer:BASE_VADDR + roOff, shOff: roOff, shSize: rodata:length(),
+			shLink: 0, shInfo: 0, shAlign: 8, shEntSize: 0
+		);
+		# [3] .data
+		writeShdr(
+			out: out, shName: dataNameOff, shType: 1, shFlags: 3,
+			shAddr: Elf64Writer:BASE_VADDR + daOff, shOff: daOff, shSize: data:length(),
+			shLink: 0, shInfo: 0, shAlign: 8, shEntSize: 0
+		);
+		# [4..4+N-1] extra non-loaded sections
+		times extraSecNames:length() { (Int is ei)
+			local ByteBuf is secBuf: extraSecData:get(index: ei, default: ByteBuf());
+			writeShdr(
+				out: out,
+				shName: extraNameOffs:get(index: ei, default: 0),
+				shType: extraSecTypes:get(index: ei, default: 1),
+				shFlags: 0, shAddr: 0,
+				shOff: extraFileOffs:get(index: ei, default: 0),
+				shSize: secBuf:length(),
+				shLink: extraSecLinks:get(index: ei, default: 0),
+				shInfo: extraSecInfos:get(index: ei, default: 0),
+				shAlign: extraSecAligns:get(index: ei, default: 1),
+				shEntSize: extraSecEntSizes:get(index: ei, default: 0)
+			);
+		}
+		# [4+N] .shstrtab
+		local Int is shstrIdx: 4 + extraSecNames:length();
+		writeShdr(
+			out: out, shName: shstrNameOff, shType: 3, shFlags: 0,
+			shAddr: 0, shOff: shstrFileOff, shSize: shstrtab:length(),
+			shLink: 0, shInfo: 0, shAlign: 1, shEntSize: 0
+		);
+		local Int is shnum: shstrIdx + 1;
+		out:patchU64(offset: 40, v: shdrOff);
+		out:patchU16(offset: 58, v: 64);
+		out:patchU16(offset: 60, v: shnum);
+		out:patchU16(offset: 62, v: shstrIdx);
+	}
+
+	## Packages [textBuf], `.rodata`, `.data`, and optional symbol/DWARF sections into a runnable ELF64 executable buffer.
 	Function of ByteBuf is buildExecutable(ByteBuf is textBuf, Int is entryCodeOffset){
 		local ByteBuf is out: ();
 		local Int is textLen: textBuf:length();
@@ -225,6 +352,10 @@ Class is Elf64Writer{
 		out:writeBuf(other: rodata);
 		out:writeZeros(count: padData);
 		out:writeBuf(other: data);
+
+		if { extraSecNames:length() > 0 } then {
+			appendSectionTable(out: out, cOff: cOff, textLen: textLen, roOff: roOff, daOff: daOff);
+		}
 		return out;
 	}
 }

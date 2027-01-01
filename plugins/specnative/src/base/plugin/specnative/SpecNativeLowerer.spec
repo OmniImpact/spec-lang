@@ -7,15 +7,18 @@ Class is SpecNativeLowerer{
 	replace [String] is namespace: ['base', 'plugin', 'specnative'];
 
 	merge [[String]] is using: [
-		['base', 'compiler', 'ir', [IrBlock, IrFunction, IrInst, IrModule, IrParam, IrStruct, IrType]],
-		['base', 'plugin', 'specnative', [AddrReloc, ByteBuf, Elf64Writer, LinuxRegistryEmitter, LinuxRuntimeStubs, StaticStringSlot, SymReloc, X64Encoder, X64Features]],
+		['base', 'compiler', 'ir', [IrBlock, IrDebugVar, IrFunction, IrInst, IrModule, IrParam, IrStruct, IrType]],
+		['base', 'plugin', 'specnative', [AddrReloc, ByteBuf, Elf64DebugEmitter, Elf64Writer, LinuxRegistryEmitter, LinuxRuntimeStubs, StaticStringSlot, SymReloc, X64Encoder, X64Features]],
 		['base', 'struct', [Array, Map]],
 		['base', 'sys', as Mem()]
 	];
 
 	String is errorMessage: '';
+	Boolean is isDynamicOutput: false;
 
 	local Elf64Writer is elf: ();
+	local Elf64DebugEmitter is dbg: ();
+	local Boolean is emitDebug: false;
 	local X64Encoder is enc: ();
 	local LinuxRuntimeStubs is rt: ();
 	local LinuxRegistryEmitter is regs: ();
@@ -1567,7 +1570,11 @@ Class is SpecNativeLowerer{
 	}
 
 	local Function is lowerFunction(IrModule is mod, IrFunction is fn){
-		fnOffsets:set(key: fn:name, value: enc:pos());
+		local Int is fnStartOff: enc:pos();
+		fnOffsets:set(key: fn:name, value: fnStartOff);
+		local Int is fnFileId: if({ emitDebug }, { dbg:internFile(path: fn:sourceFile) }, { 0 });
+		local Int is subIdx: if({ emitDebug }, { dbg:beginSubprogram(name: fn:name, fileId: fnFileId, line: fn:line, startOff: fnStartOff) }, { -1 });
+		if { emitDebug } then { dbg:beginFunctionLines(); }
 		local Map of Int is slots: Map();
 		local Array of Int is nextOff: Array([0]);
 		local [Int] is regOrder: [X64Encoder:RDI, X64Encoder:RSI, X64Encoder:RDX, X64Encoder:RCX, X64Encoder:R8, X64Encoder:R9];
@@ -1611,6 +1618,13 @@ Class is SpecNativeLowerer{
 			local IrBlock is blk: fn:blocks:get(index: bi);
 			labelPositions:set(key: blk:label, value: enc:pos());
 			times blk:insts:length() { (Int is ii)
+				if { emitDebug && ii < blk:instLines:length() } then {
+					local Int is ln: blk:instLines:get(index: ii, default: 0);
+					local Int is col: if({ ii < blk:instCols:length() }, { blk:instCols:get(index: ii, default: 1) }, { 1 });
+					if { ln > 0 } then {
+						dbg:addLine(codeOff: enc:pos(), fileId: fnFileId, line: ln, col: col);
+					}
+				}
 				lowerInst(mod: mod, slots: slots, nextOff: nextOff, inst: blk:insts:get(index: ii), brRelocs: brRelocs);
 			}
 		}
@@ -1623,6 +1637,24 @@ Class is SpecNativeLowerer{
 			if { labelPositions:has(key: br:name) } then {
 				enc:patchRel32(patchPos: br:patchPos, targetPos: labelPositions:get(key: br:name, default: 0));
 			}
+		}
+
+		local Int is fnEndOff: enc:pos();
+		dbg:addFuncSymbol(name: fn:name, startOff: fnStartOff, size: fnEndOff - fnStartOff);
+		if { emitDebug && subIdx >= 0 } then {
+			times fn:debugVars:length() { (Int is vi)
+				local IrDebugVar is dv: fn:debugVars:get(index: vi);
+				local String is bufKey: "{{dv:slot}}__buf";
+				local Boolean is hasBuf: slots:has(key: bufKey);
+				if { hasBuf || slots:has(key: dv:slot) } then {
+					local Int is vDisp: if({ hasBuf }, { slots:get(key: bufKey, default: -8) }, { slots:get(key: dv:slot, default: -8) });
+					dbg:addSubprogramVar(
+						subIdx: subIdx, name: dv:name, rbpDisp: vDisp,
+						irType: dv:irType, line: dv:line, isParam: dv:argIndex > 0
+					);
+				}
+			}
+			dbg:endSubprogram(subIdx: subIdx, endOff: fnEndOff);
 		}
 	}
 
@@ -1730,7 +1762,10 @@ Class is SpecNativeLowerer{
 
 	local Function is resetState(){
 		errorMessage: '';
+		isDynamicOutput: false;
 		elf: Elf64Writer();
+		dbg: Elf64DebugEmitter();
+		emitDebug: false;
 		enc: X64Encoder();
 		rt: LinuxRuntimeStubs();
 		regs: LinuxRegistryEmitter();
@@ -1859,10 +1894,44 @@ Class is SpecNativeLowerer{
 		}
 	}
 
+	local Function is attachSymbolAndDebugSections(Int is textVaddr, Int is textLen, String is inputPath){
+		dbg:addFuncSymbol(name: '_start', startOff: rt:startOffset, size: 16);
+		if { rt:runtimeOffsets:has(key: 'spec_panic') } then {
+			dbg:addFuncSymbol(name: 'spec_panic', startOff: rt:runtimeOffsets:get(key: 'spec_panic', default: 0), size: 32);
+		}
+		if { rt:runtimeOffsets:has(key: '__spec_mem_panic') } then {
+			dbg:addFuncSymbol(name: '__spec_mem_panic', startOff: rt:runtimeOffsets:get(key: '__spec_mem_panic', default: 0), size: 32);
+		}
+
+		local ByteBuf is symtabBuf: ();
+		local ByteBuf is strtabBuf: ();
+		dbg:buildSymtab(textVaddr: textVaddr, textSectionIdx: 1, symtabOut: symtabBuf, strtabOut: strtabBuf);
+		# Section [4] = .symtab (sh_link = 5 -> .strtab, sh_info = 1 -> first global), Section [5] = .strtab
+		elf:addExtraSection(name: '.symtab', shType: 2, shLink: 5, shInfo: 1, shAlign: 8, shEntSize: 24, payload: symtabBuf);
+		elf:addExtraSection(name: '.strtab', shType: 3, shLink: 0, shInfo: 0, shAlign: 1, shEntSize: 0, payload: strtabBuf);
+		if { emitDebug } then {
+			local ByteBuf is dbgAbbrev: ();
+			local ByteBuf is dbgInfo: ();
+			local ByteBuf is dbgStr: ();
+			dbg:buildDebugInfo(
+				textVaddr: textVaddr, textLen: textLen,
+				compDir: '.', mainFile: inputPath,
+				abbrevOut: dbgAbbrev, infoOut: dbgInfo, strOut: dbgStr
+			);
+			local ByteBuf is dbgLine: dbg:buildDebugLine(textVaddr: textVaddr, textLen: textLen);
+			elf:addExtraSection(name: '.debug_abbrev', shType: 1, shLink: 0, shInfo: 0, shAlign: 1, shEntSize: 0, payload: dbgAbbrev);
+			elf:addExtraSection(name: '.debug_info', shType: 1, shLink: 0, shInfo: 0, shAlign: 1, shEntSize: 0, payload: dbgInfo);
+			elf:addExtraSection(name: '.debug_line', shType: 1, shLink: 0, shInfo: 0, shAlign: 1, shEntSize: 0, payload: dbgLine);
+			elf:addExtraSection(name: '.debug_str', shType: 1, shLink: 0, shInfo: 0, shAlign: 1, shEntSize: 0, payload: dbgStr);
+		}
+	}
+
 	## Lowers [mod] into a runnable Linux x86-64 ELF64 executable buffer (static by default, dynamic when using `DynLib`, `libm`, or C externs).
+	## When [debugMode] is true, emits DWARF v4 `.debug_abbrev`, `.debug_info`, `.debug_line`, and `.debug_str` in addition to `.symtab`/`.strtab`.
 	## Returns an empty [ByteBuf] with [errorMessage] set on failure.
-	Function of ByteBuf is buildExecutable(IrModule is mod, X64Features is features: ()){
+	Function of ByteBuf is buildExecutable(IrModule is mod, X64Features is features: (), Boolean is debugMode: false, String is inputPath: ''){
 		resetState();
+		emitDebug: debugMode;
 		local String is entryName: 'main';
 		local Array of IrFunction is reachable: collectReachable(mod: mod, entryName: entryName);
 		if { reachable:length() == 0 && mod:entryFunction != '' } then {
@@ -1962,6 +2031,8 @@ Class is SpecNativeLowerer{
 			enc:code:patchU64(offset: r:patchPos, v: base + r:offset);
 		}
 
+		isDynamicOutput: elf:isDynamic;
+		attachSymbolAndDebugSections(textVaddr: textVaddr, textLen: textLen, inputPath: inputPath);
 		return elf:buildExecutable(textBuf: enc:code, entryCodeOffset: rt:startOffset);
 	}
 }

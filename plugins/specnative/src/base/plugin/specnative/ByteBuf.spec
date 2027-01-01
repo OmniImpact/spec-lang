@@ -47,6 +47,12 @@ Class is ByteBuf{
 		writeU8(v: v >> 56);
 	}
 
+	## Overwrites a little-endian 16-bit unsigned integer at byte [offset].
+	Function is patchU16(Int is offset, Int is v){
+		data:set(index: offset, item: v & 255);
+		data:set(index: offset + 1, item: (v >> 8) & 255);
+	}
+
 	## Overwrites a little-endian 32-bit integer at byte [offset].
 	Function is patchI32(Int is offset, Int is v){
 		data:set(index: offset, item: v & 255);

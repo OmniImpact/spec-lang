@@ -23,11 +23,11 @@ Class of IBackendPlugin is SpecNativePlugin{
 	}
 
 	replace Function of String is description(){
-		return 'Pure-Spec native ELF64 x86-64 code generation backend (Linux dev)';
+		return 'Pure-Spec native ELF64 x86-64 code generation backend (Linux dev/debug)';
 	}
 
 	replace Function of Boolean is supports(String is targetOs, String is buildMode){
-		return targetOs == 'linux' && buildMode == 'dev';
+		return targetOs == 'linux' && (buildMode == 'dev' || buildMode == 'debug');
 	}
 
 	replace Function of String is emitText(IrModule is mod, String is targetOs: ''){
@@ -75,7 +75,9 @@ Class of IBackendPlugin is SpecNativePlugin{
 		}
 		local X64Features is features: X64Features:fromCpuMode(mode: config:cpuMode, nativeFlag: config:nativeCpu);
 		local SpecNativeLowerer is lowerer: ();
-		local ByteBuf is exeBuf: lowerer:buildExecutable(mod: mod, features: features);
+		local ByteBuf is exeBuf: lowerer:buildExecutable(
+			mod: mod, features: features, debugMode: config:debugMode, inputPath: config:inputPath
+		);
 		if { exeBuf:length() == 0 } then {
 			config:errorMessage: lowerer:errorMessage;
 			return 1;
@@ -109,7 +111,8 @@ Class of IBackendPlugin is SpecNativePlugin{
 			}
 		}
 		config:compileMs: Process:clockMs() - t0;
-		config:onSubstep(label: "emitted static ELF64 directly -> {{config:outputPath}}", detail: "{{exeBuf:length()}} bytes");
+		local String is elfKind: if({ lowerer:isDynamicOutput }, { 'dynamic' }, { 'static' });
+		config:onSubstep(label: "emitted {{elfKind}} ELF64 directly -> {{config:outputPath}}", detail: "{{exeBuf:length()}} bytes");
 		return 0;
 	}
 }

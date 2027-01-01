@@ -447,6 +447,17 @@ Class is LinuxRuntimeStubs{
 		enc:syscall();
 		enc:epilogue();
 
+		# __spec_dynlib_check_fn(rdi=fn) / __spec_dynlib_check_fn_i64(rdi=fnAddr): panic if null
+		runtimeOffsets:set(key: '__spec_dynlib_check_fn', value: enc:pos());
+		runtimeOffsets:set(key: '__spec_dynlib_check_fn_i64', value: enc:pos());
+		enc:testRR(lhs: X64Encoder:RDI, rhs: X64Encoder:RDI);
+		local Int is dlChkOk: enc:jneRel32Placeholder();
+		enc:movRI64(dst: X64Encoder:RDI, imm: 1);
+		enc:movRI64(dst: X64Encoder:RAX, imm: 231);
+		enc:syscall();
+		enc:patchRel32(patchPos: dlChkOk, targetPos: enc:pos());
+		enc:ret();
+
 		emitGuardedLogHelper(enc: enc, symName: 'spec_math_log', libmSym: 'log');
 		emitGuardedLogHelper(enc: enc, symName: 'spec_math_log2', libmSym: 'log2');
 		emitGuardedLogHelper(enc: enc, symName: 'spec_math_log10', libmSym: 'log10');
