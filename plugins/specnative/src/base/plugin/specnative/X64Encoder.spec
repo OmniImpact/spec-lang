@@ -397,6 +397,13 @@ Class is X64Encoder{
 		code:writeU8(v: 0xD0 | (reg & 7));
 	}
 
+	## Emits `jmp reg` (indirect tail-jump through 64-bit register).
+	Function is jmpR(Int is reg){
+		if { reg >= 8 } then { code:writeU8(v: 0x41); }
+		code:writeU8(v: 0xFF);
+		code:writeU8(v: 0xE0 | (reg & 7));
+	}
+
 	## Patches a `rel32` displacement at [patchPos] to jump/call to [targetPos].
 	Function is patchRel32(Int is patchPos, Int is targetPos){
 		code:patchI32(offset: patchPos, v: targetPos - (patchPos + 4));
@@ -900,6 +907,21 @@ Class is X64Encoder{
 		code:writeU8(v: 0x0F);
 		code:writeU8(v: 0xB1);
 		emitIndirectModRm(reg: desiredReg, base: base);
+	}
+
+	## Emits `xchg qword [base], reg` (implicitly locked atomic 64-bit exchange; old value returned in [reg]).
+	Function is xchgMem64(Int is base, Int is reg){
+		rex(w: true, reg: reg, rm: base);
+		code:writeU8(v: 0x87);
+		emitIndirectModRm(reg: reg, base: base);
+	}
+
+	## Emits `bsr dst, src` (64-bit bit scan reverse: index of most-significant 1-bit in [src]).
+	Function is bsrRR(Int is dst, Int is src){
+		rex(w: true, reg: dst, rm: src);
+		code:writeU8(v: 0x0F);
+		code:writeU8(v: 0xBD);
+		code:writeU8(v: 0xC0 | ((dst & 7) << 3) | (src & 7));
 	}
 
 	## Emits `lock or dword [base], imm8`.

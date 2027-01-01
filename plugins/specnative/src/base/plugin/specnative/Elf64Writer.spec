@@ -21,7 +21,8 @@ Class is Elf64Writer{
 	Boolean is isDynamic: false;
 	Map of Int is gotSymOffsets: Map();
 
-	local Int is neededStrOff: 0;
+	local Array of Int is neededStrOffs: Array();
+	local Int is dynEntryCount: 0;
 	local Int is dynstrOff: 0;
 	local Int is dynstrSize: 0;
 	local Int is dynsymOff: 0;
@@ -77,13 +78,16 @@ Class is Elf64Writer{
 	}
 
 	## Enables dynamic ELF64 mode and reserves `.dynstr`, `.dynsym`, `.hash`, `.rela.dyn`, `.got`, and `.dynamic`.
-	Function is prepareDynamicImports(String is neededLib, [String] is symNames){
+	Function is prepareDynamicImports([String] is neededLibs, [String] is symNames){
 		isDynamic: true;
 		gotSymOffsets: Map();
+		neededStrOffs: Array();
 		dynstrOff: rodata:length();
 		rodata:writeU8(v: 0);
-		neededStrOff: rodata:length() - dynstrOff;
-		rodata:writeString(text: neededLib, nulTerminate: true);
+		times neededLibs:length() { (Int is li)
+			neededStrOffs:add(item: rodata:length() - dynstrOff);
+			rodata:writeString(text: neededLibs:get(index: li), nulTerminate: true);
+		}
 		local Array of Int is nameOffs: Array();
 		times symNames:length() { (Int is si)
 			nameOffs:add(item: rodata:length() - dynstrOff);
@@ -116,7 +120,8 @@ Class is Elf64Writer{
 		times symNames:length() { (Int is si)
 			gotSymOffsets:set(key: symNames:get(index: si), value: gotOff + si * 8);
 		}
-		dynamicOff: reserveDataBytes(bytes: 11 * 16);
+		dynEntryCount: neededStrOffs:length() + 10;
+		dynamicOff: reserveDataBytes(bytes: dynEntryCount * 16);
 	}
 
 	local Function is patchDynEntry(Int is idx, Int is tag, Int is val){
@@ -134,17 +139,21 @@ Class is Elf64Writer{
 			rodata:patchU64(offset: rOff + 8, v: ((i + 1) << 32) | 6);
 			rodata:patchU64(offset: rOff + 16, v: 0);
 		}
-		patchDynEntry(idx: 0, tag: 1, val: neededStrOff);
-		patchDynEntry(idx: 1, tag: 5, val: rodataVaddr + dynstrOff);
-		patchDynEntry(idx: 2, tag: 6, val: rodataVaddr + dynsymOff);
-		patchDynEntry(idx: 3, tag: 10, val: dynstrSize);
-		patchDynEntry(idx: 4, tag: 11, val: 24);
-		patchDynEntry(idx: 5, tag: 4, val: rodataVaddr + hashOff);
-		patchDynEntry(idx: 6, tag: 7, val: rodataVaddr + relaOff);
-		patchDynEntry(idx: 7, tag: 8, val: relaCount * 24);
-		patchDynEntry(idx: 8, tag: 9, val: 24);
-		patchDynEntry(idx: 9, tag: 24, val: 0);
-		patchDynEntry(idx: 10, tag: 0, val: 0);
+		local Int is di: 0;
+		times neededStrOffs:length() { (Int is li)
+			patchDynEntry(idx: di, tag: 1, val: neededStrOffs:get(index: li, default: 0));
+			di++;
+		}
+		patchDynEntry(idx: di, tag: 5, val: rodataVaddr + dynstrOff);
+		patchDynEntry(idx: di + 1, tag: 6, val: rodataVaddr + dynsymOff);
+		patchDynEntry(idx: di + 2, tag: 10, val: dynstrSize);
+		patchDynEntry(idx: di + 3, tag: 11, val: 24);
+		patchDynEntry(idx: di + 4, tag: 4, val: rodataVaddr + hashOff);
+		patchDynEntry(idx: di + 5, tag: 7, val: rodataVaddr + relaOff);
+		patchDynEntry(idx: di + 6, tag: 8, val: relaCount * 24);
+		patchDynEntry(idx: di + 7, tag: 9, val: 24);
+		patchDynEntry(idx: di + 8, tag: 24, val: 0);
+		patchDynEntry(idx: di + 9, tag: 0, val: 0);
 	}
 
 	local Function is writePhdr(ByteBuf is out, Int is pType, Int is pFlags, Int is pOff, Int is pVaddr, Int is pSize, Int is pAlign){
@@ -203,7 +212,7 @@ Class is Elf64Writer{
 			local Int is dynFileOff: daOff + dynamicOff;
 			writePhdr(
 				out: out, pType: 2, pFlags: 6, pOff: dynFileOff,
-				pVaddr: Elf64Writer:BASE_VADDR + dynFileOff, pSize: 11 * 16, pAlign: 8
+				pVaddr: Elf64Writer:BASE_VADDR + dynFileOff, pSize: dynEntryCount * 16, pAlign: 8
 			);
 			out:writeString(text: Elf64Writer:LINUX_INTERP, nulTerminate: true);
 		} else {

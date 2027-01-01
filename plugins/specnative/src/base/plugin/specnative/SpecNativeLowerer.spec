@@ -128,7 +128,7 @@ Class is SpecNativeLowerer{
 		}
 	}
 
-	local Function is prepareDataSections(IrModule is mod, Boolean is needsDynLib){
+	local Function is prepareDataSections(IrModule is mod, Boolean is needsDynamic, Boolean is needsLibm, Array of String is extSyms){
 		stringCstrOffsets:set(key: '__nl__', value: elf:addRodataCstr(text: "\n"));
 		stringCstrOffsets:set(key: '__os__', value: elf:addRodataCstr(text: 'linux'));
 		registerBuiltinString(keyPrefix: '__empty', text: '');
@@ -151,16 +151,27 @@ Class is SpecNativeLowerer{
 		globalDataOffsets:set(key: '__os_last_errno__', value: elf:reserveDataWord());
 		globalDataOffsets:set(key: '__os_last_error_cstr__', value: elf:reserveDataWord());
 		globalDataOffsets:set(key: '__cpu_features__', value: elf:reserveDataWord());
-		if { needsDynLib } then {
-			elf:prepareDynamicImports(
-				neededLib: 'libc.so.6',
-				symNames: [
-					'__libc_start_main',
-					'dlopen', 'dlsym', 'dlclose', 'dlerror',
-					'pthread_key_create', 'pthread_getspecific', 'pthread_setspecific',
-					'__errno_location'
-				]
-			);
+		if { needsDynamic } then {
+			local [String] is neededLibs: ['libc.so.6'];
+			if { needsLibm } then { neededLibs:push(item: 'libm.so.6'); }
+			local [String] is dynSyms: [
+				'__libc_start_main',
+				'dlopen', 'dlsym', 'dlclose', 'dlerror',
+				'pthread_key_create', 'pthread_getspecific', 'pthread_setspecific',
+				'__errno_location'
+			];
+			local Map of Boolean is seenDyn: Map();
+			times dynSyms:length() { (Int is di)
+				seenDyn:set(key: dynSyms:get(index: di), value: true);
+			}
+			times extSyms:length() { (Int is ei)
+				local String is es: extSyms:get(index: ei, default: '');
+				if { es != '' && !seenDyn:has(key: es) } then {
+					seenDyn:set(key: es, value: true);
+					dynSyms:push(item: es);
+				}
+			}
+			elf:prepareDynamicImports(neededLibs: neededLibs, symNames: dynSyms);
 		}
 		globalDataOffsets:set(key: '__heap_ptr__', value: elf:reserveDataWord());
 		globalDataOffsets:set(key: '__heap_end__', value: elf:reserveDataWord());
@@ -170,6 +181,8 @@ Class is SpecNativeLowerer{
 		globalDataOffsets:set(key: '__held_reg__', value: regs:heldRegOff);
 		globalDataOffsets:set(key: '__visit_reg__', value: regs:visitRegOff);
 		globalDataOffsets:set(key: '__visit_reg_count__', value: regs:visitRegCountOff);
+		globalDataOffsets:set(key: '__atomic_levels__', value: elf:reserveDataBytes(bytes: 54 * 8));
+		globalDataOffsets:set(key: '__atomic_lock__', value: elf:reserveDataWord());
 
 		times mod:stringLiterals:length() { (Int is si)
 			local String is lit: mod:stringLiterals:get(index: si, default: '');
@@ -654,6 +667,7 @@ Class is SpecNativeLowerer{
 		}
 		if { visitReg } then {
 			enqueueReachable(fnByName: fnByName, visited: visited, queue: queue, fnName: 'Arc_visitByDestroy');
+			enqueueReachable(fnByName: fnByName, visited: visited, queue: queue, fnName: 'Arc_onVisitEdge');
 			times mod:visitFns:length() { (Int is vi)
 				enqueueReachable(fnByName: fnByName, visited: visited, queue: queue, fnName: mod:visitDestroyFns:get(index: vi));
 				enqueueReachable(fnByName: fnByName, visited: visited, queue: queue, fnName: mod:visitFns:get(index: vi));
@@ -776,8 +790,11 @@ Class is SpecNativeLowerer{
 		local Int is fromBits: intBitWidth(ty: fromType);
 		local Int is toBits: intBitWidth(ty: toType);
 		if { fromBits > 0 && toBits > 0 } then {
-			if { toBits < fromBits } then {
-				if { toBits == 1 || isUnsigned } then {
+			if { toBits == 1 } then {
+				enc:testRR(lhs: X64Encoder:RAX, rhs: X64Encoder:RAX);
+				enc:setccRax(cc: 0x95);
+			} else if { toBits < fromBits } then {
+				if { isUnsigned } then {
 					emitMaskBits(bits: toBits);
 				} else {
 					emitSignExtendBits(bits: toBits);
@@ -805,6 +822,24 @@ Class is SpecNativeLowerer{
 		local Int is d: assignSlot(slots: slots, nextOff: nextOff, name: dst, bytes: 8);
 		local Boolean is fromF: isFloatType(ty: fromType);
 		local Boolean is toF: isFloatType(ty: toType);
+		if { fromType == IrType:Ptr || toType == IrType:Ptr } then {
+			if { fromF } then {
+				emitLoadFloatVal(slots: slots, val: val, ty: fromType, dstXmm: X64Encoder:XMM0);
+				if { fromType == IrType:F32 } then {
+					enc:movdRXmm(gp: X64Encoder:RAX, xmm: X64Encoder:XMM0);
+				} else {
+					enc:movqRXmm(gp: X64Encoder:RAX, xmm: X64Encoder:XMM0);
+				}
+				enc:storeRbp(disp: d, src: X64Encoder:RAX);
+			} else {
+				emitLoadVal(slots: slots, val: val, dstReg: X64Encoder:RAX);
+				if { toType == IrType:F32 } then {
+					emitMaskBits(bits: 32);
+				}
+				enc:storeRbp(disp: d, src: X64Encoder:RAX);
+			}
+			return;
+		}
 		if { fromF && toF } then {
 			emitLoadFloatVal(slots: slots, val: val, ty: fromType, dstXmm: X64Encoder:XMM0);
 			if { fromType == IrType:F32 && toType == IrType:F64 } then {
@@ -840,6 +875,23 @@ Class is SpecNativeLowerer{
 			return;
 		}
 		emitLoadFloatVal(slots: slots, val: val, ty: fromType, dstXmm: X64Encoder:XMM0);
+		if { toType == IrType:I1 } then {
+			enc:xorRR(dst: X64Encoder:RAX, src: X64Encoder:RAX);
+			enc:movqXmmR(xmm: X64Encoder:XMM1, gp: X64Encoder:RAX);
+			if { fromType == IrType:F32 } then {
+				enc:ucomiss(lhsXmm: X64Encoder:XMM0, rhsXmm: X64Encoder:XMM1);
+			} else {
+				enc:ucomisd(lhsXmm: X64Encoder:XMM0, rhsXmm: X64Encoder:XMM1);
+			}
+			enc:setccRax(cc: 0x95);
+			local Int is f2bNan: enc:jpRel32Placeholder();
+			local Int is f2bEnd: enc:jmpRel32Placeholder();
+			enc:patchRel32(patchPos: f2bNan, targetPos: enc:pos());
+			enc:xorRR(dst: X64Encoder:RAX, src: X64Encoder:RAX);
+			enc:patchRel32(patchPos: f2bEnd, targetPos: enc:pos());
+			enc:storeRbp(disp: d, src: X64Encoder:RAX);
+			return;
+		}
 		if { fromType == IrType:F32 } then {
 			enc:cvttss2si(dstGp: X64Encoder:RAX, srcXmm: X64Encoder:XMM0);
 		} else {
@@ -957,6 +1009,8 @@ Class is SpecNativeLowerer{
 		if { op == '*' } then { enc:imulRR(dst: X64Encoder:RAX, src: X64Encoder:RCX); return; }
 		if { op == '/' } then { enc:idivR(src: X64Encoder:RCX); return; }
 		if { op == '%' } then { enc:idivR(src: X64Encoder:RCX); enc:movRR(dst: X64Encoder:RAX, src: X64Encoder:RDX); return; }
+		if { op == 'u/' } then { enc:udivR(src: X64Encoder:RCX); return; }
+		if { op == 'u%' } then { enc:udivR(src: X64Encoder:RCX); enc:movRR(dst: X64Encoder:RAX, src: X64Encoder:RDX); return; }
 		if { op == '&' } then { enc:andRR(dst: X64Encoder:RAX, src: X64Encoder:RCX); return; }
 		if { op == '|' } then { enc:orRR(dst: X64Encoder:RAX, src: X64Encoder:RCX); return; }
 		if { op == '^' } then { enc:xorRR(dst: X64Encoder:RAX, src: X64Encoder:RCX); return; }
@@ -1697,31 +1751,115 @@ Class is SpecNativeLowerer{
 		unresolvedGlobals: '';
 	}
 
-	local Function of Boolean is detectDynLibUsage(Array of IrFunction is reachable){
+	local Function of Boolean is isLibmSymbol(String is name){
+		return match(on: name, when: [
+			['sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'atan2']: { true },
+			['exp', 'exp2', 'expm1', 'log', 'log2', 'log10', 'log1p']: { true },
+			['pow', 'cbrt', 'fma', 'hypot', 'trunc', 'ldexp', 'frexp', 'modf']: { true },
+			['sinh', 'cosh', 'tanh', 'asinh', 'acosh', 'atanh']: { true },
+			else: { false }
+		]);
+	}
+
+	local Function of Boolean is isNativeBuiltinSymbol(String is name){
+		if { name:startsWith(prefix: 'spec_') || name:startsWith(prefix: '__spec_') || name:startsWith(prefix: '_spec_') } then {
+			return true;
+		}
+		return match(on: name, when: [
+			['malloc', 'free', 'realloc', 'memcpy', 'memmove', 'memset']: { true },
+			['strlen', 'strcmp', 'strncmp', 'strstr', 'exit', 'abort']: { true },
+			['clock_gettime', 'nanosleep', 'gmtime_r', 'localtime_r']: { true },
+			['fabs', 'sqrt', 'fmin', 'fmax', 'floor', 'ceil', 'round', 'fmod']: { true },
+			else: { false }
+		]);
+	}
+
+	local Function is recordExtImport(
+		String is sym,
+		Boolean is libm,
+		Map of Boolean is seenExt,
+		Array of String is extSyms,
+		Array of Boolean is dynFlags
+	){
+		dynFlags:set(index: 0, item: true);
+		if { libm } then { dynFlags:set(index: 1, item: true); }
+		if { !seenExt:has(key: sym) } then {
+			seenExt:set(key: sym, value: true);
+			extSyms:add(item: sym);
+		}
+	}
+
+	local Function is collectDynamicNeeds(
+		IrModule is mod,
+		Array of IrFunction is reachable,
+		Array of String is extSyms,
+		Array of Boolean is dynFlags
+	){
+		local Map of Boolean is extDecls: Map();
+		local Map of Boolean is definedFns: Map();
+		times mod:functions:length() { (Int is fi)
+			local IrFunction is fn: mod:functions:get(index: fi);
+			if { fn:isExternal } then {
+				extDecls:set(key: fn:name, value: true);
+			} else {
+				definedFns:set(key: fn:name, value: true);
+			}
+		}
+		local Map of Boolean is seenExt: Map();
 		times reachable:length() { (Int is fi)
 			local IrFunction is fn: reachable:get(index: fi);
-			# LinuxThreadAbi only probes libc for pthread_create fallback; static specnative uses SYS_clone.
-			if { !fn:name:startsWith(prefix: 'LinuxThreadAbi_') && !fn:name:startsWith(prefix: 'DynLib_') } then {
-				times fn:blocks:length() { (Int is bi)
-					local IrBlock is blk: fn:blocks:get(index: bi);
-					times blk:insts:length() { (Int is ii)
-						local Boolean is hit: match blk:insts:get(index: ii) when [
-							IrInst:IrCall: local Function of Boolean(String is _d, Boolean is _h, IrType is _r, String is callee, [IrType] is _at, [String] is _args){
-								local String is b: stripAt(sym: callee);
-								return b == 'spec_rt_dynlib_open' || b == 'spec_rt_dynlib_sym' || b == 'spec_rt_dynlib_close'
-									|| b == 'DynLib_open' || b == 'DynLib_sym' || b == 'DynLib_close';
-							},
-							else: { false }
-						];
-						if { hit } then { return true; }
+			local Boolean is checkDynLib: !fn:name:startsWith(prefix: 'LinuxThreadAbi_') && !fn:name:startsWith(prefix: 'DynLib_');
+			times fn:blocks:length() { (Int is bi)
+				local IrBlock is blk: fn:blocks:get(index: bi);
+				times blk:insts:length() { (Int is ii)
+					local String is rawCallee: match blk:insts:get(index: ii) when [
+						IrInst:IrCall: local Function of String(String is _d, Boolean is _h, IrType is _r, String is callee, [IrType] is _at, [String] is _args){
+							return callee;
+						},
+						IrInst:IrCallVariadic: local Function of String(
+							String is _d, Boolean is _h, IrType is _r, String is callee,
+							[IrType] is _ft, [IrType] is _at, [String] is _args
+						){
+							return callee;
+						},
+						else: { '' }
+					];
+					if { rawCallee != '' } then {
+						local String is b: stripAt(sym: rawCallee);
+						local Boolean is isDlCall: b == 'spec_rt_dynlib_open' || b == 'spec_rt_dynlib_sym' || b == 'spec_rt_dynlib_close'
+							|| b == 'DynLib_open' || b == 'DynLib_sym' || b == 'DynLib_close';
+						if { checkDynLib && isDlCall } then {
+							dynFlags:set(index: 0, item: true);
+						} else if { b == 'spec_math_log' } then {
+							recordExtImport(sym: 'log', libm: true, seenExt: seenExt, extSyms: extSyms, dynFlags: dynFlags);
+						} else if { b == 'spec_math_log2' } then {
+							recordExtImport(sym: 'log2', libm: true, seenExt: seenExt, extSyms: extSyms, dynFlags: dynFlags);
+						} else if { b == 'spec_math_log10' } then {
+							recordExtImport(sym: 'log10', libm: true, seenExt: seenExt, extSyms: extSyms, dynFlags: dynFlags);
+						} else if { isLibmSymbol(name: b) } then {
+							recordExtImport(sym: b, libm: true, seenExt: seenExt, extSyms: extSyms, dynFlags: dynFlags);
+						} else if { extDecls:has(key: b) && !definedFns:has(key: b) && !isNativeBuiltinSymbol(name: b) } then {
+							recordExtImport(sym: b, libm: false, seenExt: seenExt, extSyms: extSyms, dynFlags: dynFlags);
+						}
 					}
 				}
 			}
 		}
-		return false;
 	}
 
-	## Lowers [mod] into a runnable Linux x86-64 ELF64 executable buffer (static by default, dynamic when using `DynLib`).
+	local Function is emitExternalGotTrampolines(Array of String is extSyms){
+		times extSyms:length() { (Int is ei)
+			local String is sym: extSyms:get(index: ei, default: '');
+			if { sym != '' && !fnOffsets:has(key: sym) && elf:gotSymOffsets:has(key: sym) } then {
+				fnOffsets:set(key: sym, value: enc:pos());
+				emitAddrReloc(dstReg: X64Encoder:R10, kind: AddrReloc:DATA, off: elf:gotSymOffsets:get(key: sym, default: 0));
+				enc:loadMem(dst: X64Encoder:R11, base: X64Encoder:R10, disp: 0);
+				enc:jmpR(reg: X64Encoder:R11);
+			}
+		}
+	}
+
+	## Lowers [mod] into a runnable Linux x86-64 ELF64 executable buffer (static by default, dynamic when using `DynLib`, `libm`, or C externs).
 	## Returns an empty [ByteBuf] with [errorMessage] set on failure.
 	Function of ByteBuf is buildExecutable(IrModule is mod, X64Features is features: ()){
 		resetState();
@@ -1735,8 +1873,15 @@ Class is SpecNativeLowerer{
 			errorMessage: "specnative: entry function '{{entryName}}' not found in IR module.";
 			return ByteBuf();
 		}
-		local Boolean is needsDynLib: detectDynLibUsage(reachable: reachable);
-		prepareDataSections(mod: mod, needsDynLib: needsDynLib);
+		local Array of String is extSyms: Array();
+		local Array of Boolean is dynFlags: Array([false, false]);
+		collectDynamicNeeds(mod: mod, reachable: reachable, extSyms: extSyms, dynFlags: dynFlags);
+		prepareDataSections(
+			mod: mod,
+			needsDynamic: dynFlags:get(index: 0, default: false),
+			needsLibm: dynFlags:get(index: 1, default: false),
+			extSyms: extSyms
+		);
 		rt:emitAll(
 			enc: enc, dataOffs: globalDataOffsets, rodataOffs: stringCstrOffsets,
 			features: features, gotOffsets: elf:gotSymOffsets, isDynamic: elf:isDynamic
@@ -1758,6 +1903,7 @@ Class is SpecNativeLowerer{
 			return ByteBuf();
 		}
 		emitAllocatorTrampolines();
+		emitExternalGotTrampolines(extSyms: extSyms);
 
 		local Int is textLen: enc:pos();
 		local Int is textVaddr: Elf64Writer:BASE_VADDR + elf:codeOffset();
