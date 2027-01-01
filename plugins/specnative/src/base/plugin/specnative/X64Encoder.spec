@@ -119,19 +119,23 @@ Class is X64Encoder{
 		code:writeI32(v: disp);
 	}
 
+	local Function is emitIndirectModRm(Int is reg, Int is base){
+		local Int is b7: base & 7;
+		if { b7 == 5 } then {
+			code:writeU8(v: 0x40 | ((reg & 7) << 3) | b7);
+			code:writeU8(v: 0);
+		} else {
+			code:writeU8(v: ((reg & 7) << 3) | b7);
+			if { b7 == 4 } then { code:writeU8(v: 0x24); }
+		}
+	}
+
 	## Emits `movzx dst, byte [base]` (zero-extends byte at `[base]` into 64-bit `dst`).
 	Function is loadU8(Int is dst, Int is base){
 		rex(w: true, reg: dst, rm: base);
 		code:writeU8(v: 0x0F);
 		code:writeU8(v: 0xB6);
-		local Int is b7: base & 7;
-		if { b7 == 5 } then {
-			code:writeU8(v: 0x40 | ((dst & 7) << 3) | b7);
-			code:writeU8(v: 0);
-		} else {
-			code:writeU8(v: ((dst & 7) << 3) | b7);
-			if { b7 == 4 } then { code:writeU8(v: 0x24); }
-		}
+		emitIndirectModRm(reg: dst, base: base);
 	}
 
 	## Emits `mov [base], src` (8-bit low byte of `src`).
@@ -140,62 +144,28 @@ Class is X64Encoder{
 		local Int is bBit: if({ base >= 8 }, { 1 }, { 0 });
 		code:writeU8(v: 0x40 | rBit | bBit);
 		code:writeU8(v: 0x88);
-		local Int is b7: base & 7;
-		if { b7 == 5 } then {
-			code:writeU8(v: 0x40 | ((src & 7) << 3) | b7);
-			code:writeU8(v: 0);
-		} else {
-			code:writeU8(v: ((src & 7) << 3) | b7);
-			if { b7 == 4 } then { code:writeU8(v: 0x24); }
-		}
+		emitIndirectModRm(reg: src, base: base);
 	}
 
 	## Emits `mov dst_32, [base]` (zero-extends 32-bit value at `[base]` into 64-bit `dst`).
 	Function is loadU32(Int is dst, Int is base){
-		local Int is rBit: if({ dst >= 8 }, { 4 }, { 0 });
-		local Int is bBit: if({ base >= 8 }, { 1 }, { 0 });
-		local Int is rexB: 0x40 | rBit | bBit;
-		if { rexB != 0x40 } then { code:writeU8(v: rexB); }
+		rex(w: false, reg: dst, rm: base);
 		code:writeU8(v: 0x8B);
-		local Int is b7: base & 7;
-		if { b7 == 5 } then {
-			code:writeU8(v: 0x40 | ((dst & 7) << 3) | b7);
-			code:writeU8(v: 0);
-		} else {
-			code:writeU8(v: ((dst & 7) << 3) | b7);
-			if { b7 == 4 } then { code:writeU8(v: 0x24); }
-		}
+		emitIndirectModRm(reg: dst, base: base);
 	}
 
 	## Emits `movsxd dst_64, [base]` (sign-extends 32-bit value at `[base]` into 64-bit `dst`).
 	Function is loadS32(Int is dst, Int is base){
 		rex(w: true, reg: dst, rm: base);
 		code:writeU8(v: 0x63);
-		local Int is b7: base & 7;
-		if { b7 == 5 } then {
-			code:writeU8(v: 0x40 | ((dst & 7) << 3) | b7);
-			code:writeU8(v: 0);
-		} else {
-			code:writeU8(v: ((dst & 7) << 3) | b7);
-			if { b7 == 4 } then { code:writeU8(v: 0x24); }
-		}
+		emitIndirectModRm(reg: dst, base: base);
 	}
 
 	## Emits `mov [base], src_32` (32-bit store).
 	Function is storeU32(Int is base, Int is src){
-		local Int is rBit: if({ src >= 8 }, { 4 }, { 0 });
-		local Int is bBit: if({ base >= 8 }, { 1 }, { 0 });
-		local Int is rexB: 0x40 | rBit | bBit;
-		if { rexB != 0x40 } then { code:writeU8(v: rexB); }
+		rex(w: false, reg: src, rm: base);
 		code:writeU8(v: 0x89);
-		local Int is b7: base & 7;
-		if { b7 == 5 } then {
-			code:writeU8(v: 0x40 | ((src & 7) << 3) | b7);
-			code:writeU8(v: 0);
-		} else {
-			code:writeU8(v: ((src & 7) << 3) | b7);
-			if { b7 == 4 } then { code:writeU8(v: 0x24); }
-		}
+		emitIndirectModRm(reg: src, base: base);
 	}
 
 	## Emits `rep stosb`.
@@ -369,6 +339,24 @@ Class is X64Encoder{
 	Function of Int is jaRel32Placeholder(){
 		code:writeU8(v: 0x0F);
 		code:writeU8(v: 0x87);
+		local Int is p: code:length();
+		code:writeI32(v: 0);
+		return p;
+	}
+
+	## Emits `jbe rel32` (unsigned below or equal) and returns the byte offset of the 4-byte displacement for patching.
+	Function of Int is jbeRel32Placeholder(){
+		code:writeU8(v: 0x0F);
+		code:writeU8(v: 0x86);
+		local Int is p: code:length();
+		code:writeI32(v: 0);
+		return p;
+	}
+
+	## Emits `jb rel32` (unsigned below) and returns the byte offset of the 4-byte displacement for patching.
+	Function of Int is jbRel32Placeholder(){
+		code:writeU8(v: 0x0F);
+		code:writeU8(v: 0x82);
 		local Int is p: code:length();
 		code:writeI32(v: 0);
 		return p;

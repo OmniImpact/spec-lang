@@ -1,0 +1,1266 @@
+#! Package base:plugin:specnative
+#! Single-pass Linux x86-64 runtime stub emitter for [SpecNativeLowerer].
+#! Emits only the minimal OS/hardware primitives, SpecBuf string helpers,
+#! and fallback core-only allocator stubs, with clean relocation patching.
+
+Class is LinuxRuntimeStubs{
+	replace [String] is namespace: ['base', 'plugin', 'specnative'];
+
+	merge [[String]] is using: [
+		['base', 'plugin', 'specnative', X64Encoder],
+		['base', 'struct', [Array, Map]]
+	];
+
+	held Int is MMAP_CHUNK_BYTES: 1048576;
+
+	Map of Int is runtimeOffsets: Map();
+	Int is startOffset: 0;
+	Int is mainCallPatch: 0;
+	Int is bumpAllocOff: 0;
+	Int is bufDestroyOff: 0;
+	Int is bufAllocOff: 0;
+	Int is closureDestroyOff: 0;
+	Int is boxDestroyOff: 0;
+	Int is noopOff: 0;
+
+	Array of Int is relocPos: Array();
+	Array of Int is relocKind: Array(); # 0 = rodata, 1 = data, 2 = code
+	Array of Int is relocOff: Array();
+	Array of Int is extCallPos: Array();
+	Array of String is extCallNames: Array();
+
+	local Int is argcOff: 0;
+	local Int is argvOff: 0;
+	local Int is tlsOff: 0;
+	local Int is arcPruneOff: 0;
+	local Int is errnoOff: 0;
+	local Int is heapPtrOff: 0;
+	local Int is heapEndOff: 0;
+	local Int is emptyRegOff: 0;
+	local Int is nlOff: 0;
+	local Int is osOff: 0;
+	local Int is emptyStrOff: 0;
+	local Int is typeStrOff: 0;
+	local Int is trueStrOff: 0;
+	local Int is falseStrOff: 0;
+
+	local Function is emitRelocImm(X64Encoder is enc, Int is dst, Int is kind, Int is off){
+		enc:rex(w: true, reg: 0, rm: dst);
+		enc:code:writeU8(v: 0xB8 + (dst & 7));
+		relocPos:add(item: enc:pos());
+		relocKind:add(item: kind);
+		relocOff:add(item: off);
+		enc:code:writeU64(v: 0);
+	}
+
+	local Function is emitRodataImm(X64Encoder is enc, Int is dst, Int is rodataOffset){
+		emitRelocImm(enc: enc, dst: dst, kind: 0, off: rodataOffset);
+	}
+
+	local Function is emitDataImm(X64Encoder is enc, Int is dst, Int is dataOffset){
+		emitRelocImm(enc: enc, dst: dst, kind: 1, off: dataOffset);
+	}
+
+	local Function is emitCodeImm(X64Encoder is enc, Int is dst, Int is codeOffset){
+		emitRelocImm(enc: enc, dst: dst, kind: 2, off: codeOffset);
+	}
+
+	local Function is emitExtCall(X64Encoder is enc, String is name){
+		extCallPos:add(item: enc:callRel32Placeholder());
+		extCallNames:add(item: name);
+	}
+
+	## Emits all Linux x86-64 runtime stubs in a single pass.
+	Function is emitAll(
+		X64Encoder is enc,
+		Map of Int is dataOffs,
+		Map of Int is rodataOffs
+	){
+		runtimeOffsets: Map();
+		relocPos: Array();
+		relocKind: Array();
+		relocOff: Array();
+		extCallPos: Array();
+		extCallNames: Array();
+		argcOff: dataOffs:get(key: '__argc__', default: 0);
+		argvOff: dataOffs:get(key: '__argv__', default: 0);
+		tlsOff: dataOffs:get(key: '__tls_i64__', default: 0);
+		arcPruneOff: dataOffs:get(key: '__arc_prune_state__', default: 0);
+		errnoOff: dataOffs:get(key: '__errno__', default: 0);
+		heapPtrOff: dataOffs:get(key: '__heap_ptr__', default: 0);
+		heapEndOff: dataOffs:get(key: '__heap_end__', default: 0);
+		emptyRegOff: dataOffs:get(key: '__empty_reg__', default: 0);
+		nlOff: rodataOffs:get(key: '__nl__', default: 0);
+		osOff: rodataOffs:get(key: '__os__', default: 0);
+		emptyStrOff: rodataOffs:get(key: '__empty_hdr__', default: 0);
+		typeStrOff: rodataOffs:get(key: '__type_hdr__', default: 0);
+		trueStrOff: rodataOffs:get(key: '__true_hdr__', default: 0);
+		falseStrOff: rodataOffs:get(key: '__false_hdr__', default: 0);
+
+		emitEntryAndOs(enc: enc);
+		emitMemOps(enc: enc);
+		emitMemTypedAccess(enc: enc);
+		emitVmAndSlab(enc: enc);
+		emitAtomicsAndTls(enc: enc);
+		emitBumpAlloc(enc: enc);
+		emitFallbackWrappers(enc: enc);
+		emitSpecBufHelpers(enc: enc);
+		emitStringOps(enc: enc);
+		emitStringTypeAndBool(enc: enc);
+		emitClosures(enc: enc);
+		emitBoxes(enc: enc);
+		emitVtableDispatch(enc: enc);
+		emitSubclassCheck(enc: enc);
+		emitFmtI64(enc: enc);
+	}
+
+	## Patches all absolute `.rodata`/`.data`/`.text` immediates recorded during [emitAll].
+	Function is patchRelocations(X64Encoder is enc, Int is textVaddr, Int is rodataVaddr, Int is dataVaddr){
+		times relocPos:length() { (Int is i)
+			local Int is kind: relocKind:get(index: i, default: 0);
+			local Int is off: relocOff:get(index: i, default: 0);
+			local Int is base: if({ kind == 0 }, { rodataVaddr }, { if({ kind == 1 }, { dataVaddr }, { textVaddr }) });
+			enc:code:patchU64(offset: relocPos:get(index: i), v: base + off);
+		}
+	}
+
+	local Function is emitWriteLineStub(X64Encoder is enc, String is name, Int is fd){
+		runtimeOffsets:set(key: name, value: enc:pos());
+		enc:testRR(lhs: X64Encoder:RDI, rhs: X64Encoder:RDI);
+		local Int is pZero: enc:jeRel32Placeholder();
+		enc:xorRR(dst: X64Encoder:RAX, src: X64Encoder:RAX);
+		enc:cmpRR(lhs: X64Encoder:RSI, rhs: X64Encoder:RAX);
+		local Int is lLe: enc:jleRel32Placeholder();
+		enc:movRR(dst: X64Encoder:RDX, src: X64Encoder:RSI);
+		enc:movRR(dst: X64Encoder:RSI, src: X64Encoder:RDI);
+		enc:movRI64(dst: X64Encoder:RDI, imm: fd);
+		enc:movRI64(dst: X64Encoder:RAX, imm: 1);
+		enc:syscall();
+		enc:patchRel32(patchPos: pZero, targetPos: enc:pos());
+		enc:patchRel32(patchPos: lLe, targetPos: enc:pos());
+		enc:movRI64(dst: X64Encoder:RDI, imm: fd);
+		emitRodataImm(enc: enc, dst: X64Encoder:RSI, rodataOffset: nlOff);
+		enc:movRI64(dst: X64Encoder:RDX, imm: 1);
+		enc:movRI64(dst: X64Encoder:RAX, imm: 1);
+		enc:syscall();
+		enc:ret();
+	}
+
+	local Function is emitEntryAndOs(X64Encoder is enc){
+		startOffset: enc:pos();
+		enc:loadMem(dst: X64Encoder:RDI, base: X64Encoder:RSP, disp: 0);
+		enc:movRR(dst: X64Encoder:RSI, src: X64Encoder:RSP);
+		enc:movRI64(dst: X64Encoder:RAX, imm: 8);
+		enc:addRR(dst: X64Encoder:RSI, src: X64Encoder:RAX);
+		emitDataImm(enc: enc, dst: X64Encoder:R10, dataOffset: argcOff);
+		enc:storeMem(base: X64Encoder:R10, disp: 0, src: X64Encoder:RDI);
+		emitDataImm(enc: enc, dst: X64Encoder:R10, dataOffset: argvOff);
+		enc:storeMem(base: X64Encoder:R10, disp: 0, src: X64Encoder:RSI);
+		emitDataImm(enc: enc, dst: X64Encoder:R10, dataOffset: tlsOff);
+		enc:storeMem(base: X64Encoder:R10, disp: 96, src: X64Encoder:RDI);
+		enc:storeMem(base: X64Encoder:R10, disp: 104, src: X64Encoder:RSI);
+		mainCallPatch: enc:callRel32Placeholder();
+		enc:movRR(dst: X64Encoder:RDI, src: X64Encoder:RAX);
+		enc:movRI64(dst: X64Encoder:RAX, imm: 231);
+		enc:syscall();
+
+		emitWriteLineStub(enc: enc, name: 'spec_rt_line', fd: 1);
+		emitWriteLineStub(enc: enc, name: 'spec_rt_error_line', fd: 2);
+
+		runtimeOffsets:set(key: 'spec_rt_argc', value: enc:pos());
+		emitDataImm(enc: enc, dst: X64Encoder:R10, dataOffset: argcOff);
+		enc:loadMem(dst: X64Encoder:RAX, base: X64Encoder:R10, disp: 0);
+		enc:ret();
+
+		runtimeOffsets:set(key: 'spec_rt_argv', value: enc:pos());
+		enc:xorRR(dst: X64Encoder:RAX, src: X64Encoder:RAX);
+		enc:cmpRR(lhs: X64Encoder:RDI, rhs: X64Encoder:RAX);
+		local Int is negOk: enc:jgeRel32Placeholder();
+		enc:ret();
+		enc:patchRel32(patchPos: negOk, targetPos: enc:pos());
+		emitDataImm(enc: enc, dst: X64Encoder:R10, dataOffset: argcOff);
+		enc:loadMem(dst: X64Encoder:RCX, base: X64Encoder:R10, disp: 0);
+		enc:cmpRR(lhs: X64Encoder:RDI, rhs: X64Encoder:RCX);
+		local Int is ltOk: enc:jbRel32Placeholder();
+		enc:ret();
+		enc:patchRel32(patchPos: ltOk, targetPos: enc:pos());
+		emitDataImm(enc: enc, dst: X64Encoder:R10, dataOffset: argvOff);
+		enc:loadMem(dst: X64Encoder:R10, base: X64Encoder:R10, disp: 0);
+		enc:movRI64(dst: X64Encoder:RCX, imm: 3);
+		enc:movRR(dst: X64Encoder:RDX, src: X64Encoder:RDI);
+		enc:shiftCl(dst: X64Encoder:RDX, subOp: 4);
+		enc:addRR(dst: X64Encoder:R10, src: X64Encoder:RDX);
+		enc:loadMem(dst: X64Encoder:RAX, base: X64Encoder:R10, disp: 0);
+		enc:ret();
+
+		runtimeOffsets:set(key: 'spec_rt_os_name', value: enc:pos());
+		emitRodataImm(enc: enc, dst: X64Encoder:RAX, rodataOffset: osOff);
+		enc:ret();
+
+		runtimeOffsets:set(key: 'spec_rt_syscall5', value: enc:pos());
+		enc:movRR(dst: X64Encoder:RAX, src: X64Encoder:RDI);
+		enc:movRR(dst: X64Encoder:RDI, src: X64Encoder:RSI);
+		enc:movRR(dst: X64Encoder:RSI, src: X64Encoder:RDX);
+		enc:movRR(dst: X64Encoder:RDX, src: X64Encoder:RCX);
+		enc:movRR(dst: X64Encoder:R10, src: X64Encoder:R8);
+		enc:movRR(dst: X64Encoder:R8, src: X64Encoder:R9);
+		enc:syscall();
+		enc:ret();
+
+		runtimeOffsets:set(key: 'clock_gettime', value: enc:pos());
+		enc:movRI64(dst: X64Encoder:RAX, imm: 228);
+		enc:syscall();
+		enc:ret();
+
+		runtimeOffsets:set(key: 'nanosleep', value: enc:pos());
+		enc:movRI64(dst: X64Encoder:RAX, imm: 35);
+		enc:syscall();
+		enc:ret();
+
+		noopOff: enc:pos();
+		enc:xorRR(dst: X64Encoder:RAX, src: X64Encoder:RAX);
+		enc:ret();
+		runtimeOffsets:set(key: 'spec_rt_check_closure_arity', value: noopOff);
+		runtimeOffsets:set(key: 'spec_pool_frame', value: noopOff);
+		runtimeOffsets:set(key: 'spec_pool_release_to', value: noopOff);
+		runtimeOffsets:set(key: 'spec_pool_release_to_transfer', value: noopOff);
+		runtimeOffsets:set(key: 'spec_claim_pool', value: noopOff);
+		runtimeOffsets:set(key: 'spec_drain_async_tasks', value: noopOff);
+		runtimeOffsets:set(key: 'spec_rt_wake_word', value: noopOff);
+		runtimeOffsets:set(key: 'spec_rt_wait_word', value: noopOff);
+		runtimeOffsets:set(key: '__spec_mem_claim_pool_addr', value: noopOff);
+		runtimeOffsets:set(key: '__spec_mem_is_multithreaded', value: noopOff);
+		runtimeOffsets:set(key: '__spec_check_byte', value: noopOff);
+		runtimeOffsets:set(key: '__spec_mem_visit_reg_count', value: noopOff);
+		runtimeOffsets:set(key: '__spec_mem_class_reg_count', value: noopOff);
+		runtimeOffsets:set(key: 'localtime_r', value: noopOff);
+		runtimeOffsets:set(key: 'gmtime_r', value: noopOff);
+		runtimeOffsets:set(key: 'spec_thread_rt_hooks', value: noopOff);
+		runtimeOffsets:set(key: 'spec_rt_dynlib_close', value: noopOff);
+		runtimeOffsets:set(key: 'spec_rt_dynlib_open', value: noopOff);
+		runtimeOffsets:set(key: 'spec_rt_dynlib_sym', value: noopOff);
+
+		runtimeOffsets:set(key: '__spec_mem_held_reg_addr', value: enc:pos());
+		runtimeOffsets:set(key: '__spec_mem_visit_reg_addr', value: enc:pos());
+		runtimeOffsets:set(key: '__spec_mem_class_reg_addr', value: enc:pos());
+		emitDataImm(enc: enc, dst: X64Encoder:RAX, dataOffset: emptyRegOff);
+		enc:ret();
+	}
+
+	local Function is emitMemOps(X64Encoder is enc){
+		runtimeOffsets:set(key: '__spec_mem_cstr_len', value: enc:pos());
+		enc:xorRR(dst: X64Encoder:RAX, src: X64Encoder:RAX);
+		enc:testRR(lhs: X64Encoder:RDI, rhs: X64Encoder:RDI);
+		local Int is clNull: enc:jneRel32Placeholder();
+		enc:ret();
+		enc:patchRel32(patchPos: clNull, targetPos: enc:pos());
+		local Int is clLoop: enc:pos();
+		enc:movRR(dst: X64Encoder:R10, src: X64Encoder:RDI);
+		enc:addRR(dst: X64Encoder:R10, src: X64Encoder:RAX);
+		enc:loadU8(dst: X64Encoder:RCX, base: X64Encoder:R10);
+		enc:testRR(lhs: X64Encoder:RCX, rhs: X64Encoder:RCX);
+		local Int is clDone: enc:jeRel32Placeholder();
+		enc:incR(reg: X64Encoder:RAX);
+		local Int is clBack: enc:jmpRel32Placeholder();
+		enc:patchRel32(patchPos: clBack, targetPos: clLoop);
+		enc:patchRel32(patchPos: clDone, targetPos: enc:pos());
+		enc:ret();
+
+		# __spec_mem_panic(rdi=SpecBuf*) -> write message + '\n' to stderr, exit_group(1)
+		runtimeOffsets:set(key: '__spec_mem_panic', value: enc:pos());
+		enc:testRR(lhs: X64Encoder:RDI, rhs: X64Encoder:RDI);
+		local Int is pnNull: enc:jeRel32Placeholder();
+		enc:loadMem(dst: X64Encoder:RSI, base: X64Encoder:RDI, disp: 0);
+		enc:loadMem(dst: X64Encoder:RDX, base: X64Encoder:RDI, disp: 8);
+		enc:testRR(lhs: X64Encoder:RSI, rhs: X64Encoder:RSI);
+		local Int is pnNoData: enc:jeRel32Placeholder();
+		enc:xorRR(dst: X64Encoder:RAX, src: X64Encoder:RAX);
+		enc:cmpRR(lhs: X64Encoder:RDX, rhs: X64Encoder:RAX);
+		local Int is pnNoLen: enc:jleRel32Placeholder();
+		enc:movRI64(dst: X64Encoder:RDI, imm: 2);
+		enc:movRI64(dst: X64Encoder:RAX, imm: 1);
+		enc:syscall();
+		enc:movRI64(dst: X64Encoder:RDI, imm: 2);
+		emitRodataImm(enc: enc, dst: X64Encoder:RSI, rodataOffset: nlOff);
+		enc:movRI64(dst: X64Encoder:RDX, imm: 1);
+		enc:movRI64(dst: X64Encoder:RAX, imm: 1);
+		enc:syscall();
+		enc:patchRel32(patchPos: pnNull, targetPos: enc:pos());
+		enc:patchRel32(patchPos: pnNoData, targetPos: enc:pos());
+		enc:patchRel32(patchPos: pnNoLen, targetPos: enc:pos());
+		runtimeOffsets:set(key: 'spec_panic_cast', value: enc:pos());
+		enc:movRI64(dst: X64Encoder:RDI, imm: 1);
+		enc:movRI64(dst: X64Encoder:RAX, imm: 231);
+		enc:syscall();
+
+		runtimeOffsets:set(key: '__spec_mem_copy', value: enc:pos());
+		enc:testRR(lhs: X64Encoder:RDI, rhs: X64Encoder:RDI);
+		local Int is cpD: enc:jeRel32Placeholder();
+		enc:testRR(lhs: X64Encoder:RSI, rhs: X64Encoder:RSI);
+		local Int is cpS: enc:jeRel32Placeholder();
+		enc:xorRR(dst: X64Encoder:RAX, src: X64Encoder:RAX);
+		enc:cmpRR(lhs: X64Encoder:RDX, rhs: X64Encoder:RAX);
+		local Int is cpZ: enc:jleRel32Placeholder();
+		enc:movRR(dst: X64Encoder:RCX, src: X64Encoder:RDX);
+		enc:repMovsb();
+		enc:patchRel32(patchPos: cpD, targetPos: enc:pos());
+		enc:patchRel32(patchPos: cpS, targetPos: enc:pos());
+		enc:patchRel32(patchPos: cpZ, targetPos: enc:pos());
+		enc:ret();
+
+		runtimeOffsets:set(key: 'memcpy', value: enc:pos());
+		enc:movRR(dst: X64Encoder:RAX, src: X64Encoder:RDI);
+		enc:movRR(dst: X64Encoder:RCX, src: X64Encoder:RDX);
+		enc:repMovsb();
+		enc:ret();
+
+		runtimeOffsets:set(key: '__spec_mem_set', value: enc:pos());
+		enc:testRR(lhs: X64Encoder:RDI, rhs: X64Encoder:RDI);
+		local Int is msNull: enc:jeRel32Placeholder();
+		enc:xorRR(dst: X64Encoder:RAX, src: X64Encoder:RAX);
+		enc:cmpRR(lhs: X64Encoder:RDX, rhs: X64Encoder:RAX);
+		local Int is msZero: enc:jleRel32Placeholder();
+		enc:movRR(dst: X64Encoder:RAX, src: X64Encoder:RSI);
+		enc:movRR(dst: X64Encoder:RCX, src: X64Encoder:RDX);
+		enc:repStosb();
+		enc:patchRel32(patchPos: msNull, targetPos: enc:pos());
+		enc:patchRel32(patchPos: msZero, targetPos: enc:pos());
+		enc:ret();
+	}
+
+	local Function is emitMemTypedAccess(X64Encoder is enc){
+		# __spec_mem_move(rdi=dst, rsi=src, rdx=bytes) -> overlap-safe byte move
+		runtimeOffsets:set(key: '__spec_mem_move', value: enc:pos());
+		enc:testRR(lhs: X64Encoder:RDI, rhs: X64Encoder:RDI);
+		local Int is mvD0: enc:jeRel32Placeholder();
+		enc:testRR(lhs: X64Encoder:RSI, rhs: X64Encoder:RSI);
+		local Int is mvD1: enc:jeRel32Placeholder();
+		enc:xorRR(dst: X64Encoder:RAX, src: X64Encoder:RAX);
+		enc:cmpRR(lhs: X64Encoder:RDX, rhs: X64Encoder:RAX);
+		local Int is mvD2: enc:jleRel32Placeholder();
+		enc:cmpRR(lhs: X64Encoder:RDI, rhs: X64Encoder:RSI);
+		local Int is mvFwd: enc:jbeRel32Placeholder();
+		enc:movRR(dst: X64Encoder:RCX, src: X64Encoder:RDX);
+		local Int is mvBk: enc:pos();
+		enc:xorRR(dst: X64Encoder:RAX, src: X64Encoder:RAX);
+		enc:cmpRR(lhs: X64Encoder:RCX, rhs: X64Encoder:RAX);
+		local Int is mvEnd: enc:jleRel32Placeholder();
+		enc:movRI64(dst: X64Encoder:R8, imm: -1);
+		enc:addRR(dst: X64Encoder:RCX, src: X64Encoder:R8);
+		enc:movRR(dst: X64Encoder:R9, src: X64Encoder:RSI);
+		enc:addRR(dst: X64Encoder:R9, src: X64Encoder:RCX);
+		enc:loadU8(dst: X64Encoder:RAX, base: X64Encoder:R9);
+		enc:movRR(dst: X64Encoder:R9, src: X64Encoder:RDI);
+		enc:addRR(dst: X64Encoder:R9, src: X64Encoder:RCX);
+		enc:storeU8(base: X64Encoder:R9, src: X64Encoder:RAX);
+		local Int is mvBack: enc:jmpRel32Placeholder();
+		enc:patchRel32(patchPos: mvBack, targetPos: mvBk);
+		enc:patchRel32(patchPos: mvEnd, targetPos: enc:pos());
+		enc:ret();
+		enc:patchRel32(patchPos: mvFwd, targetPos: enc:pos());
+		enc:movRR(dst: X64Encoder:RCX, src: X64Encoder:RDX);
+		enc:repMovsb();
+		enc:patchRel32(patchPos: mvD0, targetPos: enc:pos());
+		enc:patchRel32(patchPos: mvD1, targetPos: enc:pos());
+		enc:patchRel32(patchPos: mvD2, targetPos: enc:pos());
+		enc:ret();
+
+		# __spec_mem_cmp(rdi=a, rsi=b, rdx=bytes) -> rax
+		runtimeOffsets:set(key: '__spec_mem_cmp', value: enc:pos());
+		enc:xorRR(dst: X64Encoder:RCX, src: X64Encoder:RCX);
+		local Int is cmpLoop: enc:pos();
+		enc:cmpRR(lhs: X64Encoder:RCX, rhs: X64Encoder:RDX);
+		local Int is cmpEq: enc:jgeRel32Placeholder();
+		enc:movRR(dst: X64Encoder:R8, src: X64Encoder:RDI);
+		enc:addRR(dst: X64Encoder:R8, src: X64Encoder:RCX);
+		enc:loadU8(dst: X64Encoder:RAX, base: X64Encoder:R8);
+		enc:movRR(dst: X64Encoder:R8, src: X64Encoder:RSI);
+		enc:addRR(dst: X64Encoder:R8, src: X64Encoder:RCX);
+		enc:loadU8(dst: X64Encoder:R9, base: X64Encoder:R8);
+		enc:subRR(dst: X64Encoder:RAX, src: X64Encoder:R9);
+		local Int is cmpDiff: enc:jneRel32Placeholder();
+		enc:incR(reg: X64Encoder:RCX);
+		local Int is cmpBack: enc:jmpRel32Placeholder();
+		enc:patchRel32(patchPos: cmpBack, targetPos: cmpLoop);
+		enc:patchRel32(patchPos: cmpEq, targetPos: enc:pos());
+		enc:xorRR(dst: X64Encoder:RAX, src: X64Encoder:RAX);
+		enc:patchRel32(patchPos: cmpDiff, targetPos: enc:pos());
+		enc:ret();
+
+		runtimeOffsets:set(key: '__spec_mem_load_i64', value: enc:pos());
+		enc:addRR(dst: X64Encoder:RDI, src: X64Encoder:RSI);
+		enc:loadMem(dst: X64Encoder:RAX, base: X64Encoder:RDI, disp: 0);
+		enc:ret();
+
+		runtimeOffsets:set(key: '__spec_mem_store_i64', value: enc:pos());
+		runtimeOffsets:set(key: '__spec_mem_store_ptr', value: enc:pos());
+		enc:addRR(dst: X64Encoder:RDI, src: X64Encoder:RSI);
+		enc:storeMem(base: X64Encoder:RDI, disp: 0, src: X64Encoder:RDX);
+		enc:ret();
+
+		runtimeOffsets:set(key: '__spec_mem_load_byte', value: enc:pos());
+		enc:addRR(dst: X64Encoder:RDI, src: X64Encoder:RSI);
+		enc:loadU8(dst: X64Encoder:RAX, base: X64Encoder:RDI);
+		enc:ret();
+
+		runtimeOffsets:set(key: '__spec_mem_store_byte', value: enc:pos());
+		enc:addRR(dst: X64Encoder:RDI, src: X64Encoder:RSI);
+		enc:storeU8(base: X64Encoder:RDI, src: X64Encoder:RDX);
+		enc:ret();
+
+		runtimeOffsets:set(key: '__spec_mem_load_u32', value: enc:pos());
+		runtimeOffsets:set(key: '__spec_mem_load_i32', value: enc:pos());
+		enc:addRR(dst: X64Encoder:RDI, src: X64Encoder:RSI);
+		enc:loadU32(dst: X64Encoder:RAX, base: X64Encoder:RDI);
+		enc:ret();
+
+		runtimeOffsets:set(key: '__spec_mem_load_s32', value: enc:pos());
+		enc:addRR(dst: X64Encoder:RDI, src: X64Encoder:RSI);
+		enc:loadS32(dst: X64Encoder:RAX, base: X64Encoder:RDI);
+		enc:ret();
+
+		runtimeOffsets:set(key: '__spec_mem_store_i32', value: enc:pos());
+		enc:addRR(dst: X64Encoder:RDI, src: X64Encoder:RSI);
+		enc:storeU32(base: X64Encoder:RDI, src: X64Encoder:RDX);
+		enc:ret();
+
+		runtimeOffsets:set(key: '__spec_mem_obj_to_addr', value: enc:pos());
+		runtimeOffsets:set(key: '__spec_mem_addr_to_obj', value: enc:pos());
+		runtimeOffsets:set(key: '__spec_mem_check_ptr', value: enc:pos());
+		runtimeOffsets:set(key: '__spec_mem_check_ptr_nz', value: enc:pos());
+		enc:movRR(dst: X64Encoder:RAX, src: X64Encoder:RDI);
+		enc:ret();
+
+		runtimeOffsets:set(key: '__spec_mem_addr_to_obj_or', value: enc:pos());
+		enc:movRR(dst: X64Encoder:RAX, src: X64Encoder:RDI);
+		enc:testRR(lhs: X64Encoder:RAX, rhs: X64Encoder:RAX);
+		local Int is aoOk: enc:jneRel32Placeholder();
+		enc:movRR(dst: X64Encoder:RAX, src: X64Encoder:RSI);
+		enc:patchRel32(patchPos: aoOk, targetPos: enc:pos());
+		enc:ret();
+	}
+
+	local Function is emitVmAndSlab(X64Encoder is enc){
+		runtimeOffsets:set(key: '__spec_mem_vm_alloc', value: enc:pos());
+		enc:movRR(dst: X64Encoder:RSI, src: X64Encoder:RDI);
+		enc:xorRR(dst: X64Encoder:RDI, src: X64Encoder:RDI);
+		enc:movRI64(dst: X64Encoder:RDX, imm: 3);
+		enc:movRI64(dst: X64Encoder:R10, imm: 0x22);
+		enc:movRI64(dst: X64Encoder:R8, imm: -1);
+		enc:xorRR(dst: X64Encoder:R9, src: X64Encoder:R9);
+		enc:movRI64(dst: X64Encoder:RAX, imm: 9);
+		enc:syscall();
+		enc:ret();
+
+		runtimeOffsets:set(key: '__spec_mem_vm_free', value: enc:pos());
+		enc:testRR(lhs: X64Encoder:RDI, rhs: X64Encoder:RDI);
+		local Int is vfNull: enc:jeRel32Placeholder();
+		enc:xorRR(dst: X64Encoder:RAX, src: X64Encoder:RAX);
+		enc:cmpRR(lhs: X64Encoder:RSI, rhs: X64Encoder:RAX);
+		local Int is vfZero: enc:jleRel32Placeholder();
+		enc:movRI64(dst: X64Encoder:RAX, imm: 11);
+		enc:syscall();
+		enc:patchRel32(patchPos: vfNull, targetPos: enc:pos());
+		enc:patchRel32(patchPos: vfZero, targetPos: enc:pos());
+		enc:xorRR(dst: X64Encoder:RAX, src: X64Encoder:RAX);
+		enc:ret();
+
+		runtimeOffsets:set(key: '__spec_mem_vm_realloc', value: enc:pos());
+		enc:movRI64(dst: X64Encoder:R10, imm: 1);
+		enc:movRI64(dst: X64Encoder:RAX, imm: 25);
+		enc:syscall();
+		enc:ret();
+
+		# __spec_mem_slab_alloc() -> 64 KiB aligned anonymous mapping, trimming unaligned head/tail pages.
+		runtimeOffsets:set(key: '__spec_mem_slab_alloc', value: enc:pos());
+		enc:prologue(frameSize: 32);
+		enc:xorRR(dst: X64Encoder:RDI, src: X64Encoder:RDI);
+		enc:movRI64(dst: X64Encoder:RSI, imm: 131072);
+		enc:movRI64(dst: X64Encoder:RDX, imm: 3);
+		enc:movRI64(dst: X64Encoder:R10, imm: 0x22);
+		enc:movRI64(dst: X64Encoder:R8, imm: -1);
+		enc:xorRR(dst: X64Encoder:R9, src: X64Encoder:R9);
+		enc:movRI64(dst: X64Encoder:RAX, imm: 9);
+		enc:syscall();
+		enc:xorRR(dst: X64Encoder:RCX, src: X64Encoder:RCX);
+		enc:cmpRR(lhs: X64Encoder:RAX, rhs: X64Encoder:RCX);
+		local Int is slOk: enc:jgeRel32Placeholder();
+		enc:xorRR(dst: X64Encoder:RAX, src: X64Encoder:RAX);
+		enc:epilogue();
+		enc:patchRel32(patchPos: slOk, targetPos: enc:pos());
+		enc:storeRbp(disp: -8, src: X64Encoder:RAX);
+		enc:movRI64(dst: X64Encoder:RCX, imm: 65535);
+		enc:addRR(dst: X64Encoder:RAX, src: X64Encoder:RCX);
+		enc:movRI64(dst: X64Encoder:RCX, imm: -65536);
+		enc:andRR(dst: X64Encoder:RAX, src: X64Encoder:RCX);
+		enc:storeRbp(disp: -16, src: X64Encoder:RAX);
+		enc:loadRbp(dst: X64Encoder:RDI, disp: -8);
+		enc:movRR(dst: X64Encoder:RSI, src: X64Encoder:RAX);
+		enc:subRR(dst: X64Encoder:RSI, src: X64Encoder:RDI);
+		enc:testRR(lhs: X64Encoder:RSI, rhs: X64Encoder:RSI);
+		local Int is slNoHead: enc:jeRel32Placeholder();
+		enc:movRI64(dst: X64Encoder:RAX, imm: 11);
+		enc:syscall();
+		enc:patchRel32(patchPos: slNoHead, targetPos: enc:pos());
+		enc:loadRbp(dst: X64Encoder:RDI, disp: -16);
+		enc:movRI64(dst: X64Encoder:RCX, imm: 65536);
+		enc:addRR(dst: X64Encoder:RDI, src: X64Encoder:RCX);
+		enc:loadRbp(dst: X64Encoder:RSI, disp: -8);
+		enc:movRI64(dst: X64Encoder:RCX, imm: 131072);
+		enc:addRR(dst: X64Encoder:RSI, src: X64Encoder:RCX);
+		enc:subRR(dst: X64Encoder:RSI, src: X64Encoder:RDI);
+		enc:testRR(lhs: X64Encoder:RSI, rhs: X64Encoder:RSI);
+		local Int is slNoTail: enc:jeRel32Placeholder();
+		enc:movRI64(dst: X64Encoder:RAX, imm: 11);
+		enc:syscall();
+		enc:patchRel32(patchPos: slNoTail, targetPos: enc:pos());
+		enc:loadRbp(dst: X64Encoder:RAX, disp: -16);
+		enc:epilogue();
+
+		runtimeOffsets:set(key: '__spec_mem_slab_free', value: enc:pos());
+		enc:testRR(lhs: X64Encoder:RDI, rhs: X64Encoder:RDI);
+		local Int is sfNull: enc:jeRel32Placeholder();
+		enc:movRI64(dst: X64Encoder:RSI, imm: 65536);
+		enc:movRI64(dst: X64Encoder:RAX, imm: 11);
+		enc:syscall();
+		enc:patchRel32(patchPos: sfNull, targetPos: enc:pos());
+		enc:xorRR(dst: X64Encoder:RAX, src: X64Encoder:RAX);
+		enc:ret();
+	}
+
+	local Function is emitTlsSlotAddr(X64Encoder is enc){
+		enc:movRR(dst: X64Encoder:RCX, src: X64Encoder:RDI);
+		enc:movRI64(dst: X64Encoder:RAX, imm: 31);
+		enc:andRR(dst: X64Encoder:RCX, src: X64Encoder:RAX);
+		enc:addRR(dst: X64Encoder:RCX, src: X64Encoder:RCX);
+		enc:addRR(dst: X64Encoder:RCX, src: X64Encoder:RCX);
+		enc:addRR(dst: X64Encoder:RCX, src: X64Encoder:RCX);
+		emitDataImm(enc: enc, dst: X64Encoder:R10, dataOffset: tlsOff);
+		enc:addRR(dst: X64Encoder:R10, src: X64Encoder:RCX);
+	}
+
+	local Function is emitAtomicsAndTls(X64Encoder is enc){
+		runtimeOffsets:set(key: '__spec_mem_tls_set_i64', value: enc:pos());
+		emitTlsSlotAddr(enc: enc);
+		enc:storeMem(base: X64Encoder:R10, disp: 0, src: X64Encoder:RSI);
+		enc:ret();
+
+		runtimeOffsets:set(key: '__spec_mem_tls_get_i64', value: enc:pos());
+		emitTlsSlotAddr(enc: enc);
+		enc:loadMem(dst: X64Encoder:RAX, base: X64Encoder:R10, disp: 0);
+		enc:ret();
+
+		runtimeOffsets:set(key: '__spec_mem_arc_prune_state_addr', value: enc:pos());
+		emitDataImm(enc: enc, dst: X64Encoder:RAX, dataOffset: arcPruneOff);
+		enc:ret();
+
+		runtimeOffsets:set(key: '__errno_location', value: enc:pos());
+		emitDataImm(enc: enc, dst: X64Encoder:RAX, dataOffset: errnoOff);
+		enc:ret();
+
+		runtimeOffsets:set(key: '__spec_mem_atomic_load_i64', value: enc:pos());
+		runtimeOffsets:set(key: '__spec_atomic_cell_load', value: enc:pos());
+		enc:loadMem(dst: X64Encoder:RAX, base: X64Encoder:RDI, disp: 0);
+		enc:ret();
+
+		runtimeOffsets:set(key: '__spec_mem_atomic_store_i64', value: enc:pos());
+		runtimeOffsets:set(key: '__spec_atomic_cell_store', value: enc:pos());
+		enc:storeMem(base: X64Encoder:RDI, disp: 0, src: X64Encoder:RSI);
+		enc:ret();
+
+		runtimeOffsets:set(key: '__spec_mem_atomic_cas_i64', value: enc:pos());
+		runtimeOffsets:set(key: '__spec_atomic_cell_cas', value: enc:pos());
+		enc:loadMem(dst: X64Encoder:RAX, base: X64Encoder:RDI, disp: 0);
+		enc:cmpRR(lhs: X64Encoder:RAX, rhs: X64Encoder:RSI);
+		local Int is casMiss: enc:jneRel32Placeholder();
+		enc:storeMem(base: X64Encoder:RDI, disp: 0, src: X64Encoder:RDX);
+		enc:movRI64(dst: X64Encoder:RAX, imm: 1);
+		enc:ret();
+		enc:patchRel32(patchPos: casMiss, targetPos: enc:pos());
+		enc:xorRR(dst: X64Encoder:RAX, src: X64Encoder:RAX);
+		enc:ret();
+
+		runtimeOffsets:set(key: '__spec_mem_atomic_add_i64', value: enc:pos());
+		enc:loadMem(dst: X64Encoder:RAX, base: X64Encoder:RDI, disp: 0);
+		enc:movRR(dst: X64Encoder:RCX, src: X64Encoder:RAX);
+		enc:addRR(dst: X64Encoder:RCX, src: X64Encoder:RSI);
+		enc:storeMem(base: X64Encoder:RDI, disp: 0, src: X64Encoder:RCX);
+		enc:ret();
+
+		runtimeOffsets:set(key: '__spec_mem_atomic_load_i32', value: enc:pos());
+		enc:loadU32(dst: X64Encoder:RAX, base: X64Encoder:RDI);
+		enc:ret();
+
+		runtimeOffsets:set(key: '__spec_mem_atomic_store_i32', value: enc:pos());
+		enc:storeU32(base: X64Encoder:RDI, src: X64Encoder:RSI);
+		enc:ret();
+
+		runtimeOffsets:set(key: '__spec_mem_atomic_add_i32', value: enc:pos());
+		enc:loadU32(dst: X64Encoder:RAX, base: X64Encoder:RDI);
+		enc:movRR(dst: X64Encoder:RCX, src: X64Encoder:RAX);
+		enc:addRR(dst: X64Encoder:RCX, src: X64Encoder:RSI);
+		enc:storeU32(base: X64Encoder:RDI, src: X64Encoder:RCX);
+		enc:ret();
+
+		runtimeOffsets:set(key: '__spec_mem_atomic_sub_i32', value: enc:pos());
+		enc:loadU32(dst: X64Encoder:RAX, base: X64Encoder:RDI);
+		enc:movRR(dst: X64Encoder:RCX, src: X64Encoder:RAX);
+		enc:subRR(dst: X64Encoder:RCX, src: X64Encoder:RSI);
+		enc:storeU32(base: X64Encoder:RDI, src: X64Encoder:RCX);
+		enc:ret();
+
+		runtimeOffsets:set(key: '__spec_atomic_cell_new', value: enc:pos());
+		enc:prologue(frameSize: 16);
+		enc:storeRbp(disp: -8, src: X64Encoder:RDI);
+		enc:movRI64(dst: X64Encoder:RDI, imm: 8);
+		emitExtCall(enc: enc, name: '__spec_mem_alloc');
+		enc:loadRbp(dst: X64Encoder:RCX, disp: -8);
+		enc:storeMem(base: X64Encoder:RAX, disp: 0, src: X64Encoder:RCX);
+		enc:epilogue();
+
+		runtimeOffsets:set(key: 'spec_rt_mark_immortal', value: enc:pos());
+		enc:testRR(lhs: X64Encoder:RDI, rhs: X64Encoder:RDI);
+		local Int is miNull: enc:jeRel32Placeholder();
+		enc:movRI64(dst: X64Encoder:RCX, imm: -12);
+		enc:addRR(dst: X64Encoder:RDI, src: X64Encoder:RCX);
+		enc:loadU32(dst: X64Encoder:RAX, base: X64Encoder:RDI);
+		enc:movRI64(dst: X64Encoder:RCX, imm: 1);
+		enc:orRR(dst: X64Encoder:RAX, src: X64Encoder:RCX);
+		enc:storeU32(base: X64Encoder:RDI, src: X64Encoder:RAX);
+		enc:patchRel32(patchPos: miNull, targetPos: enc:pos());
+		enc:ret();
+	}
+
+	## Minimal mmap-backed bump allocator used ONLY for core-only binaries without Heap/Arc.
+	local Function is emitBumpAlloc(X64Encoder is enc){
+		bumpAllocOff: enc:pos();
+		enc:prologue(frameSize: 32);
+		enc:movRR(dst: X64Encoder:RAX, src: X64Encoder:RDI);
+		enc:movRI64(dst: X64Encoder:RCX, imm: 7);
+		enc:addRR(dst: X64Encoder:RAX, src: X64Encoder:RCX);
+		enc:movRI64(dst: X64Encoder:RCX, imm: -8);
+		enc:andRR(dst: X64Encoder:RAX, src: X64Encoder:RCX);
+		enc:testRR(lhs: X64Encoder:RAX, rhs: X64Encoder:RAX);
+		local Int is baNz: enc:jneRel32Placeholder();
+		enc:movRI64(dst: X64Encoder:RAX, imm: 8);
+		enc:patchRel32(patchPos: baNz, targetPos: enc:pos());
+		enc:storeRbp(disp: -8, src: X64Encoder:RAX);
+		emitDataImm(enc: enc, dst: X64Encoder:R10, dataOffset: heapPtrOff);
+		enc:loadMem(dst: X64Encoder:RAX, base: X64Encoder:R10, disp: 0);
+		enc:loadRbp(dst: X64Encoder:RCX, disp: -8);
+		enc:movRR(dst: X64Encoder:R11, src: X64Encoder:RAX);
+		enc:addRR(dst: X64Encoder:R11, src: X64Encoder:RCX);
+		emitDataImm(enc: enc, dst: X64Encoder:R8, dataOffset: heapEndOff);
+		enc:loadMem(dst: X64Encoder:R8, base: X64Encoder:R8, disp: 0);
+		enc:cmpRR(lhs: X64Encoder:R11, rhs: X64Encoder:R8);
+		local Int is baSlow: enc:jaRel32Placeholder();
+		enc:storeMem(base: X64Encoder:R10, disp: 0, src: X64Encoder:R11);
+		enc:epilogue();
+		enc:patchRel32(patchPos: baSlow, targetPos: enc:pos());
+		enc:loadRbp(dst: X64Encoder:RSI, disp: -8);
+		enc:movRI64(dst: X64Encoder:RAX, imm: LinuxRuntimeStubs:MMAP_CHUNK_BYTES);
+		enc:cmpRR(lhs: X64Encoder:RSI, rhs: X64Encoder:RAX);
+		local Int is baBig: enc:jgeRel32Placeholder();
+		enc:movRR(dst: X64Encoder:RSI, src: X64Encoder:RAX);
+		enc:patchRel32(patchPos: baBig, targetPos: enc:pos());
+		enc:movRI64(dst: X64Encoder:RCX, imm: 4095);
+		enc:addRR(dst: X64Encoder:RSI, src: X64Encoder:RCX);
+		enc:movRI64(dst: X64Encoder:RCX, imm: -4096);
+		enc:andRR(dst: X64Encoder:RSI, src: X64Encoder:RCX);
+		enc:storeRbp(disp: -16, src: X64Encoder:RSI);
+		enc:xorRR(dst: X64Encoder:RDI, src: X64Encoder:RDI);
+		enc:movRI64(dst: X64Encoder:RDX, imm: 3);
+		enc:movRI64(dst: X64Encoder:R10, imm: 0x22);
+		enc:movRI64(dst: X64Encoder:R8, imm: -1);
+		enc:xorRR(dst: X64Encoder:R9, src: X64Encoder:R9);
+		enc:movRI64(dst: X64Encoder:RAX, imm: 9);
+		enc:syscall();
+		enc:xorRR(dst: X64Encoder:RCX, src: X64Encoder:RCX);
+		enc:cmpRR(lhs: X64Encoder:RAX, rhs: X64Encoder:RCX);
+		local Int is baOk: enc:jgeRel32Placeholder();
+		enc:movRI64(dst: X64Encoder:RDI, imm: 1);
+		enc:movRI64(dst: X64Encoder:RAX, imm: 231);
+		enc:syscall();
+		enc:patchRel32(patchPos: baOk, targetPos: enc:pos());
+		enc:loadRbp(dst: X64Encoder:RSI, disp: -16);
+		enc:movRR(dst: X64Encoder:R11, src: X64Encoder:RAX);
+		enc:addRR(dst: X64Encoder:R11, src: X64Encoder:RSI);
+		emitDataImm(enc: enc, dst: X64Encoder:R10, dataOffset: heapEndOff);
+		enc:storeMem(base: X64Encoder:R10, disp: 0, src: X64Encoder:R11);
+		enc:loadRbp(dst: X64Encoder:RCX, disp: -8);
+		enc:movRR(dst: X64Encoder:R11, src: X64Encoder:RAX);
+		enc:addRR(dst: X64Encoder:R11, src: X64Encoder:RCX);
+		emitDataImm(enc: enc, dst: X64Encoder:R10, dataOffset: heapPtrOff);
+		enc:storeMem(base: X64Encoder:R10, disp: 0, src: X64Encoder:R11);
+		enc:epilogue();
+	}
+
+	local Function is emitFallbackWrappers(X64Encoder is enc){
+		runtimeOffsets:set(key: 'malloc', value: enc:pos());
+		runtimeOffsets:set(key: '__spec_mem_alloc', value: enc:pos());
+		enc:prologue(frameSize: 16);
+		enc:movRI64(dst: X64Encoder:RCX, imm: 16);
+		enc:addRR(dst: X64Encoder:RDI, src: X64Encoder:RCX);
+		local Int is malCall: enc:callRel32Placeholder();
+		enc:patchRel32(patchPos: malCall, targetPos: bumpAllocOff);
+		enc:movRI64(dst: X64Encoder:RCX, imm: 0x100000001);
+		enc:storeMem(base: X64Encoder:RAX, disp: 0, src: X64Encoder:RCX);
+		enc:movRI64(dst: X64Encoder:RCX, imm: 1);
+		enc:storeMem(base: X64Encoder:RAX, disp: 8, src: X64Encoder:RCX);
+		enc:movRI64(dst: X64Encoder:RCX, imm: 16);
+		enc:addRR(dst: X64Encoder:RAX, src: X64Encoder:RCX);
+		enc:epilogue();
+
+		runtimeOffsets:set(key: 'free', value: noopOff);
+		runtimeOffsets:set(key: '__spec_mem_free', value: noopOff);
+
+		runtimeOffsets:set(key: '__spec_mem_realloc', value: enc:pos());
+		enc:prologue(frameSize: 16);
+		enc:storeRbp(disp: -8, src: X64Encoder:RDI);
+		enc:storeRbp(disp: -16, src: X64Encoder:RSI);
+		enc:movRR(dst: X64Encoder:RDI, src: X64Encoder:RSI);
+		local Int is raCall: enc:callRel32Placeholder();
+		enc:patchRel32(patchPos: raCall, targetPos: bumpAllocOff);
+		enc:loadRbp(dst: X64Encoder:RSI, disp: -8);
+		enc:testRR(lhs: X64Encoder:RSI, rhs: X64Encoder:RSI);
+		local Int is raDone: enc:jeRel32Placeholder();
+		enc:movRR(dst: X64Encoder:RDI, src: X64Encoder:RAX);
+		enc:loadRbp(dst: X64Encoder:RCX, disp: -16);
+		enc:repMovsb();
+		enc:patchRel32(patchPos: raDone, targetPos: enc:pos());
+		enc:epilogue();
+
+		runtimeOffsets:set(key: 'spec_alloc_obj', value: enc:pos());
+		runtimeOffsets:set(key: 'spec_rt_alloc', value: enc:pos());
+		runtimeOffsets:set(key: 'spec_rt_alloc_acyclic', value: enc:pos());
+		enc:prologue(frameSize: 16);
+		enc:storeRbp(disp: -8, src: X64Encoder:RSI);
+		enc:movRI64(dst: X64Encoder:RCX, imm: 16);
+		enc:addRR(dst: X64Encoder:RDI, src: X64Encoder:RCX);
+		local Int is aoCall: enc:callRel32Placeholder();
+		enc:patchRel32(patchPos: aoCall, targetPos: bumpAllocOff);
+		enc:movRI64(dst: X64Encoder:RCX, imm: 0x100000001);
+		enc:storeMem(base: X64Encoder:RAX, disp: 0, src: X64Encoder:RCX);
+		enc:loadRbp(dst: X64Encoder:RCX, disp: -8);
+		enc:storeMem(base: X64Encoder:RAX, disp: 8, src: X64Encoder:RCX);
+		enc:movRI64(dst: X64Encoder:RCX, imm: 16);
+		enc:addRR(dst: X64Encoder:RAX, src: X64Encoder:RCX);
+		enc:epilogue();
+
+		local Int is idOff: runtimeOffsets:get(key: '__spec_mem_obj_to_addr', default: 0);
+		runtimeOffsets:set(key: 'spec_rt_retain', value: idOff);
+		runtimeOffsets:set(key: 'spec_arc_retain', value: idOff);
+		runtimeOffsets:set(key: '__spec_mem_retain_addr', value: idOff);
+		runtimeOffsets:set(key: 'spec_rt_release', value: noopOff);
+		runtimeOffsets:set(key: 'spec_arc_release', value: noopOff);
+		runtimeOffsets:set(key: '__spec_mem_release_addr', value: noopOff);
+	}
+
+	local Function is emitSpecBufHelpers(X64Encoder is enc){
+		# spec_buf_destroy(rdi=self) -> free heap data (if != self+36) and cache_key ([self+40] > 0)
+		bufDestroyOff: enc:pos();
+		runtimeOffsets:set(key: 'spec_buf_destroy', value: bufDestroyOff);
+		enc:prologue(frameSize: 16);
+		enc:testRR(lhs: X64Encoder:RDI, rhs: X64Encoder:RDI);
+		local Int is bdNull: enc:jeRel32Placeholder();
+		enc:storeRbp(disp: -8, src: X64Encoder:RDI);
+		enc:loadMem(dst: X64Encoder:RAX, base: X64Encoder:RDI, disp: 0);
+		enc:testRR(lhs: X64Encoder:RAX, rhs: X64Encoder:RAX);
+		local Int is bdNoData: enc:jeRel32Placeholder();
+		enc:movRR(dst: X64Encoder:RCX, src: X64Encoder:RDI);
+		enc:movRI64(dst: X64Encoder:RDX, imm: 36);
+		enc:addRR(dst: X64Encoder:RCX, src: X64Encoder:RDX);
+		enc:cmpRR(lhs: X64Encoder:RAX, rhs: X64Encoder:RCX);
+		local Int is bdSbo: enc:jeRel32Placeholder();
+		enc:movRR(dst: X64Encoder:RDI, src: X64Encoder:RAX);
+		emitExtCall(enc: enc, name: '__spec_mem_free');
+		enc:loadRbp(dst: X64Encoder:RDI, disp: -8);
+		enc:xorRR(dst: X64Encoder:RAX, src: X64Encoder:RAX);
+		enc:storeMem(base: X64Encoder:RDI, disp: 0, src: X64Encoder:RAX);
+		enc:loadMem(dst: X64Encoder:RAX, base: X64Encoder:RDI, disp: 40);
+		enc:xorRR(dst: X64Encoder:RCX, src: X64Encoder:RCX);
+		enc:cmpRR(lhs: X64Encoder:RAX, rhs: X64Encoder:RCX);
+		local Int is bdNoCk: enc:jleRel32Placeholder();
+		enc:movRR(dst: X64Encoder:RDI, src: X64Encoder:RAX);
+		emitExtCall(enc: enc, name: '__spec_mem_free');
+		enc:loadRbp(dst: X64Encoder:RDI, disp: -8);
+		enc:xorRR(dst: X64Encoder:RAX, src: X64Encoder:RAX);
+		enc:storeMem(base: X64Encoder:RDI, disp: 40, src: X64Encoder:RAX);
+		enc:patchRel32(patchPos: bdNull, targetPos: enc:pos());
+		enc:patchRel32(patchPos: bdNoData, targetPos: enc:pos());
+		enc:patchRel32(patchPos: bdSbo, targetPos: enc:pos());
+		enc:patchRel32(patchPos: bdNoCk, targetPos: enc:pos());
+		enc:epilogue();
+
+		# Shared internal helper: __spec_buf_alloc(rdi=len) -> rax=SpecBuf*, rdx=dataPtr (SBO <= 23, heap > 23)
+		bufAllocOff: enc:pos();
+		enc:prologue(frameSize: 32);
+		enc:storeRbp(disp: -8, src: X64Encoder:RDI); # len
+		enc:movRI64(dst: X64Encoder:RDI, imm: 64);
+		emitCodeImm(enc: enc, dst: X64Encoder:RSI, codeOffset: bufDestroyOff);
+		emitExtCall(enc: enc, name: 'spec_rt_alloc_acyclic');
+		enc:storeRbp(disp: -16, src: X64Encoder:RAX); # buf
+		enc:loadRbp(dst: X64Encoder:RSI, disp: -8);   # len
+		enc:storeMem(base: X64Encoder:RAX, disp: 8, src: X64Encoder:RSI);
+		enc:movRI64(dst: X64Encoder:RCX, imm: 1);
+		enc:storeMem(base: X64Encoder:RAX, disp: 24, src: X64Encoder:RCX);
+		enc:movRI64(dst: X64Encoder:RCX, imm: 23);
+		enc:cmpRR(lhs: X64Encoder:RSI, rhs: X64Encoder:RCX);
+		local Int is baHeap: enc:jaRel32Placeholder();
+		enc:movRR(dst: X64Encoder:RDX, src: X64Encoder:RAX);
+		enc:movRI64(dst: X64Encoder:RCX, imm: 36);
+		enc:addRR(dst: X64Encoder:RDX, src: X64Encoder:RCX);
+		enc:storeMem(base: X64Encoder:RAX, disp: 0, src: X64Encoder:RDX);
+		enc:movRI64(dst: X64Encoder:RCX, imm: 24);
+		enc:storeMem(base: X64Encoder:RAX, disp: 16, src: X64Encoder:RCX);
+		enc:epilogue();
+		enc:patchRel32(patchPos: baHeap, targetPos: enc:pos());
+		enc:movRR(dst: X64Encoder:RDI, src: X64Encoder:RSI);
+		enc:incR(reg: X64Encoder:RDI);
+		enc:storeRbp(disp: -24, src: X64Encoder:RDI); # cap = len + 1
+		emitExtCall(enc: enc, name: '__spec_mem_alloc');
+		enc:movRR(dst: X64Encoder:RDX, src: X64Encoder:RAX);
+		enc:loadRbp(dst: X64Encoder:RAX, disp: -16);
+		enc:storeMem(base: X64Encoder:RAX, disp: 0, src: X64Encoder:RDX);
+		enc:loadRbp(dst: X64Encoder:RCX, disp: -24);
+		enc:storeMem(base: X64Encoder:RAX, disp: 16, src: X64Encoder:RCX);
+		enc:epilogue();
+	}
+
+	local Function is emitStringOps(X64Encoder is enc){
+		runtimeOffsets:set(key: '__spec_mem_str_from_bytes', value: enc:pos());
+		enc:prologue(frameSize: 32);
+		enc:testRR(lhs: X64Encoder:RDI, rhs: X64Encoder:RDI);
+		local Int is sfbEmp0: enc:jeRel32Placeholder();
+		enc:xorRR(dst: X64Encoder:RAX, src: X64Encoder:RAX);
+		enc:cmpRR(lhs: X64Encoder:RSI, rhs: X64Encoder:RAX);
+		local Int is sfbEmp1: enc:jleRel32Placeholder();
+		enc:storeRbp(disp: -8, src: X64Encoder:RDI);
+		enc:storeRbp(disp: -16, src: X64Encoder:RSI);
+		enc:movRR(dst: X64Encoder:RDI, src: X64Encoder:RSI);
+		local Int is sfbAlloc: enc:callRel32Placeholder();
+		enc:patchRel32(patchPos: sfbAlloc, targetPos: bufAllocOff);
+		enc:storeRbp(disp: -24, src: X64Encoder:RAX);
+		enc:movRR(dst: X64Encoder:RDI, src: X64Encoder:RDX);
+		enc:loadRbp(dst: X64Encoder:RSI, disp: -8);
+		enc:loadRbp(dst: X64Encoder:RCX, disp: -16);
+		enc:repMovsb();
+		enc:xorRR(dst: X64Encoder:RCX, src: X64Encoder:RCX);
+		enc:storeU8(base: X64Encoder:RDI, src: X64Encoder:RCX);
+		enc:loadRbp(dst: X64Encoder:RAX, disp: -24);
+		enc:epilogue();
+		enc:patchRel32(patchPos: sfbEmp0, targetPos: enc:pos());
+		enc:patchRel32(patchPos: sfbEmp1, targetPos: enc:pos());
+		emitRodataImm(enc: enc, dst: X64Encoder:RAX, rodataOffset: emptyStrOff);
+		enc:epilogue();
+
+		runtimeOffsets:set(key: 'spec_string_copy', value: enc:pos());
+		enc:testRR(lhs: X64Encoder:RDI, rhs: X64Encoder:RDI);
+		local Int is scNull: enc:jeRel32Placeholder();
+		enc:loadMem(dst: X64Encoder:RSI, base: X64Encoder:RDI, disp: 8);
+		enc:loadMem(dst: X64Encoder:RDI, base: X64Encoder:RDI, disp: 0);
+		local Int is scTail: enc:jmpRel32Placeholder();
+		enc:patchRel32(patchPos: scTail, targetPos: runtimeOffsets:get(key: '__spec_mem_str_from_bytes', default: 0));
+		enc:patchRel32(patchPos: scNull, targetPos: enc:pos());
+		emitRodataImm(enc: enc, dst: X64Encoder:RAX, rodataOffset: emptyStrOff);
+		enc:ret();
+
+		runtimeOffsets:set(key: '__spec_mem_intern_str', value: enc:pos());
+		enc:prologue(frameSize: 16);
+		enc:storeRbp(disp: -8, src: X64Encoder:RDI);
+		emitExtCall(enc: enc, name: 'spec_rt_mark_immortal');
+		enc:loadRbp(dst: X64Encoder:RAX, disp: -8);
+		enc:epilogue();
+
+		runtimeOffsets:set(key: '__spec_mem_cstr_to_str', value: enc:pos());
+		enc:prologue(frameSize: 16);
+		enc:storeRbp(disp: -8, src: X64Encoder:RDI);
+		local Int is csLenCall: enc:callRel32Placeholder();
+		enc:patchRel32(patchPos: csLenCall, targetPos: runtimeOffsets:get(key: '__spec_mem_cstr_len', default: 0));
+		enc:loadRbp(dst: X64Encoder:RDI, disp: -8);
+		enc:movRR(dst: X64Encoder:RSI, src: X64Encoder:RAX);
+		local Int is csMkCall: enc:callRel32Placeholder();
+		enc:patchRel32(patchPos: csMkCall, targetPos: runtimeOffsets:get(key: '__spec_mem_str_from_bytes', default: 0));
+		enc:epilogue();
+
+		runtimeOffsets:set(key: 'spec_string_concat', value: enc:pos());
+		enc:prologue(frameSize: 48);
+		enc:storeRbp(disp: -8, src: X64Encoder:RDI);
+		enc:storeRbp(disp: -16, src: X64Encoder:RSI);
+		enc:xorRR(dst: X64Encoder:R8, src: X64Encoder:R8);
+		enc:testRR(lhs: X64Encoder:RDI, rhs: X64Encoder:RDI);
+		local Int is caZ: enc:jeRel32Placeholder();
+		enc:loadMem(dst: X64Encoder:R8, base: X64Encoder:RDI, disp: 8);
+		enc:patchRel32(patchPos: caZ, targetPos: enc:pos());
+		enc:xorRR(dst: X64Encoder:R9, src: X64Encoder:R9);
+		enc:testRR(lhs: X64Encoder:RSI, rhs: X64Encoder:RSI);
+		local Int is cbZ: enc:jeRel32Placeholder();
+		enc:loadMem(dst: X64Encoder:R9, base: X64Encoder:RSI, disp: 8);
+		enc:patchRel32(patchPos: cbZ, targetPos: enc:pos());
+		enc:storeRbp(disp: -24, src: X64Encoder:R8);
+		enc:storeRbp(disp: -32, src: X64Encoder:R9);
+		enc:movRR(dst: X64Encoder:RDI, src: X64Encoder:R8);
+		enc:addRR(dst: X64Encoder:RDI, src: X64Encoder:R9);
+		enc:xorRR(dst: X64Encoder:RAX, src: X64Encoder:RAX);
+		enc:cmpRR(lhs: X64Encoder:RDI, rhs: X64Encoder:RAX);
+		local Int is ccEmp: enc:jleRel32Placeholder();
+		local Int is ccAlloc: enc:callRel32Placeholder();
+		enc:patchRel32(patchPos: ccAlloc, targetPos: bufAllocOff);
+		enc:storeRbp(disp: -40, src: X64Encoder:RAX);
+		enc:movRR(dst: X64Encoder:RDI, src: X64Encoder:RDX);
+		enc:loadRbp(dst: X64Encoder:RCX, disp: -24);
+		enc:testRR(lhs: X64Encoder:RCX, rhs: X64Encoder:RCX);
+		local Int is ccNoA: enc:jeRel32Placeholder();
+		enc:loadRbp(dst: X64Encoder:RAX, disp: -8);
+		enc:loadMem(dst: X64Encoder:RSI, base: X64Encoder:RAX, disp: 0);
+		enc:repMovsb();
+		enc:patchRel32(patchPos: ccNoA, targetPos: enc:pos());
+		enc:loadRbp(dst: X64Encoder:RCX, disp: -32);
+		enc:testRR(lhs: X64Encoder:RCX, rhs: X64Encoder:RCX);
+		local Int is ccNoB: enc:jeRel32Placeholder();
+		enc:loadRbp(dst: X64Encoder:RAX, disp: -16);
+		enc:loadMem(dst: X64Encoder:RSI, base: X64Encoder:RAX, disp: 0);
+		enc:repMovsb();
+		enc:patchRel32(patchPos: ccNoB, targetPos: enc:pos());
+		enc:xorRR(dst: X64Encoder:RCX, src: X64Encoder:RCX);
+		enc:storeU8(base: X64Encoder:RDI, src: X64Encoder:RCX);
+		enc:loadRbp(dst: X64Encoder:RDI, disp: -40);
+		emitExtCall(enc: enc, name: 'spec_claim_pool');
+		enc:loadRbp(dst: X64Encoder:RAX, disp: -40);
+		enc:epilogue();
+		enc:patchRel32(patchPos: ccEmp, targetPos: enc:pos());
+		emitRodataImm(enc: enc, dst: X64Encoder:RAX, rodataOffset: emptyStrOff);
+		enc:epilogue();
+	}
+
+	local Function is emitStringTypeAndBool(X64Encoder is enc){
+		runtimeOffsets:set(key: 'spec_to_string_bool', value: enc:pos());
+		enc:testRR(lhs: X64Encoder:RDI, rhs: X64Encoder:RDI);
+		local Int is tbFalse: enc:jeRel32Placeholder();
+		emitRodataImm(enc: enc, dst: X64Encoder:RAX, rodataOffset: trueStrOff);
+		enc:ret();
+		enc:patchRel32(patchPos: tbFalse, targetPos: enc:pos());
+		emitRodataImm(enc: enc, dst: X64Encoder:RAX, rodataOffset: falseStrOff);
+		enc:ret();
+
+		runtimeOffsets:set(key: 'spec_type_name', value: enc:pos());
+		enc:movRI64(dst: X64Encoder:RCX, imm: 4096);
+		enc:cmpRR(lhs: X64Encoder:RDI, rhs: X64Encoder:RCX);
+		local Int is tnEmp0: enc:jbeRel32Placeholder();
+		enc:loadMem(dst: X64Encoder:RAX, base: X64Encoder:RDI, disp: -8);
+		enc:movRI64(dst: X64Encoder:RCX, imm: 0x53545242);
+		enc:cmpRR(lhs: X64Encoder:RAX, rhs: X64Encoder:RCX);
+		local Int is tnStr0: enc:jeRel32Placeholder();
+		emitCodeImm(enc: enc, dst: X64Encoder:RCX, codeOffset: bufDestroyOff);
+		enc:cmpRR(lhs: X64Encoder:RAX, rhs: X64Encoder:RCX);
+		local Int is tnStr1: enc:jeRel32Placeholder();
+		enc:loadMem(dst: X64Encoder:RDI, base: X64Encoder:RDI, disp: 0);
+		enc:testRR(lhs: X64Encoder:RDI, rhs: X64Encoder:RDI);
+		local Int is tnEmp1: enc:jeRel32Placeholder();
+		local Int is tnCstr: enc:jmpRel32Placeholder();
+		enc:patchRel32(patchPos: tnCstr, targetPos: runtimeOffsets:get(key: '__spec_mem_cstr_to_str', default: 0));
+		enc:patchRel32(patchPos: tnStr0, targetPos: enc:pos());
+		enc:patchRel32(patchPos: tnStr1, targetPos: enc:pos());
+		emitRodataImm(enc: enc, dst: X64Encoder:RAX, rodataOffset: typeStrOff);
+		enc:ret();
+		enc:patchRel32(patchPos: tnEmp0, targetPos: enc:pos());
+		enc:patchRel32(patchPos: tnEmp1, targetPos: enc:pos());
+		emitRodataImm(enc: enc, dst: X64Encoder:RAX, rodataOffset: emptyStrOff);
+		enc:ret();
+	}
+
+	local Function is emitClosures(X64Encoder is enc){
+		closureDestroyOff: enc:pos();
+		runtimeOffsets:set(key: '__spec_closure_destroy', value: closureDestroyOff);
+		enc:prologue(frameSize: 16);
+		enc:testRR(lhs: X64Encoder:RDI, rhs: X64Encoder:RDI);
+		local Int is cdNull: enc:jeRel32Placeholder();
+		enc:storeRbp(disp: -8, src: X64Encoder:RDI);
+		enc:loadMem(dst: X64Encoder:RAX, base: X64Encoder:RDI, disp: 8);
+		enc:loadMem(dst: X64Encoder:R11, base: X64Encoder:RDI, disp: 16);
+		enc:testRR(lhs: X64Encoder:RAX, rhs: X64Encoder:RAX);
+		local Int is cdNoEnv: enc:jeRel32Placeholder();
+		enc:testRR(lhs: X64Encoder:R11, rhs: X64Encoder:R11);
+		local Int is cdNoFn: enc:jeRel32Placeholder();
+		enc:movRR(dst: X64Encoder:RDI, src: X64Encoder:RAX);
+		enc:callR(reg: X64Encoder:R11);
+		enc:loadRbp(dst: X64Encoder:RDI, disp: -8);
+		enc:xorRR(dst: X64Encoder:RAX, src: X64Encoder:RAX);
+		enc:storeMem(base: X64Encoder:RDI, disp: 8, src: X64Encoder:RAX);
+		enc:patchRel32(patchPos: cdNull, targetPos: enc:pos());
+		enc:patchRel32(patchPos: cdNoEnv, targetPos: enc:pos());
+		enc:patchRel32(patchPos: cdNoFn, targetPos: enc:pos());
+		enc:epilogue();
+
+		runtimeOffsets:set(key: 'spec_rt_closure_new_arity', value: enc:pos());
+		enc:prologue(frameSize: 32);
+		enc:storeRbp(disp: -8, src: X64Encoder:RDI);
+		enc:storeRbp(disp: -16, src: X64Encoder:RSI);
+		enc:storeRbp(disp: -24, src: X64Encoder:RDX);
+		enc:storeRbp(disp: -32, src: X64Encoder:RCX);
+		enc:movRI64(dst: X64Encoder:RDI, imm: 32);
+		emitCodeImm(enc: enc, dst: X64Encoder:RSI, codeOffset: closureDestroyOff);
+		emitExtCall(enc: enc, name: 'spec_rt_alloc');
+		enc:loadRbp(dst: X64Encoder:RCX, disp: -8);
+		enc:storeMem(base: X64Encoder:RAX, disp: 0, src: X64Encoder:RCX);
+		enc:loadRbp(dst: X64Encoder:RCX, disp: -16);
+		enc:storeMem(base: X64Encoder:RAX, disp: 8, src: X64Encoder:RCX);
+		enc:loadRbp(dst: X64Encoder:RCX, disp: -24);
+		enc:storeMem(base: X64Encoder:RAX, disp: 16, src: X64Encoder:RCX);
+		enc:loadRbp(dst: X64Encoder:RCX, disp: -32);
+		enc:storeMem(base: X64Encoder:RAX, disp: 24, src: X64Encoder:RCX);
+		enc:epilogue();
+
+		runtimeOffsets:set(key: 'spec_rt_closure_new', value: enc:pos());
+		enc:xorRR(dst: X64Encoder:RCX, src: X64Encoder:RCX);
+		local Int is cnTail: enc:jmpRel32Placeholder();
+		enc:patchRel32(patchPos: cnTail, targetPos: runtimeOffsets:get(key: 'spec_rt_closure_new_arity', default: 0));
+	}
+
+	local Function is emitBoxes(X64Encoder is enc){
+		boxDestroyOff: enc:pos();
+		runtimeOffsets:set(key: '__spec_box_destroy', value: boxDestroyOff);
+		enc:prologue(frameSize: 16);
+		enc:testRR(lhs: X64Encoder:RDI, rhs: X64Encoder:RDI);
+		local Int is bxdNull: enc:jeRel32Placeholder();
+		enc:loadMem(dst: X64Encoder:RAX, base: X64Encoder:RDI, disp: 8);
+		enc:testRR(lhs: X64Encoder:RAX, rhs: X64Encoder:RAX);
+		local Int is bxdNoArc: enc:jeRel32Placeholder();
+		enc:loadMem(dst: X64Encoder:RDI, base: X64Encoder:RDI, disp: 0);
+		enc:testRR(lhs: X64Encoder:RDI, rhs: X64Encoder:RDI);
+		local Int is bxdNoVal: enc:jeRel32Placeholder();
+		emitExtCall(enc: enc, name: 'spec_rt_release');
+		enc:patchRel32(patchPos: bxdNull, targetPos: enc:pos());
+		enc:patchRel32(patchPos: bxdNoArc, targetPos: enc:pos());
+		enc:patchRel32(patchPos: bxdNoVal, targetPos: enc:pos());
+		enc:epilogue();
+
+		runtimeOffsets:set(key: 'spec_rt_box_new', value: enc:pos());
+		enc:prologue(frameSize: 16);
+		enc:storeRbp(disp: -8, src: X64Encoder:RDI);
+		enc:storeRbp(disp: -16, src: X64Encoder:RSI);
+		enc:movRI64(dst: X64Encoder:RDI, imm: 16);
+		emitCodeImm(enc: enc, dst: X64Encoder:RSI, codeOffset: boxDestroyOff);
+		emitExtCall(enc: enc, name: 'spec_rt_alloc');
+		enc:loadRbp(dst: X64Encoder:RCX, disp: -8);
+		enc:storeMem(base: X64Encoder:RAX, disp: 0, src: X64Encoder:RCX);
+		enc:loadRbp(dst: X64Encoder:RCX, disp: -16);
+		enc:storeMem(base: X64Encoder:RAX, disp: 8, src: X64Encoder:RCX);
+		enc:epilogue();
+
+		runtimeOffsets:set(key: 'spec_rt_box_set', value: enc:pos());
+		enc:prologue(frameSize: 32);
+		enc:testRR(lhs: X64Encoder:RDI, rhs: X64Encoder:RDI);
+		local Int is bsNull: enc:jeRel32Placeholder();
+		enc:storeRbp(disp: -8, src: X64Encoder:RDI);
+		enc:storeRbp(disp: -16, src: X64Encoder:RSI);
+		enc:loadMem(dst: X64Encoder:RAX, base: X64Encoder:RDI, disp: 8);
+		enc:testRR(lhs: X64Encoder:RAX, rhs: X64Encoder:RAX);
+		local Int is bsPlain: enc:jeRel32Placeholder();
+		enc:movRR(dst: X64Encoder:RDI, src: X64Encoder:RSI);
+		emitExtCall(enc: enc, name: 'spec_rt_retain');
+		enc:loadRbp(dst: X64Encoder:RAX, disp: -8);
+		enc:loadMem(dst: X64Encoder:RDI, base: X64Encoder:RAX, disp: 0);
+		emitExtCall(enc: enc, name: 'spec_claim_pool');
+		enc:patchRel32(patchPos: bsPlain, targetPos: enc:pos());
+		enc:loadRbp(dst: X64Encoder:RDI, disp: -8);
+		enc:loadRbp(dst: X64Encoder:RSI, disp: -16);
+		enc:storeMem(base: X64Encoder:RDI, disp: 0, src: X64Encoder:RSI);
+		enc:patchRel32(patchPos: bsNull, targetPos: enc:pos());
+		enc:epilogue();
+
+		runtimeOffsets:set(key: 'spec_rt_box_get', value: enc:pos());
+		enc:prologue(frameSize: 16);
+		enc:xorRR(dst: X64Encoder:RAX, src: X64Encoder:RAX);
+		enc:testRR(lhs: X64Encoder:RDI, rhs: X64Encoder:RDI);
+		local Int is bgNull: enc:jeRel32Placeholder();
+		enc:loadMem(dst: X64Encoder:RAX, base: X64Encoder:RDI, disp: 0);
+		enc:storeRbp(disp: -8, src: X64Encoder:RAX);
+		enc:testRR(lhs: X64Encoder:RAX, rhs: X64Encoder:RAX);
+		local Int is bgZero: enc:jeRel32Placeholder();
+		enc:loadMem(dst: X64Encoder:RCX, base: X64Encoder:RDI, disp: 8);
+		enc:testRR(lhs: X64Encoder:RCX, rhs: X64Encoder:RCX);
+		local Int is bgPlain: enc:jeRel32Placeholder();
+		enc:movRR(dst: X64Encoder:RDI, src: X64Encoder:RAX);
+		emitExtCall(enc: enc, name: 'spec_rt_retain');
+		enc:loadRbp(dst: X64Encoder:RDI, disp: -8);
+		emitExtCall(enc: enc, name: 'spec_claim_pool');
+		enc:patchRel32(patchPos: bgZero, targetPos: enc:pos());
+		enc:patchRel32(patchPos: bgPlain, targetPos: enc:pos());
+		enc:loadRbp(dst: X64Encoder:RAX, disp: -8);
+		enc:patchRel32(patchPos: bgNull, targetPos: enc:pos());
+		enc:epilogue();
+	}
+
+	local Function is emitVtableDispatch(X64Encoder is enc){
+		runtimeOffsets:set(key: '__spec_mem_call_destroy', value: enc:pos());
+		runtimeOffsets:set(key: '__spec_mem_call_visit_arc', value: enc:pos());
+		runtimeOffsets:set(key: '__spec_mem_call_visit_cb', value: enc:pos());
+		runtimeOffsets:set(key: '__spec_mem_call_construct', value: enc:pos());
+		enc:prologue(frameSize: 0);
+		enc:testRR(lhs: X64Encoder:RDI, rhs: X64Encoder:RDI);
+		local Int is callNull: enc:jeRel32Placeholder();
+		enc:movRR(dst: X64Encoder:R11, src: X64Encoder:RDI);
+		enc:movRR(dst: X64Encoder:RDI, src: X64Encoder:RSI);
+		enc:movRR(dst: X64Encoder:RSI, src: X64Encoder:RDX);
+		enc:callR(reg: X64Encoder:R11);
+		enc:patchRel32(patchPos: callNull, targetPos: enc:pos());
+		enc:epilogue();
+
+		runtimeOffsets:set(key: '__spec_vtable_for', value: enc:pos());
+		enc:movRR(dst: X64Encoder:RAX, src: X64Encoder:RDI);
+		enc:testRR(lhs: X64Encoder:RDI, rhs: X64Encoder:RDI);
+		local Int is vtNull: enc:jeRel32Placeholder();
+		enc:loadMem(dst: X64Encoder:RCX, base: X64Encoder:RDI, disp: 16);
+		enc:testRR(lhs: X64Encoder:RCX, rhs: X64Encoder:RCX);
+		local Int is vtNoIt: enc:jeRel32Placeholder();
+		local Int is vtLoop: enc:pos();
+		enc:loadMem(dst: X64Encoder:RDX, base: X64Encoder:RCX, disp: 0);
+		enc:testRR(lhs: X64Encoder:RDX, rhs: X64Encoder:RDX);
+		local Int is vtEnd: enc:jeRel32Placeholder();
+		enc:cmpRR(lhs: X64Encoder:RDX, rhs: X64Encoder:RSI);
+		local Int is vtHit: enc:jeRel32Placeholder();
+		enc:movRI64(dst: X64Encoder:R8, imm: 16);
+		enc:addRR(dst: X64Encoder:RCX, src: X64Encoder:R8);
+		local Int is vtBack: enc:jmpRel32Placeholder();
+		enc:patchRel32(patchPos: vtBack, targetPos: vtLoop);
+		enc:patchRel32(patchPos: vtHit, targetPos: enc:pos());
+		enc:loadMem(dst: X64Encoder:RAX, base: X64Encoder:RCX, disp: 8);
+		enc:ret();
+		enc:patchRel32(patchPos: vtNull, targetPos: enc:pos());
+		enc:patchRel32(patchPos: vtNoIt, targetPos: enc:pos());
+		enc:patchRel32(patchPos: vtEnd, targetPos: enc:pos());
+		enc:ret();
+	}
+
+	local Function is emitSubclassCheck(X64Encoder is enc){
+		# Internal helper: __spec_cstr_eq(rdi=a, rsi=b) -> rax (1 if equal C-strings, 0 otherwise)
+		local Int is cstrEqOff: enc:pos();
+		enc:testRR(lhs: X64Encoder:RDI, rhs: X64Encoder:RDI);
+		local Int is ceF0: enc:jeRel32Placeholder();
+		enc:testRR(lhs: X64Encoder:RSI, rhs: X64Encoder:RSI);
+		local Int is ceF1: enc:jeRel32Placeholder();
+		enc:cmpRR(lhs: X64Encoder:RDI, rhs: X64Encoder:RSI);
+		local Int is ceT0: enc:jeRel32Placeholder();
+		enc:xorRR(dst: X64Encoder:R8, src: X64Encoder:R8);
+		local Int is ceLoop: enc:pos();
+		enc:movRR(dst: X64Encoder:R9, src: X64Encoder:RDI);
+		enc:addRR(dst: X64Encoder:R9, src: X64Encoder:R8);
+		enc:loadU8(dst: X64Encoder:RAX, base: X64Encoder:R9);
+		enc:movRR(dst: X64Encoder:R9, src: X64Encoder:RSI);
+		enc:addRR(dst: X64Encoder:R9, src: X64Encoder:R8);
+		enc:loadU8(dst: X64Encoder:R10, base: X64Encoder:R9);
+		enc:cmpRR(lhs: X64Encoder:RAX, rhs: X64Encoder:R10);
+		local Int is ceF2: enc:jneRel32Placeholder();
+		enc:testRR(lhs: X64Encoder:RAX, rhs: X64Encoder:RAX);
+		local Int is ceT1: enc:jeRel32Placeholder();
+		enc:incR(reg: X64Encoder:R8);
+		local Int is ceBack: enc:jmpRel32Placeholder();
+		enc:patchRel32(patchPos: ceBack, targetPos: ceLoop);
+		enc:patchRel32(patchPos: ceT0, targetPos: enc:pos());
+		enc:patchRel32(patchPos: ceT1, targetPos: enc:pos());
+		enc:movRI64(dst: X64Encoder:RAX, imm: 1);
+		enc:ret();
+		enc:patchRel32(patchPos: ceF0, targetPos: enc:pos());
+		enc:patchRel32(patchPos: ceF1, targetPos: enc:pos());
+		enc:patchRel32(patchPos: ceF2, targetPos: enc:pos());
+		enc:xorRR(dst: X64Encoder:RAX, src: X64Encoder:RAX);
+		enc:ret();
+
+		# spec_rt_is_subclass_of(rdi=actual, rsi=target, rdx=pairs, rcx=pair_count) -> rax (1/0)
+		runtimeOffsets:set(key: 'spec_rt_is_subclass_of', value: enc:pos());
+		enc:prologue(frameSize: 48);
+		enc:storeRbp(disp: -8, src: X64Encoder:RDI);
+		enc:storeRbp(disp: -16, src: X64Encoder:RSI);
+		enc:storeRbp(disp: -24, src: X64Encoder:RDX);
+		enc:storeRbp(disp: -32, src: X64Encoder:RCX);
+		local Int is scSelfCall: enc:callRel32Placeholder();
+		enc:patchRel32(patchPos: scSelfCall, targetPos: cstrEqOff);
+		enc:testRR(lhs: X64Encoder:RAX, rhs: X64Encoder:RAX);
+		local Int is scHit0: enc:jneRel32Placeholder();
+		enc:loadRbp(dst: X64Encoder:RDX, disp: -24);
+		enc:testRR(lhs: X64Encoder:RDX, rhs: X64Encoder:RDX);
+		local Int is scMiss0: enc:jeRel32Placeholder();
+		enc:xorRR(dst: X64Encoder:RAX, src: X64Encoder:RAX);
+		enc:storeRbp(disp: -40, src: X64Encoder:RAX); # idx = 0
+		local Int is scLoop: enc:pos();
+		enc:loadRbp(dst: X64Encoder:RAX, disp: -40);
+		enc:loadRbp(dst: X64Encoder:RCX, disp: -32);
+		enc:cmpRR(lhs: X64Encoder:RAX, rhs: X64Encoder:RCX);
+		local Int is scMiss1: enc:jgeRel32Placeholder();
+		enc:loadRbp(dst: X64Encoder:RDX, disp: -24);
+		enc:loadMem(dst: X64Encoder:RDI, base: X64Encoder:RDX, disp: 0);
+		enc:loadRbp(dst: X64Encoder:RSI, disp: -8);
+		local Int is scEqA: enc:callRel32Placeholder();
+		enc:patchRel32(patchPos: scEqA, targetPos: cstrEqOff);
+		enc:testRR(lhs: X64Encoder:RAX, rhs: X64Encoder:RAX);
+		local Int is scNext: enc:jeRel32Placeholder();
+		enc:loadRbp(dst: X64Encoder:RDX, disp: -24);
+		enc:loadMem(dst: X64Encoder:RDI, base: X64Encoder:RDX, disp: 8);
+		enc:loadRbp(dst: X64Encoder:RSI, disp: -16);
+		local Int is scEqT: enc:callRel32Placeholder();
+		enc:patchRel32(patchPos: scEqT, targetPos: cstrEqOff);
+		enc:testRR(lhs: X64Encoder:RAX, rhs: X64Encoder:RAX);
+		local Int is scHit1: enc:jneRel32Placeholder();
+		enc:patchRel32(patchPos: scNext, targetPos: enc:pos());
+		enc:loadRbp(dst: X64Encoder:RDX, disp: -24);
+		enc:movRI64(dst: X64Encoder:RCX, imm: 16);
+		enc:addRR(dst: X64Encoder:RDX, src: X64Encoder:RCX);
+		enc:storeRbp(disp: -24, src: X64Encoder:RDX);
+		enc:loadRbp(dst: X64Encoder:RAX, disp: -40);
+		enc:incR(reg: X64Encoder:RAX);
+		enc:storeRbp(disp: -40, src: X64Encoder:RAX);
+		local Int is scBack: enc:jmpRel32Placeholder();
+		enc:patchRel32(patchPos: scBack, targetPos: scLoop);
+		enc:patchRel32(patchPos: scHit0, targetPos: enc:pos());
+		enc:patchRel32(patchPos: scHit1, targetPos: enc:pos());
+		enc:movRI64(dst: X64Encoder:RAX, imm: 1);
+		enc:epilogue();
+		enc:patchRel32(patchPos: scMiss0, targetPos: enc:pos());
+		enc:patchRel32(patchPos: scMiss1, targetPos: enc:pos());
+		enc:xorRR(dst: X64Encoder:RAX, src: X64Encoder:RAX);
+		enc:epilogue();
+	}
+
+	local Function is emitFmtI64(X64Encoder is enc){
+		runtimeOffsets:set(key: '__spec_fmt_i64_into', value: enc:pos());
+		enc:testRR(lhs: X64Encoder:RDI, rhs: X64Encoder:RDI);
+		local Int is fmtZ0: enc:jeRel32Placeholder();
+		enc:movRR(dst: X64Encoder:R8, src: X64Encoder:RDI);
+		enc:movRR(dst: X64Encoder:RAX, src: X64Encoder:RSI);
+		enc:xorRR(dst: X64Encoder:R9, src: X64Encoder:R9);
+		enc:xorRR(dst: X64Encoder:RCX, src: X64Encoder:RCX);
+		enc:cmpRR(lhs: X64Encoder:RAX, rhs: X64Encoder:RCX);
+		local Int is fmtPos: enc:jgeRel32Placeholder();
+		enc:movRI64(dst: X64Encoder:RCX, imm: 45);
+		enc:storeU8(base: X64Encoder:R8, src: X64Encoder:RCX);
+		enc:incR(reg: X64Encoder:R8);
+		enc:negR(dst: X64Encoder:RAX);
+		enc:patchRel32(patchPos: fmtPos, targetPos: enc:pos());
+		enc:movRI64(dst: X64Encoder:R11, imm: 10);
+		local Int is fmtDivLoop: enc:pos();
+		enc:udivR(src: X64Encoder:R11);
+		enc:movRI64(dst: X64Encoder:RCX, imm: 48);
+		enc:addRR(dst: X64Encoder:RDX, src: X64Encoder:RCX);
+		enc:push(reg: X64Encoder:RDX);
+		enc:incR(reg: X64Encoder:R9);
+		enc:testRR(lhs: X64Encoder:RAX, rhs: X64Encoder:RAX);
+		local Int is fmtDivMore: enc:jneRel32Placeholder();
+		enc:patchRel32(patchPos: fmtDivMore, targetPos: fmtDivLoop);
+		local Int is fmtPopLoop: enc:pos();
+		enc:pop(reg: X64Encoder:RCX);
+		enc:storeU8(base: X64Encoder:R8, src: X64Encoder:RCX);
+		enc:incR(reg: X64Encoder:R8);
+		enc:movRI64(dst: X64Encoder:RCX, imm: -1);
+		enc:addRR(dst: X64Encoder:R9, src: X64Encoder:RCX);
+		enc:testRR(lhs: X64Encoder:R9, rhs: X64Encoder:R9);
+		local Int is fmtPopMore: enc:jneRel32Placeholder();
+		enc:patchRel32(patchPos: fmtPopMore, targetPos: fmtPopLoop);
+		enc:movRR(dst: X64Encoder:RAX, src: X64Encoder:R8);
+		enc:subRR(dst: X64Encoder:RAX, src: X64Encoder:RDI);
+		enc:ret();
+		enc:patchRel32(patchPos: fmtZ0, targetPos: enc:pos());
+		enc:xorRR(dst: X64Encoder:RAX, src: X64Encoder:RAX);
+		enc:ret();
+	}
+}
