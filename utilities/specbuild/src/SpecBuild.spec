@@ -229,7 +229,7 @@ Class is SpecBuild{
 			specArgs:add(item: '--no-cache');
 		}
 		local Array of String is effBackends: if({ backends:length() > 0 }, { backends }, {
-			if({ backend != '' }, { Array([backend]) }, { Array(['specllvm']) })
+			if({ backend != '' }, { Array([backend]) }, { Array(['specnative', 'specllvm']) })
 		});
 		times effBackends:length() { (Int is bki)
 			local String is bn: effBackends:get(index: bki, default: ''):trim();

@@ -399,6 +399,11 @@ Class is LinuxRuntimeStubs{
 		enc:loadMem(dst: X64Encoder:RAX, base: X64Encoder:R10, disp: 0);
 		enc:ret();
 
+		# spec_rt_cpu_has_simd() -> 1 (SSE2 is mandatory on x86-64)
+		runtimeOffsets:set(key: 'spec_rt_cpu_has_simd', value: enc:pos());
+		enc:movRI64(dst: X64Encoder:RAX, imm: 1);
+		enc:ret();
+
 		# spec_rt_cpu_has_avx2() -> 1 if AVX2 bit is set in __cpu_features__, else 0
 		runtimeOffsets:set(key: 'spec_rt_cpu_has_avx2', value: enc:pos());
 		emitDataImm(enc: enc, dst: X64Encoder:R10, dataOffset: cpuFeaturesOff);
@@ -2150,7 +2155,6 @@ Class is LinuxRuntimeStubs{
 	}
 
 	local Function is emitVtableDispatch(X64Encoder is enc){
-		runtimeOffsets:set(key: '__spec_mem_call_destroy', value: enc:pos());
 		# __spec_arc_visit_edge(rdi=child) -> Arc_onVisitEdge(self=null, childAddr=rdi)
 		arcVisitEdgeOff: enc:pos();
 		runtimeOffsets:set(key: '__spec_arc_visit_edge', value: arcVisitEdgeOff);
@@ -2173,6 +2177,7 @@ Class is LinuxRuntimeStubs{
 		enc:patchRel32(patchPos: vaNull, targetPos: enc:pos());
 		enc:epilogue();
 
+		runtimeOffsets:set(key: '__spec_mem_call_destroy', value: enc:pos());
 		runtimeOffsets:set(key: '__spec_mem_call_visit', value: enc:pos());
 		runtimeOffsets:set(key: '__spec_mem_call_visit_cb', value: enc:pos());
 		runtimeOffsets:set(key: '__spec_mem_call_construct', value: enc:pos());

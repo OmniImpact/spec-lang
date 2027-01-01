@@ -14,9 +14,22 @@ Class of IBackendPlugin is SpecNativePlugin{
 		['base', 'sys', 'thread', ThreadScope]
 	];
 
+	held Int is SYS_RENAMEAT: 264;
 	held Int is SYS_FCHMODAT: 268;
 	held Int is AT_FDCWD: -100;
 	held Int is MODE_0755: 493;
+
+	local Function of Int is allocCstr(String is text){
+		local Int is n: text:byteLength();
+		local Int is srcPtr: Mem:loadI64(ptr: Mem:objToAddr(obj: text), byteOffset: 0);
+		local Int is buf: Mem:alloc(bytes: n + 1);
+		if { buf == 0 } then { return 0; }
+		if { srcPtr != 0 && n > 0 } then {
+			Mem:copy(dst: buf, src: srcPtr, bytes: n);
+		}
+		Mem:storeByte(ptr: buf, byteOffset: n, val: 0);
+		return buf;
+	}
 
 	replace Function of String is name(){
 		return 'specnative';
@@ -83,32 +96,44 @@ Class of IBackendPlugin is SpecNativePlugin{
 			return 1;
 		}
 		local String is raw: exeBuf:toRawString();
-		if { !fileWrite(path: config:outputPath, content: raw) } then {
-			config:errorMessage: "specnative: failed to write '{{config:outputPath}}'";
+		local String is tmpPath: "{{config:outputPath}}.specnative.tmp";
+		if { !fileWrite(path: tmpPath, content: raw) } then {
+			config:errorMessage: "specnative: failed to write '{{tmpPath}}'";
 			return 1;
 		}
-		local Int is pathLen: config:outputPath:byteLength();
-		local Int is pathPtr: Mem:loadI64(ptr: Mem:objToAddr(obj: config:outputPath), byteOffset: 0);
-		local Int is pathBuf: Mem:alloc(bytes: pathLen + 1);
-		if { pathBuf != 0 } then {
-			local Int is rc: 0;
-			if { pathPtr != 0 } then {
-				Mem:copy(dst: pathBuf, src: pathPtr, bytes: pathLen);
-				Mem:storeByte(ptr: pathBuf, byteOffset: pathLen, val: 0);
-				rc: Syscall:call5(
-					nr: SpecNativePlugin:SYS_FCHMODAT,
+		local Int is tmpBuf: allocCstr(text: tmpPath);
+		local Int is outBuf: allocCstr(text: config:outputPath);
+		local Int is rcChmod: -1;
+		local Int is rcRename: -1;
+		if { tmpBuf != 0 && outBuf != 0 } then {
+			rcChmod: Syscall:call5(
+				nr: SpecNativePlugin:SYS_FCHMODAT,
+				a1: SpecNativePlugin:AT_FDCWD,
+				a2: tmpBuf,
+				a3: SpecNativePlugin:MODE_0755,
+				a4: 0,
+				a5: 0
+			);
+			if { rcChmod == 0 } then {
+				rcRename: Syscall:call5(
+					nr: SpecNativePlugin:SYS_RENAMEAT,
 					a1: SpecNativePlugin:AT_FDCWD,
-					a2: pathBuf,
-					a3: SpecNativePlugin:MODE_0755,
-					a4: 0,
+					a2: tmpBuf,
+					a3: SpecNativePlugin:AT_FDCWD,
+					a4: outBuf,
 					a5: 0
 				);
 			}
-			Mem:free(ptr: pathBuf);
-			if { rc != 0 } then {
-				config:errorMessage: "specnative: failed to chmod '{{config:outputPath}}'";
-				return 1;
-			}
+		}
+		if { tmpBuf != 0 } then { Mem:free(ptr: tmpBuf); }
+		if { outBuf != 0 } then { Mem:free(ptr: outBuf); }
+		if { rcChmod != 0 } then {
+			config:errorMessage: "specnative: failed to chmod '{{tmpPath}}'";
+			return 1;
+		}
+		if { rcRename != 0 } then {
+			config:errorMessage: "specnative: failed to rename '{{tmpPath}}' -> '{{config:outputPath}}'";
+			return 1;
 		}
 		config:compileMs: Process:clockMs() - t0;
 		local String is elfKind: if({ lowerer:isDynamicOutput }, { 'dynamic' }, { 'static' });
