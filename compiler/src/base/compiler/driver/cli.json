@@ -51,9 +51,15 @@
     },
     {
       "long": "backend",
-      "type": "string",
+      "type": "list",
       "arg": "name",
-      "description": "Code generation backend plugin name (default: specllvm)"
+      "description": "Code generation backend plugin name in priority order (repeatable or comma-separated; default: specllvm)"
+    },
+    {
+      "long": "build-mode",
+      "type": "string",
+      "arg": "debug|dev|release",
+      "description": "Build mode passed to backend capability checks (default: derived from --debug / -O flags)"
     },
     {
       "short": "j",

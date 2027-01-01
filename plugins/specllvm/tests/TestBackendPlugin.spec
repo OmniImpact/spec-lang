@@ -62,6 +62,11 @@ Class of SpecUnitTest is TestBackendPlugin{
 		Assert:isTrue(llvm:emitRuntimeText(targetOs: 'linux'):contains(needle: 'spec_rt_os_name'));
 		Assert:isTrue(llvm:emitRuntimeText(targetOs: 'macos'):contains(needle: 'spec_rt_os_name'));
 		Assert:isTrue(llvm:emitRuntimeText(targetOs: 'windows'):contains(needle: 'spec_rt_os_name'));
+		Assert:isTrue(llvm:supports(targetOs: 'linux', buildMode: 'dev'));
+		Assert:isTrue(llvm:supports(targetOs: 'macos', buildMode: 'release'));
+		Assert:isTrue(llvm:supports(targetOs: 'windows', buildMode: 'debug'));
+		Assert:isFalse(llvm:supports(targetOs: 'unknown', buildMode: 'dev'));
+		Assert:isFalse(llvm:supports(targetOs: 'linux', buildMode: 'unknown'));
 	}
 }
 
@@ -81,6 +86,10 @@ Class of IBackendPlugin is MockTextBackend{
 
 	replace Function of String is description(){
 		return 'Mock text backend for unit tests';
+	}
+
+	replace Function of Boolean is supports(String is _targetOs, String is _buildMode){
+		return true;
 	}
 
 	replace Function of String is emitText(IrModule is mod, String is targetOs: ''){

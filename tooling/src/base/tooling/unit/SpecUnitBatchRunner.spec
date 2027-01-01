@@ -101,6 +101,7 @@ Class is SpecUnitBatchRunner{
 		addFirstExisting(dirs: dirs, candidates: Array(["{{root}}/plugins/specobj/src", "{{exeParent}}/plugins/specobj/src"]), marker: 'base/plugin/specobj/SpecObjPlugin.spec');
 		addFirstExisting(dirs: dirs, candidates: Array(["{{root}}/plugins/specstruct/src", "{{exeParent}}/plugins/specstruct/src"]), marker: 'base/plugin/specstruct/SpecStructPlugin.spec');
 		addFirstExisting(dirs: dirs, candidates: Array(["{{root}}/plugins/specllvm/src", "{{exeParent}}/plugins/specllvm/src"]), marker: 'base/plugin/specllvm/SpecLlvmPlugin.spec');
+		addFirstExisting(dirs: dirs, candidates: Array(["{{root}}/plugins/specnative/src", "{{exeParent}}/plugins/specnative/src"]), marker: 'base/plugin/specnative/SpecNativePlugin.spec');
 		addFirstExisting(dirs: dirs, candidates: Array(["{{root}}/stdlib/src", "{{exeParent}}/stdlib/src"]), marker: 'base/core/Any.spec');
 		addFirstExisting(dirs: dirs, candidates: Array(["{{root}}/tooling/src", "{{exeParent}}/tooling/src"]), marker: 'base/tooling/build/BuildManifest.spec');
 		addFirstExisting(dirs: dirs, candidates: Array(["{{root}}/utilities/specunit/src", "{{root}}/../utilities/specunit/src", "{{exeParent}}/utilities/specunit/src"]), marker: 'SpecUnitTest.spec');

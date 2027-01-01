@@ -24,6 +24,7 @@ Class is Driver{
 		['base', 'plugin', 'specobj', SpecObjPlugin],
 		['base', 'plugin', 'specstruct', SpecStructPlugin],
 		['base', 'plugin', 'specllvm', SpecLlvmPlugin],
+		['base', 'plugin', 'specnative', SpecNativePlugin],
 		['base', 'compiler', 'driver', [BuildResult, CompilationReport, OsLinkFlags]],
 		['base', 'compiler', 'ir', [
 			ClassAbiHash, IrModule, LibCachePolicy, LibCacheProbeJob, LibCacheProbeResult,
@@ -67,7 +68,8 @@ Class is Driver{
 	PluginRegistry is plugins: ();
 	PluginScopeMap is pluginScopes: ();
 	BackendRegistry is backends: ();
-	String is activeBackendName: 'specllvm';
+	Array of String is backendOrder: Array(['specllvm']);
+	String is configuredBuildMode: '';
 	local Boolean is hasExplicitPlugins: false;
 
 	## Sets the [PluginRegistry] forwarded to [Loader] and [TypeChecker].
@@ -87,18 +89,52 @@ Class is Driver{
 	## Registers a custom [IBackendPlugin] and selects it as the active backend.
 	Function is setBackend(IBackendPlugin is backend){
 		backends:register(plugin: backend);
-		activeBackendName: backend:name();
+		backendOrder: Array([backend:name()]);
 	}
 
-	local Function of IBackendPlugin is activeBackend(){
-		if { backends:isEmpty() } then {
+	local Function is registerBuiltinBackend(String is name){
+		local String is nm: name:trim();
+		if { nm == '' || backends:has(name: nm) } then { return; }
+		if { nm == 'specllvm' } then {
 			backends:register(plugin: SpecLlvmPlugin());
+			return;
 		}
-		if { !backends:has(name: activeBackendName) } then {
-			Stderr:line("Error: Unknown backend '{{activeBackendName}}'. Registered: {{backends:names():join(separator: ', ')}}");
+		if { nm == 'specnative' } then {
+			backends:register(plugin: SpecNativePlugin());
+			return;
+		}
+		Stderr:line("Error: Unknown backend '{{nm}}'. Available: specllvm, specnative");
+		Process:exit(status: 2);
+	}
+
+	local Function of String is resolveBuildMode(Boolean is debugMode, String is optFlag, Boolean is useThinLto){
+		if { configuredBuildMode != '' } then { return configuredBuildMode; }
+		if { debugMode } then { return 'debug'; }
+		if { useThinLto || optFlag == '-O2' || optFlag == '-O3' || optFlag == '-Os' || optFlag == '-Oz' } then {
+			return 'release';
+		}
+		return 'dev';
+	}
+
+	local Function of IBackendPlugin is activeBackend(String is targetOs, String is buildMode){
+		if { backendOrder:length() == 0 } then {
+			backendOrder: Array(['specllvm']);
+		}
+		times backendOrder:length() { (Int is bi)
+			registerBuiltinBackend(name: backendOrder:get(index: bi, default: ''));
+		}
+		local Int is pickedIdx: backends:findFirstSupportedIndex(
+			order: backendOrder, targetOs: targetOs, buildMode: buildMode
+		);
+		if { pickedIdx < 0 } then {
+			Stderr:line("Error: No configured backend supports target OS '{{targetOs}}' and build mode '{{buildMode}}'. Tried: {{backendOrder:join(separator: ', ')}}");
 			Process:exit(status: 2);
 		}
-		return backends:get(name: activeBackendName);
+		local String is pickedName: backendOrder:get(index: pickedIdx, default: '');
+		if { pickedIdx > 0 } then {
+			Stderr:line("[spec] Backend fallback: '{{backendOrder:get(index: 0, default: '')}}' does not support ({{targetOs}}, {{buildMode}}); using '{{pickedName}}'.");
+		}
+		return backends:get(name: pickedName);
 	}
 
 	local Function is registerBuiltinPlugin(PluginRegistry is reg, String is name){
@@ -117,9 +153,22 @@ Class is Driver{
 	}
 
 	local Function is configurePluginsFromCli(Cli is cli){
-		local String is rawBackend: cli:getString(name: 'backend'):trim();
+		local String is rawBuildMode: cli:getString(name: 'build-mode'):trim():toLower();
+		if { rawBuildMode != '' } then {
+			configuredBuildMode: rawBuildMode;
+		}
+		local String is rawBackend: cli:getString(name: 'backend');
 		if { rawBackend != '' } then {
-			activeBackendName: rawBackend;
+			local Array of String is parsedOrder: Array();
+			rawBackend:split(delimiter: "\n"):each(action: local Function(String is line){
+				line:split(delimiter: ','):each(action: local Function(String is item){
+					local String is nm: item:trim();
+					if { nm != '' } then { parsedOrder:add(item: nm); }
+				});
+			});
+			if { parsedOrder:length() > 0 } then {
+				backendOrder: parsedOrder;
+			}
 		}
 		if { !hasExplicitPlugins } then {
 			local PluginRegistry is projReg: PluginRegistry:coreOnly();
@@ -1969,7 +2018,7 @@ Class is Driver{
 		}
 		if { emitRuntimePath != '' } then {
 			local String is rtOs: if({ Process:isLinux }, { 'linux' }, { if({ Process:isMacOs }, { 'macos' }, { 'windows' }) });
-			local String is rtIr: activeBackend():emitRuntimeText(targetOs: rtOs);
+			local String is rtIr: activeBackend(targetOs: rtOs, buildMode: 'dev'):emitRuntimeText(targetOs: rtOs);
 			fileWrite(path: emitRuntimePath, content: rtIr);
 		}
 		if { outputPath == '' && emitLlvmPath == '' && emitRuntimePath != '' && !checkOnly } then { return; }
@@ -2243,7 +2292,8 @@ Class is Driver{
 		}
 
 		# 5. Backend IR emission.
-		local IBackendPlugin is backend: activeBackend();
+		local String is effBuildMode: resolveBuildMode(debugMode: debugMode, optFlag: optFlag, useThinLto: useThinLto);
+		local IBackendPlugin is backend: activeBackend(targetOs: effOs, buildMode: effBuildMode);
 		report:stageStart(n: 5, total: 6, phase: 'emit', label: 'emitting LLVM IR');
 		local Int is emitT0: Process:clockMs();
 		local Boolean is useShards: useShardsCfg

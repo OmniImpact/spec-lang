@@ -39,8 +39,30 @@ Class is BackendRegistry{
 
 	## Returns the registered [IBackendPlugin] for [name] (call `has(name:)` first).
 	Function of IBackendPlugin is get(String is name){
+		if { !byName:has(key: name) } then {
+			return backends:get(index: 0);
+		}
 		local Int is idx: byName:get(key: name, default: 0);
 		return backends:get(index: idx);
+	}
+
+	## Returns the index of the first backend name in [order] that is registered
+	## and reports `supports(targetOs:, buildMode:) == true`, or -1 if none match.
+	Function of Int is findFirstSupportedIndex(
+		Array of String is order,
+		String is targetOs,
+		String is buildMode
+	){
+		times order:length() { (Int is i)
+			local String is nm: order:get(index: i, default: ''):trim();
+			if { nm != '' && has(name: nm) } then {
+				local IBackendPlugin is b: get(name: nm);
+				if { b:supports(targetOs: targetOs, buildMode: buildMode) } then {
+					return i;
+				}
+			}
+		}
+		return -1;
 	}
 
 	## Returns all registered backend names in registration order.

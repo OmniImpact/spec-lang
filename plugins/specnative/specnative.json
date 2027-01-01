@@ -1,0 +1,18 @@
+{
+  "name": "specnative",
+  "version": "0.1.0",
+  "description": "Spec native IR code-generation backend plugin (placeholder)",
+  "plugins": [
+    "specobj",
+    "specstruct"
+  ],
+  "sourceDirs": [
+    "src"
+  ],
+  "tests": {
+    "dirs": [
+      "tests"
+    ],
+    "runner": "specunit"
+  }
+}

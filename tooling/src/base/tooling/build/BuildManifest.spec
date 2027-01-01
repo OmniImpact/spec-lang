@@ -31,7 +31,8 @@ Class of JsonModel is BuildManifest{
 	Array of String is plugins: Array();
 	Map of Any is sourcePlugins: Map();
 	Boolean is includeDefaultPlugins: false;
-	String is backend: 'specllvm';
+	String is backend: '';
+	Array of String is backends: Array();
 	Array is bundled: Array();
 	String is compiler: '';
 	String is linter: '';

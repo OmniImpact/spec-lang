@@ -17,6 +17,7 @@
     "../../plugins/specobj/src",
     "../../plugins/specstruct/src",
     "../../plugins/specllvm/src",
+    "../../plugins/specnative/src",
     "../../tooling/src"
   ],
   "output": "../../bin/specifide",

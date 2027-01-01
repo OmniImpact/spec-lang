@@ -417,7 +417,7 @@ check_core_utilities() {
 		echo "Missing utility binaries in bin/: ${missing[*]}"
 		echo "It is strongly recommended to build these tools for building, linting, testing, and review hooks:"
 		if [ ! -x "bin/specbuild" ] && [ ! -x "bin/specbuild.exe" ]; then
-			echo "  bin/spec --quiet --plugin specobj --plugin specstruct -i utilities/specbuild/src/SpecBuild.spec -s utilities/specbuild/src -s stdlib/src -s compiler/src -s plugins/specobj/src -s plugins/specstruct/src -s plugins/specllvm/src -s tooling/src -o bin/specbuild"
+			echo "  bin/spec --quiet --plugin specobj --plugin specstruct -i utilities/specbuild/src/SpecBuild.spec -s utilities/specbuild/src -s stdlib/src -s compiler/src -s plugins/specobj/src -s plugins/specstruct/src -s plugins/specllvm/src -s plugins/specnative/src -s tooling/src -o bin/specbuild"
 		fi
 		for tool in speclint specunit spechook specinstall-helper specinstaller; do
 			if [ ! -x "bin/${tool}" ] && [ ! -x "bin/${tool}.exe" ]; then
@@ -453,10 +453,10 @@ for cycle in 1 2 3; do
 	if bin/spec --help 2>&1 | grep -q -- '--plugin'; then
 		BS_PLUGINS=(--plugin specobj --plugin specstruct)
 	fi
-	step_cmd "bin/spec ${BS_PLUGINS[*]} -i ${DRIVER} -s compiler/src -s stdlib/src -s plugins/specobj/src -s plugins/specstruct/src -s plugins/specllvm/src --emit-llvm /tmp/spec_fixedpoint_verify.ll --emit-os-shards ${OS_SHARDS_VERIFY_DIR} --quiet"
+	step_cmd "bin/spec ${BS_PLUGINS[*]} -i ${DRIVER} -s compiler/src -s stdlib/src -s plugins/specobj/src -s plugins/specstruct/src -s plugins/specllvm/src -s plugins/specnative/src --emit-llvm /tmp/spec_fixedpoint_verify.ll --emit-os-shards ${OS_SHARDS_VERIFY_DIR} --quiet"
 	rm -rf "$OS_SHARDS_VERIFY_DIR"
 	mkdir -p "$OS_SHARDS_VERIFY_DIR"
-	bin/spec "${BS_PLUGINS[@]}" -i "$DRIVER" -s compiler/src -s stdlib/src -s plugins/specobj/src -s plugins/specstruct/src -s plugins/specllvm/src --emit-llvm /tmp/spec_fixedpoint_verify.ll --emit-os-shards "$OS_SHARDS_VERIFY_DIR" --quiet
+	bin/spec "${BS_PLUGINS[@]}" -i "$DRIVER" -s compiler/src -s stdlib/src -s plugins/specobj/src -s plugins/specstruct/src -s plugins/specllvm/src -s plugins/specnative/src --emit-llvm /tmp/spec_fixedpoint_verify.ll --emit-os-shards "$OS_SHARDS_VERIFY_DIR" --quiet
 	shards_match=1
 	for os_nm in linux macos windows; do
 		if [ ! -f "bootstrap/sysabi-${os_nm}.ll" ] || ! file_cmp "${OS_SHARDS_VERIFY_DIR}/sysabi-${os_nm}.ll" "bootstrap/sysabi-${os_nm}.ll"; then
@@ -478,8 +478,8 @@ for cycle in 1 2 3; do
 		echo "Spec compiler bootstrapped successfully in $(format_elapsed "$BOOTSTRAP_T0" "$(now_ms)")!"
 		if [ "$INSTALL_AFTER" -eq 1 ]; then
 			step_start "Building and installing specbuild and specinit" "Compiling core build tools and running specinit install"
-			step_cmd "bin/spec --quiet --plugin specobj --plugin specstruct -i utilities/specbuild/src/SpecBuild.spec -s utilities/specbuild/src -s stdlib/src -s compiler/src -s plugins/specobj/src -s plugins/specstruct/src -s plugins/specllvm/src -s tooling/src -o bin/specbuild"
-			bin/spec --quiet --plugin specobj --plugin specstruct -i utilities/specbuild/src/SpecBuild.spec -s utilities/specbuild/src -s stdlib/src -s compiler/src -s plugins/specobj/src -s plugins/specstruct/src -s plugins/specllvm/src -s tooling/src -o bin/specbuild
+			step_cmd "bin/spec --quiet --plugin specobj --plugin specstruct -i utilities/specbuild/src/SpecBuild.spec -s utilities/specbuild/src -s stdlib/src -s compiler/src -s plugins/specobj/src -s plugins/specstruct/src -s plugins/specllvm/src -s plugins/specnative/src -s tooling/src -o bin/specbuild"
+			bin/spec --quiet --plugin specobj --plugin specstruct -i utilities/specbuild/src/SpecBuild.spec -s utilities/specbuild/src -s stdlib/src -s compiler/src -s plugins/specobj/src -s plugins/specstruct/src -s plugins/specllvm/src -s plugins/specnative/src -s tooling/src -o bin/specbuild
 			step_cmd "bin/specbuild utilities/specinit/specinit.json && bin/specinit install"
 			bin/specbuild utilities/specinit/specinit.json
 			bin/specinit install

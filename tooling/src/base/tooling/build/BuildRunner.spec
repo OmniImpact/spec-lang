@@ -69,10 +69,18 @@ Class is BuildRunner{
 		local Array of String is args: Array();
 		if { quiet } then { args:add(item: '--quiet'); }
 		if { debug } then { args:add(item: '--debug'); }
-		if { m:backend != '' } then {
-			args:add(item: '--backend');
-			args:add(item: m:backend);
+		local Array of String is effBackends: if({ m:backends:length() > 0 }, { m:backends }, {
+			if({ m:backend != '' }, { Array([m:backend]) }, { Array(['specllvm']) })
+		});
+		times effBackends:length() { (Int is bki)
+			local String is bn: effBackends:get(index: bki, default: ''):trim();
+			if { bn != '' } then {
+				args:add(item: '--backend');
+				args:add(item: bn);
+			}
 		}
+		args:add(item: '--build-mode');
+		args:add(item: if({ debug }, { 'debug' }, { 'dev' }));
 		times graph:builtinPlugins:length() { (Int is bi)
 			args:add(item: '--plugin');
 			args:add(item: graph:builtinPlugins:get(index: bi));

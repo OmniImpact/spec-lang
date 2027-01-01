@@ -21,6 +21,12 @@ Class of IBackendPlugin is SpecLlvmPlugin{
 		return 'LLVM IR + clang native code generation backend';
 	}
 
+	replace Function of Boolean is supports(String is targetOs, String is buildMode){
+		local Boolean is osOk: targetOs == 'linux' || targetOs == 'macos' || targetOs == 'windows';
+		local Boolean is modeOk: buildMode == 'debug' || buildMode == 'dev' || buildMode == 'release';
+		return osOk && modeOk;
+	}
+
 	replace Function of String is emitText(IrModule is mod, String is targetOs: ''){
 		local LlvmEmitter is emitter: ();
 		return emitter:emitModule(mod: mod);

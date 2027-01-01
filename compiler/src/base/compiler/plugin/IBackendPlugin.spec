@@ -18,6 +18,10 @@ Interface is IBackendPlugin{
 	## Human-readable one-line description of this backend.
 	Function of String is description();
 
+	## True when this backend supports compiling for [targetOs] ('linux', 'macos', 'windows')
+	## and [buildMode] ('debug', 'dev', 'release').
+	Function of Boolean is supports(String is targetOs, String is buildMode);
+
 	## Emits full textual target IR (e.g. LLVM IR) for [mod] targeting [targetOs].
 	Function of String is emitText(IrModule is mod, String is targetOs: '');
 
