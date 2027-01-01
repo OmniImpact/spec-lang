@@ -362,11 +362,15 @@ Class is Elf64Writer{
 		enc:xorRR(dst: X64Encoder:RAX, src: X64Encoder:RAX);
 		enc:ret();
 
-		# malloc(rdi=bytes) -> 8-byte aligned bump allocation from zero-filled BSS tail.
+		# malloc(rdi=bytes) -> 16-byte guard prefix + 8-byte aligned bump allocation from zero-filled BSS tail.
 		runtimeOffsets:set(key: 'malloc', value: enc:pos());
 		runtimeOffsets:set(key: '__spec_mem_alloc', value: enc:pos());
 		enc:movRI64(dst: X64Encoder:R10, imm: heapPtrVaddr);
 		enc:loadMem(dst: X64Encoder:RAX, base: X64Encoder:R10, disp: 0);
+		enc:movRI64(dst: X64Encoder:RCX, imm: 1);
+		enc:storeMem(base: X64Encoder:RAX, disp: 0, src: X64Encoder:RCX);
+		enc:movRI64(dst: X64Encoder:RCX, imm: 16);
+		enc:addRR(dst: X64Encoder:RAX, src: X64Encoder:RCX);
 		enc:movRI64(dst: X64Encoder:RCX, imm: 7);
 		enc:addRR(dst: X64Encoder:RDI, src: X64Encoder:RCX);
 		enc:movRI64(dst: X64Encoder:RCX, imm: -8);
