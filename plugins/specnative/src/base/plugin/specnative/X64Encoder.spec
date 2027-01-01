@@ -150,6 +150,60 @@ Class is X64Encoder{
 		}
 	}
 
+	## Emits `mov dst_32, [base]` (zero-extends 32-bit value at `[base]` into 64-bit `dst`).
+	Function is loadU32(Int is dst, Int is base){
+		local Int is rBit: if({ dst >= 8 }, { 4 }, { 0 });
+		local Int is bBit: if({ base >= 8 }, { 1 }, { 0 });
+		local Int is rexB: 0x40 | rBit | bBit;
+		if { rexB != 0x40 } then { code:writeU8(v: rexB); }
+		code:writeU8(v: 0x8B);
+		local Int is b7: base & 7;
+		if { b7 == 5 } then {
+			code:writeU8(v: 0x40 | ((dst & 7) << 3) | b7);
+			code:writeU8(v: 0);
+		} else {
+			code:writeU8(v: ((dst & 7) << 3) | b7);
+			if { b7 == 4 } then { code:writeU8(v: 0x24); }
+		}
+	}
+
+	## Emits `movsxd dst_64, [base]` (sign-extends 32-bit value at `[base]` into 64-bit `dst`).
+	Function is loadS32(Int is dst, Int is base){
+		rex(w: true, reg: dst, rm: base);
+		code:writeU8(v: 0x63);
+		local Int is b7: base & 7;
+		if { b7 == 5 } then {
+			code:writeU8(v: 0x40 | ((dst & 7) << 3) | b7);
+			code:writeU8(v: 0);
+		} else {
+			code:writeU8(v: ((dst & 7) << 3) | b7);
+			if { b7 == 4 } then { code:writeU8(v: 0x24); }
+		}
+	}
+
+	## Emits `mov [base], src_32` (32-bit store).
+	Function is storeU32(Int is base, Int is src){
+		local Int is rBit: if({ src >= 8 }, { 4 }, { 0 });
+		local Int is bBit: if({ base >= 8 }, { 1 }, { 0 });
+		local Int is rexB: 0x40 | rBit | bBit;
+		if { rexB != 0x40 } then { code:writeU8(v: rexB); }
+		code:writeU8(v: 0x89);
+		local Int is b7: base & 7;
+		if { b7 == 5 } then {
+			code:writeU8(v: 0x40 | ((src & 7) << 3) | b7);
+			code:writeU8(v: 0);
+		} else {
+			code:writeU8(v: ((src & 7) << 3) | b7);
+			if { b7 == 4 } then { code:writeU8(v: 0x24); }
+		}
+	}
+
+	## Emits `rep stosb`.
+	Function is repStosb(){
+		code:writeU8(v: 0xF3);
+		code:writeU8(v: 0xAA);
+	}
+
 	## Emits `sub rsp, imm32`.
 	Function is subRsp(Int is imm){
 		code:writeU8(v: 0x48);

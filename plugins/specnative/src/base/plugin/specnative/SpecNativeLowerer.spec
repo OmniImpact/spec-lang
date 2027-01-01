@@ -20,6 +20,7 @@ Class is SpecNativeLowerer{
 	local Map of Int is stringCstrOffsets: Map();
 	local Map of Int is stringLengths: Map();
 	local Map of Int is globalDataOffsets: Map();
+	local Map of Int is rodataSymOffsets: Map();
 	local Array of Int is callPatchPos: Array();
 	local Array of String is callPatchNames: Array();
 	local Array of Int is dataImmPatchPos: Array();
@@ -76,6 +77,99 @@ Class is SpecNativeLowerer{
 				globalDataOffsets:set(key: gName, value: gOff);
 			}
 		}
+
+		# Reserve .rodata type names and .data vtables / itables for all IR structs.
+		times mod:structs:length() { (Int is si)
+			local IrStruct is st: mod:structs:get(index: si);
+			local String is qn: if({ st:qualifiedName != '' }, { st:qualifiedName }, { st:name });
+			local String is fnStr: if({ st:fullName != '' }, { st:fullName }, { qn });
+			rodataSymOffsets:set(key: "@.typename.{{st:name}}", value: elf:addRodataCstr(text: qn));
+			rodataSymOffsets:set(key: "@.fullname.{{st:name}}", value: elf:addRodataCstr(text: fnStr));
+
+			local Int is vtLen: if({ st:vtableFns:length() > 0 }, { st:vtableFns:length() }, { 1 });
+			elf:data:alignTo(alignment: 8);
+			local Int is vtOff: elf:data:length();
+			elf:data:writeZeros(count: vtLen * 8);
+			globalDataOffsets:set(key: "@.vtable.{{st:name}}", value: vtOff);
+
+			local Int is nIt: st:itableKeys:length();
+			if { nIt > 0 } then {
+				times nIt { (Int is ii)
+					local String is ifName: st:itableKeys:get(index: ii);
+					local [String] is fns: st:itableFns:get(index: ii);
+					elf:data:alignTo(alignment: 8);
+					local Int is itblOff: elf:data:length();
+					elf:data:writeZeros(count: fns:length() * 8);
+					globalDataOffsets:set(key: "@.itbl.{{st:name}}.{{ifName}}", value: itblOff);
+				}
+				elf:data:alignTo(alignment: 8);
+				local Int is itOff: elf:data:length();
+				elf:data:writeZeros(count: (nIt + 1) * 16);
+				globalDataOffsets:set(key: "@.itable.{{st:name}}", value: itOff);
+			}
+		}
+	}
+
+	local Function of Int is resolveSymVaddr(String is sym, Int is rodataVaddr, Int is dataVaddr){
+		if { sym == '' || sym == 'null' } then { return 0; }
+		if { rodataSymOffsets:has(key: sym) } then {
+			return rodataVaddr + rodataSymOffsets:get(key: sym, default: 0);
+		}
+		if { globalDataOffsets:has(key: sym) } then {
+			return dataVaddr + globalDataOffsets:get(key: sym, default: 0);
+		}
+		if { fnOffsets:has(key: sym) } then {
+			return Elf64Writer:BASE_VADDR + Elf64Writer:CODE_OFFSET + fnOffsets:get(key: sym, default: 0);
+		}
+		if { sym:startsWith(prefix: '@') } then {
+			local String is bare: sym:substring(start: 1, end: sym:length());
+			if { fnOffsets:has(key: bare) } then {
+				return Elf64Writer:BASE_VADDR + Elf64Writer:CODE_OFFSET + fnOffsets:get(key: bare, default: 0);
+			}
+		}
+		return 0;
+	}
+
+	local Function is patchStructTables(IrModule is mod, Int is rodataVaddr, Int is dataVaddr){
+		times mod:structs:length() { (Int is si)
+			local IrStruct is st: mod:structs:get(index: si);
+			local Int is vtLen: st:vtableFns:length();
+			if { vtLen > 0 } then {
+				local Boolean is hasItable: st:itableKeys:length() > 0;
+				if { hasItable } then {
+					local Int is itOff: globalDataOffsets:get(key: "@.itable.{{st:name}}", default: 0);
+					times st:itableKeys:length() { (Int is ii)
+						local String is ifName: st:itableKeys:get(index: ii);
+						local [String] is fns: st:itableFns:get(index: ii);
+						local Int is itblOff: globalDataOffsets:get(key: "@.itbl.{{st:name}}.{{ifName}}", default: 0);
+						times fns:length() { (Int is fi)
+							local String is fsym: fns:get(index: fi);
+							local Int is fval: 0;
+							if { fsym:startsWith(prefix: '__field__:') } then {
+								local Array of String is parts: fsym:split(delimiter: ':');
+								fval: parseIntOrZero(s: parts:get(index: 2, default: '0')) * 8;
+							} else {
+								fval: resolveSymVaddr(sym: fsym, rodataVaddr: rodataVaddr, dataVaddr: dataVaddr);
+							}
+							elf:data:patchU64(offset: itblOff + fi * 8, v: fval);
+						}
+						local Int is tagAddr: resolveSymVaddr(sym: "@.typename.{{ifName}}", rodataVaddr: rodataVaddr, dataVaddr: dataVaddr);
+						elf:data:patchU64(offset: itOff + ii * 16, v: tagAddr);
+						elf:data:patchU64(offset: itOff + ii * 16 + 8, v: dataVaddr + itblOff);
+					}
+				}
+				local Int is vtOff: globalDataOffsets:get(key: "@.vtable.{{st:name}}", default: 0);
+				times vtLen { (Int is vi)
+					local Int is slotVal: 0;
+					if { vi == 2 && hasItable } then {
+						slotVal: dataVaddr + globalDataOffsets:get(key: "@.itable.{{st:name}}", default: 0);
+					} else {
+						slotVal: resolveSymVaddr(sym: st:vtableFns:get(index: vi), rodataVaddr: rodataVaddr, dataVaddr: dataVaddr);
+					}
+					elf:data:patchU64(offset: vtOff + vi * 8, v: slotVal);
+				}
+			}
+		}
 	}
 
 	local Function of Int is assignSlot(Map of Int is slots, Array of Int is nextOff, String is name, Int is bytes){
@@ -91,9 +185,24 @@ Class is SpecNativeLowerer{
 	}
 
 	local Function is emitGlobalLoad(String is globalName, Int is dstReg){
+		local String is normName: if({ globalName:startsWith(prefix: '@') }, { globalName }, { "@{{globalName}}" });
+		if { rodataSymOffsets:has(key: normName) } then {
+			local Int is rOff: rodataSymOffsets:get(key: normName, default: 0);
+			enc:rex(w: true, reg: 0, rm: dstReg);
+			enc:code:writeU8(v: 0xB8 + (dstReg & 7));
+			dataImmPatchPos:add(item: enc:pos());
+			dataImmPatchRodataOff:add(item: rOff);
+			dataImmPatchDataOff:add(item: -1);
+			enc:code:writeU64(v: 0);
+			return;
+		}
+		local String is key: globalName;
+		if { !globalDataOffsets:has(key: key) && globalDataOffsets:has(key: normName) } then {
+			key: normName;
+		}
 		local Int is gOff: -1;
-		if { globalDataOffsets:has(key: globalName) } then {
-			gOff: globalDataOffsets:get(key: globalName, default: 0);
+		if { globalDataOffsets:has(key: key) } then {
+			gOff: globalDataOffsets:get(key: key, default: 0);
 		} else if { knownFnNames:has(key: globalName) } then {
 			enc:rex(w: true, reg: 0, rm: dstReg);
 			enc:code:writeU8(v: 0xB8 + (dstReg & 7));
@@ -103,7 +212,7 @@ Class is SpecNativeLowerer{
 			return;
 		} else {
 			gOff: elf:reserveDataWord();
-			globalDataOffsets:set(key: globalName, value: gOff);
+			globalDataOffsets:set(key: key, value: gOff);
 		}
 		enc:rex(w: true, reg: 0, rm: dstReg);
 		enc:code:writeU8(v: 0xB8 + (dstReg & 7));
@@ -154,12 +263,36 @@ Class is SpecNativeLowerer{
 		return if({ neg }, { 0 - acc }, { acc });
 	}
 
+	local Function is emitInitObjHeader(String is structName, Int is objReg){
+		# [obj + 0] = @.typename.<structName>, [obj + 8] = @.vtable.<structName>
+		enc:push(reg: objReg);
+		emitGlobalLoad(globalName: "@.typename.{{structName}}", dstReg: X64Encoder:RCX);
+		enc:pop(reg: objReg);
+		enc:storeMem(base: objReg, disp: 0, src: X64Encoder:RCX);
+		enc:push(reg: objReg);
+		emitGlobalLoad(globalName: "@.vtable.{{structName}}", dstReg: X64Encoder:RCX);
+		enc:pop(reg: objReg);
+		enc:storeMem(base: objReg, disp: 8, src: X64Encoder:RCX);
+	}
+
 	local Function is emitArgRegs(Map of Int is slots, [String] is args){
 		local [Int] is regOrder: [X64Encoder:RDI, X64Encoder:RSI, X64Encoder:RDX, X64Encoder:RCX, X64Encoder:R8, X64Encoder:R9];
 		local Int is n: args:length();
 		if { n > 6 } then { n: 6; }
 		times n { (Int is ai)
 			emitLoadVal(slots: slots, val: args:get(index: ai, default: ''), dstReg: regOrder:get(index: ai));
+		}
+	}
+
+	local Function is enqueueReachable(
+		Map of IrFunction is fnByName,
+		Map of Boolean is visited,
+		Array of String is queue,
+		String is fnName
+	){
+		if { fnName != '' && fnName != 'null' && fnByName:has(key: fnName) && !visited:has(key: fnName) } then {
+			visited:set(key: fnName, value: true);
+			queue:add(item: fnName);
 		}
 	}
 
@@ -174,9 +307,19 @@ Class is SpecNativeLowerer{
 		local Array of IrFunction is result: Array();
 		local Map of Boolean is visited: Map();
 		local Array of String is queue: Array();
-		if { fnByName:has(key: entryName) } then {
-			visited:set(key: entryName, value: true);
-			queue:add(item: entryName);
+		enqueueReachable(fnByName: fnByName, visited: visited, queue: queue, fnName: entryName);
+		# Ensure vtable/itable targets for all structs are emitted in .text.
+		times mod:structs:length() { (Int is si)
+			local IrStruct is st: mod:structs:get(index: si);
+			times st:vtableFns:length() { (Int is vi)
+				enqueueReachable(fnByName: fnByName, visited: visited, queue: queue, fnName: st:vtableFns:get(index: vi));
+			}
+			times st:itableKeys:length() { (Int is ii)
+				local [String] is fns: st:itableFns:get(index: ii);
+				times fns:length() { (Int is fi)
+					enqueueReachable(fnByName: fnByName, visited: visited, queue: queue, fnName: fns:get(index: fi));
+				}
+			}
 		}
 		local Int is qi: 0;
 		while { qi < queue:length() } {
@@ -190,16 +333,10 @@ Class is SpecNativeLowerer{
 					local IrInst is inst: blk:insts:get(index: ii);
 					match inst when [
 						IrInst:IrCall: local Function(String is _d, Boolean is _h, IrType is _r, String is callee, [IrType] is _at, [String] is _args){
-							if { fnByName:has(key: callee) && !visited:has(key: callee) } then {
-								visited:set(key: callee, value: true);
-								queue:add(item: callee);
-							}
+							enqueueReachable(fnByName: fnByName, visited: visited, queue: queue, fnName: callee);
 						},
 						IrInst:GlobalAddr: local Function(String is _d, String is globalName){
-							if { fnByName:has(key: globalName) && !visited:has(key: globalName) } then {
-								visited:set(key: globalName, value: true);
-								queue:add(item: globalName);
-							}
+							enqueueReachable(fnByName: fnByName, visited: visited, queue: queue, fnName: globalName);
 						},
 						else: {}
 					]
@@ -207,6 +344,17 @@ Class is SpecNativeLowerer{
 			}
 		}
 		return result;
+	}
+
+	local Map of Boolean is seenUnsupported: Map();
+	local String is unsupportedList: '';
+
+	local Function is recordUnsupported(String is label){
+		if { !seenUnsupported:has(key: label) } then {
+			seenUnsupported:set(key: label, value: true);
+			if { unsupportedList != '' } then { unsupportedList: unsupportedList . ', '; }
+			unsupportedList: unsupportedList . label;
+		}
 	}
 
 	local Function of Boolean is lowerInst(
@@ -267,6 +415,7 @@ Class is SpecNativeLowerer{
 				local Int is addrDisp: assignSlot(slots: slots, nextOff: nextOff, name: dst, bytes: 8);
 				local Int is storageDisp: assignSlot(slots: slots, nextOff: nextOff, name: "{{dst}}__buf", bytes: sz);
 				enc:leaRbp(dst: X64Encoder:RAX, disp: storageDisp);
+				emitInitObjHeader(structName: structName, objReg: X64Encoder:RAX);
 				enc:storeRbp(disp: addrDisp, src: X64Encoder:RAX);
 			},
 			IrInst:Load: local Function(String is dst, String is slot, IrType is _ty){
@@ -306,6 +455,7 @@ Class is SpecNativeLowerer{
 				enc:xorRR(dst: X64Encoder:RSI, src: X64Encoder:RSI);
 				callPatchPos:add(item: enc:callRel32Placeholder());
 				callPatchNames:add(item: 'spec_alloc_obj');
+				emitInitObjHeader(structName: structName, objReg: X64Encoder:RAX);
 				enc:storeRbp(disp: d, src: X64Encoder:RAX);
 			},
 			IrInst:BinOp: local Function(String is dst, String is op, String is lhs, String is rhs, IrType is _ty){
@@ -322,9 +472,15 @@ Class is SpecNativeLowerer{
 				else if { op == '^' } then { enc:xorRR(dst: X64Encoder:RAX, src: X64Encoder:RCX); }
 				else if { op == '<<' } then { enc:shiftCl(dst: X64Encoder:RAX, subOp: 4); }
 				else if { op == '>>' } then { enc:shiftCl(dst: X64Encoder:RAX, subOp: 7); }
+				else if { op == '>>>' } then { enc:shiftCl(dst: X64Encoder:RAX, subOp: 5); }
+				else if { op == '||' } then {
+					enc:orRR(dst: X64Encoder:RAX, src: X64Encoder:RCX);
+					enc:xorRR(dst: X64Encoder:RCX, src: X64Encoder:RCX);
+					enc:cmpRR(lhs: X64Encoder:RAX, rhs: X64Encoder:RCX);
+					enc:setccRax(cc: 0x95);
+				}
 				else {
-					errorMessage: "specnative: unsupported BinOp '{{op}}'";
-					ok: false;
+					recordUnsupported(label: "BinOp:{{op}}");
 				}
 				enc:storeRbp(disp: d, src: X64Encoder:RAX);
 			},
@@ -332,13 +488,16 @@ Class is SpecNativeLowerer{
 				local Int is d: assignSlot(slots: slots, nextOff: nextOff, name: dst, bytes: 8);
 				emitLoadVal(slots: slots, val: operand, dstReg: X64Encoder:RAX);
 				if { op == '-' } then { enc:negR(dst: X64Encoder:RAX); }
+				else if { op == '~' } then {
+					enc:movRI64(dst: X64Encoder:RCX, imm: -1);
+					enc:xorRR(dst: X64Encoder:RAX, src: X64Encoder:RCX);
+				}
 				else if { op == '!' } then {
 					enc:xorRR(dst: X64Encoder:RCX, src: X64Encoder:RCX);
 					enc:cmpRR(lhs: X64Encoder:RAX, rhs: X64Encoder:RCX);
 					enc:setccRax(cc: 0x94);
 				} else {
-					errorMessage: "specnative: unsupported UnaryOp '{{op}}'";
-					ok: false;
+					recordUnsupported(label: "UnaryOp:{{op}}");
 				}
 				enc:storeRbp(disp: d, src: X64Encoder:RAX);
 			},
@@ -411,9 +570,30 @@ Class is SpecNativeLowerer{
 				}
 				enc:epilogue();
 			},
-			else: {
-				errorMessage: "specnative: unsupported IR instruction in v0.1 backend (in '{{fnName}}').";
-				ok: false;
+			IrInst:ConstFloat: local Function(String is _d, String is _t){
+				recordUnsupported(label: 'ConstFloat');
+			},
+			IrInst:ConstFloat32: local Function(String is _d, String is _t){
+				recordUnsupported(label: 'ConstFloat32');
+			},
+			IrInst:IrCallVariadic: local Function(String is _d, Boolean is _h, IrType is _r, String is _c, [IrType] is _ft, [IrType] is _at, [String] is _args){
+				recordUnsupported(label: 'IrCallVariadic');
+			},
+			IrInst:IndirectCallVariadic: local Function(String is dst, Boolean is hasDst, IrType is _r, String is fnPtr, [IrType] is _ft, [IrType] is _at, [String] is args){
+				emitLoadVal(slots: slots, val: fnPtr, dstReg: X64Encoder:R11);
+				emitArgRegs(slots: slots, args: args);
+				enc:xorRR(dst: X64Encoder:RAX, src: X64Encoder:RAX);
+				enc:callR(reg: X64Encoder:R11);
+				if { hasDst && dst != '' } then {
+					local Int is d: assignSlot(slots: slots, nextOff: nextOff, name: dst, bytes: 8);
+					enc:storeRbp(disp: d, src: X64Encoder:RAX);
+				}
+			},
+			IrInst:IndirectCallAbi: local Function(
+				String is _d, Boolean is _h, String is _ra, String is _ro,
+				String is _fp, [String] is _aa, [String] is _args
+			){
+				recordUnsupported(label: 'IndirectCallAbi');
 			}
 		]
 		return ok;
@@ -486,6 +666,7 @@ Class is SpecNativeLowerer{
 		stringCstrOffsets: Map();
 		stringLengths: Map();
 		globalDataOffsets: Map();
+		rodataSymOffsets: Map();
 		callPatchPos: Array();
 		callPatchNames: Array();
 		dataImmPatchPos: Array();
@@ -494,6 +675,8 @@ Class is SpecNativeLowerer{
 		fnImmPatchPos: Array();
 		fnImmPatchNames: Array();
 		knownFnNames: Map();
+		seenUnsupported: Map();
+		unsupportedList: '';
 		strHdrCstrOff: Array();
 		strHdrPatchOff: Array();
 		structSizes: Map();
@@ -528,9 +711,11 @@ Class is SpecNativeLowerer{
 		# Lower all reachable IR functions.
 		times reachable:length() { (Int is fi)
 			local IrFunction is fn: reachable:get(index: fi);
-			if { !lowerFunction(mod: mod, fn: fn) } then {
-				return ByteBuf();
-			}
+			lowerFunction(mod: mod, fn: fn);
+		}
+		if { unsupportedList != '' } then {
+			errorMessage: "specnative: unsupported IR op(s): {{unsupportedList}}.";
+			return ByteBuf();
 		}
 
 		# Compute final section virtual addresses now that code size is fixed.
@@ -545,8 +730,9 @@ Class is SpecNativeLowerer{
 		local Int is dataVaddr: Elf64Writer:BASE_VADDR + dataOff;
 		local Int is heapVaddr: dataVaddr + elf:data:length();
 
-		# Populate heap pointer initial value and Spec String headers { cstrVaddr, byteLen }.
+		# Populate heap pointer initial value, Spec String headers, and struct vtables/itables.
 		elf:data:patchU64(offset: globalDataOffsets:get(key: '__heap_ptr__', default: 0), v: heapVaddr);
+		patchStructTables(mod: mod, rodataVaddr: rodataVaddr, dataVaddr: dataVaddr);
 		times strHdrPatchOff:length() { (Int is si)
 			local Int is hOff: strHdrPatchOff:get(index: si);
 			local Int is cOff: strHdrCstrOff:get(index: si);
