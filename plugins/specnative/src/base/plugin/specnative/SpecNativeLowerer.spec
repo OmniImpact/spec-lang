@@ -275,47 +275,7 @@ Class is SpecNativeLowerer{
 	}
 
 	local Function of Float is parseFloatExact(String is text){
-		local String is t: text:trim();
-		if { t == '' } then { return 0.0; }
-		local Int is n: t:length();
-		local Int is i: 0;
-		local Boolean is neg: false;
-		if { t:byteAt(index: 0) == 45 } then { neg: true; i: 1; }
-		else if { t:byteAt(index: 0) == 43 } then { i: 1; }
-		local Int is mant: 0;
-		local Int is digits: 0;
-		local Int is fracDigits: 0;
-		local Boolean is seenDot: false;
-		local Boolean is simple: true;
-		while { i < n && simple } {
-			local Int is ch: t:byteAt(index: i);
-			if { ch >= 48 && ch <= 57 } then {
-				if { digits < 18 } then {
-					mant: mant * 10 + (ch - 48);
-					digits++;
-					if { seenDot } then { fracDigits++; }
-				} else {
-					simple: false;
-				}
-			} else if { ch == 46 && !seenDot } then {
-				seenDot: true;
-			} else if { ch == 95 } then {
-				# skip underscore separator
-			} else {
-				simple: false;
-			}
-			i++;
-		}
-		if { !simple || digits == 0 || fracDigits > 18 } then {
-			return t:toFloat(default: 0.0);
-		}
-		local Float is v: mant as Float;
-		if { fracDigits > 0 } then {
-			local Int is p10: 1;
-			times fracDigits { p10: p10 * 10; }
-			v: v / (p10 as Float);
-		}
-		return if({ neg }, { -v }, { v });
+		return NativeDataLayout:parseFloatExact(text: text);
 	}
 
 	local Function of Boolean is isXmmAlloca(String is slot){
@@ -350,6 +310,24 @@ Class is SpecNativeLowerer{
 		return scratchXmm;
 	}
 
+	local Function is emitLoadF64Bits(Int is bits, Int is dstXmm){
+		if { bits == 0 } then {
+			enc:xorpdRR(dstXmm: dstXmm, srcXmm: dstXmm);
+			return;
+		}
+		local String is k: "{{bits}}";
+		if { layout:f64ConstOffsets:has(key: k) } then {
+			dataRelocs:add(item: AddrReloc(
+				patchPos: enc:movsdRipRel32Placeholder(xmm: dstXmm),
+				kind: AddrReloc:RODATA,
+				offset: layout:f64ConstOffsets:get(key: k, default: 0)
+			));
+			return;
+		}
+		enc:movRI64(dst: X64Encoder:RAX, imm: bits);
+		enc:movqXmmR(xmm: dstXmm, gp: X64Encoder:RAX);
+	}
+
 	local Function is emitLoadFloatVal(Map of Int is slots, String is val, IrType is ty, Int is dstXmm){
 		local Int is xr: xmmOf(val: val);
 		if { xr >= 0 } then {
@@ -360,8 +338,7 @@ Class is SpecNativeLowerer{
 			return;
 		}
 		if { fnConstFloatBits:has(key: val) } then {
-			enc:movRI64(dst: X64Encoder:RAX, imm: fnConstFloatBits:get(key: val, default: 0));
-			enc:movqXmmR(xmm: dstXmm, gp: X64Encoder:RAX);
+			emitLoadF64Bits(bits: fnConstFloatBits:get(key: val, default: 0), dstXmm: dstXmm);
 			if { ty == IrType:F32 } then {
 				enc:cvtsd2ss(dstXmm: dstXmm, srcXmm: dstXmm);
 			}
@@ -372,8 +349,7 @@ Class is SpecNativeLowerer{
 			return;
 		}
 		local Int is bits: Mem:floatToBits(val: parseFloatExact(text: val));
-		enc:movRI64(dst: X64Encoder:RAX, imm: bits);
-		enc:movqXmmR(xmm: dstXmm, gp: X64Encoder:RAX);
+		emitLoadF64Bits(bits: bits, dstXmm: dstXmm);
 		if { ty == IrType:F32 } then {
 			enc:cvtsd2ss(dstXmm: dstXmm, srcXmm: dstXmm);
 		}
@@ -1046,6 +1022,66 @@ Class is SpecNativeLowerer{
 		return false;
 	}
 
+	local Function of Boolean is tryInlineMathIntrinsic(
+		Map of Int is slots,
+		Array of Int is nextOff,
+		String is dst,
+		Boolean is hasDst,
+		String is bareCallee,
+		[String] is args
+	){
+		local Int is argc: args:length();
+		if { argc == 1 && bareCallee == 'sqrt' } then {
+			local Int is dstXmm: if({ hasDst && dst != '' && curPlan:xmmRegs:has(key: dst) && !curPlan:scalarAllocas:has(key: dst) }, {
+				curPlan:xmmRegs:get(key: dst, default: X64Encoder:XMM0)
+			}, {
+				X64Encoder:XMM0
+			});
+			local Int is srcXmm: resolveXmmOrLoad(slots: slots, val: args:get(index: 0, default: '0.0'), ty: IrType:F64, scratchXmm: X64Encoder:XMM0);
+			enc:sseScalarOp(prefix: 0xF2, op: 0x51, dstXmm: dstXmm, srcXmm: srcXmm);
+			if { hasDst && dst != '' } then {
+				emitStoreF64Result(slots: slots, nextOff: nextOff, dst: dst, srcXmm: dstXmm);
+			}
+			return true;
+		}
+		if { argc == 1 && bareCallee == 'fabs' && layout:f64AbsMaskOff >= 0 } then {
+			local Int is dstXmm: if({ hasDst && dst != '' && curPlan:xmmRegs:has(key: dst) && !curPlan:scalarAllocas:has(key: dst) }, {
+				curPlan:xmmRegs:get(key: dst, default: X64Encoder:XMM0)
+			}, {
+				X64Encoder:XMM0
+			});
+			emitLoadFloatVal(slots: slots, val: args:get(index: 0, default: '0.0'), ty: IrType:F64, dstXmm: dstXmm);
+			dataRelocs:add(item: AddrReloc(
+				patchPos: enc:andpdRipRel32Placeholder(xmm: dstXmm),
+				kind: AddrReloc:RODATA,
+				offset: layout:f64AbsMaskOff
+			));
+			if { hasDst && dst != '' } then {
+				emitStoreF64Result(slots: slots, nextOff: nextOff, dst: dst, srcXmm: dstXmm);
+			}
+			return true;
+		}
+		if { argc == 2 && (bareCallee == 'fmin' || bareCallee == 'fmax') } then {
+			local Int is dstXmm: if({ hasDst && dst != '' && curPlan:xmmRegs:has(key: dst) && !curPlan:scalarAllocas:has(key: dst) }, {
+				curPlan:xmmRegs:get(key: dst, default: X64Encoder:XMM0)
+			}, {
+				X64Encoder:XMM0
+			});
+			local Int is rXmm: resolveXmmOrLoad(slots: slots, val: args:get(index: 1, default: '0.0'), ty: IrType:F64, scratchXmm: X64Encoder:XMM1);
+			if { rXmm == dstXmm } then {
+				enc:movsdRR(dstXmm: X64Encoder:XMM1, srcXmm: rXmm);
+				rXmm: X64Encoder:XMM1;
+			}
+			emitLoadFloatVal(slots: slots, val: args:get(index: 0, default: '0.0'), ty: IrType:F64, dstXmm: dstXmm);
+			enc:sseScalarOp(prefix: 0xF2, op: if({ bareCallee == 'fmin' }, { 0x5D }, { 0x5F }), dstXmm: dstXmm, srcXmm: rXmm);
+			if { hasDst && dst != '' } then {
+				emitStoreF64Result(slots: slots, nextOff: nextOff, dst: dst, srcXmm: dstXmm);
+			}
+			return true;
+		}
+		return false;
+	}
+
 	local Function is lowerDirectCall(
 		Map of Int is slots,
 		Array of Int is nextOff,
@@ -1059,6 +1095,9 @@ Class is SpecNativeLowerer{
 	){
 		local String is bareCallee: stripAt(sym: callee);
 		if { tryInlineMemIntrinsic(slots: slots, nextOff: nextOff, dst: dst, hasDst: hasDst, bareCallee: bareCallee, args: args) } then {
+			return;
+		}
+		if { tryInlineMathIntrinsic(slots: slots, nextOff: nextOff, dst: dst, hasDst: hasDst, bareCallee: bareCallee, args: args) } then {
 			return;
 		}
 		if { bareCallee:startsWith(prefix: '__spec_dynlib_call_') && args:length() >= 1 } then {
@@ -2265,6 +2304,7 @@ Class is SpecNativeLowerer{
 			needsLibm: dynFlags:get(index: 1, default: false),
 			extSyms: extSyms
 		);
+		layout:prepareFloatConstPool(elf: elf, reachable: reachable);
 		local Map of Boolean is usedRtSyms: layout:collectUsedRuntimeSyms(reachable: reachable);
 		rt:emitAll(
 			enc: enc, dataOffs: layout:globalDataOffsets, rodataOffs: layout:stringCstrOffsets,

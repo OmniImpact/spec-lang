@@ -612,6 +612,30 @@ Class is X64Encoder{
 		emitDispModRm(reg: xmm, base: X64Encoder:RBP, disp: disp);
 	}
 
+	## Emits `movsd xmm, [rip + disp32]` with a zero placeholder, returning the 4-byte disp patch offset.
+	Function of Int is movsdRipRel32Placeholder(Int is xmm){
+		code:writeU8(v: 0xF2);
+		rex(w: false, reg: xmm, rm: 0);
+		code:writeU8(v: 0x0F);
+		code:writeU8(v: 0x10);
+		code:writeU8(v: ((xmm & 7) << 3) | 5);
+		local Int is p: code:length();
+		code:writeI32(v: 0);
+		return p;
+	}
+
+	## Emits `andpd xmm, [rip + disp32]` (16-byte aligned memory operand) with a zero placeholder, returning the patch offset.
+	Function of Int is andpdRipRel32Placeholder(Int is xmm){
+		code:writeU8(v: 0x66);
+		rex(w: false, reg: xmm, rm: 0);
+		code:writeU8(v: 0x0F);
+		code:writeU8(v: 0x54);
+		code:writeU8(v: ((xmm & 7) << 3) | 5);
+		local Int is p: code:length();
+		code:writeI32(v: 0);
+		return p;
+	}
+
 	## Emits `movsd [rbp + disp], xmm`.
 	Function is movsdStoreRbp(Int is disp, Int is xmm){
 		code:writeU8(v: 0xF2);

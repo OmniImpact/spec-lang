@@ -31,10 +31,10 @@ Class of INativePass is NativeLoopAndColdPass{
 		if { argc == 0 && (bareCallee == 'spec_pool_frame' || bareCallee == '__spec_mem_is_multithreaded') } then {
 			return true;
 		}
-		if { argc == 1 && (bareCallee == '__spec_mem_obj_to_addr' || bareCallee == '__spec_mem_addr_to_obj' || bareCallee == '__spec_mem_check_ptr' || bareCallee == '__spec_mem_check_ptr_nz') } then {
+		if { argc == 1 && (bareCallee == '__spec_mem_obj_to_addr' || bareCallee == '__spec_mem_addr_to_obj' || bareCallee == '__spec_mem_check_ptr' || bareCallee == '__spec_mem_check_ptr_nz' || bareCallee == 'sqrt' || bareCallee == 'fabs') } then {
 			return true;
 		}
-		if { argc == 2 && (bareCallee == '__spec_mem_load_i64' || bareCallee == '__spec_mem_load_ptr' || bareCallee == '__spec_mem_load_byte' || bareCallee == '__spec_mem_load_u32' || bareCallee == '__spec_mem_load_i32' || bareCallee == '__spec_mem_load_s32') } then {
+		if { argc == 2 && (bareCallee == '__spec_mem_load_i64' || bareCallee == '__spec_mem_load_ptr' || bareCallee == '__spec_mem_load_byte' || bareCallee == '__spec_mem_load_u32' || bareCallee == '__spec_mem_load_i32' || bareCallee == '__spec_mem_load_s32' || bareCallee == 'fmin' || bareCallee == 'fmax') } then {
 			return true;
 		}
 		if { argc == 3 && (bareCallee == '__spec_mem_store_i64' || bareCallee == '__spec_mem_store_ptr' || bareCallee == '__spec_mem_store_byte' || bareCallee == '__spec_mem_store_i32') } then {

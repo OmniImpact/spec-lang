@@ -9,13 +9,15 @@ Class is NativeDataLayout{
 		['base', 'compiler', 'ir', [AcyclicStructAnalysis, IrBlock, IrFunction, IrInst, IrModule, IrStruct, IrType]],
 		['base', 'plugin', 'specnative', [Elf64Writer, LinuxRegistryEmitter, StaticStringSlot]],
 		['base', 'struct', [Array, Map]],
-		['base', 'sys', as Process()]
+		['base', 'sys', [as Mem(), as Process()]]
 	];
 
 	Map of Int is stringHdrOffsets: Map();
 	Map of Int is stringCstrOffsets: Map();
 	Map of Int is globalDataOffsets: Map();
 	Map of Int is rodataSymOffsets: Map();
+	Map of Int is f64ConstOffsets: Map();
+	Int is f64AbsMaskOff: -1;
 	Array of StaticStringSlot is staticStrings: Array();
 	Map of Boolean is knownFnNames: Map();
 	Map of Boolean is acyclicStructs: Map();
@@ -28,6 +30,8 @@ Class is NativeDataLayout{
 		stringCstrOffsets: Map();
 		globalDataOffsets: Map();
 		rodataSymOffsets: Map();
+		f64ConstOffsets: Map();
+		f64AbsMaskOff: -1;
 		staticStrings: Array();
 		knownFnNames: Map();
 		acyclicStructs: Map();
@@ -126,6 +130,7 @@ Class is NativeDataLayout{
 		Process:mapFreeze(m: stringCstrOffsets);
 		Process:mapFreeze(m: globalDataOffsets);
 		Process:mapFreeze(m: rodataSymOffsets);
+		Process:mapFreeze(m: f64ConstOffsets);
 		Process:mapFreeze(m: knownFnNames);
 		Process:mapFreeze(m: acyclicStructs);
 		Process:mapFreeze(m: structSizes);
@@ -577,6 +582,90 @@ Class is NativeDataLayout{
 				}
 				globalDataOffsets:set(key: "@.itable.{{st:name}}", value: elf:reserveDataBytes(bytes: (nIt + 1) * 16));
 			}
+		}
+	}
+
+	## Parses decimal float literal [text] with exact integer mantissa scaling for simple decimals.
+	held Function of Float is parseFloatExact(String is text){
+		local String is t: text:trim();
+		if { t == '' } then { return 0.0; }
+		local Int is n: t:length();
+		local Int is i: 0;
+		local Boolean is neg: false;
+		if { t:byteAt(index: 0) == 45 } then { neg: true; i: 1; }
+		else if { t:byteAt(index: 0) == 43 } then { i: 1; }
+		local Int is mant: 0;
+		local Int is digits: 0;
+		local Int is fracDigits: 0;
+		local Boolean is seenDot: false;
+		local Boolean is simple: true;
+		while { i < n && simple } {
+			local Int is ch: t:byteAt(index: i);
+			if { ch >= 48 && ch <= 57 } then {
+				if { digits < 18 } then {
+					mant: mant * 10 + (ch - 48);
+					digits++;
+					if { seenDot } then { fracDigits++; }
+				} else {
+					simple: false;
+				}
+			} else if { ch == 46 && !seenDot } then {
+				seenDot: true;
+			} else if { ch == 95 } then {
+				# skip underscore separator
+			} else {
+				simple: false;
+			}
+			i++;
+		}
+		if { !simple || digits == 0 || fracDigits > 18 } then {
+			return t:toFloat(default: 0.0);
+		}
+		local Float is v: mant as Float;
+		if { fracDigits > 0 } then {
+			local Int is p10: 1;
+			times fracDigits { p10: p10 * 10; }
+			v: v / (p10 as Float);
+		}
+		return if({ neg }, { -v }, { v });
+	}
+
+	## Pre-scans [reachable] functions and writes deduplicated 8-byte aligned `f64` constants
+	## and a 16-byte aligned `fabs` sign-bit mask into `.rodata`.
+	Function is prepareFloatConstPool(Elf64Writer is elf, Array of IrFunction is reachable){
+		local Boolean is needsAbsMask: false;
+		times reachable:length() { (Int is fi)
+			local IrFunction is fn: reachable:get(index: fi);
+			times fn:blocks:length() { (Int is bi)
+				local IrBlock is blk: fn:blocks:get(index: bi);
+				times blk:insts:length() { (Int is ii)
+					match blk:insts:get(index: ii) when [
+						IrInst:ConstFloat: local Function(String is _dst, String is text){
+							local Int is bits: Mem:floatToBits(val: NativeDataLayout:parseFloatExact(text: text));
+							if { bits != 0 } then {
+								local String is k: "{{bits}}";
+								if { !f64ConstOffsets:has(key: k) } then {
+									elf:rodata:alignTo(alignment: 8);
+									f64ConstOffsets:set(key: k, value: elf:rodata:length());
+									elf:rodata:writeU64(v: bits);
+								}
+							}
+						},
+						IrInst:IrCall: local Function(String is _d, Boolean is _h, IrType is _r, String is callee, [IrType] is _at, [String] is args){
+							if { args:length() == 1 && stripAt(sym: callee) == 'fabs' } then {
+								needsAbsMask: true;
+							}
+						},
+						else: {}
+					]
+				}
+			}
+		}
+		if { needsAbsMask } then {
+			elf:rodata:alignTo(alignment: 16);
+			f64AbsMaskOff: elf:rodata:length();
+			elf:rodata:writeU64(v: 0x7FFFFFFFFFFFFFFF);
+			elf:rodata:writeU64(v: 0x7FFFFFFFFFFFFFFF);
 		}
 	}
 

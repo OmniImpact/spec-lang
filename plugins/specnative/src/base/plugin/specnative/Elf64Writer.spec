@@ -72,10 +72,10 @@ Class is Elf64Writer{
 		return off;
 	}
 
-	## Returns the 8-byte aligned file offset of `.rodata` given [textLen].
+	## Returns the 16-byte aligned file offset of `.rodata` given [textLen].
 	Function of Int is rodataOffset(Int is textLen){
 		local Int is raw: codeOffset() + textLen;
-		return raw + ((8 - (raw % 8)) % 8);
+		return raw + ((16 - (raw % 16)) % 16);
 	}
 
 	## Returns the 8-byte aligned file offset of `.data` given [textLen].
