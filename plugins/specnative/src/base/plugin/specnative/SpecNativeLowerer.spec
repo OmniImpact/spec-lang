@@ -72,6 +72,22 @@ Class is SpecNativeLowerer{
 		return emitDebug || optLevel == 0;
 	}
 
+	local Function of Int is spilledSlotDisp(Map of Int is slots, String is val){
+		if { disableOpts() || val == '' || !slots:has(key: val) } then { return 0; }
+		if { regOf(val: val) >= 0 || fnConstInts:has(key: val) || fnConstStrings:has(key: val) } then { return 0; }
+		if { fnGlobalAddrs:has(key: val) || fnAllocaBufs:has(key: val) || fnFieldBases:has(key: val) } then { return 0; }
+		return slots:get(key: val, default: 0);
+	}
+
+	local Function of Int is binOpRegMemOpcode(String is op){
+		if { op == '+' } then { return 0x03; }
+		if { op == '-' } then { return 0x2B; }
+		if { op == '&' } then { return 0x23; }
+		if { op == '|' } then { return 0x0B; }
+		if { op == '^' } then { return 0x33; }
+		return 0;
+	}
+
 	local Function is emitAddrReloc(Int is dstReg, Int is kind, Int is off){
 		dataRelocs:add(item: AddrReloc(patchPos: enc:leaRipRel32Placeholder(dst: dstReg), kind: kind, offset: off));
 	}
@@ -947,6 +963,33 @@ Class is SpecNativeLowerer{
 		return false;
 	}
 
+	local Function of Boolean is tryInlineByteLoad(Map of Int is slots, Array of Int is nextOff, String is dst, Boolean is hasDst, [String] is args){
+		local String is ptrArg: args:get(index: 0, default: '0');
+		local String is offArg: args:get(index: 1, default: '0');
+		local Int is dstReg: if({ hasDst && dst != '' }, { targetRegFor(dst: dst) }, { X64Encoder:RAX });
+		if { fnConstInts:has(key: offArg) } then {
+			local Int is imm: fnConstInts:get(key: offArg, default: 0);
+			if { imm >= -2147483648 && imm <= 2147483647 } then {
+				local Int is baseReg: resolveRegOrLoad(slots: slots, val: ptrArg, scratchReg: X64Encoder:R10);
+				enc:loadU8Disp(dst: dstReg, base: baseReg, disp: imm);
+				if { hasDst && dst != '' && !hasRegTarget(dst: dst) } then {
+					emitStoreResult(slots: slots, nextOff: nextOff, dst: dst, srcReg: X64Encoder:RAX);
+				}
+				return true;
+			}
+		}
+		local Int is baseReg: resolveRegOrLoad(slots: slots, val: ptrArg, scratchReg: X64Encoder:R10);
+		local Int is offReg: resolveRegOrLoad(slots: slots, val: offArg, scratchReg: X64Encoder:RCX);
+		if { baseReg != X64Encoder:RSP && offReg != X64Encoder:RSP } then {
+			enc:loadU8Sib(dst: dstReg, base: baseReg, index: offReg, disp: 0);
+			if { hasDst && dst != '' && !hasRegTarget(dst: dst) } then {
+				emitStoreResult(slots: slots, nextOff: nextOff, dst: dst, srcReg: X64Encoder:RAX);
+			}
+			return true;
+		}
+		return false;
+	}
+
 	local Function of Boolean is tryInlineMemIntrinsic(
 		Map of Int is slots,
 		Array of Int is nextOff,
@@ -981,6 +1024,17 @@ Class is SpecNativeLowerer{
 					return true;
 				}
 			}
+			if { !disableOpts() } then {
+				local Int is baseReg: resolveRegOrLoad(slots: slots, val: ptrArg, scratchReg: X64Encoder:R10);
+				local Int is offReg: resolveRegOrLoad(slots: slots, val: offArg, scratchReg: X64Encoder:RCX);
+				if { baseReg != X64Encoder:RSP && offReg != X64Encoder:RSP } then {
+					enc:loadMemSib(dst: dstReg, base: baseReg, index: offReg, scaleBits: 0, disp: 0);
+					if { hasDst && dst != '' && !hasRegTarget(dst: dst) } then {
+						emitStoreResult(slots: slots, nextOff: nextOff, dst: dst, srcReg: X64Encoder:RAX);
+					}
+					return true;
+				}
+			}
 			emitMemAddrToR10(slots: slots, ptrVal: ptrArg, offVal: offArg);
 			enc:loadMem(dst: dstReg, base: X64Encoder:R10, disp: 0);
 			if { hasDst && dst != '' && !hasRegTarget(dst: dst) } then {
@@ -1001,10 +1055,22 @@ Class is SpecNativeLowerer{
 					return true;
 				}
 			}
+			if { !disableOpts() } then {
+				local Int is baseReg: resolveRegOrLoad(slots: slots, val: ptrArg, scratchReg: X64Encoder:R10);
+				local Int is offReg: resolveRegOrLoad(slots: slots, val: offArg, scratchReg: X64Encoder:RCX);
+				local Int is valReg: resolveRegOrLoad(slots: slots, val: valArg, scratchReg: X64Encoder:RAX);
+				if { baseReg != X64Encoder:RSP && offReg != X64Encoder:RSP } then {
+					enc:storeMemSib(base: baseReg, index: offReg, scaleBits: 0, disp: 0, src: valReg);
+					return true;
+				}
+			}
 			emitMemAddrToR10(slots: slots, ptrVal: ptrArg, offVal: offArg);
 			local Int is valReg: resolveRegOrLoad(slots: slots, val: valArg, scratchReg: X64Encoder:RAX);
 			enc:storeMem(base: X64Encoder:R10, disp: 0, src: valReg);
 			return true;
+		}
+		if { argc == 2 && bareCallee == '__spec_mem_load_byte' && !disableOpts() } then {
+			if { tryInlineByteLoad(slots: slots, nextOff: nextOff, dst: dst, hasDst: hasDst, args: args) } then { return true; }
 		}
 		if { argc == 2 && (bareCallee == '__spec_mem_load_byte' || bareCallee == '__spec_mem_load_u32' || bareCallee == '__spec_mem_load_i32' || bareCallee == '__spec_mem_load_s32') } then {
 			emitMemAddrToR10(slots: slots, ptrVal: args:get(index: 0, default: '0'), offVal: args:get(index: 1, default: '0'));
@@ -1537,8 +1603,14 @@ Class is SpecNativeLowerer{
 				}
 				emitLoadVal(slots: slots, val: lhs, dstReg: X64Encoder:RAX);
 				if { !tryLowerBinOpImm(op: op, rhs: rhs) } then {
-					emitLoadVal(slots: slots, val: rhs, dstReg: X64Encoder:RCX);
-					lowerBinOp(op: op);
+					local Int is memOp: binOpRegMemOpcode(op: op);
+					local Int is rhsDisp: if({ memOp != 0 }, { spilledSlotDisp(slots: slots, val: rhs) }, { 0 });
+					if { rhsDisp != 0 } then {
+						enc:aluRegMem(opcode: memOp, dst: X64Encoder:RAX, base: X64Encoder:RBP, disp: rhsDisp);
+					} else {
+						emitLoadVal(slots: slots, val: rhs, dstReg: X64Encoder:RCX);
+						lowerBinOp(op: op);
+					}
 				}
 				emitStoreResult(slots: slots, nextOff: nextOff, dst: dst, srcReg: X64Encoder:RAX);
 			},
@@ -1892,6 +1964,11 @@ Class is SpecNativeLowerer{
 				enc:aluRI32(dst: lReg, subOp: 7, imm: imm);
 				return;
 			}
+		}
+		local Int is rhsDisp: spilledSlotDisp(slots: slots, val: rhs);
+		if { rhsDisp != 0 } then {
+			enc:aluRegMem(opcode: 0x3B, dst: lReg, base: X64Encoder:RBP, disp: rhsDisp);
+			return;
 		}
 		local Int is rReg: resolveRegOrLoad(slots: slots, val: rhs, scratchReg: X64Encoder:RCX);
 		enc:cmpRR(lhs: lReg, rhs: rReg);

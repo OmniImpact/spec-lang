@@ -215,32 +215,70 @@ Class is X64Encoder{
 		emitDispModRm(reg: src, base: base, disp: disp);
 	}
 
-	local Function is emitSib8ModRm(Int is reg, Int is base, Int is index){
+	local Function is emitSibDispModRm(Int is reg, Int is base, Int is index, Int is scaleBits, Int is disp){
 		local Int is b7: base & 7;
 		local Int is i7: index & 7;
-		local Int is sib: 0xC0 | (i7 << 3) | b7;
-		if { b7 == 5 } then {
-			code:writeU8(v: 0x40 | ((reg & 7) << 3) | 4);
+		local Int is r3: (reg & 7) << 3;
+		local Int is sib: ((scaleBits & 3) << 6) | (i7 << 3) | b7;
+		if { disp == 0 && b7 != 5 } then {
+			code:writeU8(v: r3 | 4);
 			code:writeU8(v: sib);
-			code:writeU8(v: 0);
+		} else if { disp >= -128 && disp <= 127 } then {
+			code:writeU8(v: 0x40 | r3 | 4);
+			code:writeU8(v: sib);
+			code:writeU8(v: disp);
 		} else {
-			code:writeU8(v: ((reg & 7) << 3) | 4);
+			code:writeU8(v: 0x80 | r3 | 4);
 			code:writeU8(v: sib);
+			code:writeI32(v: disp);
 		}
+	}
+
+	## Emits `mov dst, [base + index*(1<<scaleBits) + disp]` (64-bit; caller must ensure `index != RSP`).
+	Function is loadMemSib(Int is dst, Int is base, Int is index, Int is scaleBits, Int is disp){
+		rex3(w: true, reg: dst, index: index, rm: base);
+		code:writeU8(v: 0x8B);
+		emitSibDispModRm(reg: dst, base: base, index: index, scaleBits: scaleBits, disp: disp);
+	}
+
+	## Emits `mov [base + index*(1<<scaleBits) + disp], src` (64-bit; caller must ensure `index != RSP`).
+	Function is storeMemSib(Int is base, Int is index, Int is scaleBits, Int is disp, Int is src){
+		rex3(w: true, reg: src, index: index, rm: base);
+		code:writeU8(v: 0x89);
+		emitSibDispModRm(reg: src, base: base, index: index, scaleBits: scaleBits, disp: disp);
+	}
+
+	## Emits `movzx dst, byte [base + disp]` (zero-extended 8-bit load into 64-bit register).
+	Function is loadU8Disp(Int is dst, Int is base, Int is disp){
+		rex(w: true, reg: dst, rm: base);
+		code:writeU8(v: 0x0F);
+		code:writeU8(v: 0xB6);
+		emitDispModRm(reg: dst, base: base, disp: disp);
+	}
+
+	## Emits `movzx dst, byte [base + index + disp]` (caller must ensure `index != RSP`).
+	Function is loadU8Sib(Int is dst, Int is base, Int is index, Int is disp){
+		rex3(w: true, reg: dst, index: index, rm: base);
+		code:writeU8(v: 0x0F);
+		code:writeU8(v: 0xB6);
+		emitSibDispModRm(reg: dst, base: base, index: index, scaleBits: 0, disp: disp);
+	}
+
+	## Emits 64-bit reg-mem ALU/cmp (`opcode`: 0x03=add, 0x0B=or, 0x23=and, 0x2B=sub, 0x33=xor, 0x3B=cmp).
+	Function is aluRegMem(Int is opcode, Int is dst, Int is base, Int is disp){
+		rex(w: true, reg: dst, rm: base);
+		code:writeU8(v: opcode);
+		emitDispModRm(reg: dst, base: base, disp: disp);
 	}
 
 	## Emits `mov dst, [base + index*8]` (64-bit; caller must ensure `index != RSP`).
 	Function is loadMemSib8(Int is dst, Int is base, Int is index){
-		rex3(w: true, reg: dst, index: index, rm: base);
-		code:writeU8(v: 0x8B);
-		emitSib8ModRm(reg: dst, base: base, index: index);
+		loadMemSib(dst: dst, base: base, index: index, scaleBits: 3, disp: 0);
 	}
 
 	## Emits `mov [base + index*8], src` (64-bit; caller must ensure `index != RSP`).
 	Function is storeMemSib8(Int is base, Int is index, Int is src){
-		rex3(w: true, reg: src, index: index, rm: base);
-		code:writeU8(v: 0x89);
-		emitSib8ModRm(reg: src, base: base, index: index);
+		storeMemSib(base: base, index: index, scaleBits: 3, disp: 0, src: src);
 	}
 
 	## Emits 64-bit ALU/cmp with signed 8-bit or 32-bit immediate (`subOp`: 0=add, 1=or, 4=and, 5=sub, 6=xor, 7=cmp).

@@ -10,7 +10,7 @@ Class of SpecUnitTest is TestSpecNativePlugin{
 		['base', 'compiler', 'ir', [IrBlock, IrFunction, IrInst, IrModule, IrType]],
 		['base', 'compiler', 'plugin', BackendRegistry],
 		['base', 'plugin', 'specllvm', SpecLlvmPlugin],
-		['base', 'plugin', 'specnative', [ByteBuf, Elf64DebugEmitter, Elf64Writer, NativeBlockLayoutPass, NativeFnPlan, NativeLeafFramePass, NativeLoopAndColdPass, NativePipeline, SpecNativeLowerer, SpecNativePlugin, X64Features, X64RegAlloc]],
+		['base', 'plugin', 'specnative', [ByteBuf, Elf64DebugEmitter, Elf64Writer, NativeBlockLayoutPass, NativeFnPlan, NativeLeafFramePass, NativeLoopAndColdPass, NativePipeline, SpecNativeLowerer, SpecNativePlugin, X64Encoder, X64Features, X64RegAlloc]],
 		['base', 'struct', Array]
 	];
 
@@ -289,5 +289,36 @@ Class of SpecUnitTest is TestSpecNativePlugin{
 		Assert:isFalse(sp:isLeaf);
 		Assert:isTrue(sp:usedRegs:length() <= 5);
 		Assert:isTrue(sp:ssaRegs:length() >= 6);
+	}
+
+	Function is testX64SibAndRegMemEncodings(){
+		local X64Encoder is enc: ();
+		# mov rax, [r13 + rcx*8 + 0] -> base=R13 (b7==5) requires disp8=0: 49 8B 44 CD 00
+		enc:loadMemSib(dst: X64Encoder:RAX, base: X64Encoder:R13, index: X64Encoder:RCX, scaleBits: 3, disp: 0);
+		Assert:areEqualInt(5, enc:pos());
+		Assert:areEqualInt(0x49, enc:code:byteAt(index: 0));
+		Assert:areEqualInt(0x8B, enc:code:byteAt(index: 1));
+		Assert:areEqualInt(0x44, enc:code:byteAt(index: 2));
+		Assert:areEqualInt(0xCD, enc:code:byteAt(index: 3));
+		Assert:areEqualInt(0x00, enc:code:byteAt(index: 4));
+
+		# movzx r8, byte [r10 + rcx] -> 4D 0F B6 04 0A
+		local Int is p1: enc:pos();
+		enc:loadU8Sib(dst: X64Encoder:R8, base: X64Encoder:R10, index: X64Encoder:RCX, disp: 0);
+		Assert:areEqualInt(5, enc:pos() - p1);
+		Assert:areEqualInt(0x4D, enc:code:byteAt(index: p1));
+		Assert:areEqualInt(0x0F, enc:code:byteAt(index: p1 + 1));
+		Assert:areEqualInt(0xB6, enc:code:byteAt(index: p1 + 2));
+		Assert:areEqualInt(0x04, enc:code:byteAt(index: p1 + 3));
+		Assert:areEqualInt(0x0A, enc:code:byteAt(index: p1 + 4));
+
+		# cmp rax, qword [rbp - 8] -> 48 3B 45 F8
+		local Int is p2: enc:pos();
+		enc:aluRegMem(opcode: 0x3B, dst: X64Encoder:RAX, base: X64Encoder:RBP, disp: -8);
+		Assert:areEqualInt(4, enc:pos() - p2);
+		Assert:areEqualInt(0x48, enc:code:byteAt(index: p2));
+		Assert:areEqualInt(0x3B, enc:code:byteAt(index: p2 + 1));
+		Assert:areEqualInt(0x45, enc:code:byteAt(index: p2 + 2));
+		Assert:areEqualInt(0xF8, enc:code:byteAt(index: p2 + 3));
 	}
 }
