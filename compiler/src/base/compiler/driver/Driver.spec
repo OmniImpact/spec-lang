@@ -2569,8 +2569,9 @@ Class is Driver{
 		}
 
 		# 4. IR optimization passes.
-		local Boolean is devFastOpt: !isReleaseOpt && optFlag != '-O1' && emitLlvmPath == ''
-			&& br:pendingLibSlices:length() == 0 && (br:cachedLibObjPaths:length() > 0 || br:cachedIrSliceCount > 0);
+		local Boolean is devFastOpt: (!isReleaseOpt && optFlag == '-O0')
+			|| (!isReleaseOpt && optFlag != '-O1' && emitLlvmPath == ''
+				&& br:pendingLibSlices:length() == 0 && (br:cachedLibObjPaths:length() > 0 || br:cachedIrSliceCount > 0));
 		runIrOptimization(
 			args: args, debugMode: debugMode, nativeCpu: nativeCpu, irMod: br:irMod,
 			scope: scope, threadCount: threadCount, report: report, devFast: devFastOpt
@@ -2659,6 +2660,12 @@ Class is Driver{
 		return exitCode;
 	}
 
+	local Function of Int is resolveOptLevel(Boolean is debugMode, String is optFlag, Boolean is useThinLto){
+		if { debugMode || optFlag == '-O0' } then { return 0; }
+		if { useThinLto || optFlag == '-O2' || optFlag == '-O3' || optFlag == '-Os' || optFlag == '-Oz' } then { return 2; }
+		return 1;
+	}
+
 	local Function of Int is runBackendBuildStage(
 		IBackendPlugin is backend,
 		Map of String is args,
@@ -2682,7 +2689,9 @@ Class is Driver{
 		ThreadScope is scope,
 		CompilationReport is report
 	){
-		local String is stageLbl: if({ backend:name() == 'specllvm' }, { "compiling (clang {{optFlag}})" }, { "compiling ({{backend:name()}} {{optFlag}})" });
+		local Int is resolvedOptLevel: resolveOptLevel(debugMode: debugMode, optFlag: optFlag, useThinLto: useThinLto);
+		local String is nativeOptLabel: if({ resolvedOptLevel == 0 }, { '-O0' }, { '-O1' });
+		local String is stageLbl: if({ backend:name() == 'specllvm' }, { "compiling (clang {{optFlag}})" }, { "compiling ({{backend:name()}} {{nativeOptLabel}})" });
 		report:stageStart(n: 6, total: 6, phase: 'clang', label: stageLbl);
 		if { Process:osName() == 'linux' && br:usesAudio && !fileExists(path: '/usr/include/alsa/asoundlib.h') } then {
 			Stderr:line("Notice: Program uses base:audio. Install libasound2-dev (Debian/Ubuntu) or alsa-lib-devel (Fedora/RHEL) if headers are missing.");
@@ -2711,6 +2720,7 @@ Class is Driver{
 			emitIrPath: emitLlvmPath,
 			targetOs: effOs,
 			optFlag: optFlag,
+			optLevel: resolvedOptLevel,
 			useThinLto: useThinLto,
 			debugMode: debugMode,
 			nativeCpu: nativeCpu,

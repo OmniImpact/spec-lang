@@ -7,10 +7,10 @@ Class of SpecUnitTest is TestSpecNativePlugin{
 
 	merge [[String]] is using: [
 		['specunit', [SpecUnitTest, TestScope, as Assert()]],
-		['base', 'compiler', 'ir', [IrBlock, IrFunction, IrInst, IrType]],
+		['base', 'compiler', 'ir', [IrBlock, IrFunction, IrInst, IrModule, IrType]],
 		['base', 'compiler', 'plugin', BackendRegistry],
 		['base', 'plugin', 'specllvm', SpecLlvmPlugin],
-		['base', 'plugin', 'specnative', [ByteBuf, Elf64DebugEmitter, Elf64Writer, NativeBlockLayoutPass, NativeFnPlan, NativeLeafFramePass, NativeLoopAndColdPass, NativePipeline, SpecNativePlugin, X64Features, X64RegAlloc]],
+		['base', 'plugin', 'specnative', [ByteBuf, Elf64DebugEmitter, Elf64Writer, NativeBlockLayoutPass, NativeFnPlan, NativeLeafFramePass, NativeLoopAndColdPass, NativePipeline, SpecNativeLowerer, SpecNativePlugin, X64Features, X64RegAlloc]],
 		['base', 'struct', Array]
 	];
 
@@ -211,5 +211,30 @@ Class of SpecUnitTest is TestSpecNativePlugin{
 		local NativeFnPlan is p2: pipe:planFunction(fn: leafFn, debugMode: false);
 		Assert:isTrue(p2:isLeaf);
 		Assert:isTrue(p2:isFramelessLeaf);
+	}
+
+	Function is testOptLevelZeroVsOneLowering(){
+		local IrModule is mod: ();
+		local IrFunction is mainFn: (name: 'main', retType: IrType:I64);
+		local IrBlock is entry: mainFn:addBlock(label: 'entry');
+		entry:append(inst: IrInst:Alloca(slot: '%x', ty: IrType:I64));
+		entry:append(inst: IrInst:ConstInt(dst: '%c1', value: 10));
+		entry:append(inst: IrInst:Store(slot: '%x', val: '%c1', ty: IrType:I64));
+		entry:append(inst: IrInst:Load(dst: '%v', slot: '%x', ty: IrType:I64));
+		entry:append(inst: IrInst:ConstInt(dst: '%c2', value: 32));
+		entry:append(inst: IrInst:BinOp(dst: '%sum', op: '+', lhs: '%v', rhs: '%c2', ty: IrType:I64));
+		entry:append(inst: IrInst:Ret(hasVal: true, val: '%sum', ty: IrType:I64));
+		mod:addFunction(fn: mainFn);
+
+		local SpecNativeLowerer is low0: ();
+		local ByteBuf is exe0: low0:buildExecutable(mod: mod, optLevel: 0);
+		Assert:isTrue(exe0:length() > 128);
+		Assert:areEqualInt(0x7F, exe0:byteAt(index: 0));
+
+		local SpecNativeLowerer is low1: ();
+		local ByteBuf is exe1: low1:buildExecutable(mod: mod, optLevel: 1);
+		Assert:isTrue(exe1:length() > 128);
+		Assert:areEqualInt(0x7F, exe1:byteAt(index: 0));
+		Assert:isTrue(exe1:length() <= exe0:length());
 	}
 }

@@ -100,10 +100,11 @@ Class of IBackendPlugin is SpecNativePlugin{
 			workers: Process:threadCount() / 2;
 			if { workers < 1 } then { workers: 1; }
 		}
+		local Int is nativeOpt: if({ config:debugMode || config:optLevel <= 0 || config:optFlag == '-O0' }, { 0 }, { 1 });
 		local SpecNativeLowerer is lowerer: ();
 		local ByteBuf is exeBuf: lowerer:buildExecutableScoped(
 			mod: mod, features: features, scope: scope, threads: workers,
-			debugMode: config:debugMode, inputPath: config:inputPath
+			debugMode: config:debugMode, inputPath: config:inputPath, optLevel: nativeOpt
 		);
 		if { exeBuf:length() == 0 } then {
 			config:errorMessage: lowerer:errorMessage;

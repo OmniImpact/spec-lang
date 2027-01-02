@@ -15,6 +15,7 @@ Class is BackendBuildConfig{
 	String is emitOsShardsDir: '';
 	String is targetOs: '';
 	String is optFlag: '-Og';
+	Int is optLevel: 1;
 	Boolean is useThinLto: false;
 	Boolean is debugMode: false;
 	Boolean is nativeCpu: false;

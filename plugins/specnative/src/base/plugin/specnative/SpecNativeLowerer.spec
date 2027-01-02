@@ -25,6 +25,7 @@ Class is SpecNativeLowerer{
 	local NativeDataLayout is layout: ();
 	local LinuxTrampolineEmitter is tramps: ();
 	local Boolean is emitDebug: false;
+	local Int is optLevel: 1;
 	local Map of Int is fnConstInts: Map();
 	local Map of Int is fnConstFloatBits: Map();
 	local Map of Int is fnConstStrings: Map();
@@ -65,6 +66,10 @@ Class is SpecNativeLowerer{
 			return rt:runtimeOffsets:get(key: bare, default: -1);
 		}
 		return -1;
+	}
+
+	local Function of Boolean is disableOpts(){
+		return emitDebug || optLevel == 0;
 	}
 
 	local Function is emitAddrReloc(Int is dstReg, Int is kind, Int is off){
@@ -1355,7 +1360,7 @@ Class is SpecNativeLowerer{
 				fnConstInts:set(key: dst, value: if({ value }, { 1 }, { 0 }));
 			},
 			IrInst:ConstString: local Function(String is dst, Int is strId){
-				if { !emitDebug && !hasRegTarget(dst: dst) && curPlan:useCounts:get(key: dst, default: 0) <= 1 } then {
+				if { !disableOpts() && !hasRegTarget(dst: dst) && curPlan:useCounts:get(key: dst, default: 0) <= 1 } then {
 					fnConstStrings:set(key: dst, value: strId);
 					return;
 				}
@@ -1476,7 +1481,7 @@ Class is SpecNativeLowerer{
 				fnFieldDisps:set(key: dst, value: index * 8);
 			},
 			IrInst:GlobalAddr: local Function(String is dst, String is globalName){
-				if { !emitDebug && !hasRegTarget(dst: dst) && curPlan:useCounts:get(key: dst, default: 0) <= 1 } then {
+				if { !disableOpts() && !hasRegTarget(dst: dst) && curPlan:useCounts:get(key: dst, default: 0) <= 1 } then {
 					fnGlobalAddrs:set(key: dst, value: globalName);
 					return;
 				}
@@ -1756,7 +1761,7 @@ Class is SpecNativeLowerer{
 	## Fuses two consecutive F64 field updates on adjacent fields (`disp` and `disp + 8`) of the
 	## same object into baseline SSE2 packed-double (`movupd` + `addpd`/`subpd`/`mulpd`/`divpd` + `movupd`).
 	local Function of Boolean is tryFuseAdjacentF64Pair(Map of Int is slots, IrBlock is blk, Int is ii){
-		if { emitDebug || ii + 5 >= blk:insts:length() } then { return false; }
+		if { disableOpts() || ii + 5 >= blk:insts:length() } then { return false; }
 		local [String] is u0: matchFieldF64Update(blk: blk, idx: ii);
 		if { u0:length() != 5 } then { return false; }
 		local [String] is u1: matchFieldF64Update(blk: blk, idx: ii + 3);
@@ -1794,7 +1799,7 @@ Class is SpecNativeLowerer{
 	}
 
 	local Function of Boolean is tryAliasLoad(Map of Int is slots, IrBlock is blk, Int is ii){
-		if { emitDebug } then { return false; }
+		if { disableOpts() } then { return false; }
 		return match blk:insts:get(index: ii) when [
 			IrInst:Load: local Function of Boolean(String is dst, String is slot, IrType is _ty){
 				if { hasRegTarget(dst: dst) || targetXmmFor(dst: dst) >= 0 } then { return false; }
@@ -1825,7 +1830,7 @@ Class is SpecNativeLowerer{
 	}
 
 	local Function of Boolean is tryFuseBinOpStore(Map of Int is slots, IrBlock is blk, Int is ii){
-		if { emitDebug || ii + 1 >= blk:insts:length() } then { return false; }
+		if { disableOpts() || ii + 1 >= blk:insts:length() } then { return false; }
 		return match blk:insts:get(index: ii) when [
 			IrInst:BinOp: local Function of Boolean(String is dst, String is op, String is lhs, String is rhs, IrType is ty){
 				if { curPlan:useCounts:get(key: dst, default: 0) != 1 } then { return false; }
@@ -1988,7 +1993,7 @@ Class is SpecNativeLowerer{
 	}
 
 	local Function of Boolean is tryLowerTailCall(Map of Int is slots, IrBlock is blk, Int is ii){
-		if { emitDebug || ii + 1 != blk:insts:length() - 1 || fnHasEscapingStack } then { return false; }
+		if { disableOpts() || ii + 1 != blk:insts:length() - 1 || fnHasEscapingStack } then { return false; }
 		return match blk:insts:get(index: ii) when [
 			IrInst:IrCall: local Function of Boolean(
 				String is dst, Boolean is hasDst, IrType is retType, String is callee, [IrType] is argTypes, [String] is args
@@ -2095,7 +2100,8 @@ Class is SpecNativeLowerer{
 		fnAllocaBufs: Map();
 		fnFieldBases: Map();
 		fnFieldDisps: Map();
-		curPlan: pipeline:planFunction(fn: fn, debugMode: emitDebug);
+		local Boolean is noOpt: disableOpts();
+		curPlan: pipeline:planFunction(fn: fn, debugMode: noOpt);
 		fnHasEscapingStack: scanFnHasEscapingStack(fn: fn, plan: curPlan);
 		local Int is savedBytes: curPlan:usedRegs:length() * 8;
 		local Map of Int is slots: Map();
@@ -2119,8 +2125,8 @@ Class is SpecNativeLowerer{
 		times nOrd { (Int is oi)
 			local Int is bi: curPlan:blockOrder:get(index: oi, default: oi);
 			local IrBlock is blk: fn:blocks:get(index: bi);
-			blkScratchRegs: regAlloc:allocateBlockScratch(plan: curPlan, blk: blk, disabled: emitDebug);
-			blkXmmScratchRegs: regAlloc:allocateBlockXmmScratch(plan: curPlan, blk: blk, disabled: emitDebug);
+			blkScratchRegs: regAlloc:allocateBlockScratch(plan: curPlan, blk: blk, disabled: noOpt);
+			blkXmmScratchRegs: regAlloc:allocateBlockXmmScratch(plan: curPlan, blk: blk, disabled: noOpt);
 			curNextBlock: if({ oi + 1 < nOrd }, { fn:blocks:get(index: curPlan:blockOrder:get(index: oi + 1, default: 0)):label }, { '' });
 			labelPositions:set(key: blk:label, value: enc:pos());
 			local Int is ii: 0;
@@ -2155,7 +2161,7 @@ Class is SpecNativeLowerer{
 		if { framePatchPos >= 0 } then {
 			local Int is totalFrame: (nextOff:get(index: 0, default: 0) + 15) & -16;
 			local Int is subAmt: if({ totalFrame > savedBytes }, { totalFrame - savedBytes }, { 0 });
-			if { !emitDebug && curPlan:isLeaf && savedBytes == 0 && totalFrame <= 128 } then {
+			if { !noOpt && curPlan:isLeaf && savedBytes == 0 && totalFrame <= 128 } then {
 				subAmt: 0;
 			}
 			enc:code:patchI32(offset: framePatchPos, v: subAmt);
@@ -2220,6 +2226,7 @@ Class is SpecNativeLowerer{
 		layout: NativeDataLayout();
 		tramps: LinuxTrampolineEmitter();
 		emitDebug: false;
+		optLevel: 1;
 		fnConstInts: Map();
 		fnConstFloatBits: Map();
 		fnConstStrings: Map();
@@ -2285,10 +2292,12 @@ Class is SpecNativeLowerer{
 		Boolean is isDynamic,
 		Array of IrFunction is reachable,
 		Int is sIdx,
-		Int is eIdx
+		Int is eIdx,
+		Int is optLvl: 1
 	){
 		resetState();
 		emitDebug: false;
+		optLevel: optLvl;
 		layout: sharedLayout;
 		rt:runtimeOffsets: sharedRtOffsets;
 		elf:isDynamic: isDynamic;
@@ -2322,7 +2331,8 @@ Class is SpecNativeLowerer{
 		Boolean is isDynamic,
 		Array of IrFunction is reachable,
 		Int is sIdx,
-		Int is eIdx
+		Int is eIdx,
+		Int is optLvl: 1
 	){
 		local >>IrModule<< is modQ: ();
 		local >>NativeDataLayout<< is layQ: ();
@@ -2340,7 +2350,7 @@ Class is SpecNativeLowerer{
 			local SpecNativeLowerer is worker: ();
 			return worker:lowerRangeChunk(
 				mod: wMod, sharedLayout: wLay, sharedRtOffsets: wRt, isDynamic: isDynamic,
-				reachable: wFns, sIdx: sIdx, eIdx: eIdx
+				reachable: wFns, sIdx: sIdx, eIdx: eIdx, optLvl: optLvl
 			);
 		});
 	}
@@ -2390,7 +2400,7 @@ Class is SpecNativeLowerer{
 			curStart: eIdx;
 			tasks:push(item: spawnLowerWorker(
 				scope: scope, mod: mod, sharedLayout: layout, sharedRtOffsets: rt:runtimeOffsets,
-				isDynamic: elf:isDynamic, reachable: reachable, sIdx: sIdx, eIdx: eIdx
+				isDynamic: elf:isDynamic, reachable: reachable, sIdx: sIdx, eIdx: eIdx, optLvl: optLevel
 			));
 		}
 		times tasks:length() { (Int is ti)
@@ -2403,10 +2413,12 @@ Class is SpecNativeLowerer{
 		X64Features is features,
 		Boolean is debugMode,
 		String is inputPath,
+		Int is optLvl,
 		Function of Void(Array of IrFunction) is lowerAll
 	){
 		resetState();
 		emitDebug: debugMode;
+		optLevel: if({ debugMode }, { 0 }, { optLvl });
 		local String is entryName: 'main';
 		local Array of IrFunction is reachable: layout:collectReachable(mod: mod, entryName: entryName);
 		if { reachable:length() == 0 && mod:entryFunction != '' } then {
@@ -2511,9 +2523,15 @@ Class is SpecNativeLowerer{
 	}
 
 	## Lowers [mod] into a runnable Linux x86-64 ELF64 executable buffer on a single thread.
-	Function of ByteBuf is buildExecutable(IrModule is mod, X64Features is features: (), Boolean is debugMode: false, String is inputPath: ''){
+	Function of ByteBuf is buildExecutable(
+		IrModule is mod,
+		X64Features is features: (),
+		Boolean is debugMode: false,
+		String is inputPath: '',
+		Int is optLevel: 1
+	){
 		return buildExecutableCore(
-			mod: mod, features: features, debugMode: debugMode, inputPath: inputPath,
+			mod: mod, features: features, debugMode: debugMode, inputPath: inputPath, optLvl: optLevel,
 			lowerAll: local Function(Array of IrFunction is reachable){
 				times reachable:length() { (Int is fi)
 					lowerFunction(mod: mod, fn: reachable:get(index: fi));
@@ -2530,10 +2548,11 @@ Class is SpecNativeLowerer{
 		ThreadScope is scope,
 		Int is threads: 1,
 		Boolean is debugMode: false,
-		String is inputPath: ''
+		String is inputPath: '',
+		Int is optLevel: 1
 	){
 		return buildExecutableCore(
-			mod: mod, features: features, debugMode: debugMode, inputPath: inputPath,
+			mod: mod, features: features, debugMode: debugMode, inputPath: inputPath, optLvl: optLevel,
 			lowerAll: local Function(Array of IrFunction is reachable){
 				if { !debugMode && threads > 1 && reachable:length() >= 32 } then {
 					lowerAllParallel(mod: mod, reachable: reachable, scope: scope, threads: threads);
