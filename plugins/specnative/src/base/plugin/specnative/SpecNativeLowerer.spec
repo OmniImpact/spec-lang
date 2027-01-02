@@ -368,6 +368,10 @@ Class is SpecNativeLowerer{
 			enc:movsdRR(dstXmm: tx, srcXmm: srcXmm);
 			return;
 		}
+		if { hasRegTarget(dst: dst) } then {
+			enc:movqRXmm(gp: targetRegFor(dst: dst), xmm: srcXmm);
+			return;
+		}
 		local Int is d: assignSlot(slots: slots, nextOff: nextOff, name: dst, bytes: 8);
 		enc:movsdStoreRbp(disp: d, xmm: srcXmm);
 	}
@@ -397,6 +401,14 @@ Class is SpecNativeLowerer{
 		local Int is xr: xmmOf(val: val);
 		if { xr >= 0 } then {
 			enc:movsdRR(dstXmm: dstXmm, srcXmm: xr);
+			if { ty == IrType:F32 } then {
+				enc:cvtsd2ss(dstXmm: dstXmm, srcXmm: dstXmm);
+			}
+			return;
+		}
+		local Int is gr: regOf(val: val);
+		if { gr >= 0 } then {
+			enc:movqXmmR(xmm: dstXmm, gp: gr);
 			if { ty == IrType:F32 } then {
 				enc:cvtsd2ss(dstXmm: dstXmm, srcXmm: dstXmm);
 			}
@@ -771,6 +783,11 @@ Class is SpecNativeLowerer{
 		local Int is tx: if({ ty == IrType:F64 }, { targetXmmFor(dst: dst) }, { -1 });
 		if { tx >= 0 } then {
 			computeFloatBinOpToXmm(slots: slots, op: op, lhs: lhs, rhs: rhs, ty: ty, dstXmm: tx);
+			return;
+		}
+		if { ty == IrType:F64 && hasRegTarget(dst: dst) } then {
+			computeFloatBinOpToXmm(slots: slots, op: op, lhs: lhs, rhs: rhs, ty: ty, dstXmm: X64Encoder:XMM0);
+			enc:movqRXmm(gp: targetRegFor(dst: dst), xmm: X64Encoder:XMM0);
 			return;
 		}
 		local Int is d: assignSlot(slots: slots, nextOff: nextOff, name: dst, bytes: 8);
@@ -1525,7 +1542,12 @@ Class is SpecNativeLowerer{
 			},
 			IrInst:Load: local Function(String is dst, String is slot, IrType is ty){
 				if { curPlan:allocaRegs:has(key: slot) } then {
-					emitStoreResult(slots: slots, nextOff: nextOff, dst: dst, srcReg: curPlan:allocaRegs:get(key: slot, default: X64Encoder:RBX));
+					local Int is aReg: curPlan:allocaRegs:get(key: slot, default: X64Encoder:RBX);
+					if { ty == IrType:F64 && targetXmmFor(dst: dst) >= 0 } then {
+						enc:movqXmmR(xmm: targetXmmFor(dst: dst), gp: aReg);
+					} else {
+						emitStoreResult(slots: slots, nextOff: nextOff, dst: dst, srcReg: aReg);
+					}
 				} else if { isXmmAlloca(slot: slot) } then {
 					emitStoreF64Result(slots: slots, nextOff: nextOff, dst: dst, srcXmm: curPlan:xmmRegs:get(key: slot, default: X64Encoder:XMM8));
 				} else if { ty == IrType:F64 && targetXmmFor(dst: dst) >= 0 } then {
@@ -2179,6 +2201,15 @@ Class is SpecNativeLowerer{
 						fpIdx++;
 					} else {
 						enc:movsdLoadRbp(xmm: xReg, disp: 16 + stackIdx * 8);
+						stackIdx++;
+					}
+				} else if { p:ty == IrType:F64 && curPlan:paramRegs:has(key: p:name) } then {
+					local Int is gpReg: curPlan:paramRegs:get(key: p:name, default: X64Encoder:RBX);
+					if { fpIdx < 8 } then {
+						enc:movqRXmm(gp: gpReg, xmm: fpIdx);
+						fpIdx++;
+					} else {
+						enc:loadMem(dst: gpReg, base: X64Encoder:RBP, disp: 16 + stackIdx * 8);
 						stackIdx++;
 					}
 				} else if { curPlan:isFramelessLeaf && curPlan:useCounts:get(key: p:name, default: 0) == 0 } then {

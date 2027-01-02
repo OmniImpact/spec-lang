@@ -297,6 +297,8 @@ Class of INativePass is X64RegAlloc{
 		NativeFnPlan is plan,
 		Map of Boolean is allocaCands,
 		Map of Boolean is floatSlots,
+		Map of Boolean is f64AllocaCands,
+		Map of Boolean is nonF64Slots,
 		Array of String is candNames,
 		Array of Int is candKinds,
 		Array of Int is candDefBlks
@@ -307,8 +309,9 @@ Class of INativePass is X64RegAlloc{
 			times blk:insts:length() { (Int is ii)
 				match blk:insts:get(index: ii) when [
 					IrInst:Alloca: local Function(String is slot, IrType is _ty){
-						local Boolean is okSlot: allocaCands:has(key: slot)
-							&& !floatSlots:has(key: slot)
+						local Boolean is gpAlloca: allocaCands:has(key: slot) && !floatSlots:has(key: slot);
+						local Boolean is f64NonLeaf: !plan:isLeaf && f64AllocaCands:has(key: slot) && !nonF64Slots:has(key: slot);
+						local Boolean is okSlot: (gpAlloca || f64NonLeaf)
 							&& !plan:addrTaken:has(key: slot)
 							&& !added:has(key: slot)
 							&& plan:useCounts:get(key: slot, default: 0) >= 2;
@@ -380,7 +383,8 @@ Class of INativePass is X64RegAlloc{
 		}
 		times fn:params:length() { (Int is pi)
 			local IrParam is p: fn:params:get(index: pi);
-			if { !isFloat(ty: p:ty) && !added:has(key: p:name) && plan:useCounts:get(key: p:name, default: 0) >= 2 } then {
+			local Boolean is okParam: !isFloat(ty: p:ty) || (!plan:isLeaf && p:ty == IrType:F64);
+			if { okParam && !added:has(key: p:name) && plan:useCounts:get(key: p:name, default: 0) >= 2 } then {
 				added:set(key: p:name, value: true);
 				candNames:add(item: p:name);
 				candKinds:add(item: 0);
@@ -1067,6 +1071,7 @@ Class of INativePass is X64RegAlloc{
 		analyzeEntrySkipZeroInit(fn: fn, plan: plan);
 		collectCandidates(
 			fn: fn, plan: plan, allocaCands: allocaCands, floatSlots: floatSlots,
+			f64AllocaCands: f64AllocaCands, nonF64Slots: nonF64Slots,
 			candNames: candNames, candKinds: candKinds, candDefBlks: candDefBlks
 		);
 		assignGpRegisters(

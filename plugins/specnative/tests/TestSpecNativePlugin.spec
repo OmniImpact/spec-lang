@@ -461,4 +461,30 @@ Class of SpecUnitTest is TestSpecNativePlugin{
 		Assert:areEqualInt(0x24, enc:code:byteAt(index: p2 + 5));
 		Assert:areEqualInt(0x10, enc:code:byteAt(index: p2 + 6));
 	}
+
+	Function is testFloatLiveAcrossCallGpPacking(){
+		local NativePipeline is pipe: ();
+		pipe:register(pass: NativeLoopAndColdPass());
+		pipe:register(pass: NativeBlockLayoutPass());
+		pipe:register(pass: X64RegAlloc());
+		pipe:register(pass: NativeLeafFramePass());
+
+		local IrFunction is fn: (name: 'accAcrossCall', retType: IrType:F64);
+		fn:addParam(name: '%dt', ty: IrType:F64);
+		local IrBlock is b0: fn:addBlock(label: 'entry');
+		b0:append(inst: IrInst:Alloca(slot: '%sum', ty: IrType:F64));
+		b0:append(inst: IrInst:Store(slot: '%sum', val: '%dt', ty: IrType:F64));
+		b0:append(inst: IrInst:IrCall(dst: '%c0', hasDst: true, retType: IrType:F64, callee: 'ext_fp', argTypes: [], args: []));
+		b0:append(inst: IrInst:Load(dst: '%s0', slot: '%sum', ty: IrType:F64));
+		b0:append(inst: IrInst:BinOp(dst: '%s1', op: '+', lhs: '%s0', rhs: '%c0', ty: IrType:F64));
+		b0:append(inst: IrInst:Store(slot: '%sum', val: '%s1', ty: IrType:F64));
+		b0:append(inst: IrInst:Load(dst: '%s2', slot: '%sum', ty: IrType:F64));
+		b0:append(inst: IrInst:BinOp(dst: '%s3', op: '+', lhs: '%s2', rhs: '%dt', ty: IrType:F64));
+		b0:append(inst: IrInst:Ret(hasVal: true, val: '%s3', ty: IrType:F64));
+
+		local NativeFnPlan is plan: pipe:planFunction(fn: fn, debugMode: false);
+		Assert:isFalse(plan:isLeaf);
+		Assert:isTrue(plan:allocaRegs:has(key: '%sum'));
+		Assert:isTrue(plan:paramRegs:has(key: '%dt'));
+	}
 }
