@@ -108,6 +108,9 @@ Class of INativePass is NativeLoopAndColdPass{
 					IrInst:AllocObj: local Function(String is _d, String is _s, String is _df){
 						leaf: false;
 					},
+					IrInst:InitStackObj: local Function(String is _d, String is _s){
+						leaf: false;
+					},
 					IrInst:Retain: local Function(String is _v){
 						leaf: false;
 					},

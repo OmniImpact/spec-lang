@@ -8,7 +8,7 @@ Class is SpecNativeLowerer{
 
 	merge [[String]] is using: [
 		['base', 'compiler', 'ir', [IrBlock, IrDebugVar, IrFunction, IrInst, IrModule, IrParam, IrType]],
-		['base', 'plugin', 'specnative', [AddrReloc, ByteBuf, Elf64DebugEmitter, Elf64Writer, LinuxRuntimeStubs, LinuxTrampolineEmitter, NativeBlockLayoutPass, NativeDataLayout, NativeFnPlan, NativeLoopAndColdPass, NativePipeline, SymReloc, X64Encoder, X64Features, X64RegAlloc]],
+		['base', 'plugin', 'specnative', [AddrReloc, ByteBuf, Elf64DebugEmitter, Elf64Writer, LinuxRuntimeStubs, LinuxTrampolineEmitter, NativeBlockLayoutPass, NativeDataLayout, NativeFnPlan, NativeLeafFramePass, NativeLoopAndColdPass, NativePipeline, SymReloc, X64Encoder, X64Features, X64RegAlloc]],
 		['base', 'struct', [Array, Map]],
 		['base', 'sys', as Mem()]
 	];
@@ -32,6 +32,7 @@ Class is SpecNativeLowerer{
 	local Map of Int is fnXmmAliases: Map();
 	local Map of Int is blkScratchRegs: Map();
 	local Map of Int is fnAllocaBufs: Map();
+	local Boolean is fnHasEscapingStack: false;
 	local Map of String is fnFieldBases: Map();
 	local Map of Int is fnFieldDisps: Map();
 	local String is curNextBlock: '';
@@ -582,9 +583,12 @@ Class is SpecNativeLowerer{
 			return;
 		}
 		if { !fromF && toF } then {
-			emitLoadVal(slots: slots, val: val, dstReg: X64Encoder:RAX);
 			local Int is fromBits: intBitWidth(ty: fromType);
-			if { fromBits > 0 && fromBits < 64 } then {
+			local Int is srcReg: X64Encoder:RAX;
+			if { fromBits == 0 || fromBits == 64 } then {
+				srcReg: resolveRegOrLoad(slots: slots, val: val, scratchReg: X64Encoder:RAX);
+			} else {
+				emitLoadVal(slots: slots, val: val, dstReg: X64Encoder:RAX);
 				if { fromBits == 1 || isUnsigned } then {
 					emitMaskBits(bits: fromBits);
 				} else {
@@ -592,13 +596,13 @@ Class is SpecNativeLowerer{
 				}
 			}
 			if { toType == IrType:F32 } then {
-				enc:cvtsi2ss(dstXmm: X64Encoder:XMM0, srcGp: X64Encoder:RAX);
+				enc:cvtsi2ss(dstXmm: X64Encoder:XMM0, srcGp: srcReg);
 				enc:movdRXmm(gp: X64Encoder:RAX, xmm: X64Encoder:XMM0);
 				enc:storeRbp(disp: assignSlot(slots: slots, nextOff: nextOff, name: dst, bytes: 8), src: X64Encoder:RAX);
 			} else {
 				local Boolean is hasXmm: curPlan:xmmRegs:has(key: dst) && !curPlan:scalarAllocas:has(key: dst);
 				local Int is dstXmm: if({ hasXmm }, { curPlan:xmmRegs:get(key: dst, default: X64Encoder:XMM0) }, { X64Encoder:XMM0 });
-				enc:cvtsi2sd(dstXmm: dstXmm, srcGp: X64Encoder:RAX);
+				enc:cvtsi2sd(dstXmm: dstXmm, srcGp: srcReg);
 				if { !hasXmm } then {
 					enc:movsdStoreRbp(disp: assignSlot(slots: slots, nextOff: nextOff, name: dst, bytes: 8), xmm: X64Encoder:XMM0);
 				}
@@ -1578,9 +1582,34 @@ Class is SpecNativeLowerer{
 		]
 	}
 
+	local Function of Int is pow2Shift(Int is imm){
+		if { imm <= 0 || (imm & (imm - 1)) != 0 } then { return -1; }
+		local Int is k: 0;
+		local Int is v: imm;
+		while { v > 1 } {
+			v: v >> 1;
+			k++;
+		}
+		return k;
+	}
+
 	local Function of Boolean is tryLowerBinOpImmReg(Int is reg, String is op, String is rhs){
 		if { !fnConstInts:has(key: rhs) } then { return false; }
 		local Int is imm: fnConstInts:get(key: rhs, default: 0);
+		if { op == '*' } then {
+			if { imm == 0 } then { enc:xorRR(dst: reg, src: reg); return true; }
+			if { imm == 1 } then { return true; }
+			local Int is sh: pow2Shift(imm: imm);
+			if { sh > 0 && sh <= 63 } then { enc:shiftImm8(dst: reg, subOp: 4, count: sh); return true; }
+		} else if { op == 'u/' } then {
+			if { imm == 1 } then { return true; }
+			local Int is sh: pow2Shift(imm: imm);
+			if { sh > 0 && sh <= 63 } then { enc:shiftImm8(dst: reg, subOp: 5, count: sh); return true; }
+		} else if { op == 'u%' } then {
+			if { imm == 1 } then { enc:xorRR(dst: reg, src: reg); return true; }
+			local Int is sh: pow2Shift(imm: imm);
+			if { sh > 0 && (imm - 1) <= 2147483647 } then { enc:aluRI32(dst: reg, subOp: 4, imm: imm - 1); return true; }
+		}
 		if { imm < -2147483648 || imm > 2147483647 } then { return false; }
 		if { op == '+' } then { enc:aluRI32(dst: reg, subOp: 0, imm: imm); return true; }
 		if { op == '-' } then { enc:aluRI32(dst: reg, subOp: 5, imm: imm); return true; }
@@ -1694,6 +1723,10 @@ Class is SpecNativeLowerer{
 		local Int is lReg: resolveRegOrLoad(slots: slots, val: lhs, scratchReg: X64Encoder:RAX);
 		if { fnConstInts:has(key: rhs) } then {
 			local Int is imm: fnConstInts:get(key: rhs, default: 0);
+			if { imm == 0 } then {
+				enc:testRR(lhs: lReg, rhs: lReg);
+				return;
+			}
 			if { imm >= -2147483648 && imm <= 2147483647 } then {
 				enc:aluRI32(dst: lReg, subOp: 7, imm: imm);
 				return;
@@ -1753,10 +1786,12 @@ Class is SpecNativeLowerer{
 		];
 	}
 
-	local Function is emitFnEpilogue(){
+	local Function is emitFnFrameTeardown(){
+		if { curPlan:isFramelessLeaf } then { return; }
 		local Int is nSaved: curPlan:usedRegs:length();
 		if { nSaved == 0 } then {
-			enc:epilogue();
+			enc:movRR(dst: X64Encoder:RSP, src: X64Encoder:RBP);
+			enc:pop(reg: X64Encoder:RBP);
 			return;
 		}
 		enc:leaRbp(dst: X64Encoder:RSP, disp: 0 - (nSaved * 8));
@@ -1766,7 +1801,69 @@ Class is SpecNativeLowerer{
 			ri--;
 		}
 		enc:pop(reg: X64Encoder:RBP);
+	}
+
+	local Function is emitFnEpilogue(){
+		emitFnFrameTeardown();
 		enc:ret();
+	}
+
+	local Function of Boolean is scanFnHasEscapingStack(IrFunction is fn, NativeFnPlan is plan){
+		local Boolean is found: false;
+		times fn:blocks:length() { (Int is bi)
+			if { !found } then {
+				local IrBlock is blk: fn:blocks:get(index: bi);
+				times blk:insts:length() { (Int is ii)
+					if { !found } then {
+						local Boolean is esc: match blk:insts:get(index: ii) when [
+							IrInst:InitStackObj: { true },
+							IrInst:AllocaStruct: { true },
+							IrInst:Alloca: local Function of Boolean(String is slot, IrType is _ty){
+								return plan:addrTaken:has(key: slot);
+							},
+							else: { false }
+						];
+						if { esc } then { found: true; }
+					}
+				}
+			}
+		}
+		return found;
+	}
+
+	local Function of Boolean is tryLowerTailCall(Map of Int is slots, IrBlock is blk, Int is ii){
+		if { emitDebug || ii + 1 != blk:insts:length() - 1 || fnHasEscapingStack } then { return false; }
+		return match blk:insts:get(index: ii) when [
+			IrInst:IrCall: local Function of Boolean(
+				String is dst, Boolean is hasDst, IrType is retType, String is callee, [IrType] is argTypes, [String] is args
+			){
+				local String is bare: stripAt(sym: callee);
+				if { NativeLoopAndColdPass:isInlinedZeroCallIntrinsic(bareCallee: bare, argc: args:length()) } then { return false; }
+				if { bare == 'spec_pool_release_to' || bare == 'spec_pool_release_to_transfer' } then { return false; }
+				if { bare == '__spec_mem_tls_get_i64' || bare == '__spec_mem_tls_set_i64' } then { return false; }
+				if { bare:startsWith(prefix: '__spec_dynlib_call_') } then { return false; }
+				local Int is gpN: 0;
+				local Int is fpN: 0;
+				times args:length() { (Int is ai)
+					local IrType is aty: if({ ai < argTypes:length() }, { argTypes:get(index: ai) }, { IrType:I64 });
+					if { isFloatType(ty: aty) } then { fpN++; } else { gpN++; }
+				}
+				if { gpN > 6 || fpN > 8 } then { return false; }
+				return match blk:insts:get(index: ii + 1) when [
+					IrInst:Ret: local Function of Boolean(Boolean is hasVal, String is val, IrType is ty){
+						local Boolean is okVoid: !hasVal && !hasDst;
+						local Boolean is okVal: hasVal && hasDst && val == dst && ty == retType;
+						if { !okVoid && !okVal } then { return false; }
+						emitArgRegsTyped(slots: slots, argTypes: argTypes, args: args);
+						emitFnFrameTeardown();
+						callRelocs:add(item: SymReloc(patchPos: enc:jmpRel32Placeholder(), name: callee));
+						return true;
+					},
+					else: { false }
+				];
+			},
+			else: { false }
+		];
 	}
 
 	local Function is emitParamPrologue(IrFunction is fn, Map of Int is slots, Array of Int is nextOff){
@@ -1787,6 +1884,8 @@ Class is SpecNativeLowerer{
 						enc:movsdLoadRbp(xmm: xReg, disp: 16 + stackIdx * 8);
 						stackIdx++;
 					}
+				} else if { curPlan:isFramelessLeaf && curPlan:useCounts:get(key: p:name, default: 0) == 0 } then {
+					if { fpIdx < 8 } then { fpIdx++; } else { stackIdx++; }
 				} else {
 					local Int is d: assignSlot(slots: slots, nextOff: nextOff, name: p:name, bytes: 8);
 					if { fpIdx < 8 } then {
@@ -1807,6 +1906,8 @@ Class is SpecNativeLowerer{
 					enc:loadMem(dst: pReg, base: X64Encoder:RBP, disp: 16 + stackIdx * 8);
 					stackIdx++;
 				}
+			} else if { curPlan:isFramelessLeaf && curPlan:useCounts:get(key: p:name, default: 0) == 0 } then {
+				if { gpIdx < 6 } then { gpIdx++; } else { stackIdx++; }
 			} else {
 				local Int is d: assignSlot(slots: slots, nextOff: nextOff, name: p:name, bytes: 8);
 				if { gpIdx < 6 } then {
@@ -1838,16 +1939,20 @@ Class is SpecNativeLowerer{
 		fnFieldBases: Map();
 		fnFieldDisps: Map();
 		curPlan: pipeline:planFunction(fn: fn, debugMode: emitDebug);
+		fnHasEscapingStack: scanFnHasEscapingStack(fn: fn, plan: curPlan);
 		local Int is savedBytes: curPlan:usedRegs:length() * 8;
 		local Map of Int is slots: Map();
 		local Array of Int is nextOff: Array([savedBytes]);
 
-		enc:push(reg: X64Encoder:RBP);
-		enc:movRR(dst: X64Encoder:RBP, src: X64Encoder:RSP);
-		times curPlan:usedRegs:length() { (Int is ri)
-			enc:push(reg: curPlan:usedRegs:get(index: ri, default: X64Encoder:RBX));
+		local Int is framePatchPos: -1;
+		if { !curPlan:isFramelessLeaf } then {
+			enc:push(reg: X64Encoder:RBP);
+			enc:movRR(dst: X64Encoder:RBP, src: X64Encoder:RSP);
+			times curPlan:usedRegs:length() { (Int is ri)
+				enc:push(reg: curPlan:usedRegs:get(index: ri, default: X64Encoder:RBX));
+			}
+			framePatchPos: enc:subRspPlaceholder();
 		}
-		local Int is framePatchPos: enc:subRspPlaceholder();
 		emitParamPrologue(fn: fn, slots: slots, nextOff: nextOff);
 
 		local Map of Int is labelPositions: Map();
@@ -1875,6 +1980,8 @@ Class is SpecNativeLowerer{
 					ii: ii + 2;
 				} else if { tryFuseCmpCondBr(slots: slots, blk: blk, ii: ii, brRelocs: brRelocs) } then {
 					ii: ii + 2;
+				} else if { tryLowerTailCall(slots: slots, blk: blk, ii: ii) } then {
+					ii: ii + 2;
 				} else {
 					lowerInst(mod: mod, slots: slots, nextOff: nextOff, inst: blk:insts:get(index: ii), brRelocs: brRelocs);
 					ii++;
@@ -1884,9 +1991,14 @@ Class is SpecNativeLowerer{
 		blkScratchRegs: Map();
 		curNextBlock: '';
 
-		local Int is totalFrame: (nextOff:get(index: 0, default: 0) + 15) & -16;
-		local Int is subAmt: if({ totalFrame > savedBytes }, { totalFrame - savedBytes }, { 0 });
-		enc:code:patchI32(offset: framePatchPos, v: subAmt);
+		if { framePatchPos >= 0 } then {
+			local Int is totalFrame: (nextOff:get(index: 0, default: 0) + 15) & -16;
+			local Int is subAmt: if({ totalFrame > savedBytes }, { totalFrame - savedBytes }, { 0 });
+			if { !emitDebug && curPlan:isLeaf && savedBytes == 0 && totalFrame <= 128 } then {
+				subAmt: 0;
+			}
+			enc:code:patchI32(offset: framePatchPos, v: subAmt);
+		}
 
 		times brRelocs:length() { (Int is pi)
 			local SymReloc is br: brRelocs:get(index: pi);
@@ -1942,6 +2054,7 @@ Class is SpecNativeLowerer{
 		pipeline:register(pass: NativeLoopAndColdPass());
 		pipeline:register(pass: regAlloc);
 		pipeline:register(pass: NativeBlockLayoutPass());
+		pipeline:register(pass: NativeLeafFramePass());
 		curPlan: NativeFnPlan();
 		layout: NativeDataLayout();
 		tramps: LinuxTrampolineEmitter();
