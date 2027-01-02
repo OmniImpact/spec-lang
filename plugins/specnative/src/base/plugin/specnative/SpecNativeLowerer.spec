@@ -703,6 +703,20 @@ Class is SpecNativeLowerer{
 		lowerIntCast(slots: slots, nextOff: nextOff, dst: dst, val: val, fromType: fromType, toType: toType, isUnsigned: isUnsigned);
 	}
 
+	local Function of Int is sseBinOpCode(String is op){
+		if { op == '+' } then { return 0x58; }
+		if { op == '-' } then { return 0x5C; }
+		if { op == '*' } then { return 0x59; }
+		if { op == '/' } then { return 0x5E; }
+		return 0;
+	}
+
+	local Function of Boolean is isSpilledFloatSlot(Map of Int is slots, String is val){
+		return xmmOf(val: val) < 0 && regOf(val: val) < 0
+			&& !fnConstFloatBits:has(key: val) && !fnConstInts:has(key: val)
+			&& slots:has(key: val);
+	}
+
 	local Function is computeFloatBinOpToXmm(
 		Map of Int is slots,
 		String is op,
@@ -726,19 +740,23 @@ Class is SpecNativeLowerer{
 			enc:movsdRR(dstXmm: dstXmm, srcXmm: X64Encoder:XMM0);
 			return;
 		}
+		local Int is opCode: sseBinOpCode(op: op);
+		if { opCode == 0 } then {
+			recordUnsupported(label: "FloatBinOp:{{op}}");
+			return;
+		}
+		if { !disableOpts() && isSpilledFloatSlot(slots: slots, val: rhs) } then {
+			emitLoadFloatVal(slots: slots, val: lhs, ty: ty, dstXmm: dstXmm);
+			enc:sseScalarOpMem(prefix: pfx, op: opCode, dstXmm: dstXmm, base: X64Encoder:RBP, disp: slots:get(key: rhs, default: -8));
+			return;
+		}
 		local Int is rXmm: resolveXmmOrLoad(slots: slots, val: rhs, ty: ty, scratchXmm: X64Encoder:XMM1);
 		if { rXmm == dstXmm } then {
 			enc:movsdRR(dstXmm: X64Encoder:XMM1, srcXmm: rXmm);
 			rXmm: X64Encoder:XMM1;
 		}
 		emitLoadFloatVal(slots: slots, val: lhs, ty: ty, dstXmm: dstXmm);
-		if { op == '+' } then { enc:sseScalarOp(prefix: pfx, op: 0x58, dstXmm: dstXmm, srcXmm: rXmm); }
-		else if { op == '-' } then { enc:sseScalarOp(prefix: pfx, op: 0x5C, dstXmm: dstXmm, srcXmm: rXmm); }
-		else if { op == '*' } then { enc:sseScalarOp(prefix: pfx, op: 0x59, dstXmm: dstXmm, srcXmm: rXmm); }
-		else if { op == '/' } then { enc:sseScalarOp(prefix: pfx, op: 0x5E, dstXmm: dstXmm, srcXmm: rXmm); }
-		else {
-			recordUnsupported(label: "FloatBinOp:{{op}}");
-		}
+		enc:sseScalarOp(prefix: pfx, op: opCode, dstXmm: dstXmm, srcXmm: rXmm);
 	}
 
 	local Function is lowerFloatBinOp(
@@ -774,15 +792,20 @@ Class is SpecNativeLowerer{
 		String is rhs,
 		IrType is ty
 	){
-		local Int is lx: resolveXmmOrLoad(slots: slots, val: lhs, ty: ty, scratchXmm: X64Encoder:XMM0);
-		local Int is rx: resolveXmmOrLoad(slots: slots, val: rhs, ty: ty, scratchXmm: X64Encoder:XMM1);
 		local Boolean is swap: op == '<' || op == 'olt' || op == '<=' || op == 'ole';
-		local Int is aX: if({ swap }, { rx }, { lx });
-		local Int is bX: if({ swap }, { lx }, { rx });
-		if { ty == IrType:F32 } then {
-			enc:ucomiss(lhsXmm: aX, rhsXmm: bX);
+		local String is aVal: if({ swap }, { rhs }, { lhs });
+		local String is bVal: if({ swap }, { lhs }, { rhs });
+		local Int is aX: resolveXmmOrLoad(slots: slots, val: aVal, ty: ty, scratchXmm: X64Encoder:XMM0);
+		if { !disableOpts() && isSpilledFloatSlot(slots: slots, val: bVal) } then {
+			local Int is cmpPfx: if({ ty == IrType:F32 }, { 0 }, { 0x66 });
+			enc:sseScalarOpMem(prefix: cmpPfx, op: 0x2E, dstXmm: aX, base: X64Encoder:RBP, disp: slots:get(key: bVal, default: -8));
 		} else {
-			enc:ucomisd(lhsXmm: aX, rhsXmm: bX);
+			local Int is bX: resolveXmmOrLoad(slots: slots, val: bVal, ty: ty, scratchXmm: X64Encoder:XMM1);
+			if { ty == IrType:F32 } then {
+				enc:ucomiss(lhsXmm: aX, rhsXmm: bX);
+			} else {
+				enc:ucomisd(lhsXmm: aX, rhsXmm: bX);
+			}
 		}
 		if { op == '>' || op == 'ogt' || op == '<' || op == 'olt' } then {
 			enc:setccRax(cc: 0x97);

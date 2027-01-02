@@ -629,13 +629,15 @@ Class of INativePass is X64RegAlloc{
 		return -1;
 	}
 
-	## Allocates volatile XMM scratch registers (`XMM2`..`XMM7`, skipping registers in `plan:xmmRegs`)
-	## to intra-block, call-free `F64` SSA temporaries in [blk].
+	## Allocates volatile XMM scratch registers (`XMM8`..`XMM15`, then `XMM2`..`XMM7`, skipping
+	## registers in `plan:xmmRegs`) to intra-block, call-free `F64` SSA temporaries in [blk].
 	Function of Map of Int is allocateBlockXmmScratch(NativeFnPlan is plan, IrBlock is blk, Boolean is disabled){
 		local Map of Int is result: Map();
 		local Int is n: blk:insts:length();
 		if { disabled || n < 2 } then { return result; }
 		local [Int] is candRegs: [
+			X64Encoder:XMM8, X64Encoder:XMM9, X64Encoder:XMM10, X64Encoder:XMM11,
+			X64Encoder:XMM12, X64Encoder:XMM13, X64Encoder:XMM14, X64Encoder:XMM15,
 			X64Encoder:XMM2, X64Encoder:XMM3, X64Encoder:XMM4,
 			X64Encoder:XMM5, X64Encoder:XMM6, X64Encoder:XMM7
 		];

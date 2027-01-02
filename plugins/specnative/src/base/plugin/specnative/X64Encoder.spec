@@ -753,6 +753,16 @@ Class is X64Encoder{
 		code:writeU8(v: 0xC0 | ((dstXmm & 7) << 3) | (srcXmm & 7));
 	}
 
+	## Emits SSE2 scalar FP op with a memory source operand: `<op> dstXmm, [base + disp]`.
+	## Use `prefix`: `0xF2` (double), `0xF3` (float), `0x66` (`ucomisd`), or `0` (`ucomiss`).
+	Function is sseScalarOpMem(Int is prefix, Int is op, Int is dstXmm, Int is base, Int is disp){
+		if { prefix != 0 } then { code:writeU8(v: prefix); }
+		rex(w: false, reg: dstXmm, rm: base);
+		code:writeU8(v: 0x0F);
+		code:writeU8(v: op);
+		emitDispModRm(reg: dstXmm, base: base, disp: disp);
+	}
+
 	## Emits `unpcklpd dstXmm, srcXmm` (packs `[dstXmm[0], srcXmm[0]]` into `dstXmm`; baseline SSE2).
 	Function is unpcklpdRR(Int is dstXmm, Int is srcXmm){
 		code:writeU8(v: 0x66);

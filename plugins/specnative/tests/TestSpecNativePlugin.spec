@@ -426,4 +426,39 @@ Class of SpecUnitTest is TestSpecNativePlugin{
 		Assert:areEqualInt(0x4C, warmElf:byteAt(index: 2));
 		Assert:areEqualInt(0x46, warmElf:byteAt(index: 3));
 	}
+
+	Function is testX64SseMemOpEncodings(){
+		local X64Encoder is enc: ();
+		# addsd xmm0, [rbp - 8] -> F2 0F 58 45 F8
+		enc:sseScalarOpMem(prefix: 0xF2, op: 0x58, dstXmm: X64Encoder:XMM0, base: X64Encoder:RBP, disp: -8);
+		Assert:areEqualInt(5, enc:pos());
+		Assert:areEqualInt(0xF2, enc:code:byteAt(index: 0));
+		Assert:areEqualInt(0x0F, enc:code:byteAt(index: 1));
+		Assert:areEqualInt(0x58, enc:code:byteAt(index: 2));
+		Assert:areEqualInt(0x45, enc:code:byteAt(index: 3));
+		Assert:areEqualInt(0xF8, enc:code:byteAt(index: 4));
+
+		# mulsd xmm8, [r13 + 0] -> F2 45 0F 59 45 00 (REX.R | REX.B = 0x45, disp8=0 for R13)
+		local Int is p1: enc:pos();
+		enc:sseScalarOpMem(prefix: 0xF2, op: 0x59, dstXmm: X64Encoder:XMM8, base: X64Encoder:R13, disp: 0);
+		Assert:areEqualInt(6, enc:pos() - p1);
+		Assert:areEqualInt(0xF2, enc:code:byteAt(index: p1));
+		Assert:areEqualInt(0x45, enc:code:byteAt(index: p1 + 1));
+		Assert:areEqualInt(0x0F, enc:code:byteAt(index: p1 + 2));
+		Assert:areEqualInt(0x59, enc:code:byteAt(index: p1 + 3));
+		Assert:areEqualInt(0x45, enc:code:byteAt(index: p1 + 4));
+		Assert:areEqualInt(0x00, enc:code:byteAt(index: p1 + 5));
+
+		# subsd xmm2, [r12 + 16] -> F2 41 0F 5C 54 24 10 (REX.B = 0x41, SIB = 0x24)
+		local Int is p2: enc:pos();
+		enc:sseScalarOpMem(prefix: 0xF2, op: 0x5C, dstXmm: X64Encoder:XMM2, base: X64Encoder:R12, disp: 16);
+		Assert:areEqualInt(7, enc:pos() - p2);
+		Assert:areEqualInt(0xF2, enc:code:byteAt(index: p2));
+		Assert:areEqualInt(0x41, enc:code:byteAt(index: p2 + 1));
+		Assert:areEqualInt(0x0F, enc:code:byteAt(index: p2 + 2));
+		Assert:areEqualInt(0x5C, enc:code:byteAt(index: p2 + 3));
+		Assert:areEqualInt(0x54, enc:code:byteAt(index: p2 + 4));
+		Assert:areEqualInt(0x24, enc:code:byteAt(index: p2 + 5));
+		Assert:areEqualInt(0x10, enc:code:byteAt(index: p2 + 6));
+	}
 }
