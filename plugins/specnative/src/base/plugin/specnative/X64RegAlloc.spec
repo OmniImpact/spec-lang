@@ -7,7 +7,7 @@ Class of INativePass is X64RegAlloc{
 
 	merge [[String]] is using: [
 		['base', 'compiler', 'ir', [IrBlock, IrFunction, IrInst, IrParam, IrType]],
-		['base', 'plugin', 'specnative', [INativePass, NativeFnPlan, X64Encoder]],
+		['base', 'plugin', 'specnative', [INativePass, NativeFnPlan, NativeLoopAndColdPass, X64Encoder]],
 		['base', 'struct', [Array, Map]]
 	];
 
@@ -27,87 +27,115 @@ Class of INativePass is X64RegAlloc{
 		return ty == IrType:F64 || ty == IrType:F32;
 	}
 
-	local Function is markUsed(NativeFnPlan is plan, String is name, Boolean is isAddrUse){
+	local Function of String is stripAt(String is sym){
+		if { sym:startsWith(prefix: '@') } then {
+			return sym:substring(start: 1, end: sym:length());
+		}
+		return sym;
+	}
+
+	local Function is markUsed(NativeFnPlan is plan, Map of Int is weightedUses, Int is weight, String is name, Boolean is isAddrUse){
 		if { name == '' || !name:startsWith(prefix: '%') } then { return; }
 		if { isAddrUse } then { plan:addrTaken:set(key: name, value: true); }
 		plan:useCounts:set(key: name, value: plan:useCounts:get(key: name, default: 0) + 1);
+		weightedUses:set(key: name, value: weightedUses:get(key: name, default: 0) + weight);
 	}
 
-	local Function is markList(NativeFnPlan is plan, [String] is vals){
+	local Function is markList(NativeFnPlan is plan, Map of Int is weightedUses, Int is weight, [String] is vals){
 		times vals:length() { (Int is i)
-			markUsed(plan: plan, name: vals:get(index: i, default: ''), isAddrUse: true);
+			markUsed(plan: plan, weightedUses: weightedUses, weight: weight, name: vals:get(index: i, default: ''), isAddrUse: true);
 		}
 	}
 
-	local Function is scanInst(NativeFnPlan is plan, IrInst is inst, Map of Boolean is allocaCands, Map of Boolean is floatSlots){
+	local Function is scanInst(
+		NativeFnPlan is plan,
+		Map of Int is weightedUses,
+		Int is weight,
+		IrInst is inst,
+		Map of Boolean is allocaCands,
+		Map of Boolean is floatSlots,
+		Map of Boolean is f64AllocaCands,
+		Map of Boolean is nonF64Slots
+	){
 		match inst when [
 			IrInst:Alloca: local Function(String is slot, IrType is ty){
 				plan:scalarAllocas:set(key: slot, value: true);
-				if { !isFloat(ty: ty) } then { allocaCands:set(key: slot, value: true); }
-				else { floatSlots:set(key: slot, value: true); }
+				if { !isFloat(ty: ty) } then {
+					allocaCands:set(key: slot, value: true);
+					nonF64Slots:set(key: slot, value: true);
+				} else {
+					floatSlots:set(key: slot, value: true);
+					if { ty == IrType:F64 } then {
+						f64AllocaCands:set(key: slot, value: true);
+					} else {
+						nonF64Slots:set(key: slot, value: true);
+					}
+				}
 			},
 			IrInst:Load: local Function(String is _d, String is slot, IrType is ty){
 				if { isFloat(ty: ty) } then { floatSlots:set(key: slot, value: true); }
-				markUsed(plan: plan, name: slot, isAddrUse: false);
+				if { ty != IrType:F64 } then { nonF64Slots:set(key: slot, value: true); }
+				markUsed(plan: plan, weightedUses: weightedUses, weight: weight, name: slot, isAddrUse: false);
 			},
 			IrInst:Store: local Function(String is slot, String is val, IrType is ty){
 				if { isFloat(ty: ty) } then { floatSlots:set(key: slot, value: true); }
-				markUsed(plan: plan, name: slot, isAddrUse: false);
-				markUsed(plan: plan, name: val, isAddrUse: true);
+				if { ty != IrType:F64 } then { nonF64Slots:set(key: slot, value: true); }
+				markUsed(plan: plan, weightedUses: weightedUses, weight: weight, name: slot, isAddrUse: false);
+				markUsed(plan: plan, weightedUses: weightedUses, weight: weight, name: val, isAddrUse: true);
 			},
 			IrInst:FieldPtr: local Function(String is _d, String is objPtr, String is _s, Int is _fi){
-				markUsed(plan: plan, name: objPtr, isAddrUse: true);
+				markUsed(plan: plan, weightedUses: weightedUses, weight: weight, name: objPtr, isAddrUse: true);
 			},
 			IrInst:PtrElem: local Function(String is _d, String is basePtr, Int is _idx){
-				markUsed(plan: plan, name: basePtr, isAddrUse: true);
+				markUsed(plan: plan, weightedUses: weightedUses, weight: weight, name: basePtr, isAddrUse: true);
 			},
 			IrInst:BinOp: local Function(String is _d, String is _op, String is lhs, String is rhs, IrType is _ty){
-				markUsed(plan: plan, name: lhs, isAddrUse: true);
-				markUsed(plan: plan, name: rhs, isAddrUse: true);
+				markUsed(plan: plan, weightedUses: weightedUses, weight: weight, name: lhs, isAddrUse: true);
+				markUsed(plan: plan, weightedUses: weightedUses, weight: weight, name: rhs, isAddrUse: true);
 			},
 			IrInst:UnaryOp: local Function(String is _d, String is _op, String is operand, IrType is _ty){
-				markUsed(plan: plan, name: operand, isAddrUse: true);
+				markUsed(plan: plan, weightedUses: weightedUses, weight: weight, name: operand, isAddrUse: true);
 			},
 			IrInst:Cmp: local Function(String is _d, String is _op, String is lhs, String is rhs, IrType is _ty){
-				markUsed(plan: plan, name: lhs, isAddrUse: true);
-				markUsed(plan: plan, name: rhs, isAddrUse: true);
+				markUsed(plan: plan, weightedUses: weightedUses, weight: weight, name: lhs, isAddrUse: true);
+				markUsed(plan: plan, weightedUses: weightedUses, weight: weight, name: rhs, isAddrUse: true);
 			},
 			IrInst:IrCast: local Function(String is _d, String is val, IrType is _f, IrType is _t){
-				markUsed(plan: plan, name: val, isAddrUse: true);
+				markUsed(plan: plan, weightedUses: weightedUses, weight: weight, name: val, isAddrUse: true);
 			},
 			IrInst:IrCastU: local Function(String is _d, String is val, IrType is _f, IrType is _t){
-				markUsed(plan: plan, name: val, isAddrUse: true);
+				markUsed(plan: plan, weightedUses: weightedUses, weight: weight, name: val, isAddrUse: true);
 			},
 			IrInst:IrCall: local Function(String is _d, Boolean is _h, IrType is _r, String is _c, [IrType] is _at, [String] is args){
-				markList(plan: plan, vals: args);
+				markList(plan: plan, weightedUses: weightedUses, weight: weight, vals: args);
 			},
 			IrInst:IrCallVariadic: local Function(String is _d, Boolean is _h, IrType is _r, String is _c, [IrType] is _ft, [IrType] is _at, [String] is args){
-				markList(plan: plan, vals: args);
+				markList(plan: plan, weightedUses: weightedUses, weight: weight, vals: args);
 			},
 			IrInst:IndirectCall: local Function(String is _d, Boolean is _h, IrType is _r, String is fnPtr, [IrType] is _at, [String] is args){
-				markUsed(plan: plan, name: fnPtr, isAddrUse: true);
-				markList(plan: plan, vals: args);
+				markUsed(plan: plan, weightedUses: weightedUses, weight: weight, name: fnPtr, isAddrUse: true);
+				markList(plan: plan, weightedUses: weightedUses, weight: weight, vals: args);
 			},
 			IrInst:IndirectCallVariadic: local Function(String is _d, Boolean is _h, IrType is _r, String is fnPtr, [IrType] is _ft, [IrType] is _at, [String] is args){
-				markUsed(plan: plan, name: fnPtr, isAddrUse: true);
-				markList(plan: plan, vals: args);
+				markUsed(plan: plan, weightedUses: weightedUses, weight: weight, name: fnPtr, isAddrUse: true);
+				markList(plan: plan, weightedUses: weightedUses, weight: weight, vals: args);
 			},
 			IrInst:IndirectCallAbi: local Function(String is _d, Boolean is _h, String is _ra, String is ro, String is fnPtr, [String] is _aa, [String] is args){
-				markUsed(plan: plan, name: ro, isAddrUse: true);
-				markUsed(plan: plan, name: fnPtr, isAddrUse: true);
-				markList(plan: plan, vals: args);
+				markUsed(plan: plan, weightedUses: weightedUses, weight: weight, name: ro, isAddrUse: true);
+				markUsed(plan: plan, weightedUses: weightedUses, weight: weight, name: fnPtr, isAddrUse: true);
+				markList(plan: plan, weightedUses: weightedUses, weight: weight, vals: args);
 			},
 			IrInst:Retain: local Function(String is val){
-				markUsed(plan: plan, name: val, isAddrUse: true);
+				markUsed(plan: plan, weightedUses: weightedUses, weight: weight, name: val, isAddrUse: true);
 			},
 			IrInst:Release: local Function(String is val){
-				markUsed(plan: plan, name: val, isAddrUse: true);
+				markUsed(plan: plan, weightedUses: weightedUses, weight: weight, name: val, isAddrUse: true);
 			},
 			IrInst:CondBr: local Function(String is cond, String is _t, String is _e){
-				markUsed(plan: plan, name: cond, isAddrUse: true);
+				markUsed(plan: plan, weightedUses: weightedUses, weight: weight, name: cond, isAddrUse: true);
 			},
 			IrInst:Ret: local Function(Boolean is hasVal, String is val, IrType is _ty){
-				if { hasVal } then { markUsed(plan: plan, name: val, isAddrUse: true); }
+				if { hasVal } then { markUsed(plan: plan, weightedUses: weightedUses, weight: weight, name: val, isAddrUse: true); }
 			},
 			else: {}
 		]
@@ -368,7 +396,10 @@ Class of INativePass is X64RegAlloc{
 
 	local Function of Boolean is isCallClobber(IrInst is inst){
 		return match inst when [
-			IrInst:IrCall: { true },
+			IrInst:IrCall: local Function of Boolean(String is _d, Boolean is _h, IrType is _r, String is callee, [IrType] is _at, [String] is args){
+				local String is bare: stripAt(sym: callee);
+				return !NativeLoopAndColdPass:isInlinedZeroCallIntrinsic(bareCallee: bare, argc: args:length());
+			},
 			IrInst:IrCallVariadic: { true },
 			IrInst:IndirectCall: { true },
 			IrInst:IndirectCallVariadic: { true },
@@ -585,26 +616,138 @@ Class of INativePass is X64RegAlloc{
 		}
 	}
 
-	## Analyzes [fn] and assigns up to 5 hot scalar allocas / integer params / SSA values to `RBX`, `R12`..`R15` in [plan].
+	local Function is allocateLeafXmmRegs(
+		IrFunction is fn,
+		NativeFnPlan is plan,
+		Map of Int is weightedUses,
+		Map of Boolean is f64AllocaCands,
+		Map of Boolean is nonF64Slots
+	){
+		local Int is fpParamCount: 0;
+		times fn:params:length() { (Int is pi)
+			if { isFloat(ty: fn:params:get(index: pi):ty) } then { fpParamCount++; }
+		}
+		# Use XMM8..XMM15 first (never overlap incoming FP params XMM0..XMM7), then XMM2..XMM7 above fpParamCount.
+		local Array of Int is pool: Array([
+			X64Encoder:XMM8, X64Encoder:XMM9, X64Encoder:XMM10, X64Encoder:XMM11,
+			X64Encoder:XMM12, X64Encoder:XMM13, X64Encoder:XMM14, X64Encoder:XMM15
+		]);
+		local Int is r: if({ fpParamCount > 2 }, { fpParamCount }, { 2 });
+		while { r <= 7 } {
+			pool:add(item: r);
+			r++;
+		}
+		local Array of String is cands: Array();
+		local Map of Boolean is added: Map();
+		times fn:blocks:length() { (Int is bi)
+			local IrBlock is blk: fn:blocks:get(index: bi);
+			times blk:insts:length() { (Int is ii)
+				match blk:insts:get(index: ii) when [
+					IrInst:Alloca: local Function(String is slot, IrType is _ty){
+						local Boolean is ok: f64AllocaCands:has(key: slot)
+							&& !nonF64Slots:has(key: slot)
+							&& !plan:addrTaken:has(key: slot)
+							&& !added:has(key: slot)
+							&& plan:useCounts:get(key: slot, default: 0) >= 2;
+						if { ok } then {
+							added:set(key: slot, value: true);
+							cands:add(item: slot);
+						}
+					},
+					IrInst:BinOp: local Function(String is dst, String is _op, String is _l, String is _r, IrType is ty){
+						if { ty == IrType:F64 && dst != '' && !added:has(key: dst) && plan:useCounts:get(key: dst, default: 0) >= 2 } then {
+							added:set(key: dst, value: true);
+							cands:add(item: dst);
+						}
+					},
+					IrInst:UnaryOp: local Function(String is dst, String is _op, String is _v, IrType is ty){
+						if { ty == IrType:F64 && dst != '' && !added:has(key: dst) && plan:useCounts:get(key: dst, default: 0) >= 2 } then {
+							added:set(key: dst, value: true);
+							cands:add(item: dst);
+						}
+					},
+					IrInst:IrCast: local Function(String is dst, String is _v, IrType is _f, IrType is toType){
+						if { toType == IrType:F64 && dst != '' && !added:has(key: dst) && plan:useCounts:get(key: dst, default: 0) >= 2 } then {
+							added:set(key: dst, value: true);
+							cands:add(item: dst);
+						}
+					},
+					IrInst:IrCastU: local Function(String is dst, String is _v, IrType is _f, IrType is toType){
+						if { toType == IrType:F64 && dst != '' && !added:has(key: dst) && plan:useCounts:get(key: dst, default: 0) >= 2 } then {
+							added:set(key: dst, value: true);
+							cands:add(item: dst);
+						}
+					},
+					IrInst:Load: local Function(String is dst, String is slot, IrType is ty){
+						if { ty == IrType:F64 && !f64AllocaCands:has(key: slot) && dst != '' && !added:has(key: dst) && plan:useCounts:get(key: dst, default: 0) >= 2 } then {
+							added:set(key: dst, value: true);
+							cands:add(item: dst);
+						}
+					},
+					else: {}
+				]
+			}
+		}
+		times fn:params:length() { (Int is pi)
+			local IrParam is p: fn:params:get(index: pi);
+			if { p:ty == IrType:F64 && !added:has(key: p:name) && plan:useCounts:get(key: p:name, default: 0) >= 2 } then {
+				added:set(key: p:name, value: true);
+				cands:add(item: p:name);
+			}
+		}
+		local Array of Boolean is picked: Array();
+		times cands:length() { picked:add(item: false); }
+		times pool:length() { (Int is ri)
+			local Int is bestIdx: -1;
+			local Int is bestScore: 1;
+			times cands:length() { (Int is ci)
+				if { !picked:get(index: ci, default: false) } then {
+					local Int is sc: weightedUses:get(key: cands:get(index: ci, default: ''), default: 0);
+					if { sc > bestScore } then {
+						bestScore: sc;
+						bestIdx: ci;
+					}
+				}
+			}
+			if { bestIdx >= 0 } then {
+				picked:set(index: bestIdx, item: true);
+				plan:xmmRegs:set(key: cands:get(index: bestIdx, default: ''), value: pool:get(index: ri, default: X64Encoder:XMM8));
+			}
+		}
+	}
+
+	## Analyzes [fn] and assigns loop-weighted GP callee-saved registers (`RBX`, `R12`..`R15`)
+	## and (for leaf functions) `XMM2`..`XMM15` registers for hot `F64` values in [plan].
 	Function is analyze(IrFunction is fn, NativeFnPlan is plan, Boolean is disabled){
 		plan:allocaRegs: Map();
 		plan:paramRegs: Map();
 		plan:ssaRegs: Map();
+		plan:xmmRegs: Map();
 		plan:usedRegs: Array();
 		plan:useCounts: Map();
 		plan:addrTaken: Map();
 		plan:scalarAllocas: Map();
 		plan:skipZeroInit: Map();
 
+		local Map of Int is weightedUses: Map();
 		local Map of Boolean is allocaCands: Map();
 		local Map of Boolean is floatSlots: Map();
+		local Map of Boolean is f64AllocaCands: Map();
+		local Map of Boolean is nonF64Slots: Map();
 		local Array of String is candNames: Array();
 		local Array of Int is candKinds: Array(); # 0=param, 1=alloca, 2=ssa
 
 		times fn:blocks:length() { (Int is bi)
 			local IrBlock is blk: fn:blocks:get(index: bi);
+			local Int is depth: plan:blockLoopDepths:get(index: bi, default: 0);
+			local Boolean is cold: plan:blockIsCold:get(index: bi, default: false);
+			local Int is weight: if({ cold }, { 1 }, { 1 << (depth * 3) });
 			times blk:insts:length() { (Int is ii)
-				scanInst(plan: plan, inst: blk:insts:get(index: ii), allocaCands: allocaCands, floatSlots: floatSlots);
+				scanInst(
+					plan: plan, weightedUses: weightedUses, weight: weight,
+					inst: blk:insts:get(index: ii), allocaCands: allocaCands,
+					floatSlots: floatSlots, f64AllocaCands: f64AllocaCands, nonF64Slots: nonF64Slots
+				);
 			}
 		}
 		if { disabled } then { return; }
@@ -615,7 +758,7 @@ Class of INativePass is X64RegAlloc{
 			candNames: candNames, candKinds: candKinds
 		);
 
-		# Greedily pick up to 5 highest-use candidates for RBX, R12, R13, R14, R15
+		# Greedily pick up to 5 highest loop-weighted candidates for RBX, R12, R13, R14, R15
 		local [Int] is pool: [X64Encoder:RBX, X64Encoder:R12, X64Encoder:R13, X64Encoder:R14, X64Encoder:R15];
 		local Array of Boolean is picked: Array();
 		times candNames:length() { picked:add(item: false); }
@@ -625,7 +768,7 @@ Class of INativePass is X64RegAlloc{
 			local Int is bestScore: 1;
 			times candNames:length() { (Int is ci)
 				if { !picked:get(index: ci, default: false) } then {
-					local Int is sc: plan:useCounts:get(key: candNames:get(index: ci, default: ''), default: 0);
+					local Int is sc: weightedUses:get(key: candNames:get(index: ci, default: ''), default: 0);
 					if { sc > bestScore } then {
 						bestScore: sc;
 						bestIdx: ci;
@@ -646,6 +789,13 @@ Class of INativePass is X64RegAlloc{
 					plan:paramRegs:set(key: nm, value: reg);
 				}
 			}
+		}
+
+		if { plan:isLeaf } then {
+			allocateLeafXmmRegs(
+				fn: fn, plan: plan, weightedUses: weightedUses,
+				f64AllocaCands: f64AllocaCands, nonF64Slots: nonF64Slots
+			);
 		}
 	}
 }

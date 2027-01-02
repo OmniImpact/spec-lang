@@ -35,6 +35,14 @@ Class is X64Encoder{
 	held Int is XMM5: 5;
 	held Int is XMM6: 6;
 	held Int is XMM7: 7;
+	held Int is XMM8: 8;
+	held Int is XMM9: 9;
+	held Int is XMM10: 10;
+	held Int is XMM11: 11;
+	held Int is XMM12: 12;
+	held Int is XMM13: 13;
+	held Int is XMM14: 14;
+	held Int is XMM15: 15;
 
 	ByteBuf is code: ();
 
@@ -578,6 +586,21 @@ Class is X64Encoder{
 		code:writeU8(v: 0x0F);
 		code:writeU8(v: 0x7E);
 		code:writeU8(v: 0xC0 | ((xmm & 7) << 3) | (gp & 7));
+	}
+
+	## Emits `movsd dstXmm, srcXmm` (no-op when registers match).
+	Function is movsdRR(Int is dstXmm, Int is srcXmm){
+		if { dstXmm == srcXmm } then { return; }
+		sseScalarOp(prefix: 0xF2, op: 0x10, dstXmm: dstXmm, srcXmm: srcXmm);
+	}
+
+	## Emits `xorpd dstXmm, srcXmm` (zeroes `dstXmm` when `dstXmm == srcXmm`).
+	Function is xorpdRR(Int is dstXmm, Int is srcXmm){
+		code:writeU8(v: 0x66);
+		rex(w: false, reg: dstXmm, rm: srcXmm);
+		code:writeU8(v: 0x0F);
+		code:writeU8(v: 0x57);
+		code:writeU8(v: 0xC0 | ((dstXmm & 7) << 3) | (srcXmm & 7));
 	}
 
 	## Emits `movsd xmm, [rbp + disp]`.
