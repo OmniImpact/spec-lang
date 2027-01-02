@@ -1,0 +1,306 @@
+#! Package base:plugin:specnative
+#! Per-function callee-saved register assignment (`RBX`, `R12`..`R15`) for
+#! non-address-taken scalar [Alloca] slots and integer [IrParam] values.
+
+Class is X64RegAlloc{
+	replace [String] is namespace: ['base', 'plugin', 'specnative'];
+
+	merge [[String]] is using: [
+		['base', 'compiler', 'ir', [IrBlock, IrFunction, IrInst, IrParam, IrType]],
+		['base', 'plugin', 'specnative', X64Encoder],
+		['base', 'struct', [Array, Map]]
+	];
+
+	## Maps non-address-taken scalar `Alloca` slot name -> callee-saved register.
+	Map of Int is allocaRegs: Map();
+	## Maps read-only integer `IrParam` name -> callee-saved register.
+	Map of Int is paramRegs: Map();
+	## Ordered list of callee-saved registers used by the current function.
+	Array of Int is usedRegs: Array();
+	## Total operand use count of every `%name` across the function (for single-use Cmp+CondBr fusion).
+	Map of Int is useCounts: Map();
+	## Set of `%name` slots whose address escaped beyond direct `Load`/`Store`.
+	Map of Boolean is addrTaken: Map();
+	## Set of `%name` slots created by scalar `Alloca` (eligible for block-local load aliasing).
+	Map of Boolean is scalarAllocas: Map();
+
+	local Function of Boolean is isFloat(IrType is ty){
+		return ty == IrType:F64 || ty == IrType:F32;
+	}
+
+	local Function is markUsed(String is name, Boolean is isAddrUse){
+		if { name == '' || !name:startsWith(prefix: '%') } then { return; }
+		if { isAddrUse } then { addrTaken:set(key: name, value: true); }
+		useCounts:set(key: name, value: useCounts:get(key: name, default: 0) + 1);
+	}
+
+	local Function is markList([String] is vals){
+		times vals:length() { (Int is i)
+			markUsed(name: vals:get(index: i, default: ''), isAddrUse: true);
+		}
+	}
+
+	local Function is scanInst(IrInst is inst, Map of Boolean is allocaCands, Map of Boolean is floatSlots){
+		match inst when [
+			IrInst:Alloca: local Function(String is slot, IrType is ty){
+				scalarAllocas:set(key: slot, value: true);
+				if { !isFloat(ty: ty) } then { allocaCands:set(key: slot, value: true); }
+				else { floatSlots:set(key: slot, value: true); }
+			},
+			IrInst:Load: local Function(String is _d, String is slot, IrType is ty){
+				if { isFloat(ty: ty) } then { floatSlots:set(key: slot, value: true); }
+				markUsed(name: slot, isAddrUse: false);
+			},
+			IrInst:Store: local Function(String is slot, String is val, IrType is ty){
+				if { isFloat(ty: ty) } then { floatSlots:set(key: slot, value: true); }
+				markUsed(name: slot, isAddrUse: false);
+				markUsed(name: val, isAddrUse: true);
+			},
+			IrInst:FieldPtr: local Function(String is _d, String is objPtr, String is _s, Int is _fi){
+				markUsed(name: objPtr, isAddrUse: true);
+			},
+			IrInst:PtrElem: local Function(String is _d, String is basePtr, Int is _idx){
+				markUsed(name: basePtr, isAddrUse: true);
+			},
+			IrInst:BinOp: local Function(String is _d, String is _op, String is lhs, String is rhs, IrType is _ty){
+				markUsed(name: lhs, isAddrUse: true);
+				markUsed(name: rhs, isAddrUse: true);
+			},
+			IrInst:UnaryOp: local Function(String is _d, String is _op, String is operand, IrType is _ty){
+				markUsed(name: operand, isAddrUse: true);
+			},
+			IrInst:Cmp: local Function(String is _d, String is _op, String is lhs, String is rhs, IrType is _ty){
+				markUsed(name: lhs, isAddrUse: true);
+				markUsed(name: rhs, isAddrUse: true);
+			},
+			IrInst:IrCast: local Function(String is _d, String is val, IrType is _f, IrType is _t){
+				markUsed(name: val, isAddrUse: true);
+			},
+			IrInst:IrCastU: local Function(String is _d, String is val, IrType is _f, IrType is _t){
+				markUsed(name: val, isAddrUse: true);
+			},
+			IrInst:IrCall: local Function(String is _d, Boolean is _h, IrType is _r, String is _c, [IrType] is _at, [String] is args){
+				markList(vals: args);
+			},
+			IrInst:IrCallVariadic: local Function(String is _d, Boolean is _h, IrType is _r, String is _c, [IrType] is _ft, [IrType] is _at, [String] is args){
+				markList(vals: args);
+			},
+			IrInst:IndirectCall: local Function(String is _d, Boolean is _h, IrType is _r, String is fnPtr, [IrType] is _at, [String] is args){
+				markUsed(name: fnPtr, isAddrUse: true);
+				markList(vals: args);
+			},
+			IrInst:IndirectCallVariadic: local Function(String is _d, Boolean is _h, IrType is _r, String is fnPtr, [IrType] is _ft, [IrType] is _at, [String] is args){
+				markUsed(name: fnPtr, isAddrUse: true);
+				markList(vals: args);
+			},
+			IrInst:IndirectCallAbi: local Function(String is _d, Boolean is _h, String is _ra, String is ro, String is fnPtr, [String] is _aa, [String] is args){
+				markUsed(name: ro, isAddrUse: true);
+				markUsed(name: fnPtr, isAddrUse: true);
+				markList(vals: args);
+			},
+			IrInst:Retain: local Function(String is val){
+				markUsed(name: val, isAddrUse: true);
+			},
+			IrInst:Release: local Function(String is val){
+				markUsed(name: val, isAddrUse: true);
+			},
+			IrInst:CondBr: local Function(String is cond, String is _t, String is _e){
+				markUsed(name: cond, isAddrUse: true);
+			},
+			IrInst:Ret: local Function(Boolean is hasVal, String is val, IrType is _ty){
+				if { hasVal } then { markUsed(name: val, isAddrUse: true); }
+			},
+			else: {}
+		]
+	}
+
+	local Function of Int is countListUses([String] is vals, String is target){
+		local Int is n: 0;
+		times vals:length() { (Int is i)
+			if { vals:get(index: i, default: '') == target } then { n++; }
+		}
+		return n;
+	}
+
+	## Counts direct operand uses of [target] in a single [IrInst].
+	Function of Int is countUsesInInst(IrInst is inst, String is target){
+		return match inst when [
+			IrInst:Load: local Function of Int(String is _d, String is slot, IrType is _ty){
+				return if({ slot == target }, { 1 }, { 0 });
+			},
+			IrInst:Store: local Function of Int(String is slot, String is val, IrType is _ty){
+				return if({ slot == target }, { 1 }, { 0 }) + if({ val == target }, { 1 }, { 0 });
+			},
+			IrInst:FieldPtr: local Function of Int(String is _d, String is objPtr, String is _s, Int is _fi){
+				return if({ objPtr == target }, { 1 }, { 0 });
+			},
+			IrInst:PtrElem: local Function of Int(String is _d, String is basePtr, Int is _idx){
+				return if({ basePtr == target }, { 1 }, { 0 });
+			},
+			IrInst:BinOp: local Function of Int(String is _d, String is _op, String is lhs, String is rhs, IrType is _ty){
+				return if({ lhs == target }, { 1 }, { 0 }) + if({ rhs == target }, { 1 }, { 0 });
+			},
+			IrInst:UnaryOp: local Function of Int(String is _d, String is _op, String is operand, IrType is _ty){
+				return if({ operand == target }, { 1 }, { 0 });
+			},
+			IrInst:Cmp: local Function of Int(String is _d, String is _op, String is lhs, String is rhs, IrType is _ty){
+				return if({ lhs == target }, { 1 }, { 0 }) + if({ rhs == target }, { 1 }, { 0 });
+			},
+			IrInst:IrCast: local Function of Int(String is _d, String is val, IrType is _f, IrType is _t){
+				return if({ val == target }, { 1 }, { 0 });
+			},
+			IrInst:IrCastU: local Function of Int(String is _d, String is val, IrType is _f, IrType is _t){
+				return if({ val == target }, { 1 }, { 0 });
+			},
+			IrInst:IrCall: local Function of Int(String is _d, Boolean is _h, IrType is _r, String is _c, [IrType] is _at, [String] is args){
+				return countListUses(vals: args, target: target);
+			},
+			IrInst:IrCallVariadic: local Function of Int(String is _d, Boolean is _h, IrType is _r, String is _c, [IrType] is _ft, [IrType] is _at, [String] is args){
+				return countListUses(vals: args, target: target);
+			},
+			IrInst:IndirectCall: local Function of Int(String is _d, Boolean is _h, IrType is _r, String is fnPtr, [IrType] is _at, [String] is args){
+				return if({ fnPtr == target }, { 1 }, { 0 }) + countListUses(vals: args, target: target);
+			},
+			IrInst:IndirectCallVariadic: local Function of Int(
+				String is _d, Boolean is _h, IrType is _r, String is fnPtr,
+				[IrType] is _ft, [IrType] is _at, [String] is args
+			){
+				return if({ fnPtr == target }, { 1 }, { 0 }) + countListUses(vals: args, target: target);
+			},
+			IrInst:IndirectCallAbi: local Function of Int(String is _d, Boolean is _h, String is _ra, String is ro, String is fnPtr, [String] is _aa, [String] is args){
+				return if({ ro == target }, { 1 }, { 0 }) + if({ fnPtr == target }, { 1 }, { 0 }) + countListUses(vals: args, target: target);
+			},
+			IrInst:Retain: local Function of Int(String is val){
+				return if({ val == target }, { 1 }, { 0 });
+			},
+			IrInst:Release: local Function of Int(String is val){
+				return if({ val == target }, { 1 }, { 0 });
+			},
+			IrInst:CondBr: local Function of Int(String is cond, String is _t, String is _e){
+				return if({ cond == target }, { 1 }, { 0 });
+			},
+			IrInst:Ret: local Function of Int(Boolean is hasVal, String is val, IrType is _ty){
+				return if({ hasVal && val == target }, { 1 }, { 0 });
+			},
+			else: { 0 }
+		];
+	}
+
+	## Returns true when every use of [dst] in the function occurs inside [blk] after [loadIdx]
+	## and before any `Store` overwrites [slot], and [dst] is not captured by a lazy `FieldPtr`/`PtrElem`.
+	Function of Boolean is isLoadLocalBeforeStore(IrBlock is blk, Int is loadIdx, String is dst, String is slot){
+		local Int is totalUses: useCounts:get(key: dst, default: 0);
+		if { totalUses == 0 } then { return true; }
+		local Int is seen: 0;
+		local Int is j: loadIdx + 1;
+		while { j < blk:insts:length() } {
+			local IrInst is inst: blk:insts:get(index: j);
+			local Boolean is capturedLazy: match inst when [
+				IrInst:FieldPtr: local Function of Boolean(String is _d, String is objPtr, String is _s, Int is _fi){
+					return objPtr == dst;
+				},
+				IrInst:PtrElem: local Function of Boolean(String is _d, String is basePtr, Int is _idx){
+					return basePtr == dst;
+				},
+				else: { false }
+			];
+			if { capturedLazy } then { return false; }
+			seen: seen + countUsesInInst(inst: inst, target: dst);
+			local Boolean is overwrites: match inst when [
+				IrInst:Store: local Function of Boolean(String is s, String is _v, IrType is _ty){
+					return s == slot;
+				},
+				else: { false }
+			];
+			if { overwrites } then {
+				return seen == totalUses;
+			}
+			j++;
+		}
+		return seen == totalUses;
+	}
+
+	## Analyzes [fn] and assigns up to 5 hot scalar allocas / integer params to `RBX`, `R12`..`R15`.
+	Function is analyze(IrFunction is fn, Boolean is disabled){
+		allocaRegs: Map();
+		paramRegs: Map();
+		usedRegs: Array();
+		useCounts: Map();
+		addrTaken: Map();
+		scalarAllocas: Map();
+
+		local Map of Boolean is allocaCands: Map();
+		local Map of Boolean is floatSlots: Map();
+		local Array of String is candNames: Array();
+		local Array of Boolean is candIsAlloca: Array();
+
+		times fn:blocks:length() { (Int is bi)
+			local IrBlock is blk: fn:blocks:get(index: bi);
+			times blk:insts:length() { (Int is ii)
+				scanInst(inst: blk:insts:get(index: ii), allocaCands: allocaCands, floatSlots: floatSlots);
+			}
+		}
+		if { disabled } then { return; }
+
+		# Collect eligible non-address-taken allocas (seen >= 2 times) and integer params (seen >= 2 times)
+		local Map of Boolean is added: Map();
+		times fn:blocks:length() { (Int is bi)
+			local IrBlock is blk: fn:blocks:get(index: bi);
+			times blk:insts:length() { (Int is ii)
+				match blk:insts:get(index: ii) when [
+					IrInst:Alloca: local Function(String is slot, IrType is _ty){
+						local Boolean is okSlot: allocaCands:has(key: slot)
+							&& !floatSlots:has(key: slot)
+							&& !addrTaken:has(key: slot)
+							&& !added:has(key: slot)
+							&& useCounts:get(key: slot, default: 0) >= 2;
+						if { okSlot } then {
+							added:set(key: slot, value: true);
+							candNames:add(item: slot);
+							candIsAlloca:add(item: true);
+						}
+					},
+					else: {}
+				]
+			}
+		}
+		times fn:params:length() { (Int is pi)
+			local IrParam is p: fn:params:get(index: pi);
+			if { !isFloat(ty: p:ty) && !added:has(key: p:name) && useCounts:get(key: p:name, default: 0) >= 2 } then {
+				added:set(key: p:name, value: true);
+				candNames:add(item: p:name);
+				candIsAlloca:add(item: false);
+			}
+		}
+
+		# Greedily pick up to 5 highest-use candidates for RBX, R12, R13, R14, R15
+		local [Int] is pool: [X64Encoder:RBX, X64Encoder:R12, X64Encoder:R13, X64Encoder:R14, X64Encoder:R15];
+		local Array of Boolean is picked: Array();
+		times candNames:length() { picked:add(item: false); }
+
+		times pool:length() { (Int is ri)
+			local Int is bestIdx: -1;
+			local Int is bestScore: 1;
+			times candNames:length() { (Int is ci)
+				if { !picked:get(index: ci, default: false) } then {
+					local Int is sc: useCounts:get(key: candNames:get(index: ci, default: ''), default: 0);
+					if { sc > bestScore } then {
+						bestScore: sc;
+						bestIdx: ci;
+					}
+				}
+			}
+			if { bestIdx >= 0 } then {
+				picked:set(index: bestIdx, item: true);
+				local Int is reg: pool:get(index: ri);
+				local String is nm: candNames:get(index: bestIdx, default: '');
+				usedRegs:add(item: reg);
+				if { candIsAlloca:get(index: bestIdx, default: false) } then {
+					allocaRegs:set(key: nm, value: reg);
+				} else {
+					paramRegs:set(key: nm, value: reg);
+				}
+			}
+		}
+	}
+}

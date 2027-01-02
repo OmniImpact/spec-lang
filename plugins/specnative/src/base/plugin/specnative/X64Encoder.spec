@@ -22,6 +22,10 @@ Class is X64Encoder{
 	held Int is R9: 9;
 	held Int is R10: 10;
 	held Int is R11: 11;
+	held Int is R12: 12;
+	held Int is R13: 13;
+	held Int is R14: 14;
+	held Int is R15: 15;
 
 	held Int is XMM0: 0;
 	held Int is XMM1: 1;
@@ -71,8 +75,9 @@ Class is X64Encoder{
 		code:writeU8(v: 0x05);
 	}
 
-	## Emits `mov dst, src` (64-bit).
+	## Emits `mov dst, src` (64-bit; elided when `dst == src`).
 	Function is movRR(Int is dst, Int is src){
+		if { dst == src } then { return; }
 		rex(w: true, reg: src, rm: dst);
 		code:writeU8(v: 0x89);
 		code:writeU8(v: 0xC0 | ((src & 7) << 3) | (dst & 7));
@@ -97,55 +102,135 @@ Class is X64Encoder{
 		return p;
 	}
 
-	## Emits `mov dst, imm64`.
+	## Emits `mov dst, imm` using the shortest x86-64 encoding (`xor r32`, `mov r32`, sign-extended `imm32`, or `movabs`).
 	Function is movRI64(Int is dst, Int is imm){
+		if { imm == 0 } then {
+			rex(w: false, reg: dst, rm: dst);
+			code:writeU8(v: 0x31);
+			code:writeU8(v: 0xC0 | ((dst & 7) << 3) | (dst & 7));
+			return;
+		}
+		if { imm > 0 && imm <= 2147483647 } then {
+			rex(w: false, reg: 0, rm: dst);
+			code:writeU8(v: 0xB8 + (dst & 7));
+			code:writeI32(v: imm);
+			return;
+		}
+		if { imm >= -2147483648 && imm < 0 } then {
+			rex(w: true, reg: 0, rm: dst);
+			code:writeU8(v: 0xC7);
+			code:writeU8(v: 0xC0 | (dst & 7));
+			code:writeI32(v: imm);
+			return;
+		}
 		rex(w: true, reg: 0, rm: dst);
 		code:writeU8(v: 0xB8 + (dst & 7));
 		code:writeU64(v: imm);
+	}
+
+	local Function is emitDispModRm(Int is reg, Int is base, Int is disp){
+		local Int is b7: base & 7;
+		local Int is r3: (reg & 7) << 3;
+		if { disp == 0 && b7 != 5 } then {
+			code:writeU8(v: r3 | b7);
+			if { b7 == 4 } then { code:writeU8(v: 0x24); }
+		} else if { disp >= -128 && disp <= 127 } then {
+			code:writeU8(v: 0x40 | r3 | b7);
+			if { b7 == 4 } then { code:writeU8(v: 0x24); }
+			code:writeU8(v: disp);
+		} else {
+			code:writeU8(v: 0x80 | r3 | b7);
+			if { b7 == 4 } then { code:writeU8(v: 0x24); }
+			code:writeI32(v: disp);
+		}
 	}
 
 	## Emits `mov [rbp + disp], src` (64-bit).
 	Function is storeRbp(Int is disp, Int is src){
 		rex(w: true, reg: src, rm: X64Encoder:RBP);
 		code:writeU8(v: 0x89);
-		code:writeU8(v: 0x85 | ((src & 7) << 3));
-		code:writeI32(v: disp);
+		emitDispModRm(reg: src, base: X64Encoder:RBP, disp: disp);
 	}
 
 	## Emits `mov dst, [rbp + disp]` (64-bit).
 	Function is loadRbp(Int is dst, Int is disp){
 		rex(w: true, reg: dst, rm: X64Encoder:RBP);
 		code:writeU8(v: 0x8B);
-		code:writeU8(v: 0x85 | ((dst & 7) << 3));
-		code:writeI32(v: disp);
+		emitDispModRm(reg: dst, base: X64Encoder:RBP, disp: disp);
 	}
 
 	## Emits `lea dst, [rbp + disp]`.
 	Function is leaRbp(Int is dst, Int is disp){
 		rex(w: true, reg: dst, rm: X64Encoder:RBP);
 		code:writeU8(v: 0x8D);
-		code:writeU8(v: 0x85 | ((dst & 7) << 3));
-		code:writeI32(v: disp);
+		emitDispModRm(reg: dst, base: X64Encoder:RBP, disp: disp);
+	}
+
+	## Emits `lea dst, [base + disp]`.
+	Function is leaMem(Int is dst, Int is base, Int is disp){
+		if { disp == 0 } then { movRR(dst: dst, src: base); return; }
+		rex(w: true, reg: dst, rm: base);
+		code:writeU8(v: 0x8D);
+		emitDispModRm(reg: dst, base: base, disp: disp);
 	}
 
 	## Emits `mov dst, [base + disp]` (64-bit).
 	Function is loadMem(Int is dst, Int is base, Int is disp){
 		rex(w: true, reg: dst, rm: base);
 		code:writeU8(v: 0x8B);
-		local Int is b7: base & 7;
-		code:writeU8(v: 0x80 | ((dst & 7) << 3) | b7);
-		if { b7 == 4 } then { code:writeU8(v: 0x24); }
-		code:writeI32(v: disp);
+		emitDispModRm(reg: dst, base: base, disp: disp);
 	}
 
 	## Emits `mov [base + disp], src` (64-bit).
 	Function is storeMem(Int is base, Int is disp, Int is src){
 		rex(w: true, reg: src, rm: base);
 		code:writeU8(v: 0x89);
-		local Int is b7: base & 7;
-		code:writeU8(v: 0x80 | ((src & 7) << 3) | b7);
-		if { b7 == 4 } then { code:writeU8(v: 0x24); }
-		code:writeI32(v: disp);
+		emitDispModRm(reg: src, base: base, disp: disp);
+	}
+
+	## Emits 64-bit ALU/cmp with signed 8-bit or 32-bit immediate (`subOp`: 0=add, 1=or, 4=and, 5=sub, 6=xor, 7=cmp).
+	Function is aluRI32(Int is dst, Int is subOp, Int is imm){
+		rex(w: true, reg: 0, rm: dst);
+		if { imm >= -128 && imm <= 127 } then {
+			code:writeU8(v: 0x83);
+			code:writeU8(v: 0xC0 | ((subOp & 7) << 3) | (dst & 7));
+			code:writeU8(v: imm);
+		} else {
+			code:writeU8(v: 0x81);
+			code:writeU8(v: 0xC0 | ((subOp & 7) << 3) | (dst & 7));
+			code:writeI32(v: imm);
+		}
+	}
+
+	## Emits 64-bit shift by 8-bit immediate (`subOp`: 4=shl, 5=shr, 7=sar).
+	Function is shiftImm8(Int is dst, Int is subOp, Int is count){
+		rex(w: true, reg: 0, rm: dst);
+		code:writeU8(v: 0xC1);
+		code:writeU8(v: 0xC0 | ((subOp & 7) << 3) | (dst & 7));
+		code:writeU8(v: count & 63);
+	}
+
+	## Emits 64-bit `imul dst, src, imm32` (uses 8-bit immediate when `-128..127`).
+	Function is imulRRI32(Int is dst, Int is src, Int is imm){
+		rex(w: true, reg: dst, rm: src);
+		if { imm >= -128 && imm <= 127 } then {
+			code:writeU8(v: 0x6B);
+			code:writeU8(v: 0xC0 | ((dst & 7) << 3) | (src & 7));
+			code:writeU8(v: imm);
+		} else {
+			code:writeU8(v: 0x69);
+			code:writeU8(v: 0xC0 | ((dst & 7) << 3) | (src & 7));
+			code:writeI32(v: imm);
+		}
+	}
+
+	## Emits `jcc rel32` placeholder from a `setcc` condition code (`0x90..0x9F` -> `0x0F 0x80..0x8F`).
+	Function of Int is jccRel32Placeholder(Int is cc){
+		code:writeU8(v: 0x0F);
+		code:writeU8(v: 0x80 | (cc & 15));
+		local Int is p: code:length();
+		code:writeI32(v: 0);
+		return p;
 	}
 
 	local Function is emitIndirectModRm(Int is reg, Int is base){
@@ -319,7 +404,7 @@ Class is X64Encoder{
 		return p;
 	}
 
-	local Function of Int is jccRel32Placeholder(Int is opcode2){
+	local Function of Int is emitJccRel32Placeholder(Int is opcode2){
 		code:writeU8(v: 0x0F);
 		code:writeU8(v: opcode2);
 		local Int is p: code:length();
@@ -329,57 +414,57 @@ Class is X64Encoder{
 
 	## Emits `je rel32` and returns the byte offset of the 4-byte displacement for patching.
 	Function of Int is jeRel32Placeholder(){
-		return jccRel32Placeholder(opcode2: 0x84);
+		return emitJccRel32Placeholder(opcode2: 0x84);
 	}
 
 	## Emits `jge rel32` and returns the byte offset of the 4-byte displacement for patching.
 	Function of Int is jgeRel32Placeholder(){
-		return jccRel32Placeholder(opcode2: 0x8D);
+		return emitJccRel32Placeholder(opcode2: 0x8D);
 	}
 
 	## Emits `jle rel32` and returns the byte offset of the 4-byte displacement for patching.
 	Function of Int is jleRel32Placeholder(){
-		return jccRel32Placeholder(opcode2: 0x8E);
+		return emitJccRel32Placeholder(opcode2: 0x8E);
 	}
 
 	## Emits `jne rel32` and returns the byte offset of the 4-byte displacement for patching.
 	Function of Int is jneRel32Placeholder(){
-		return jccRel32Placeholder(opcode2: 0x85);
+		return emitJccRel32Placeholder(opcode2: 0x85);
 	}
 
 	## Emits `jg rel32` and returns the byte offset of the 4-byte displacement for patching.
 	Function of Int is jgRel32Placeholder(){
-		return jccRel32Placeholder(opcode2: 0x8F);
+		return emitJccRel32Placeholder(opcode2: 0x8F);
 	}
 
 	## Emits `jl rel32` and returns the byte offset of the 4-byte displacement for patching.
 	Function of Int is jlRel32Placeholder(){
-		return jccRel32Placeholder(opcode2: 0x8C);
+		return emitJccRel32Placeholder(opcode2: 0x8C);
 	}
 
 	## Emits `ja rel32` (unsigned above) and returns the byte offset of the 4-byte displacement for patching.
 	Function of Int is jaRel32Placeholder(){
-		return jccRel32Placeholder(opcode2: 0x87);
+		return emitJccRel32Placeholder(opcode2: 0x87);
 	}
 
 	## Emits `jbe rel32` (unsigned below or equal) and returns the byte offset of the 4-byte displacement for patching.
 	Function of Int is jbeRel32Placeholder(){
-		return jccRel32Placeholder(opcode2: 0x86);
+		return emitJccRel32Placeholder(opcode2: 0x86);
 	}
 
 	## Emits `jb rel32` (unsigned below) and returns the byte offset of the 4-byte displacement for patching.
 	Function of Int is jbRel32Placeholder(){
-		return jccRel32Placeholder(opcode2: 0x82);
+		return emitJccRel32Placeholder(opcode2: 0x82);
 	}
 
 	## Emits `jae rel32` (unsigned above or equal) and returns the byte offset of the 4-byte displacement for patching.
 	Function of Int is jaeRel32Placeholder(){
-		return jccRel32Placeholder(opcode2: 0x83);
+		return emitJccRel32Placeholder(opcode2: 0x83);
 	}
 
 	## Emits `jp rel32` (parity / unordered NaN) and returns the 4-byte patch offset.
 	Function of Int is jpRel32Placeholder(){
-		return jccRel32Placeholder(opcode2: 0x8A);
+		return emitJccRel32Placeholder(opcode2: 0x8A);
 	}
 
 	## Emits `call rel32` and returns the byte offset of the 4-byte displacement for patching.
@@ -491,8 +576,7 @@ Class is X64Encoder{
 		rex(w: false, reg: xmm, rm: X64Encoder:RBP);
 		code:writeU8(v: 0x0F);
 		code:writeU8(v: 0x10);
-		code:writeU8(v: 0x85 | ((xmm & 7) << 3));
-		code:writeI32(v: disp);
+		emitDispModRm(reg: xmm, base: X64Encoder:RBP, disp: disp);
 	}
 
 	## Emits `movsd [rbp + disp], xmm`.
@@ -501,8 +585,7 @@ Class is X64Encoder{
 		rex(w: false, reg: xmm, rm: X64Encoder:RBP);
 		code:writeU8(v: 0x0F);
 		code:writeU8(v: 0x11);
-		code:writeU8(v: 0x85 | ((xmm & 7) << 3));
-		code:writeI32(v: disp);
+		emitDispModRm(reg: xmm, base: X64Encoder:RBP, disp: disp);
 	}
 
 	## Emits `movsd xmm, [base + disp]`.
