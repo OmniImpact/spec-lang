@@ -432,7 +432,8 @@ Class is Driver{
 		Loader is sharedLoader: (),
 		Map of Boolean is sharedVerifiedLibPaths: Map(),
 		String is sharedCompFp: '',
-		Boolean is debugMode: false
+		Boolean is debugMode: false,
+		Boolean is retainThinAst: false
 	){
 		local BuildResult is br: ();
 		if { !hasExplicitPlugins && plugins:isEmpty() && !plugins:explicitEmpty && !pluginScopes:hasScopedRoots() } then {
@@ -533,7 +534,7 @@ Class is Driver{
 			program: program, inputPath: inputPath, loader: loader, useSharedLoader: useSharedLoader,
 			useLibCache: useLibCache, libDirs: libDirs, libCacheFlags: libCacheFlags, compFp: compFp,
 			targetOs: targetOs, emitOsShardsDir: emitOsShardsDir, debugMode: debugMode,
-			scope: scope, threadCount: threadCount, br: br, report: report
+			retainThinAst: retainThinAst, scope: scope, threadCount: threadCount, br: br, report: report
 		);
 		return br;
 	}
@@ -647,6 +648,7 @@ Class is Driver{
 		String is targetOs,
 		String is emitOsShardsDir,
 		Boolean is debugMode,
+		Boolean is retainThinAst,
 		ThreadScope is scope,
 		Int is threadCount,
 		BuildResult is br,
@@ -690,6 +692,9 @@ Class is Driver{
 				irb: irb, entryName: entryName, mainMod: irMod,
 				mainOs: irb:effectiveTargetOs(), br: br
 			);
+		}
+		if { retainThinAst } then {
+			br:astView:loadFromProgram(program: program, detachBodies: !useSharedLoader);
 		}
 		if { !useSharedLoader } then { loader:cleanup(); }
 		br:irMod: irMod;
@@ -2277,6 +2282,7 @@ Class is Driver{
 		local String is effOs: if({ targetOs != '' }, { targetOs }, { Process:osName() });
 		local String is buildMode: resolveBuildMode(debugMode: debugMode, optFlag: optFlag, useThinLto: useThinLto);
 		local String is peekedBackend: peekBackendName(targetOs: effOs, buildMode: buildMode);
+		local Boolean is retainThinAst: peekedBackend != '' && backends:has(name: peekedBackend) && backends:get(name: peekedBackend):needsThinAst();
 		local Boolean is useLibCache: useShardsCfg && !cli:getBool(name: 'debug') && !cli:getBool(name: 'no-cache') && !isReleaseOpt && emitOsShardsDir == ''
 			&& (peekedBackend == '' || peekedBackend == 'specllvm');
 		local String is libFlagsKey: LibCachePolicy:formatLibFlagsKey(
@@ -2289,7 +2295,7 @@ Class is Driver{
 			targetOs: targetOs, emitOsShardsDir: emitOsShardsDir,
 			useSharedLoader: useSharedLoader, sharedLoader: sharedLoader,
 			sharedVerifiedLibPaths: sharedVerifiedLibPaths, sharedCompFp: sharedCompFp,
-			debugMode: debugMode
+			debugMode: debugMode, retainThinAst: retainThinAst
 		);
 		if { br:failed } then {
 			return failPipeline(report: report, inputPath: inputPath, outputPath: outputPath, exitCode: 1, t0: t0, isCancelled: report:isCancelled());
@@ -2467,7 +2473,8 @@ Class is Driver{
 			extraLinkArg: extraLinkArg,
 			extraLinkObjs: extraLinkObjs,
 			linkFlags: llOsFlags,
-			irCacheDir: PackageCacheKey:irCacheDir()
+			irCacheDir: PackageCacheKey:irCacheDir(),
+			astView: br:astView
 		);
 		cfg:onSubstep: local Function(String is label, String is detail){
 			report:substep(label: label, detail: detail);
@@ -2493,6 +2500,7 @@ Class is Driver{
 		};
 		local Int is llCcT0: Process:clockMs();
 		local Int is llStat: backend:compileAndLink(mod: br:irMod, config: cfg, scope: scope);
+		br:astView:clear();
 		local Int is ccMs: Process:clockMs() - llCcT0;
 		if { llStat != 0 } then {
 			local String is failMsg: if({ cfg:errorMessage != '' }, { cfg:errorMessage }, { "{{backend:name()}} failed with exit status {{llStat}}" });

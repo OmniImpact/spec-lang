@@ -22,6 +22,10 @@ Interface is IBackendPlugin{
 	## and [buildMode] ('debug', 'dev', 'release').
 	Function of Boolean is supports(String is targetOs, String is buildMode);
 
+	## True when this backend requests a declaration-only thin AST snapshot ([IBackendAstView])
+	## attached to [BackendBuildConfig:astView] after IR construction.
+	Function of Boolean is needsThinAst();
+
 	## Emits full textual target IR (e.g. LLVM IR) for [mod] targeting [targetOs].
 	Function of String is emitText(IrModule is mod, String is targetOs: '');
 

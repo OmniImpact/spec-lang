@@ -43,6 +43,10 @@ Class of IBackendPlugin is SpecNativePlugin{
 		return targetOs == 'linux' && (buildMode == 'dev' || buildMode == 'debug');
 	}
 
+	replace Function of Boolean is needsThinAst(){
+		return true;
+	}
+
 	replace Function of String is emitText(IrModule is mod, String is targetOs: ''){
 		return '';
 	}

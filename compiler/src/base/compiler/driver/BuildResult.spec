@@ -10,6 +10,7 @@ Class is BuildResult{
 
 	merge [[String]] is using: [
 		['base', 'compiler', 'ir', [IrModule, LibCacheSlice, LibMetaSummary, NamespaceMerkleHasher]],
+		['base', 'compiler', 'plugin', ThinAstView],
 		['base', 'struct', Map]
 	];
 
@@ -33,6 +34,7 @@ Class is BuildResult{
 	Boolean is usesAudio: false;
 	Boolean is usesWindow: false;
 	Boolean is failed: false;
+	ThinAstView is astView: ();
 
 	replace Function is init(){
 	}

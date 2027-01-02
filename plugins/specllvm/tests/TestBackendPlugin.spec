@@ -92,6 +92,10 @@ Class of IBackendPlugin is MockTextBackend{
 		return true;
 	}
 
+	replace Function of Boolean is needsThinAst(){
+		return false;
+	}
+
 	replace Function of String is emitText(IrModule is mod, String is targetOs: ''){
 		local Array of String is fnNames: Array();
 		each mod:functions { (IrFunction is fn)

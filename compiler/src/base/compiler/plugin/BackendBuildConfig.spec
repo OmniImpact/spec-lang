@@ -5,6 +5,7 @@ Class is BackendBuildConfig{
 	replace [String] is namespace: ['base', 'compiler', 'plugin'];
 
 	merge [[String]] is using: [
+		['base', 'compiler', 'plugin', [IBackendAstView, ThinAstView]],
 		['base', 'struct', Array]
 	];
 
@@ -31,6 +32,7 @@ Class is BackendBuildConfig{
 	Array of String is linkFlags: Array();
 	String is irCacheDir: '';
 	Int is maxWorkers: 1;
+	IBackendAstView is astView: ThinAstView();
 
 	## Progress, cancellation, diagnostic, and post-link cache hooks supplied by [Driver].
 	Function is onSubstep: local Function(String is _label, String is _detail){};
