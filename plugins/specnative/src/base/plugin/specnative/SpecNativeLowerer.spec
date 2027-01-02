@@ -1020,6 +1020,32 @@ Class is SpecNativeLowerer{
 			enc:patchRel32(patchPos: skipTr, targetPos: enc:pos());
 			return true;
 		}
+		if { argc == 2 && bareCallee == 'Pool_pushErrorHandler' } then {
+			emitLoadVal(slots: slots, val: args:get(index: 1, default: '0'), dstReg: X64Encoder:RSI);
+			enc:xorRR(dst: X64Encoder:RAX, src: X64Encoder:RAX);
+			enc:testRR(lhs: X64Encoder:RSI, rhs: X64Encoder:RSI);
+			local Int is doneNull: enc:jeRel32Placeholder();
+			emitTlsLoadSlot(dstReg: X64Encoder:RCX, slotByteOff: 56);
+			enc:testRR(lhs: X64Encoder:RCX, rhs: X64Encoder:RCX);
+			local Int is slowEmpty: enc:jleRel32Placeholder();
+			emitTlsLoadSlot(dstReg: X64Encoder:RDX, slotByteOff: 48);
+			enc:testRR(lhs: X64Encoder:RDX, rhs: X64Encoder:RDX);
+			local Int is slowNoStk: enc:jeRel32Placeholder();
+			enc:aluRI32(dst: X64Encoder:RCX, subOp: 5, imm: 1);
+			enc:loadMemSib(dst: X64Encoder:R10, base: X64Encoder:RDX, index: X64Encoder:RCX, scaleBits: 3, disp: 0);
+			enc:cmpRR(lhs: X64Encoder:R10, rhs: X64Encoder:RSI);
+			local Int is doneTop: enc:jeRel32Placeholder();
+			enc:patchRel32(patchPos: slowEmpty, targetPos: enc:pos());
+			enc:patchRel32(patchPos: slowNoStk, targetPos: enc:pos());
+			enc:xorRR(dst: X64Encoder:RDI, src: X64Encoder:RDI);
+			callRelocs:add(item: SymReloc(patchPos: enc:callRel32Placeholder(), name: 'Pool_pushErrorHandler'));
+			enc:patchRel32(patchPos: doneNull, targetPos: enc:pos());
+			enc:patchRel32(patchPos: doneTop, targetPos: enc:pos());
+			if { hasDst && dst != '' } then {
+				emitStoreResult(slots: slots, nextOff: nextOff, dst: dst, srcReg: X64Encoder:RAX);
+			}
+			return true;
+		}
 		if { argc == 1 && bareCallee == '__spec_mem_tls_get_i64' } then {
 			local String is slotArg: args:get(index: 0, default: '0');
 			if { fnConstInts:has(key: slotArg) } then {
@@ -3134,7 +3160,7 @@ Class is SpecNativeLowerer{
 		}
 		tramps:emitAllocatorTrampolines(
 			enc: enc, fnOffsets: fnOffsets, globalDataOffsets: layout:globalDataOffsets,
-			stringCstrOffsets: layout:stringCstrOffsets, dataRelocs: dataRelocs
+			stringCstrOffsets: layout:stringCstrOffsets, dataRelocs: dataRelocs, isDynamic: elf:isDynamic
 		);
 		tramps:emitExternalGotTrampolines(
 			enc: enc, elf: elf, extSyms: extSyms, fnOffsets: fnOffsets, dataRelocs: dataRelocs

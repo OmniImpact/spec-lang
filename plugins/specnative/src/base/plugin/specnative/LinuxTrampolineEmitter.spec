@@ -170,15 +170,26 @@ Class is LinuxTrampolineEmitter{
 		enc:testRR(lhs: X64Encoder:RAX, rhs: X64Encoder:RAX);
 		local Int is slowMt: enc:jneRel32Placeholder();
 		# Single-threaded leaf fast path
+		local Boolean is hasDtor: fnOffsets:has(key: 'Arc_destroyObj');
 		enc:leaMem(dst: X64Encoder:R11, base: X64Encoder:R10, disp: 4);
 		enc:loadU32(dst: X64Encoder:RAX, base: X64Encoder:R11);
 		enc:aluRI32(dst: X64Encoder:RAX, subOp: 4, imm: 1);
 		local Int is retImmortal: enc:jneRel32Placeholder();
 		enc:loadU32(dst: X64Encoder:RCX, base: X64Encoder:R10);
-		enc:aluRI32(dst: X64Encoder:RCX, subOp: 7, imm: 1);
-		local Int is slowDestroy: enc:jbeRel32Placeholder();
-		enc:aluRI32(dst: X64Encoder:RCX, subOp: 5, imm: 1);
-		enc:storeU32(base: X64Encoder:R10, src: X64Encoder:RCX);
+		local Int is slowDestroy: -1;
+		local Int is stDestroy: -1;
+		if { hasDtor } then {
+			enc:testRR(lhs: X64Encoder:RCX, rhs: X64Encoder:RCX);
+			slowDestroy: enc:jeRel32Placeholder();
+			enc:aluRI32(dst: X64Encoder:RCX, subOp: 5, imm: 1);
+			enc:storeU32(base: X64Encoder:R10, src: X64Encoder:RCX);
+			stDestroy: enc:jeRel32Placeholder();
+		} else {
+			enc:aluRI32(dst: X64Encoder:RCX, subOp: 7, imm: 1);
+			slowDestroy: enc:jbeRel32Placeholder();
+			enc:aluRI32(dst: X64Encoder:RCX, subOp: 5, imm: 1);
+			enc:storeU32(base: X64Encoder:R10, src: X64Encoder:RCX);
+		}
 		if { hasPrune } then {
 			enc:loadU32(dst: X64Encoder:RAX, base: X64Encoder:R11);
 			enc:aluRI32(dst: X64Encoder:RAX, subOp: 4, imm: 28);
@@ -198,7 +209,7 @@ Class is LinuxTrampolineEmitter{
 		enc:ret();
 		# Multithreaded leaf fast path (lock xadd)
 		enc:patchRel32(patchPos: slowMt, targetPos: enc:pos());
-		if { fnOffsets:has(key: 'Arc_destroyObj') } then {
+		if { hasDtor } then {
 			enc:leaMem(dst: X64Encoder:R11, base: X64Encoder:R10, disp: 4);
 			enc:loadU32(dst: X64Encoder:RAX, base: X64Encoder:R11);
 			enc:aluRI32(dst: X64Encoder:RAX, subOp: 4, imm: 1);
@@ -228,6 +239,7 @@ Class is LinuxTrampolineEmitter{
 			enc:patchRel32(patchPos: mtUnderflow, targetPos: enc:pos());
 			enc:patchRel32(patchPos: mtImmortal, targetPos: enc:pos());
 			enc:ret();
+			enc:patchRel32(patchPos: stDestroy, targetPos: enc:pos());
 			enc:patchRel32(patchPos: mtDestroy, targetPos: enc:pos());
 			enc:movRR(dst: X64Encoder:RSI, src: X64Encoder:RDI);
 			enc:xorRR(dst: X64Encoder:RDI, src: X64Encoder:RDI);
@@ -244,13 +256,81 @@ Class is LinuxTrampolineEmitter{
 		return off;
 	}
 
+	local Function of Int is emitClaimPool(
+		X64Encoder is enc,
+		Map of Int is fnOffsets,
+		Map of Int is globalDataOffsets,
+		Array of AddrReloc is dataRelocs,
+		Boolean is isDynamic
+	){
+		local Int is tlsBase: if({ isDynamic }, { -256 }, { 0 });
+		local Int is off: enc:pos();
+		enc:testRR(lhs: X64Encoder:RDI, rhs: X64Encoder:RDI);
+		local Int is retZero: enc:jeRel32Placeholder();
+		enc:fsLoadMem(dst: X64Encoder:RAX, disp: tlsBase + 32);
+		enc:fsLoadMem(dst: X64Encoder:RCX, disp: tlsBase + 40);
+		enc:cmpRR(lhs: X64Encoder:RAX, rhs: X64Encoder:RCX);
+		local Int is slowClaim: enc:jgeRel32Placeholder();
+		enc:fsLoadMem(dst: X64Encoder:R10, disp: tlsBase + 24);
+		enc:storeMemSib(base: X64Encoder:R10, index: X64Encoder:RAX, scaleBits: 3, disp: 0, src: X64Encoder:RDI);
+		enc:aluRI32(dst: X64Encoder:RAX, subOp: 0, imm: 1);
+		enc:fsStoreMem(disp: tlsBase + 32, src: X64Encoder:RAX);
+		emitDataReloc(
+			enc: enc, dataRelocs: dataRelocs, dstReg: X64Encoder:R11,
+			kind: AddrReloc:DATA, off: globalDataOffsets:get(key: '__active_threads__', default: 0)
+		);
+		enc:loadMem(dst: X64Encoder:RAX, base: X64Encoder:R11, disp: 0);
+		enc:testRR(lhs: X64Encoder:RAX, rhs: X64Encoder:RAX);
+		local Int is retSt: enc:jeRel32Placeholder();
+		emitDataReloc(
+			enc: enc, dataRelocs: dataRelocs, dstReg: X64Encoder:R11,
+			kind: AddrReloc:DATA, off: globalDataOffsets:get(key: '__arc_prune_state__', default: 0)
+		);
+		enc:loadMem(dst: X64Encoder:RCX, base: X64Encoder:R11, disp: 56);
+		enc:testRR(lhs: X64Encoder:RCX, rhs: X64Encoder:RCX);
+		local Int is retNotPruning: enc:jeRel32Placeholder();
+		enc:leaMem(dst: X64Encoder:R10, base: X64Encoder:RDI, disp: -12);
+		enc:loadU32(dst: X64Encoder:RAX, base: X64Encoder:R10);
+		enc:aluRI32(dst: X64Encoder:RAX, subOp: 4, imm: 17);
+		local Int is retSkipRescue: enc:jneRel32Placeholder();
+		if { fnOffsets:has(key: 'Arc_recordPruneRescue') } then {
+			enc:prologue(frameSize: 16);
+			enc:storeRbp(disp: -8, src: X64Encoder:RDI);
+			enc:movRR(dst: X64Encoder:RDX, src: X64Encoder:RDI);
+			enc:movRR(dst: X64Encoder:RSI, src: X64Encoder:R11);
+			enc:xorRR(dst: X64Encoder:RDI, src: X64Encoder:RDI);
+			local Int is callRescue: enc:callRel32Placeholder();
+			enc:patchRel32(patchPos: callRescue, targetPos: fnOffsets:get(key: 'Arc_recordPruneRescue', default: 0));
+			enc:loadRbp(dst: X64Encoder:RAX, disp: -8);
+			enc:epilogue();
+		} else {
+			enc:movRR(dst: X64Encoder:RAX, src: X64Encoder:RDI);
+			enc:ret();
+		}
+		enc:patchRel32(patchPos: retSt, targetPos: enc:pos());
+		enc:patchRel32(patchPos: retNotPruning, targetPos: enc:pos());
+		enc:patchRel32(patchPos: retSkipRescue, targetPos: enc:pos());
+		enc:movRR(dst: X64Encoder:RAX, src: X64Encoder:RDI);
+		enc:ret();
+		enc:patchRel32(patchPos: retZero, targetPos: enc:pos());
+		enc:xorRR(dst: X64Encoder:RAX, src: X64Encoder:RAX);
+		enc:ret();
+		enc:patchRel32(patchPos: slowClaim, targetPos: enc:pos());
+		enc:movRR(dst: X64Encoder:RSI, src: X64Encoder:RDI);
+		enc:xorRR(dst: X64Encoder:RDI, src: X64Encoder:RDI);
+		local Int is jpClaim: enc:jmpRel32Placeholder();
+		enc:patchRel32(patchPos: jpClaim, targetPos: fnOffsets:get(key: 'Pool_claimPool', default: 0));
+		return off;
+	}
+
 	## Routes heap, ARC, pool, and interning symbols to the pure-Spec `sysinternal` floor when present.
 	Function is emitAllocatorTrampolines(
 		X64Encoder is enc,
 		Map of Int is fnOffsets,
 		Map of Int is globalDataOffsets,
 		Map of Int is stringCstrOffsets,
-		Array of AddrReloc is dataRelocs
+		Array of AddrReloc is dataRelocs,
+		Boolean is isDynamic: false
 	){
 		if { fnOffsets:has(key: 'Heap_allocMem') && fnOffsets:has(key: 'Heap_freeMem') && fnOffsets:has(key: 'Heap_reallocMem') } then {
 			local Int is malOff: emitSelfNull1(enc: enc, fnOffsets: fnOffsets, targetFn: 'Heap_allocMem');
@@ -285,7 +365,10 @@ Class is LinuxTrampolineEmitter{
 			fnOffsets:set(key: 'spec_pool_frame', value: emitSelfNull0(enc: enc, fnOffsets: fnOffsets, targetFn: 'Pool_poolFrame'));
 			fnOffsets:set(key: 'spec_pool_release_to', value: emitSelfNull1(enc: enc, fnOffsets: fnOffsets, targetFn: 'Pool_poolReleaseTo'));
 			fnOffsets:set(key: 'spec_pool_release_to_transfer', value: emitSelfNull2(enc: enc, fnOffsets: fnOffsets, targetFn: 'Pool_releaseToTransferring'));
-			local Int is cpOff: emitSelfNull1(enc: enc, fnOffsets: fnOffsets, targetFn: 'Pool_claimPool');
+			local Int is cpOff: emitClaimPool(
+				enc: enc, fnOffsets: fnOffsets, globalDataOffsets: globalDataOffsets,
+				dataRelocs: dataRelocs, isDynamic: isDynamic
+			);
 			fnOffsets:set(key: 'spec_claim_pool', value: cpOff);
 			fnOffsets:set(key: '__spec_mem_claim_pool_addr', value: cpOff);
 		}
