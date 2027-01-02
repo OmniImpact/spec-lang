@@ -8,7 +8,9 @@
     "specstruct"
   ],
   "sourceDirs": [
-    "src",
+    "src"
+  ],
+  "libDirs": [
     "../../compiler/src",
     "../../stdlib/src"
   ],

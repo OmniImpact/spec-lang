@@ -26,6 +26,7 @@ Class of JsonModel is BuildManifest{
 	String is output: '';
 	Boolean is physicalPixelDimensions: false;
 	Array of String is sourceDirs: Array();
+	Array of String is libDirs: Array();
 	Array of String is libraries: Array();
 	Array of String is flags: Array();
 	Array of String is plugins: Array();

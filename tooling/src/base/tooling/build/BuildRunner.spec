@@ -64,7 +64,8 @@ Class is BuildRunner{
 			libraries: m:libraries,
 			plugins: m:plugins,
 			sourcePlugins: m:sourcePlugins,
-			includeDefaultPlugins: m:includeDefaultPlugins
+			includeDefaultPlugins: m:includeDefaultPlugins,
+			libDirs: m:libDirs
 		);
 		local Array of String is args: Array();
 		if { quiet } then { args:add(item: '--quiet'); }
@@ -96,6 +97,10 @@ Class is BuildRunner{
 			args:add(item: '-s');
 			args:add(item: graph:sourceDirs:get(index: i));
 		}
+		times graph:libDirs:length() { (Int is i)
+			args:add(item: '--lib-dir');
+			args:add(item: graph:libDirs:get(index: i));
+		}
 		args:add(item: '-i');
 		args:add(item: resolvedSource);
 		args:add(item: '-o');
@@ -124,6 +129,14 @@ Class is BuildRunner{
 			return res;
 		}
 
+		if { !appendBundleTrailer(m: m, outPath: outPath, res: res) } then {
+			return res;
+		}
+		res:ok: true;
+		return res;
+	}
+
+	local Function of Boolean is appendBundleTrailer(BuildManifest is m, String is outPath, BuildResult is res){
 		local Array of String is dests: Array();
 		local Array of String is payloads: Array();
 		times m:bundled:length() { (Int is i)
@@ -158,14 +171,12 @@ Class is BuildRunner{
 			if { !File:fileAppendResult(path: outPath, content: blob):isOk() } then {
 				res:exitCode: 1;
 				res:errorMessage: "Failed to append SPECBNDL to '{{outPath}}'";
-				return res;
+				return false;
 			}
 			Bundle:stampElfHeader(path: outPath);
 			res:bundledCount: dests:length();
 		}
-
-		res:ok: true;
-		return res;
+		return true;
 	}
 
 	## Removes the built output binary for [manifestPath]. Returns `true` if a file was removed.

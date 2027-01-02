@@ -271,10 +271,17 @@ Class is BindingsBuilder{
 			bi++;
 		}
 
-		# 2. Auto-discovered plugin manifests for sourceDirs entries (`<pluginDir>/<pluginName>.json`)
+		# 2. Auto-discovered plugin manifests for sourceDirs and libDirs entries (`<pluginDir>/<pluginName>.json`)
+		local Array of String is scanDirs: Array();
+		times manifest:sourceDirs:length() { (Int is sdi)
+			scanDirs:add(item: manifest:sourceDirs:get(index: sdi));
+		}
+		times manifest:libDirs:length() { (Int is ldi)
+			scanDirs:add(item: manifest:libDirs:get(index: ldi));
+		}
 		local Int is si: 0;
-		while { si < manifest:sourceDirs:length() } {
-			local String is sdRaw: manifest:sourceDirs:get(index: si);
+		while { si < scanDirs:length() } {
+			local String is sdRaw: scanDirs:get(index: si);
 			local String is sdPath: paths:resolvePath(baseDir: configDir, relPath: sdRaw);
 			if { sdPath != '' && (sdPath:endsWith(suffix: '/src') || sdPath:endsWith(suffix: '\\src')) } then {
 				local String is pluginDir: Path:dirname(path: sdPath);

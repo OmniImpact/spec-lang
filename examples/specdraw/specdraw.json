@@ -11,7 +11,9 @@
   ],
   "source": "src/SpecDraw.spec",
   "sourceDirs": [
-    "src",
+    "src"
+  ],
+  "libDirs": [
     "../../stdlib/src",
     "../../compiler/src",
     "../../pluginlib/stb_image/src",

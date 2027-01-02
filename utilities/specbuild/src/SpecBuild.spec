@@ -196,7 +196,6 @@ Class is SpecBuild{
 		ResolvedManifestGraph is graph,
 		String is backend,
 		Array of String is backends,
-		Array of String is libDirs,
 		Array of String is flags,
 		String is winResObj
 	){
@@ -255,11 +254,11 @@ Class is SpecBuild{
 				specArgs:add(item: sd);
 			}
 		}
-		times libDirs:length() { (Int is li)
-			local String is ld: libDirs:get(index: li, default: '');
+		times graph:libDirs:length() { (Int is li)
+			local String is ld: graph:libDirs:get(index: li, default: '');
 			if { ld != '' } then {
 				specArgs:add(item: '--lib-dir');
-				specArgs:add(item: paths:resolvePath(baseDir: configDir, relPath: ld));
+				specArgs:add(item: ld);
 			}
 		}
 		times flags:length() { (Int is fi)
@@ -583,7 +582,8 @@ Class is SpecBuild{
 			libraries: manifest:libraries,
 			plugins: manifest:plugins,
 			sourcePlugins: manifest:sourcePlugins,
-			includeDefaultPlugins: manifest:includeDefaultPlugins
+			includeDefaultPlugins: manifest:includeDefaultPlugins,
+			libDirs: manifest:libDirs
 		);
 		local String is compiler: :resolveCompilerWithPlugins(
 			customCompiler: customCompiler, configDir: configDir, manifest: manifest,
@@ -615,7 +615,7 @@ Class is SpecBuild{
 		local Array of String is specArgs: :buildCompilerArgs(
 			cli: cli, resolvedSource: resolvedSource, output: targetOut,
 			configDir: configDir, graph: graph, backend: manifest:backend, backends: manifest:backends,
-			libDirs: manifest:libDirs, flags: manifest:flags, winResObj: winResObj
+			flags: manifest:flags, winResObj: winResObj
 		);
 		times bindingsBuilder:generatedSourceDirs:length() { (Int is gdi)
 			specArgs:add(item: '-s');

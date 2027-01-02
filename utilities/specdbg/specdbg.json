@@ -10,7 +10,9 @@
   "output": "../../bin/specdbg",
   "physicalPixelDimensions": false,
   "sourceDirs": [
-    "src",
+    "src"
+  ],
+  "libDirs": [
     "../../stdlib/src",
     "../../compiler/src",
     "../../tooling/src"

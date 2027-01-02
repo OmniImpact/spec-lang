@@ -27,7 +27,7 @@ Class is Driver{
 		['base', 'plugin', 'specnative', SpecNativePlugin],
 		['base', 'compiler', 'driver', [BuildResult, CompilationReport, OsLinkFlags]],
 		['base', 'compiler', 'ir', [
-			ClassAbiHash, IrBlock, IrFunction, IrInst, IrModule, IrType, LibCachePolicy, LibCacheProbeJob, LibCacheProbeResult,
+			ClassAbiHash, IrBlock, IrFunction, IrInst, IrModule, IrStruct, IrType, LibCachePolicy, LibCacheProbeJob, LibCacheProbeResult,
 			LibCacheSlice, LibCacheVerifier, LibMetaSummary, NamespaceMerkleHasher, as IrBinaryCodec(), as PackageCacheKey()
 		]],
 		['base', 'compiler', 'opt', OptimizerPipeline],
@@ -2282,6 +2282,48 @@ Class is Driver{
 		return out;
 	}
 
+	local Function of String is extractStructFromGlobal(String is rawSym){
+		local String is sym: if({ rawSym:startsWith(prefix: '@') }, { rawSym:substring(start: 1, end: rawSym:length()) }, { rawSym });
+		if { sym:startsWith(prefix: '.vtable.') } then { return sym:substring(start: 8, end: sym:length()); }
+		if { sym:startsWith(prefix: '.typename.') } then { return sym:substring(start: 10, end: sym:length()); }
+		if { sym:startsWith(prefix: '.rtti.') } then { return sym:substring(start: 6, end: sym:length()); }
+		if { sym:startsWith(prefix: '.meta.') } then { return sym:substring(start: 6, end: sym:length()); }
+		return '';
+	}
+
+	local Function is appendMissingSliceStructs(LibCacheSlice is sl, [IrFunction] is sliceFns, IrModule is mod){
+		local Map of Boolean is haveSt: Map();
+		range sl:startSt sl:endSt { (Int is si)
+			if { si >= 0 && si < mod:structs:length() } then {
+				haveSt:set(key: mod:structs:get(index: si):name, value: true);
+			}
+		}
+		each sl:extraStructs { (IrStruct is es)
+			haveSt:set(key: es:name, value: true);
+		}
+		each sliceFns { (IrFunction is fn)
+			each fn:blocks { (IrBlock is blk)
+				each blk:insts { (IrInst is inst)
+					local String is stName: '';
+					match inst when [
+						IrInst:AllocObj: local Function(String is _d, String is sn, String is _df){ stName: sn; },
+						IrInst:AllocaStruct: local Function(String is _s, String is sn){ stName: sn; },
+						IrInst:InitStackObj: local Function(String is _d, String is sn){ stName: sn; },
+						IrInst:FieldPtr: local Function(String is _d, String is _o, String is sn, Int is _fi){ stName: sn; },
+						IrInst:GlobalAddr: local Function(String is _d, String is gn){
+							stName: extractStructFromGlobal(rawSym: gn);
+						},
+						else: {}
+					]
+					if { stName != '' && !haveSt:has(key: stName) && mod:structMap:has(key: stName) } then {
+						haveSt:set(key: stName, value: true);
+						sl:extraStructs:push(item: mod:structMap:get(key: stName, default: IrStruct()));
+					}
+				}
+			}
+		}
+	}
+
 	local Function is preparePendingIrSlices(BuildResult is br){
 		if { br:pendingLibSlices:length() == 0 } then { return; }
 		local String is irDir: PackageCacheKey:irCacheDir();
@@ -2296,6 +2338,7 @@ Class is Driver{
 				local [IrFunction] is sliceFns: collectSliceFnsWithSynthesized(
 					sl: sl, definedByName: definedByName, ownedBySlices: br:pendingLibFnNames
 				);
+				appendMissingSliceStructs(sl: sl, sliceFns: sliceFns, mod: br:irMod);
 				sl:saveIrSlicePath: LibCachePolicy:irSlicePath(irDir: irDir, sliceName: sl:name, cacheKey: sl:cacheKey);
 				sl:saveIrSliceData: IrBinaryCodec:encodeIrSlice(fns: sliceFns, strings: br:irMod:stringLiterals);
 				sl:saveMetaPath: LibCachePolicy:metaPath(irDir: irDir, sliceName: sl:name, cacheKey: sl:cacheKey);

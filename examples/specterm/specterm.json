@@ -13,9 +13,11 @@
   "output": "../../bin/specterm",
   "physicalPixelDimensions": false,
   "sourceDirs": [
-    "../../stdlib/src",
-    "../../compiler/src",
     "src"
+  ],
+  "libDirs": [
+    "../../stdlib/src",
+    "../../compiler/src"
   ],
   "bundled": [
     {

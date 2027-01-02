@@ -3,7 +3,9 @@
   "version": "0.1.0",
   "description": "Pure-Spec FFmpeg MediaBackend plugin calling upstream libav*/libsw* via DynLib",
   "sourceDirs": [
-    "src",
+    "src"
+  ],
+  "libDirs": [
     "../../stdlib/src"
   ],
   "libs": [

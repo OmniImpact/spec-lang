@@ -9,7 +9,9 @@
   ],
   "source": "src/SuitShape3D.spec",
   "sourceDirs": [
-    "src",
+    "src"
+  ],
+  "libDirs": [
     "../../stdlib/src",
     "../../compiler/src"
   ],

@@ -8,7 +8,9 @@
   ],
   "source": "src/SpecBind.spec",
   "sourceDirs": [
-    "src",
+    "src"
+  ],
+  "libDirs": [
     "../../stdlib/src",
     "../../compiler/src"
   ],

@@ -9,11 +9,13 @@
   "source": "src/base/compiler/driver/Driver.spec",
   "sourceDirs": [
     "src",
-    "../stdlib/src",
     "../plugins/specobj/src",
     "../plugins/specstruct/src",
     "../plugins/specllvm/src",
     "../plugins/specnative/src"
+  ],
+  "libDirs": [
+    "../stdlib/src"
   ],
   "output": "../bin/spec",
   "bundled": [

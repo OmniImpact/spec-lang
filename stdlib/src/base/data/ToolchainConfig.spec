@@ -176,13 +176,16 @@ Class is ToolchainConfig{
 		local String is baseDir: Path:dirname(path: manifestPath);
 		match Json:parseMapResult(text: raw) when [
 			Result:Ok: local Function(Map of Any is m){
-				local Any is dirsRaw: m['sourceDirs'];
-				if { dirsRaw is Array } then {
-					local Array of Any is arr: dirsRaw as Array;
-					each arr { (Any is item)
-						local String is s: (item as String):trim();
-						if { s != '' } then {
-							out:add(item: ToolchainConfig:resolveRelative(baseDir: baseDir, relPath: s));
+				local [String] is dirKeys: ['sourceDirs', 'libDirs'];
+				each dirKeys { (String is dk)
+					local Any is dirsRaw: m[dk];
+					if { dirsRaw is Array } then {
+						local Array of Any is arr: dirsRaw as Array;
+						each arr { (Any is item)
+							local String is s: (item as String):trim();
+							if { s != '' } then {
+								out:add(item: ToolchainConfig:resolveRelative(baseDir: baseDir, relPath: s));
+							}
 						}
 					}
 				}

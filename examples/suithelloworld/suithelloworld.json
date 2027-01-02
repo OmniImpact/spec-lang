@@ -10,7 +10,9 @@
   ],
   "source": "src/SuitHelloWorld.spec",
   "sourceDirs": [
-    "src",
+    "src"
+  ],
+  "libDirs": [
     "../../stdlib/src",
     "../../compiler/src"
   ],

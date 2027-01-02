@@ -3,7 +3,9 @@
   "version": "0.1.0",
   "description": "Pure-Spec miniaudio MediaBackend plugin calling upstream libminiaudio via DynLib",
   "sourceDirs": [
-    "src",
+    "src"
+  ],
+  "libDirs": [
     "../../stdlib/src"
   ],
   "libs": [

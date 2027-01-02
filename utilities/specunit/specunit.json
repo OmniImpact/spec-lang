@@ -7,7 +7,9 @@
   ],
   "source": "src/SpecUnit.spec",
   "sourceDirs": [
-    "src",
+    "src"
+  ],
+  "libDirs": [
     "../../stdlib/src",
     "../../compiler/src",
     "../../plugins/specobj/src",

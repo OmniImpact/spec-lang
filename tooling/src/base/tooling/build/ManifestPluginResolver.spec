@@ -10,6 +10,7 @@ Class is ResolvedManifestGraph{
 	];
 
 	Array of String is sourceDirs: Array();
+	Array of String is libDirs: Array();
 	Array of String is builtinPlugins: Array();
 	Array of String is externalPlugins: Array();
 	Array of String is dirPluginSpecs: Array();
@@ -108,9 +109,30 @@ Class is ManifestPluginResolver{
 							}
 						} else {
 							local String is fullSd: resolveRel(baseDir: libDir, relPath: sd);
-							appendUnique(dst: out:sourceDirs, seen: seenDirs, val: fullSd);
+							appendUnique(dst: out:libDirs, seen: seenDirs, val: fullSd);
 							if { fullSd != '' && libBuiltins:length() > 0 } then {
 								out:dirPluginSpecs:add(item: "{{fullSd}}={{pluginCsv}}");
+							}
+						}
+					}
+				}
+				local Array is lds: Json:getArray(obj: parsed, key: 'libDirs');
+				times lds:length() { (Int is ldi)
+					local String is ld: Json:getStringAt(arr: lds, index: ldi, default: ''):trim();
+					if { ld != '' } then {
+						if { ld:endsWith(suffix: '.json') } then {
+							local String is nestedL: resolveLibraryManifest(baseDir: libDir, entry: ld);
+							if { nestedL != '' } then {
+								visitLibraryManifest(
+									manifestPath: nestedL, out: out, visitedManifests: visitedManifests,
+									seenDirs: seenDirs, seenExt: seenExt
+								);
+							}
+						} else {
+							local String is fullLd: resolveRel(baseDir: libDir, relPath: ld);
+							appendUnique(dst: out:libDirs, seen: seenDirs, val: fullLd);
+							if { fullLd != '' && libBuiltins:length() > 0 } then {
+								out:dirPluginSpecs:add(item: "{{fullLd}}={{pluginCsv}}");
 							}
 						}
 					}
@@ -133,14 +155,15 @@ Class is ManifestPluginResolver{
 		]
 	}
 
-	## Resolves [sourceDirs], [libraries], [plugins], and [sourcePlugins] for a project manifest at [configDir].
+	## Resolves [sourceDirs], [libDirs], [libraries], [plugins], and [sourcePlugins] for a project manifest at [configDir].
 	Function of ResolvedManifestGraph is resolve(
 		String is configDir,
 		Array of String is sourceDirs,
 		Array of String is libraries,
 		Array of String is plugins,
 		Map of Any is sourcePlugins,
-		Boolean is includeDefaultPlugins
+		Boolean is includeDefaultPlugins,
+		Array of String is libDirs: Array()
 	){
 		local ResolvedManifestGraph is out: ();
 		local Map of Boolean is visitedManifests: Map();
@@ -176,6 +199,23 @@ Class is ManifestPluginResolver{
 					}
 				} else {
 					appendUnique(dst: out:sourceDirs, seen: seenDirs, val: resolveRel(baseDir: configDir, relPath: sd));
+				}
+			}
+		}
+
+		times libDirs:length() { (Int is ldi)
+			local String is ld: libDirs:get(index: ldi, default: ''):trim();
+			if { ld != '' } then {
+				if { ld:endsWith(suffix: '.json') } then {
+					local String is lm: resolveLibraryManifest(baseDir: configDir, entry: ld);
+					if { lm != '' } then {
+						visitLibraryManifest(
+							manifestPath: lm, out: out, visitedManifests: visitedManifests,
+							seenDirs: seenDirs, seenExt: seenExt
+						);
+					}
+				} else {
+					appendUnique(dst: out:libDirs, seen: seenDirs, val: resolveRel(baseDir: configDir, relPath: ld));
 				}
 			}
 		}

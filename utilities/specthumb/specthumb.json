@@ -8,7 +8,9 @@
   ],
   "source": "src/SpecThumb.spec",
   "sourceDirs": [
-    "src",
+    "src"
+  ],
+  "libDirs": [
     "../../stdlib/src"
   ],
   "output": "../../bin/specthumb",

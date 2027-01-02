@@ -102,6 +102,12 @@ Class is ProjectSourceResolver{
 					local String is s: Json:getStringAt(arr: rawSd, index: i, default: '');
 					if { s != '' } then { srcDirs:add(item: s); }
 				}
+				local Array of String is libDirs: Array();
+				local Array is rawLibDirs: Json:getArray(obj: parsed, key: 'libDirs');
+				times rawLibDirs:length() { (Int is i)
+					local String is ld: Json:getStringAt(arr: rawLibDirs, index: i, default: '');
+					if { ld != '' } then { libDirs:add(item: ld); }
+				}
 				local Array of String is libraries: Array();
 				local Array is rawLibs: Json:getArray(obj: parsed, key: 'libraries');
 				times rawLibs:length() { (Int is i)
@@ -118,12 +124,16 @@ Class is ProjectSourceResolver{
 				local Boolean is incDef: Json:getBool(obj: parsed, key: 'includeDefaultPlugins', default: false);
 				local ResolvedManifestGraph is graph: ManifestPluginResolver():resolve(
 					configDir: configDir, sourceDirs: srcDirs, libraries: libraries,
-					plugins: plugins, sourcePlugins: srcPlugins, includeDefaultPlugins: incDef
+					plugins: plugins, sourcePlugins: srcPlugins, includeDefaultPlugins: incDef,
+					libDirs: libDirs
 				);
 				scopes:setDefault(reg: registryForNames(names: graph:builtinPlugins));
 				if { populateLoader } then {
 					times graph:sourceDirs:length() { (Int is si)
 						addDirIfExists(loader: loader, dirPath: graph:sourceDirs:get(index: si, default: ''));
+					}
+					times graph:libDirs:length() { (Int is li)
+						addDirIfExists(loader: loader, dirPath: graph:libDirs:get(index: li, default: ''));
 					}
 				}
 				times graph:dirPluginSpecs:length() { (Int is di)

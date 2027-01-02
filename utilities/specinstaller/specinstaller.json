@@ -9,7 +9,9 @@
   ],
   "source": "src/Main.spec",
   "sourceDirs": [
-    "src",
+    "src"
+  ],
+  "libDirs": [
     "../../stdlib/src",
     "../../compiler/src",
     "../../tooling/src"

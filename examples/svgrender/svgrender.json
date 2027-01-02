@@ -9,7 +9,9 @@
   ],
   "source": "src/SvgRender.spec",
   "sourceDirs": [
-    "src",
+    "src"
+  ],
+  "libDirs": [
     "../../stdlib/src"
   ],
   "output": "../../bin/svgrender",
