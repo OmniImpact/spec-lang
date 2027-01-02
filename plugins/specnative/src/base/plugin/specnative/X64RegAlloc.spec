@@ -15,6 +15,8 @@ Class is X64RegAlloc{
 	Map of Int is allocaRegs: Map();
 	## Maps read-only integer `IrParam` name -> callee-saved register.
 	Map of Int is paramRegs: Map();
+	## Maps hot multi-use integer SSA value name -> callee-saved register.
+	Map of Int is ssaRegs: Map();
 	## Ordered list of callee-saved registers used by the current function.
 	Array of Int is usedRegs: Array();
 	## Total operand use count of every `%name` across the function (for single-use Cmp+CondBr fusion).
@@ -220,29 +222,26 @@ Class is X64RegAlloc{
 		return seen == totalUses;
 	}
 
-	## Analyzes [fn] and assigns up to 5 hot scalar allocas / integer params to `RBX`, `R12`..`R15`.
-	Function is analyze(IrFunction is fn, Boolean is disabled){
-		allocaRegs: Map();
-		paramRegs: Map();
-		usedRegs: Array();
-		useCounts: Map();
-		addrTaken: Map();
-		scalarAllocas: Map();
-
-		local Map of Boolean is allocaCands: Map();
-		local Map of Boolean is floatSlots: Map();
-		local Array of String is candNames: Array();
-		local Array of Boolean is candIsAlloca: Array();
-
-		times fn:blocks:length() { (Int is bi)
-			local IrBlock is blk: fn:blocks:get(index: bi);
-			times blk:insts:length() { (Int is ii)
-				scanInst(inst: blk:insts:get(index: ii), allocaCands: allocaCands, floatSlots: floatSlots);
-			}
+	local Function is tryAddSsaCand(
+		String is dst,
+		Map of Boolean is added,
+		Array of String is candNames,
+		Array of Int is candKinds
+	){
+		if { dst != '' && !added:has(key: dst) && useCounts:get(key: dst, default: 0) >= 2 } then {
+			added:set(key: dst, value: true);
+			candNames:add(item: dst);
+			candKinds:add(item: 2);
 		}
-		if { disabled } then { return; }
+	}
 
-		# Collect eligible non-address-taken allocas (seen >= 2 times) and integer params (seen >= 2 times)
+	local Function is collectCandidates(
+		IrFunction is fn,
+		Map of Boolean is allocaCands,
+		Map of Boolean is floatSlots,
+		Array of String is candNames,
+		Array of Int is candKinds
+	){
 		local Map of Boolean is added: Map();
 		times fn:blocks:length() { (Int is bi)
 			local IrBlock is blk: fn:blocks:get(index: bi);
@@ -257,8 +256,63 @@ Class is X64RegAlloc{
 						if { okSlot } then {
 							added:set(key: slot, value: true);
 							candNames:add(item: slot);
-							candIsAlloca:add(item: true);
+							candKinds:add(item: 1);
 						}
+					},
+					IrInst:Load: local Function(String is dst, String is slot, IrType is ty){
+						if { !isFloat(ty: ty) && !allocaCands:has(key: slot) } then {
+							tryAddSsaCand(dst: dst, added: added, candNames: candNames, candKinds: candKinds);
+						}
+					},
+					IrInst:BinOp: local Function(String is dst, String is _op, String is _l, String is _r, IrType is ty){
+						if { !isFloat(ty: ty) } then {
+							tryAddSsaCand(dst: dst, added: added, candNames: candNames, candKinds: candKinds);
+						}
+					},
+					IrInst:UnaryOp: local Function(String is dst, String is _op, String is _v, IrType is ty){
+						if { !isFloat(ty: ty) } then {
+							tryAddSsaCand(dst: dst, added: added, candNames: candNames, candKinds: candKinds);
+						}
+					},
+					IrInst:Cmp: local Function(String is dst, String is _op, String is _l, String is _r, IrType is _ty){
+						tryAddSsaCand(dst: dst, added: added, candNames: candNames, candKinds: candKinds);
+					},
+					IrInst:IrCast: local Function(String is dst, String is _v, IrType is _f, IrType is toType){
+						if { !isFloat(ty: toType) } then {
+							tryAddSsaCand(dst: dst, added: added, candNames: candNames, candKinds: candKinds);
+						}
+					},
+					IrInst:IrCastU: local Function(String is dst, String is _v, IrType is _f, IrType is toType){
+						if { !isFloat(ty: toType) } then {
+							tryAddSsaCand(dst: dst, added: added, candNames: candNames, candKinds: candKinds);
+						}
+					},
+					IrInst:IrCall: local Function(String is dst, Boolean is hasDst, IrType is retType, String is _c, [IrType] is _at, [String] is _args){
+						if { hasDst && !isFloat(ty: retType) } then {
+							tryAddSsaCand(dst: dst, added: added, candNames: candNames, candKinds: candKinds);
+						}
+					},
+					IrInst:IndirectCall: local Function(String is dst, Boolean is hasDst, IrType is retType, String is _fp, [IrType] is _at, [String] is _args){
+						if { hasDst && !isFloat(ty: retType) } then {
+							tryAddSsaCand(dst: dst, added: added, candNames: candNames, candKinds: candKinds);
+						}
+					},
+					IrInst:IndirectCallVariadic: local Function(
+						String is dst, Boolean is hasDst, IrType is retType, String is _fp,
+						[IrType] is _ft, [IrType] is _at, [String] is _args
+					){
+						if { hasDst && !isFloat(ty: retType) } then {
+							tryAddSsaCand(dst: dst, added: added, candNames: candNames, candKinds: candKinds);
+						}
+					},
+					IrInst:AllocObj: local Function(String is dst, String is _s, String is _d){
+						tryAddSsaCand(dst: dst, added: added, candNames: candNames, candKinds: candKinds);
+					},
+					IrInst:ConstString: local Function(String is dst, Int is _sid){
+						tryAddSsaCand(dst: dst, added: added, candNames: candNames, candKinds: candKinds);
+					},
+					IrInst:GlobalAddr: local Function(String is dst, String is _g){
+						tryAddSsaCand(dst: dst, added: added, candNames: candNames, candKinds: candKinds);
 					},
 					else: {}
 				]
@@ -269,9 +323,38 @@ Class is X64RegAlloc{
 			if { !isFloat(ty: p:ty) && !added:has(key: p:name) && useCounts:get(key: p:name, default: 0) >= 2 } then {
 				added:set(key: p:name, value: true);
 				candNames:add(item: p:name);
-				candIsAlloca:add(item: false);
+				candKinds:add(item: 0);
 			}
 		}
+	}
+
+	## Analyzes [fn] and assigns up to 5 hot scalar allocas / integer params / SSA values to `RBX`, `R12`..`R15`.
+	Function is analyze(IrFunction is fn, Boolean is disabled){
+		allocaRegs: Map();
+		paramRegs: Map();
+		ssaRegs: Map();
+		usedRegs: Array();
+		useCounts: Map();
+		addrTaken: Map();
+		scalarAllocas: Map();
+
+		local Map of Boolean is allocaCands: Map();
+		local Map of Boolean is floatSlots: Map();
+		local Array of String is candNames: Array();
+		local Array of Int is candKinds: Array(); # 0=param, 1=alloca, 2=ssa
+
+		times fn:blocks:length() { (Int is bi)
+			local IrBlock is blk: fn:blocks:get(index: bi);
+			times blk:insts:length() { (Int is ii)
+				scanInst(inst: blk:insts:get(index: ii), allocaCands: allocaCands, floatSlots: floatSlots);
+			}
+		}
+		if { disabled } then { return; }
+
+		collectCandidates(
+			fn: fn, allocaCands: allocaCands, floatSlots: floatSlots,
+			candNames: candNames, candKinds: candKinds
+		);
 
 		# Greedily pick up to 5 highest-use candidates for RBX, R12, R13, R14, R15
 		local [Int] is pool: [X64Encoder:RBX, X64Encoder:R12, X64Encoder:R13, X64Encoder:R14, X64Encoder:R15];
@@ -294,9 +377,12 @@ Class is X64RegAlloc{
 				picked:set(index: bestIdx, item: true);
 				local Int is reg: pool:get(index: ri);
 				local String is nm: candNames:get(index: bestIdx, default: '');
+				local Int is kind: candKinds:get(index: bestIdx, default: 0);
 				usedRegs:add(item: reg);
-				if { candIsAlloca:get(index: bestIdx, default: false) } then {
+				if { kind == 1 } then {
 					allocaRegs:set(key: nm, value: reg);
+				} else if { kind == 2 } then {
+					ssaRegs:set(key: nm, value: reg);
 				} else {
 					paramRegs:set(key: nm, value: reg);
 				}

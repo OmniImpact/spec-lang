@@ -102,6 +102,16 @@ Class is X64Encoder{
 		return p;
 	}
 
+	## Emits `lea dst, [rip + rel32]` (7 bytes) with a zero placeholder, returning the 4-byte disp patch offset.
+	Function of Int is leaRipRel32Placeholder(Int is dst){
+		rex(w: true, reg: dst, rm: 0);
+		code:writeU8(v: 0x8D);
+		code:writeU8(v: ((dst & 7) << 3) | 5);
+		local Int is p: code:length();
+		code:writeI32(v: 0);
+		return p;
+	}
+
 	## Emits `mov dst, imm` using the shortest x86-64 encoding (`xor r32`, `mov r32`, sign-extended `imm32`, or `movabs`).
 	Function is movRI64(Int is dst, Int is imm){
 		if { imm == 0 } then {

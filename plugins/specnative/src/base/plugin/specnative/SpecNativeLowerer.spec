@@ -22,6 +22,8 @@ Class is SpecNativeLowerer{
 	local Boolean is emitDebug: false;
 	local Map of Int is fnConstInts: Map();
 	local Map of Int is fnConstFloatBits: Map();
+	local Map of Int is fnConstStrings: Map();
+	local Map of String is fnGlobalAddrs: Map();
 	local Map of Int is fnRegAliases: Map();
 	local Map of Int is fnAllocaBufs: Map();
 	local Map of String is fnFieldBases: Map();
@@ -65,11 +67,11 @@ Class is SpecNativeLowerer{
 	}
 
 	local Function is emitAddrReloc(Int is dstReg, Int is kind, Int is off){
-		dataRelocs:add(item: AddrReloc(patchPos: enc:movRI64Placeholder(dst: dstReg), kind: kind, offset: off));
+		dataRelocs:add(item: AddrReloc(patchPos: enc:leaRipRel32Placeholder(dst: dstReg), kind: kind, offset: off));
 	}
 
 	local Function is emitFnAddrLoad(String is fnName, Int is dstReg){
-		fnAddrRelocs:add(item: SymReloc(patchPos: enc:movRI64Placeholder(dst: dstReg), name: fnName));
+		fnAddrRelocs:add(item: SymReloc(patchPos: enc:leaRipRel32Placeholder(dst: dstReg), name: fnName));
 	}
 
 	local Function of Int is structSize(IrModule is mod, String is structName){
@@ -367,10 +369,22 @@ Class is SpecNativeLowerer{
 		if { regAlloc:paramRegs:has(key: val) } then {
 			return regAlloc:paramRegs:get(key: val, default: -1);
 		}
+		if { regAlloc:ssaRegs:has(key: val) } then {
+			return regAlloc:ssaRegs:get(key: val, default: -1);
+		}
 		if { fnRegAliases:has(key: val) } then {
 			return fnRegAliases:get(key: val, default: -1);
 		}
 		return -1;
+	}
+
+	local Function is emitStoreResult(Map of Int is slots, Array of Int is nextOff, String is dst, Int is srcReg){
+		if { regAlloc:ssaRegs:has(key: dst) } then {
+			enc:movRR(dst: regAlloc:ssaRegs:get(key: dst, default: X64Encoder:RBX), src: srcReg);
+			return;
+		}
+		local Int is d: assignSlot(slots: slots, nextOff: nextOff, name: dst, bytes: 8);
+		enc:storeRbp(disp: d, src: srcReg);
 	}
 
 	local Function of Int is resolveRegOrLoad(Map of Int is slots, String is val, Int is scratchReg){
@@ -400,6 +414,14 @@ Class is SpecNativeLowerer{
 		}
 		if { fnConstFloatBits:has(key: val) } then {
 			enc:movRI64(dst: dstReg, imm: fnConstFloatBits:get(key: val, default: 0));
+			return;
+		}
+		if { fnConstStrings:has(key: val) } then {
+			emitAddrReloc(dstReg: dstReg, kind: AddrReloc:RODATA, off: stringHdrOffsets:get(key: "{{fnConstStrings:get(key: val, default: 0)}}", default: 0));
+			return;
+		}
+		if { fnGlobalAddrs:has(key: val) } then {
+			emitGlobalLoad(globalName: fnGlobalAddrs:get(key: val, default: ''), dstReg: dstReg);
 			return;
 		}
 		if { fnAllocaBufs:has(key: val) } then {
@@ -608,11 +630,11 @@ Class is SpecNativeLowerer{
 		enc:callR(reg: X64Encoder:R11);
 		popStackArgs(cleanupBytes: clean);
 		if { hasDst && dst != '' } then {
-			local Int is d: assignSlot(slots: slots, nextOff: nextOff, name: dst, bytes: 8);
 			if { isFloatType(ty: retType) } then {
+				local Int is d: assignSlot(slots: slots, nextOff: nextOff, name: dst, bytes: 8);
 				enc:movsdStoreRbp(disp: d, xmm: X64Encoder:XMM0);
 			} else {
-				enc:storeRbp(disp: d, src: X64Encoder:RAX);
+				emitStoreResult(slots: slots, nextOff: nextOff, dst: dst, srcReg: X64Encoder:RAX);
 			}
 		}
 	}
@@ -846,7 +868,6 @@ Class is SpecNativeLowerer{
 		IrType is toType,
 		Boolean is isUnsigned
 	){
-		local Int is d: assignSlot(slots: slots, nextOff: nextOff, name: dst, bytes: 8);
 		emitLoadVal(slots: slots, val: val, dstReg: X64Encoder:RAX);
 		local Int is fromBits: intBitWidth(ty: fromType);
 		local Int is toBits: intBitWidth(ty: toType);
@@ -868,7 +889,7 @@ Class is SpecNativeLowerer{
 				}
 			}
 		}
-		enc:storeRbp(disp: d, src: X64Encoder:RAX);
+		emitStoreResult(slots: slots, nextOff: nextOff, dst: dst, srcReg: X64Encoder:RAX);
 	}
 
 	local Function is lowerFloatCast(
@@ -891,7 +912,7 @@ Class is SpecNativeLowerer{
 				} else {
 					enc:movqRXmm(gp: X64Encoder:RAX, xmm: X64Encoder:XMM0);
 				}
-				enc:storeRbp(disp: d, src: X64Encoder:RAX);
+				emitStoreResult(slots: slots, nextOff: nextOff, dst: dst, srcReg: X64Encoder:RAX);
 			} else {
 				emitLoadVal(slots: slots, val: val, dstReg: X64Encoder:RAX);
 				if { toType == IrType:F32 } then {
@@ -950,7 +971,7 @@ Class is SpecNativeLowerer{
 			enc:patchRel32(patchPos: f2bNan, targetPos: enc:pos());
 			enc:xorRR(dst: X64Encoder:RAX, src: X64Encoder:RAX);
 			enc:patchRel32(patchPos: f2bEnd, targetPos: enc:pos());
-			enc:storeRbp(disp: d, src: X64Encoder:RAX);
+			emitStoreResult(slots: slots, nextOff: nextOff, dst: dst, srcReg: X64Encoder:RAX);
 			return;
 		}
 		if { fromType == IrType:F32 } then {
@@ -966,7 +987,7 @@ Class is SpecNativeLowerer{
 				emitSignExtendBits(bits: toBits);
 			}
 		}
-		enc:storeRbp(disp: d, src: X64Encoder:RAX);
+		emitStoreResult(slots: slots, nextOff: nextOff, dst: dst, srcReg: X64Encoder:RAX);
 	}
 
 	local Function is lowerCast(
@@ -1041,7 +1062,6 @@ Class is SpecNativeLowerer{
 		String is rhs,
 		IrType is ty
 	){
-		local Int is d: assignSlot(slots: slots, nextOff: nextOff, name: dst, bytes: 8);
 		emitLoadFloatVal(slots: slots, val: lhs, ty: ty, dstXmm: X64Encoder:XMM0);
 		emitLoadFloatVal(slots: slots, val: rhs, ty: ty, dstXmm: X64Encoder:XMM1);
 		local Boolean is swap: op == '<' || op == 'olt' || op == '<=' || op == 'ole';
@@ -1071,7 +1091,7 @@ Class is SpecNativeLowerer{
 			enc:xorRR(dst: X64Encoder:RAX, src: X64Encoder:RAX);
 			enc:patchRel32(patchPos: feqEnd, targetPos: enc:pos());
 		}
-		enc:storeRbp(disp: d, src: X64Encoder:RAX);
+		emitStoreResult(slots: slots, nextOff: nextOff, dst: dst, srcReg: X64Encoder:RAX);
 	}
 
 	local Function is lowerBinOp(String is op){
@@ -1124,7 +1144,6 @@ Class is SpecNativeLowerer{
 	}
 
 	local Function is lowerAllocObj(IrModule is mod, Map of Int is slots, Array of Int is nextOff, String is dst, String is structName, String is destroyFn){
-		local Int is d: assignSlot(slots: slots, nextOff: nextOff, name: dst, bytes: 8);
 		local Int is sz: structSize(mod: mod, structName: structName);
 		enc:movRI64(dst: X64Encoder:RDI, imm: sz);
 		local String is bareDfn: stripAt(sym: destroyFn);
@@ -1135,7 +1154,7 @@ Class is SpecNativeLowerer{
 		}
 		callRelocs:add(item: SymReloc(patchPos: enc:callRel32Placeholder(), name: 'spec_alloc_obj'));
 		emitInitObjHeader(structName: structName, objReg: X64Encoder:RAX);
-		enc:storeRbp(disp: d, src: X64Encoder:RAX);
+		emitStoreResult(slots: slots, nextOff: nextOff, dst: dst, srcReg: X64Encoder:RAX);
 	}
 
 	local Function is lowerInitStackObj(IrModule is mod, Map of Int is slots, Array of Int is nextOff, String is dst, String is structName){
@@ -1153,8 +1172,8 @@ Class is SpecNativeLowerer{
 	}
 
 	local Function is lowerUnaryOp(Map of Int is slots, Array of Int is nextOff, String is dst, String is op, String is operand, IrType is ty){
-		local Int is d: assignSlot(slots: slots, nextOff: nextOff, name: dst, bytes: 8);
 		if { isFloatType(ty: ty) && op == '-' } then {
+			local Int is d: assignSlot(slots: slots, nextOff: nextOff, name: dst, bytes: 8);
 			emitLoadFloatVal(slots: slots, val: operand, ty: ty, dstXmm: X64Encoder:XMM0);
 			enc:movqRXmm(gp: X64Encoder:RAX, xmm: X64Encoder:XMM0);
 			local Int is signBit: if({ ty == IrType:F32 }, { 1 << 31 }, { 1 << 63 });
@@ -1176,7 +1195,177 @@ Class is SpecNativeLowerer{
 		} else {
 			recordUnsupported(label: "UnaryOp:{{op}}");
 		}
-		enc:storeRbp(disp: d, src: X64Encoder:RAX);
+		emitStoreResult(slots: slots, nextOff: nextOff, dst: dst, srcReg: X64Encoder:RAX);
+	}
+
+	local Function is emitMemAddrToR10(Map of Int is slots, String is ptrVal, String is offVal){
+		emitLoadVal(slots: slots, val: ptrVal, dstReg: X64Encoder:R10);
+		if { fnConstInts:has(key: offVal) } then {
+			local Int is imm: fnConstInts:get(key: offVal, default: 0);
+			if { imm == 0 } then { return; }
+			if { imm >= -2147483648 && imm <= 2147483647 } then {
+				enc:aluRI32(dst: X64Encoder:R10, subOp: 0, imm: imm);
+				return;
+			}
+		}
+		local Int is offReg: resolveRegOrLoad(slots: slots, val: offVal, scratchReg: X64Encoder:RCX);
+		enc:addRR(dst: X64Encoder:R10, src: offReg);
+	}
+
+	local Function of Boolean is tryInlineStaticTlsIntrinsic(
+		Map of Int is slots,
+		Array of Int is nextOff,
+		String is dst,
+		Boolean is hasDst,
+		String is bareCallee,
+		[String] is args
+	){
+		if { elf:isDynamic } then { return false; }
+		local Int is argc: args:length();
+		if { argc == 0 && bareCallee == 'spec_pool_frame' } then {
+			enc:fsLoadMem(dst: X64Encoder:RAX, disp: 32);
+			if { hasDst && dst != '' } then {
+				emitStoreResult(slots: slots, nextOff: nextOff, dst: dst, srcReg: X64Encoder:RAX);
+			}
+			return true;
+		}
+		if { argc == 1 && bareCallee == 'spec_pool_release_to' } then {
+			local Int is markReg: resolveRegOrLoad(slots: slots, val: args:get(index: 0, default: '0'), scratchReg: X64Encoder:RDI);
+			enc:fsLoadMem(dst: X64Encoder:RAX, disp: 32);
+			enc:cmpRR(lhs: X64Encoder:RAX, rhs: markReg);
+			local Int is skipRel: enc:jleRel32Placeholder();
+			enc:movRR(dst: X64Encoder:RDI, src: markReg);
+			callRelocs:add(item: SymReloc(patchPos: enc:callRel32Placeholder(), name: 'spec_pool_release_to'));
+			enc:patchRel32(patchPos: skipRel, targetPos: enc:pos());
+			return true;
+		}
+		if { argc == 2 && bareCallee == 'spec_pool_release_to_transfer' } then {
+			local Int is markReg: resolveRegOrLoad(slots: slots, val: args:get(index: 0, default: '0'), scratchReg: X64Encoder:RDI);
+			enc:fsLoadMem(dst: X64Encoder:RAX, disp: 32);
+			enc:cmpRR(lhs: X64Encoder:RAX, rhs: markReg);
+			local Int is skipTr: enc:jleRel32Placeholder();
+			enc:movRR(dst: X64Encoder:RDI, src: markReg);
+			emitLoadVal(slots: slots, val: args:get(index: 1, default: '0'), dstReg: X64Encoder:RSI);
+			callRelocs:add(item: SymReloc(patchPos: enc:callRel32Placeholder(), name: 'spec_pool_release_to_transfer'));
+			enc:patchRel32(patchPos: skipTr, targetPos: enc:pos());
+			return true;
+		}
+		if { argc == 1 && bareCallee == '__spec_mem_tls_get_i64' } then {
+			local String is slotArg: args:get(index: 0, default: '0');
+			if { fnConstInts:has(key: slotArg) } then {
+				local Int is disp: (fnConstInts:get(key: slotArg, default: 0) & 31) * 8;
+				enc:fsLoadMem(dst: X64Encoder:RAX, disp: disp);
+				if { hasDst && dst != '' } then {
+					emitStoreResult(slots: slots, nextOff: nextOff, dst: dst, srcReg: X64Encoder:RAX);
+				}
+				return true;
+			}
+		}
+		if { argc == 2 && bareCallee == '__spec_mem_tls_set_i64' } then {
+			local String is slotArg: args:get(index: 0, default: '0');
+			if { fnConstInts:has(key: slotArg) } then {
+				local Int is disp: (fnConstInts:get(key: slotArg, default: 0) & 31) * 8;
+				local Int is valReg: resolveRegOrLoad(slots: slots, val: args:get(index: 1, default: '0'), scratchReg: X64Encoder:RAX);
+				enc:fsStoreMem(disp: disp, src: valReg);
+				return true;
+			}
+		}
+		return false;
+	}
+
+	local Function of Boolean is tryInlineMemIntrinsic(
+		Map of Int is slots,
+		Array of Int is nextOff,
+		String is dst,
+		Boolean is hasDst,
+		String is bareCallee,
+		[String] is args
+	){
+		if { tryInlineStaticTlsIntrinsic(slots: slots, nextOff: nextOff, dst: dst, hasDst: hasDst, bareCallee: bareCallee, args: args) } then {
+			return true;
+		}
+		local Int is argc: args:length();
+		if { argc == 1 && (bareCallee == '__spec_mem_obj_to_addr' || bareCallee == '__spec_mem_addr_to_obj' || bareCallee == '__spec_mem_check_ptr' || bareCallee == '__spec_mem_check_ptr_nz') } then {
+			if { hasDst && dst != '' } then {
+				local Int is vReg: resolveRegOrLoad(slots: slots, val: args:get(index: 0, default: '0'), scratchReg: X64Encoder:RAX);
+				emitStoreResult(slots: slots, nextOff: nextOff, dst: dst, srcReg: vReg);
+			}
+			return true;
+		}
+		if { argc == 2 && (bareCallee == '__spec_mem_load_i64' || bareCallee == '__spec_mem_load_ptr') } then {
+			local String is ptrArg: args:get(index: 0, default: '0');
+			local String is offArg: args:get(index: 1, default: '0');
+			if { fnConstInts:has(key: offArg) } then {
+				local Int is imm: fnConstInts:get(key: offArg, default: 0);
+				if { imm >= -2147483648 && imm <= 2147483647 } then {
+					local Int is baseReg: resolveRegOrLoad(slots: slots, val: ptrArg, scratchReg: X64Encoder:R10);
+					enc:loadMem(dst: X64Encoder:RAX, base: baseReg, disp: imm);
+					if { hasDst && dst != '' } then {
+						emitStoreResult(slots: slots, nextOff: nextOff, dst: dst, srcReg: X64Encoder:RAX);
+					}
+					return true;
+				}
+			}
+			emitMemAddrToR10(slots: slots, ptrVal: ptrArg, offVal: offArg);
+			enc:loadMem(dst: X64Encoder:RAX, base: X64Encoder:R10, disp: 0);
+			if { hasDst && dst != '' } then {
+				emitStoreResult(slots: slots, nextOff: nextOff, dst: dst, srcReg: X64Encoder:RAX);
+			}
+			return true;
+		}
+		if { argc == 3 && (bareCallee == '__spec_mem_store_i64' || bareCallee == '__spec_mem_store_ptr') } then {
+			local String is ptrArg: args:get(index: 0, default: '0');
+			local String is offArg: args:get(index: 1, default: '0');
+			local String is valArg: args:get(index: 2, default: '0');
+			if { fnConstInts:has(key: offArg) } then {
+				local Int is imm: fnConstInts:get(key: offArg, default: 0);
+				if { imm >= -2147483648 && imm <= 2147483647 } then {
+					local Int is baseReg: resolveRegOrLoad(slots: slots, val: ptrArg, scratchReg: X64Encoder:R10);
+					local Int is valReg: resolveRegOrLoad(slots: slots, val: valArg, scratchReg: X64Encoder:RAX);
+					enc:storeMem(base: baseReg, disp: imm, src: valReg);
+					return true;
+				}
+			}
+			emitMemAddrToR10(slots: slots, ptrVal: ptrArg, offVal: offArg);
+			local Int is valReg: resolveRegOrLoad(slots: slots, val: valArg, scratchReg: X64Encoder:RAX);
+			enc:storeMem(base: X64Encoder:R10, disp: 0, src: valReg);
+			return true;
+		}
+		if { argc == 2 && (bareCallee == '__spec_mem_load_byte' || bareCallee == '__spec_mem_load_u32' || bareCallee == '__spec_mem_load_i32' || bareCallee == '__spec_mem_load_s32') } then {
+			emitMemAddrToR10(slots: slots, ptrVal: args:get(index: 0, default: '0'), offVal: args:get(index: 1, default: '0'));
+			if { bareCallee == '__spec_mem_load_byte' } then {
+				enc:loadU8(dst: X64Encoder:RAX, base: X64Encoder:R10);
+			} else if { bareCallee == '__spec_mem_load_s32' } then {
+				enc:loadS32(dst: X64Encoder:RAX, base: X64Encoder:R10);
+			} else {
+				enc:loadU32(dst: X64Encoder:RAX, base: X64Encoder:R10);
+			}
+			if { hasDst && dst != '' } then {
+				emitStoreResult(slots: slots, nextOff: nextOff, dst: dst, srcReg: X64Encoder:RAX);
+			}
+			return true;
+		}
+		if { argc == 3 && (bareCallee == '__spec_mem_store_byte' || bareCallee == '__spec_mem_store_i32') } then {
+			emitMemAddrToR10(slots: slots, ptrVal: args:get(index: 0, default: '0'), offVal: args:get(index: 1, default: '0'));
+			local Int is valReg: resolveRegOrLoad(slots: slots, val: args:get(index: 2, default: '0'), scratchReg: X64Encoder:RAX);
+			if { bareCallee == '__spec_mem_store_byte' } then {
+				enc:storeU8(base: X64Encoder:R10, src: valReg);
+			} else {
+				enc:storeU32(base: X64Encoder:R10, src: valReg);
+			}
+			return true;
+		}
+		if { argc == 0 && bareCallee == '__spec_mem_is_multithreaded' } then {
+			emitGlobalLoad(globalName: '__active_threads__', dstReg: X64Encoder:R10);
+			enc:loadMem(dst: X64Encoder:RAX, base: X64Encoder:R10, disp: 0);
+			enc:aluRI32(dst: X64Encoder:RAX, subOp: 7, imm: 0);
+			enc:setccRax(cc: 0x9F);
+			if { hasDst && dst != '' } then {
+				emitStoreResult(slots: slots, nextOff: nextOff, dst: dst, srcReg: X64Encoder:RAX);
+			}
+			return true;
+		}
+		return false;
 	}
 
 	local Function is lowerDirectCall(
@@ -1191,6 +1380,9 @@ Class is SpecNativeLowerer{
 		Boolean is setAlFpCount: false
 	){
 		local String is bareCallee: stripAt(sym: callee);
+		if { tryInlineMemIntrinsic(slots: slots, nextOff: nextOff, dst: dst, hasDst: hasDst, bareCallee: bareCallee, args: args) } then {
+			return;
+		}
 		if { bareCallee:startsWith(prefix: '__spec_dynlib_call_') && args:length() >= 1 } then {
 			local [IrType] is subTypes: [];
 			local [String] is subArgs: [];
@@ -1205,14 +1397,13 @@ Class is SpecNativeLowerer{
 				fnPtr: args:get(index: 0, default: '0'), argTypes: subTypes, args: subArgs, setAlFpCount: false
 			);
 			if { hasDst && dst != '' && (bareCallee:startsWith(prefix: '__spec_dynlib_call_i32_') || bareCallee:startsWith(prefix: '__spec_dynlib_call_u32_')) } then {
-				local Int is dExt: slots:get(key: dst, default: -8);
-				enc:loadRbp(dst: X64Encoder:RAX, disp: dExt);
+				emitLoadVal(slots: slots, val: dst, dstReg: X64Encoder:RAX);
 				if { bareCallee:startsWith(prefix: '__spec_dynlib_call_i32_') } then {
 					emitSignExtendBits(bits: 32);
 				} else {
 					emitMaskBits(bits: 32);
 				}
-				enc:storeRbp(disp: dExt, src: X64Encoder:RAX);
+				emitStoreResult(slots: slots, nextOff: nextOff, dst: dst, srcReg: X64Encoder:RAX);
 			}
 			return;
 		}
@@ -1224,11 +1415,11 @@ Class is SpecNativeLowerer{
 		callRelocs:add(item: SymReloc(patchPos: enc:callRel32Placeholder(), name: callee));
 		popStackArgs(cleanupBytes: clean);
 		if { hasDst && dst != '' } then {
-			local Int is d: assignSlot(slots: slots, nextOff: nextOff, name: dst, bytes: 8);
 			if { isFloatType(ty: retType) } then {
+				local Int is d: assignSlot(slots: slots, nextOff: nextOff, name: dst, bytes: 8);
 				enc:movsdStoreRbp(disp: d, xmm: X64Encoder:XMM0);
 			} else {
-				enc:storeRbp(disp: d, src: X64Encoder:RAX);
+				emitStoreResult(slots: slots, nextOff: nextOff, dst: dst, srcReg: X64Encoder:RAX);
 			}
 		}
 	}
@@ -1442,9 +1633,15 @@ Class is SpecNativeLowerer{
 				fnConstInts:set(key: dst, value: if({ value }, { 1 }, { 0 }));
 			},
 			IrInst:ConstString: local Function(String is dst, Int is strId){
-				local Int is d: assignSlot(slots: slots, nextOff: nextOff, name: dst, bytes: 8);
-				emitAddrReloc(dstReg: X64Encoder:RAX, kind: AddrReloc:RODATA, off: stringHdrOffsets:get(key: "{{strId}}", default: 0));
-				enc:storeRbp(disp: d, src: X64Encoder:RAX);
+				if { !emitDebug && !regAlloc:ssaRegs:has(key: dst) && regAlloc:useCounts:get(key: dst, default: 0) <= 1 } then {
+					fnConstStrings:set(key: dst, value: strId);
+					return;
+				}
+				local Int is dstReg: if({ regAlloc:ssaRegs:has(key: dst) }, { regAlloc:ssaRegs:get(key: dst, default: X64Encoder:RAX) }, { X64Encoder:RAX });
+				emitAddrReloc(dstReg: dstReg, kind: AddrReloc:RODATA, off: stringHdrOffsets:get(key: "{{strId}}", default: 0));
+				if { !regAlloc:ssaRegs:has(key: dst) } then {
+					enc:storeRbp(disp: assignSlot(slots: slots, nextOff: nextOff, name: dst, bytes: 8), src: X64Encoder:RAX);
+				}
 			},
 			IrInst:Alloca: local Function(String is slot, IrType is _ty){
 				if { regAlloc:allocaRegs:has(key: slot) } then {
@@ -1466,20 +1663,28 @@ Class is SpecNativeLowerer{
 				lowerInitStackObj(mod: mod, slots: slots, nextOff: nextOff, dst: dst, structName: structName);
 			},
 			IrInst:Load: local Function(String is dst, String is slot, IrType is _ty){
-				local Int is d: assignSlot(slots: slots, nextOff: nextOff, name: dst, bytes: 8);
 				if { regAlloc:allocaRegs:has(key: slot) } then {
-					enc:storeRbp(disp: d, src: regAlloc:allocaRegs:get(key: slot, default: X64Encoder:RBX));
+					emitStoreResult(slots: slots, nextOff: nextOff, dst: dst, srcReg: regAlloc:allocaRegs:get(key: slot, default: X64Encoder:RBX));
 				} else if { fnAllocaBufs:has(key: slot) } then {
-					enc:loadRbp(dst: X64Encoder:RAX, disp: fnAllocaBufs:get(key: slot, default: -8));
-					enc:storeRbp(disp: d, src: X64Encoder:RAX);
+					local Int is targetReg: if({ regAlloc:ssaRegs:has(key: dst) }, { regAlloc:ssaRegs:get(key: dst, default: X64Encoder:RAX) }, { X64Encoder:RAX });
+					enc:loadRbp(dst: targetReg, disp: fnAllocaBufs:get(key: slot, default: -8));
+					if { !regAlloc:ssaRegs:has(key: dst) } then {
+						enc:storeRbp(disp: assignSlot(slots: slots, nextOff: nextOff, name: dst, bytes: 8), src: X64Encoder:RAX);
+					}
 				} else if { fnFieldBases:has(key: slot) } then {
 					local Int is baseReg: resolveRegOrLoad(slots: slots, val: fnFieldBases:get(key: slot, default: ''), scratchReg: X64Encoder:R10);
-					enc:loadMem(dst: X64Encoder:RAX, base: baseReg, disp: fnFieldDisps:get(key: slot, default: 0));
-					enc:storeRbp(disp: d, src: X64Encoder:RAX);
+					local Int is targetReg: if({ regAlloc:ssaRegs:has(key: dst) }, { regAlloc:ssaRegs:get(key: dst, default: X64Encoder:RAX) }, { X64Encoder:RAX });
+					enc:loadMem(dst: targetReg, base: baseReg, disp: fnFieldDisps:get(key: slot, default: 0));
+					if { !regAlloc:ssaRegs:has(key: dst) } then {
+						enc:storeRbp(disp: assignSlot(slots: slots, nextOff: nextOff, name: dst, bytes: 8), src: X64Encoder:RAX);
+					}
 				} else {
 					local Int is ptrReg: resolveRegOrLoad(slots: slots, val: slot, scratchReg: X64Encoder:R10);
-					enc:loadMem(dst: X64Encoder:RAX, base: ptrReg, disp: 0);
-					enc:storeRbp(disp: d, src: X64Encoder:RAX);
+					local Int is targetReg: if({ regAlloc:ssaRegs:has(key: dst) }, { regAlloc:ssaRegs:get(key: dst, default: X64Encoder:RAX) }, { X64Encoder:RAX });
+					enc:loadMem(dst: targetReg, base: ptrReg, disp: 0);
+					if { !regAlloc:ssaRegs:has(key: dst) } then {
+						enc:storeRbp(disp: assignSlot(slots: slots, nextOff: nextOff, name: dst, bytes: 8), src: X64Encoder:RAX);
+					}
 				}
 			},
 			IrInst:Store: local Function(String is slot, String is val, IrType is ty){
@@ -1523,9 +1728,15 @@ Class is SpecNativeLowerer{
 				fnFieldDisps:set(key: dst, value: index * 8);
 			},
 			IrInst:GlobalAddr: local Function(String is dst, String is globalName){
-				local Int is d: assignSlot(slots: slots, nextOff: nextOff, name: dst, bytes: 8);
-				emitGlobalLoad(globalName: globalName, dstReg: X64Encoder:RAX);
-				enc:storeRbp(disp: d, src: X64Encoder:RAX);
+				if { !emitDebug && !regAlloc:ssaRegs:has(key: dst) && regAlloc:useCounts:get(key: dst, default: 0) <= 1 } then {
+					fnGlobalAddrs:set(key: dst, value: globalName);
+					return;
+				}
+				local Int is dstReg: if({ regAlloc:ssaRegs:has(key: dst) }, { regAlloc:ssaRegs:get(key: dst, default: X64Encoder:RAX) }, { X64Encoder:RAX });
+				emitGlobalLoad(globalName: globalName, dstReg: dstReg);
+				if { !regAlloc:ssaRegs:has(key: dst) } then {
+					enc:storeRbp(disp: assignSlot(slots: slots, nextOff: nextOff, name: dst, bytes: 8), src: X64Encoder:RAX);
+				}
 			},
 			IrInst:AllocObj: local Function(String is dst, String is structName, String is destroyFn){
 				lowerAllocObj(mod: mod, slots: slots, nextOff: nextOff, dst: dst, structName: structName, destroyFn: destroyFn);
@@ -1548,13 +1759,12 @@ Class is SpecNativeLowerer{
 					lowerFloatBinOp(slots: slots, nextOff: nextOff, dst: dst, op: op, lhs: lhs, rhs: rhs, ty: ty);
 					return;
 				}
-				local Int is d: assignSlot(slots: slots, nextOff: nextOff, name: dst, bytes: 8);
 				emitLoadVal(slots: slots, val: lhs, dstReg: X64Encoder:RAX);
 				if { !tryLowerBinOpImm(op: op, rhs: rhs) } then {
 					emitLoadVal(slots: slots, val: rhs, dstReg: X64Encoder:RCX);
 					lowerBinOp(op: op);
 				}
-				enc:storeRbp(disp: d, src: X64Encoder:RAX);
+				emitStoreResult(slots: slots, nextOff: nextOff, dst: dst, srcReg: X64Encoder:RAX);
 			},
 			IrInst:UnaryOp: local Function(String is dst, String is op, String is operand, IrType is ty){
 				lowerUnaryOp(slots: slots, nextOff: nextOff, dst: dst, op: op, operand: operand, ty: ty);
@@ -1564,10 +1774,9 @@ Class is SpecNativeLowerer{
 					lowerFloatCmp(slots: slots, nextOff: nextOff, dst: dst, op: op, lhs: lhs, rhs: rhs, ty: ty);
 					return;
 				}
-				local Int is d: assignSlot(slots: slots, nextOff: nextOff, name: dst, bytes: 8);
 				emitIntCmpFlags(slots: slots, lhs: lhs, rhs: rhs);
 				enc:setccRax(cc: cmpCcForOp(op: op));
-				enc:storeRbp(disp: d, src: X64Encoder:RAX);
+				emitStoreResult(slots: slots, nextOff: nextOff, dst: dst, srcReg: X64Encoder:RAX);
 			},
 			IrInst:IrCast: local Function(String is dst, String is val, IrType is fromType, IrType is toType){
 				lowerCast(slots: slots, nextOff: nextOff, dst: dst, val: val, fromType: fromType, toType: toType, isUnsigned: false);
@@ -1594,10 +1803,16 @@ Class is SpecNativeLowerer{
 				);
 			},
 			IrInst:Retain: local Function(String is val){
+				if { val == '' || val == 'null' || (fnConstInts:has(key: val) && fnConstInts:get(key: val, default: 0) == 0) } then {
+					return;
+				}
 				emitLoadVal(slots: slots, val: val, dstReg: X64Encoder:RDI);
 				callRelocs:add(item: SymReloc(patchPos: enc:callRel32Placeholder(), name: 'spec_rt_retain'));
 			},
 			IrInst:Release: local Function(String is val){
+				if { val == '' || val == 'null' || (fnConstInts:has(key: val) && fnConstInts:get(key: val, default: 0) == 0) } then {
+					return;
+				}
 				emitLoadVal(slots: slots, val: val, dstReg: X64Encoder:RDI);
 				callRelocs:add(item: SymReloc(patchPos: enc:callRel32Placeholder(), name: 'spec_rt_release'));
 			},
@@ -1609,9 +1824,13 @@ Class is SpecNativeLowerer{
 			IrInst:CondBr: local Function(String is cond, String is thenLabel, String is elseLabel){
 				local Int is cReg: resolveRegOrLoad(slots: slots, val: cond, scratchReg: X64Encoder:RAX);
 				enc:testRR(lhs: cReg, rhs: cReg);
-				brRelocs:add(item: SymReloc(patchPos: enc:jneRel32Placeholder(), name: thenLabel));
-				if { elseLabel != curNextBlock } then {
-					brRelocs:add(item: SymReloc(patchPos: enc:jmpRel32Placeholder(), name: elseLabel));
+				if { thenLabel == curNextBlock && elseLabel != curNextBlock } then {
+					brRelocs:add(item: SymReloc(patchPos: enc:jeRel32Placeholder(), name: elseLabel));
+				} else {
+					brRelocs:add(item: SymReloc(patchPos: enc:jneRel32Placeholder(), name: thenLabel));
+					if { elseLabel != curNextBlock } then {
+						brRelocs:add(item: SymReloc(patchPos: enc:jmpRel32Placeholder(), name: elseLabel));
+					}
 				}
 			},
 			IrInst:Ret: local Function(Boolean is hasVal, String is val, IrType is ty){
@@ -1694,6 +1913,7 @@ Class is SpecNativeLowerer{
 		if { emitDebug } then { return false; }
 		return match blk:insts:get(index: ii) when [
 			IrInst:Load: local Function of Boolean(String is dst, String is slot, IrType is _ty){
+				if { regAlloc:ssaRegs:has(key: dst) } then { return false; }
 				if { regAlloc:allocaRegs:has(key: slot) } then {
 					if { regAlloc:isLoadLocalBeforeStore(blk: blk, loadIdx: ii, dst: dst, slot: slot) } then {
 						fnRegAliases:set(key: dst, value: regAlloc:allocaRegs:get(key: slot, default: X64Encoder:RBX));
@@ -1784,9 +2004,14 @@ Class is SpecNativeLowerer{
 					IrInst:CondBr: local Function of Boolean(String is cond, String is thenLabel, String is elseLabel){
 						if { cond != dst } then { return false; }
 						emitIntCmpFlags(slots: slots, lhs: lhs, rhs: rhs);
-						brRelocs:add(item: SymReloc(patchPos: enc:jccRel32Placeholder(cc: cmpCcForOp(op: op)), name: thenLabel));
-						if { elseLabel != curNextBlock } then {
-							brRelocs:add(item: SymReloc(patchPos: enc:jmpRel32Placeholder(), name: elseLabel));
+						local Int is cc: cmpCcForOp(op: op);
+						if { thenLabel == curNextBlock && elseLabel != curNextBlock } then {
+							brRelocs:add(item: SymReloc(patchPos: enc:jccRel32Placeholder(cc: cc ^ 1), name: elseLabel));
+						} else {
+							brRelocs:add(item: SymReloc(patchPos: enc:jccRel32Placeholder(cc: cc), name: thenLabel));
+							if { elseLabel != curNextBlock } then {
+								brRelocs:add(item: SymReloc(patchPos: enc:jmpRel32Placeholder(), name: elseLabel));
+							}
 						}
 						return true;
 					},
@@ -1813,31 +2038,8 @@ Class is SpecNativeLowerer{
 		enc:ret();
 	}
 
-	local Function is lowerFunction(IrModule is mod, IrFunction is fn){
-		local Int is fnStartOff: enc:pos();
-		fnOffsets:set(key: fn:name, value: fnStartOff);
-		local Int is fnFileId: if({ emitDebug }, { dbg:internFile(path: fn:sourceFile) }, { 0 });
-		local Int is subIdx: if({ emitDebug }, { dbg:beginSubprogram(name: fn:name, fileId: fnFileId, line: fn:line, startOff: fnStartOff) }, { -1 });
-		if { emitDebug } then { dbg:beginFunctionLines(); }
-		fnConstInts: Map();
-		fnConstFloatBits: Map();
-		fnRegAliases: Map();
-		fnAllocaBufs: Map();
-		fnFieldBases: Map();
-		fnFieldDisps: Map();
-		regAlloc:analyze(fn: fn, disabled: emitDebug);
-		local Int is savedBytes: regAlloc:usedRegs:length() * 8;
-		local Map of Int is slots: Map();
-		local Array of Int is nextOff: Array([savedBytes]);
+	local Function is emitParamPrologue(IrFunction is fn, Map of Int is slots, Array of Int is nextOff){
 		local [Int] is regOrder: [X64Encoder:RDI, X64Encoder:RSI, X64Encoder:RDX, X64Encoder:RCX, X64Encoder:R8, X64Encoder:R9];
-
-		enc:push(reg: X64Encoder:RBP);
-		enc:movRR(dst: X64Encoder:RBP, src: X64Encoder:RSP);
-		times regAlloc:usedRegs:length() { (Int is ri)
-			enc:push(reg: regAlloc:usedRegs:get(index: ri, default: X64Encoder:RBX));
-		}
-		local Int is framePatchPos: enc:subRspPlaceholder();
-
 		local Int is pn: fn:params:length();
 		local Int is gpIdx: 0;
 		local Int is fpIdx: 0;
@@ -1875,6 +2077,34 @@ Class is SpecNativeLowerer{
 				}
 			}
 		}
+	}
+
+	local Function is lowerFunction(IrModule is mod, IrFunction is fn){
+		local Int is fnStartOff: enc:pos();
+		fnOffsets:set(key: fn:name, value: fnStartOff);
+		local Int is fnFileId: if({ emitDebug }, { dbg:internFile(path: fn:sourceFile) }, { 0 });
+		local Int is subIdx: if({ emitDebug }, { dbg:beginSubprogram(name: fn:name, fileId: fnFileId, line: fn:line, startOff: fnStartOff) }, { -1 });
+		if { emitDebug } then { dbg:beginFunctionLines(); }
+		fnConstInts: Map();
+		fnConstFloatBits: Map();
+		fnConstStrings: Map();
+		fnGlobalAddrs: Map();
+		fnRegAliases: Map();
+		fnAllocaBufs: Map();
+		fnFieldBases: Map();
+		fnFieldDisps: Map();
+		regAlloc:analyze(fn: fn, disabled: emitDebug);
+		local Int is savedBytes: regAlloc:usedRegs:length() * 8;
+		local Map of Int is slots: Map();
+		local Array of Int is nextOff: Array([savedBytes]);
+
+		enc:push(reg: X64Encoder:RBP);
+		enc:movRR(dst: X64Encoder:RBP, src: X64Encoder:RSP);
+		times regAlloc:usedRegs:length() { (Int is ri)
+			enc:push(reg: regAlloc:usedRegs:get(index: ri, default: X64Encoder:RBX));
+		}
+		local Int is framePatchPos: enc:subRspPlaceholder();
+		emitParamPrologue(fn: fn, slots: slots, nextOff: nextOff);
 
 		local Map of Int is labelPositions: Map();
 		local Array of SymReloc is brRelocs: Array();
@@ -1963,42 +2193,171 @@ Class is SpecNativeLowerer{
 		return off;
 	}
 
-	local Function of Int is emitArcReleaseTrampoline(){
-		if { !fnOffsets:has(key: 'Arc_addPossibleRoot') } then {
-			return emitSelfNullTrampoline1(targetFn: 'Arc_release');
-		}
+	local Function of Int is emitArcRetainTrampoline(){
 		local Int is off: enc:pos();
 		enc:testRR(lhs: X64Encoder:RDI, rhs: X64Encoder:RDI);
-		local Int is arFast0: enc:jeRel32Placeholder();
-		enc:movRR(dst: X64Encoder:R10, src: X64Encoder:RDI);
-		enc:aluRI32(dst: X64Encoder:R10, subOp: 5, imm: 16);
-		enc:loadU32(dst: X64Encoder:RAX, base: X64Encoder:R10); # rc
-		enc:aluRI32(dst: X64Encoder:RAX, subOp: 7, imm: 1);
-		local Int is arFast1: enc:jbeRel32Placeholder(); # rc <= 1 -> destroy or immortal
-		enc:movRR(dst: X64Encoder:R11, src: X64Encoder:R10);
-		enc:aluRI32(dst: X64Encoder:R11, subOp: 0, imm: 4);
-		enc:loadU32(dst: X64Encoder:RAX, base: X64Encoder:R11); # sf
-		enc:aluRI32(dst: X64Encoder:RAX, subOp: 4, imm: 29);     # immortal(1)|stack(4)|root(8)|acyclic(16)
-		local Int is arFast2: enc:jneRel32Placeholder();
-		enc:loadMem(dst: X64Encoder:RAX, base: X64Encoder:R10, disp: 8); # destroyFn
+		local Int is retZero: enc:jeRel32Placeholder();
+		enc:leaMem(dst: X64Encoder:R10, base: X64Encoder:RDI, disp: -16);
+		enc:loadMem(dst: X64Encoder:RAX, base: X64Encoder:R10, disp: 8);
+		enc:movRI64(dst: X64Encoder:R11, imm: 73083690742142);
+		enc:cmpRR(lhs: X64Encoder:RAX, rhs: X64Encoder:R11);
+		local Int is slowFreed: enc:jeRel32Placeholder();
+		emitGlobalLoad(globalName: '__active_threads__', dstReg: X64Encoder:R11);
+		enc:loadMem(dst: X64Encoder:RAX, base: X64Encoder:R11, disp: 0);
 		enc:testRR(lhs: X64Encoder:RAX, rhs: X64Encoder:RAX);
-		local Int is arFast3: enc:jeRel32Placeholder();
-		# Possible cycle root: call Arc_release(null, obj), then Arc_addPossibleRoot(null, obj)
-		enc:prologue(frameSize: 16);
-		enc:storeRbp(disp: -8, src: X64Encoder:RDI);
+		local Int is slowMt: enc:jneRel32Placeholder();
+		# Single-threaded leaf fast path
+		enc:leaMem(dst: X64Encoder:R11, base: X64Encoder:R10, disp: 4);
+		enc:loadU32(dst: X64Encoder:RAX, base: X64Encoder:R11);
+		enc:aluRI32(dst: X64Encoder:RAX, subOp: 4, imm: 1);
+		local Int is retImmortal: enc:jneRel32Placeholder();
+		enc:loadU32(dst: X64Encoder:RCX, base: X64Encoder:R10);
+		enc:aluRI32(dst: X64Encoder:RCX, subOp: 0, imm: 1);
+		enc:storeU32(base: X64Encoder:R10, src: X64Encoder:RCX);
+		enc:loadU32(dst: X64Encoder:RAX, base: X64Encoder:R11);
+		enc:aluRI32(dst: X64Encoder:RAX, subOp: 4, imm: 16);
+		local Int is retAcyclic: enc:jneRel32Placeholder();
+		emitGlobalLoad(globalName: '__arc_prune_state__', dstReg: X64Encoder:R11);
+		enc:loadMem(dst: X64Encoder:RCX, base: X64Encoder:R11, disp: 56);
+		enc:testRR(lhs: X64Encoder:RCX, rhs: X64Encoder:RCX);
+		local Int is slowRescue: enc:jneRel32Placeholder();
+		enc:patchRel32(patchPos: retImmortal, targetPos: enc:pos());
+		enc:patchRel32(patchPos: retAcyclic, targetPos: enc:pos());
+		enc:movRR(dst: X64Encoder:RAX, src: X64Encoder:RDI);
+		enc:ret();
+		enc:patchRel32(patchPos: retZero, targetPos: enc:pos());
+		enc:xorRR(dst: X64Encoder:RAX, src: X64Encoder:RAX);
+		enc:ret();
+		enc:patchRel32(patchPos: slowRescue, targetPos: enc:pos());
+		enc:loadU32(dst: X64Encoder:RCX, base: X64Encoder:R10);
+		enc:aluRI32(dst: X64Encoder:RCX, subOp: 5, imm: 1);
+		enc:storeU32(base: X64Encoder:R10, src: X64Encoder:RCX);
+		local Int is jpStSlow: enc:jmpRel32Placeholder();
+		enc:patchRel32(patchPos: slowMt, targetPos: enc:pos());
+		# Multithreaded leaf fast path (lock xadd)
+		enc:leaMem(dst: X64Encoder:R11, base: X64Encoder:R10, disp: 4);
+		enc:loadU32(dst: X64Encoder:RAX, base: X64Encoder:R11);
+		enc:aluRI32(dst: X64Encoder:RAX, subOp: 4, imm: 1);
+		local Int is mtImmortal: enc:jneRel32Placeholder();
+		enc:movRI64(dst: X64Encoder:RCX, imm: 1);
+		enc:lockXadd32(base: X64Encoder:R10, reg: X64Encoder:RCX);
+		enc:loadU32(dst: X64Encoder:RAX, base: X64Encoder:R11);
+		enc:aluRI32(dst: X64Encoder:RAX, subOp: 4, imm: 16);
+		local Int is mtAcyclic: enc:jneRel32Placeholder();
+		emitGlobalLoad(globalName: '__arc_prune_state__', dstReg: X64Encoder:R11);
+		enc:loadMem(dst: X64Encoder:RCX, base: X64Encoder:R11, disp: 56);
+		enc:testRR(lhs: X64Encoder:RCX, rhs: X64Encoder:RCX);
+		local Int is mtRescue: enc:jneRel32Placeholder();
+		enc:patchRel32(patchPos: mtImmortal, targetPos: enc:pos());
+		enc:patchRel32(patchPos: mtAcyclic, targetPos: enc:pos());
+		enc:movRR(dst: X64Encoder:RAX, src: X64Encoder:RDI);
+		enc:ret();
+		enc:patchRel32(patchPos: mtRescue, targetPos: enc:pos());
+		if { fnOffsets:has(key: 'Arc_recordPruneRescue') } then {
+			enc:prologue(frameSize: 16);
+			enc:storeRbp(disp: -8, src: X64Encoder:RDI);
+			enc:movRR(dst: X64Encoder:RDX, src: X64Encoder:RDI);
+			emitGlobalLoad(globalName: '__arc_prune_state__', dstReg: X64Encoder:RSI);
+			enc:xorRR(dst: X64Encoder:RDI, src: X64Encoder:RDI);
+			local Int is callRescue: enc:callRel32Placeholder();
+			enc:patchRel32(patchPos: callRescue, targetPos: fnOffsets:get(key: 'Arc_recordPruneRescue', default: 0));
+			enc:loadRbp(dst: X64Encoder:RAX, disp: -8);
+			enc:epilogue();
+		} else {
+			enc:movRR(dst: X64Encoder:RAX, src: X64Encoder:RDI);
+			enc:ret();
+		}
+		enc:patchRel32(patchPos: jpStSlow, targetPos: enc:pos());
+		enc:patchRel32(patchPos: slowFreed, targetPos: enc:pos());
 		enc:movRR(dst: X64Encoder:RSI, src: X64Encoder:RDI);
 		enc:xorRR(dst: X64Encoder:RDI, src: X64Encoder:RDI);
-		local Int is relCall: enc:callRel32Placeholder();
-		enc:patchRel32(patchPos: relCall, targetPos: fnOffsets:get(key: 'Arc_release', default: 0));
-		enc:loadRbp(dst: X64Encoder:RSI, disp: -8);
-		enc:xorRR(dst: X64Encoder:RDI, src: X64Encoder:RDI);
-		local Int is prCall: enc:callRel32Placeholder();
-		enc:patchRel32(patchPos: prCall, targetPos: fnOffsets:get(key: 'Arc_addPossibleRoot', default: 0));
-		enc:epilogue();
-		enc:patchRel32(patchPos: arFast0, targetPos: enc:pos());
-		enc:patchRel32(patchPos: arFast1, targetPos: enc:pos());
-		enc:patchRel32(patchPos: arFast2, targetPos: enc:pos());
-		enc:patchRel32(patchPos: arFast3, targetPos: enc:pos());
+		local Int is jpRet: enc:jmpRel32Placeholder();
+		enc:patchRel32(patchPos: jpRet, targetPos: fnOffsets:get(key: 'Arc_retain', default: 0));
+		return off;
+	}
+
+	local Function of Int is emitArcReleaseTrampoline(){
+		local Boolean is hasPrune: fnOffsets:has(key: 'Arc_addPossibleRoot');
+		local Int is off: enc:pos();
+		enc:testRR(lhs: X64Encoder:RDI, rhs: X64Encoder:RDI);
+		local Int is retNull: enc:jeRel32Placeholder();
+		enc:leaMem(dst: X64Encoder:R10, base: X64Encoder:RDI, disp: -16);
+		enc:loadMem(dst: X64Encoder:RAX, base: X64Encoder:R10, disp: 8);
+		enc:movRI64(dst: X64Encoder:R11, imm: 73083690742142);
+		enc:cmpRR(lhs: X64Encoder:RAX, rhs: X64Encoder:R11);
+		local Int is slowFreed: enc:jeRel32Placeholder();
+		emitGlobalLoad(globalName: '__active_threads__', dstReg: X64Encoder:R11);
+		enc:loadMem(dst: X64Encoder:RAX, base: X64Encoder:R11, disp: 0);
+		enc:testRR(lhs: X64Encoder:RAX, rhs: X64Encoder:RAX);
+		local Int is slowMt: enc:jneRel32Placeholder();
+		# Single-threaded leaf fast path
+		enc:leaMem(dst: X64Encoder:R11, base: X64Encoder:R10, disp: 4);
+		enc:loadU32(dst: X64Encoder:RAX, base: X64Encoder:R11);
+		enc:aluRI32(dst: X64Encoder:RAX, subOp: 4, imm: 1);
+		local Int is retImmortal: enc:jneRel32Placeholder();
+		enc:loadU32(dst: X64Encoder:RCX, base: X64Encoder:R10);
+		enc:aluRI32(dst: X64Encoder:RCX, subOp: 7, imm: 1);
+		local Int is slowDestroy: enc:jbeRel32Placeholder();
+		enc:aluRI32(dst: X64Encoder:RCX, subOp: 5, imm: 1);
+		enc:storeU32(base: X64Encoder:R10, src: X64Encoder:RCX);
+		if { hasPrune } then {
+			enc:loadU32(dst: X64Encoder:RAX, base: X64Encoder:R11);
+			enc:aluRI32(dst: X64Encoder:RAX, subOp: 4, imm: 28);
+			local Int is retNoPrune: enc:jneRel32Placeholder();
+			enc:loadMem(dst: X64Encoder:RCX, base: X64Encoder:R10, disp: 8);
+			enc:testRR(lhs: X64Encoder:RCX, rhs: X64Encoder:RCX);
+			local Int is retNoDtor: enc:jeRel32Placeholder();
+			enc:movRR(dst: X64Encoder:RSI, src: X64Encoder:RDI);
+			enc:xorRR(dst: X64Encoder:RDI, src: X64Encoder:RDI);
+			local Int is jpPr: enc:jmpRel32Placeholder();
+			enc:patchRel32(patchPos: jpPr, targetPos: fnOffsets:get(key: 'Arc_addPossibleRoot', default: 0));
+			enc:patchRel32(patchPos: retNoPrune, targetPos: enc:pos());
+			enc:patchRel32(patchPos: retNoDtor, targetPos: enc:pos());
+		}
+		enc:patchRel32(patchPos: retNull, targetPos: enc:pos());
+		enc:patchRel32(patchPos: retImmortal, targetPos: enc:pos());
+		enc:ret();
+		# Multithreaded leaf fast path (lock xadd)
+		enc:patchRel32(patchPos: slowMt, targetPos: enc:pos());
+		if { fnOffsets:has(key: 'Arc_destroyObj') } then {
+			enc:leaMem(dst: X64Encoder:R11, base: X64Encoder:R10, disp: 4);
+			enc:loadU32(dst: X64Encoder:RAX, base: X64Encoder:R11);
+			enc:aluRI32(dst: X64Encoder:RAX, subOp: 4, imm: 1);
+			local Int is mtImmortal: enc:jneRel32Placeholder();
+			enc:loadU32(dst: X64Encoder:RCX, base: X64Encoder:R10);
+			enc:testRR(lhs: X64Encoder:RCX, rhs: X64Encoder:RCX);
+			local Int is mtZero: enc:jeRel32Placeholder();
+			enc:movRI64(dst: X64Encoder:RCX, imm: -1);
+			enc:lockXadd32(base: X64Encoder:R10, reg: X64Encoder:RCX);
+			enc:aluRI32(dst: X64Encoder:RCX, subOp: 7, imm: 1);
+			local Int is mtDestroy: enc:jeRel32Placeholder();
+			local Int is mtUnderflow: enc:jbRel32Placeholder();
+			if { hasPrune } then {
+				enc:loadU32(dst: X64Encoder:RAX, base: X64Encoder:R11);
+				enc:aluRI32(dst: X64Encoder:RAX, subOp: 4, imm: 28);
+				local Int is mtNoPrune: enc:jneRel32Placeholder();
+				enc:loadMem(dst: X64Encoder:RCX, base: X64Encoder:R10, disp: 8);
+				enc:testRR(lhs: X64Encoder:RCX, rhs: X64Encoder:RCX);
+				local Int is mtNoDtor: enc:jeRel32Placeholder();
+				enc:movRR(dst: X64Encoder:RSI, src: X64Encoder:RDI);
+				enc:xorRR(dst: X64Encoder:RDI, src: X64Encoder:RDI);
+				local Int is jpMtPr: enc:jmpRel32Placeholder();
+				enc:patchRel32(patchPos: jpMtPr, targetPos: fnOffsets:get(key: 'Arc_addPossibleRoot', default: 0));
+				enc:patchRel32(patchPos: mtNoPrune, targetPos: enc:pos());
+				enc:patchRel32(patchPos: mtNoDtor, targetPos: enc:pos());
+			}
+			enc:patchRel32(patchPos: mtUnderflow, targetPos: enc:pos());
+			enc:patchRel32(patchPos: mtImmortal, targetPos: enc:pos());
+			enc:ret();
+			enc:patchRel32(patchPos: mtDestroy, targetPos: enc:pos());
+			enc:movRR(dst: X64Encoder:RSI, src: X64Encoder:RDI);
+			enc:xorRR(dst: X64Encoder:RDI, src: X64Encoder:RDI);
+			local Int is jpDtor: enc:jmpRel32Placeholder();
+			enc:patchRel32(patchPos: jpDtor, targetPos: fnOffsets:get(key: 'Arc_destroyObj', default: 0));
+			enc:patchRel32(patchPos: mtZero, targetPos: enc:pos());
+		}
+		enc:patchRel32(patchPos: slowFreed, targetPos: enc:pos());
+		enc:patchRel32(patchPos: slowDestroy, targetPos: enc:pos());
 		enc:movRR(dst: X64Encoder:RSI, src: X64Encoder:RDI);
 		enc:xorRR(dst: X64Encoder:RDI, src: X64Encoder:RDI);
 		local Int is jpRel: enc:jmpRel32Placeholder();
@@ -2022,7 +2381,7 @@ Class is SpecNativeLowerer{
 			fnOffsets:set(key: 'spec_alloc_obj', value: aoOff);
 			fnOffsets:set(key: 'spec_rt_alloc', value: aoOff);
 			fnOffsets:set(key: 'spec_rt_alloc_acyclic', value: emitSelfNullTrampoline2(targetFn: 'Arc_allocObjAcyclic'));
-			local Int is retOff: emitSelfNullTrampoline1(targetFn: 'Arc_retain');
+			local Int is retOff: emitArcRetainTrampoline();
 			fnOffsets:set(key: 'spec_rt_retain', value: retOff);
 			fnOffsets:set(key: 'spec_arc_retain', value: retOff);
 			fnOffsets:set(key: '__spec_mem_retain_addr', value: retOff);
@@ -2090,6 +2449,8 @@ Class is SpecNativeLowerer{
 		emitDebug: false;
 		fnConstInts: Map();
 		fnConstFloatBits: Map();
+		fnConstStrings: Map();
+		fnGlobalAddrs: Map();
 		fnRegAliases: Map();
 		fnAllocaBufs: Map();
 		fnFieldBases: Map();
@@ -2343,7 +2704,7 @@ Class is SpecNativeLowerer{
 			local SymReloc is r: fnAddrRelocs:get(index: fi);
 			local Int is fOff: resolveCodeOffset(sym: r:name);
 			if { fOff >= 0 } then {
-				enc:code:patchU64(offset: r:patchPos, v: textVaddr + fOff);
+				enc:code:patchI32(offset: r:patchPos, v: (textVaddr + fOff) - (textVaddr + r:patchPos + 4));
 			}
 		}
 
@@ -2357,7 +2718,7 @@ Class is SpecNativeLowerer{
 		times dataRelocs:length() { (Int is di)
 			local AddrReloc is r: dataRelocs:get(index: di);
 			local Int is base: if({ r:kind == AddrReloc:RODATA }, { rodataVaddr }, { dataVaddr });
-			enc:code:patchU64(offset: r:patchPos, v: base + r:offset);
+			enc:code:patchI32(offset: r:patchPos, v: (base + r:offset) - (textVaddr + r:patchPos + 4));
 		}
 
 		isDynamicOutput: elf:isDynamic;
