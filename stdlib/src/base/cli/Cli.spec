@@ -14,6 +14,7 @@ Class is Cli{
 	String is appName: '';
 	String is appVersion: '';
 	String is appDescription: '';
+	String is appBackend: '';
 	String is usageLine: '';
 	[CliOption] is options: [];
 	Map of String is values: Map();
@@ -33,12 +34,22 @@ Class is Cli{
 		}
 		if { bundlePath != '' } then {
 			local Bundle is b: (autoLoad: true);
-			if { b:isBundled() && b:has(path: bundlePath) } then {
-				local String is txt: b:readText(path: bundlePath, default: '');
-				if { txt != '' } then {
-					loadSchema(jsonText: txt);
-					return;
+			if { b:isBundled() } then {
+				if { b:has(path: bundlePath) } then {
+					local String is txt: b:readText(path: bundlePath, default: '');
+					if { txt != '' } then {
+						loadSchema(jsonText: txt);
+					}
 				}
+				if { appBackend == '' && b:has(path: '.specbuild/config.json') } then {
+					local String is cfgTxt: b:readText(path: '.specbuild/config.json', default: '');
+					if { cfgTxt != '' } then {
+						local Json is jb: ();
+						local Map of Any is cfgObj: jb:parseObjectText(text: cfgTxt);
+						appBackend: jb:getString(obj: cfgObj, key: 'backend');
+					}
+				}
+				if { options:length() > 0 } then { return; }
 			}
 		}
 		ensureDefaultHelp();
@@ -76,6 +87,7 @@ Class is Cli{
 		appName: j:getString(obj: root, key: 'name');
 		appVersion: j:getString(obj: root, key: 'version');
 		appDescription: j:getString(obj: root, key: 'description');
+		appBackend: j:getString(obj: root, key: 'backend');
 		usageLine: j:getString(obj: root, key: 'usage');
 		stopAtFirstPositional: j:getBool(obj: root, key: 'stopAtFirstPositional', default: false);
 
@@ -348,6 +360,7 @@ Class is Cli{
 		if { versionRequested } then {
 			if { !quiet } then {
 				local String is vLine: if({ appName != '' }, { appName . ' ' }, { '' }) . appVersion;
+				if { appBackend != '' } then { vLine: "{{vLine:trim()}} [{{appBackend}}]"; }
 				line(text: vLine:trim());
 			}
 			return false;
@@ -389,11 +402,15 @@ Class is Cli{
 		if { appName != '' } then {
 			out: appName;
 			if { appVersion != '' } then { out: "{{out}} {{appVersion}}"; }
+			if { appBackend != '' } then { out: "{{out}} [{{appBackend}}]"; }
 			if { appDescription != '' } then { out: "{{out}} - {{appDescription}}"; }
 			out: "{{out}}\n";
 		} else {
 			if { appDescription != '' } then {
 				out: "{{appDescription}}\n";
+			}
+			if { appBackend != '' } then {
+				out: "{{out}}Backend: {{appBackend}}\n";
 			}
 		}
 

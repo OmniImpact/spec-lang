@@ -394,6 +394,7 @@ Class is SpecBuild{
 		BuildManifest is manifest,
 		String is targetOut,
 		String is resolvedIcon,
+		String is usedBackend,
 		IBuildReporter is reporter,
 		Int is t0
 	){
@@ -401,7 +402,7 @@ Class is SpecBuild{
 		local String is bundleBlob: bundler:buildBundleBlob(
 			configDir: configDir, bundledCfg: manifest:bundled, appName: manifest:name, appDisplayName: manifest:displayName,
 			appVersion: manifest:version, appDescription: manifest:description, appCategory: manifest:category,
-			appIcon: manifest:icon, physicalPixelDimensions: manifest:physicalPixelDimensions, reporter: reporter
+			appIcon: manifest:icon, physicalPixelDimensions: manifest:physicalPixelDimensions, appBackend: usedBackend, reporter: reporter
 		);
 		if { bundler:errorMessage != '' } then {
 			:failBuild(
@@ -628,9 +629,21 @@ Class is SpecBuild{
 		times libsBuilder:linkArgs:length() { (Int is ai)
 			specArgs:add(item: "--link-arg={{libsBuilder:linkArgs:get(index: ai)}}");
 		}
+		local String is buildInfoPath: "{{targetOut}}.specbuild_info.tmp";
+		specArgs:add(item: '--emit-build-info');
+		specArgs:add(item: buildInfoPath);
 		local Int is exitCode: :compileTarget(
 			compiler: compiler, specArgs: specArgs, winResObj: winResObj, verbose: verbose, reporter: reporter
 		);
+		local String is usedBackend: '';
+		if { fileExists(path: buildInfoPath) } then {
+			local String is biRaw: fileRead(path: buildInfoPath, default: '');
+			fileRemove(path: buildInfoPath);
+			if { biRaw != '' } then {
+				local Map of Any is biObj: Json:parseObjectText(text: biRaw);
+				usedBackend: Json:getString(obj: biObj, key: 'backend');
+			}
+		}
 
 		if { exitCode != 0 } then {
 			reporter:finished(
@@ -646,7 +659,7 @@ Class is SpecBuild{
 		}
 		:packageAndFinalize(
 			cli: cli, command: command, noLaunch: noLaunch, configDir: configDir,
-			manifest: manifest, targetOut: targetOut, resolvedIcon: resolvedIcon, reporter: reporter, t0: t0
+			manifest: manifest, targetOut: targetOut, resolvedIcon: resolvedIcon, usedBackend: usedBackend, reporter: reporter, t0: t0
 		);
 	}
 }

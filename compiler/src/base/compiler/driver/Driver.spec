@@ -2759,6 +2759,10 @@ Class is Driver{
 			failPipeline(report: report, inputPath: inputPath, outputPath: outputPath, exitCode: llStat, t0: t0, isCancelled: report:isCancelled());
 			return 1;
 		}
+		local String is buildInfoPath: args:getString(key: 'emit-build-info'):trim();
+		if { buildInfoPath != '' } then {
+			fileWrite(path: buildInfoPath, content: "{\"backend\":\"{{backend:name()}}\"}\n");
+		}
 		local Int is binBytes: Dir:fileSize(path: outputPath);
 		report:stage(n: 6, total: 6, label: "{{stageLbl}} · {{ccMs}}ms");
 		report:stopControlLoop();

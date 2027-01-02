@@ -122,21 +122,33 @@ Class is BuildRunner{
 			}
 			compilerBin: customBin;
 		}
+		local String is buildInfoPath: "{{outPath}}.specbuild_info.tmp";
+		args:add(item: '--emit-build-info');
+		args:add(item: buildInfoPath);
 		local Int is code: Process:execute(command: compilerBin, args: args);
+		local String is usedBackend: '';
+		if { File:fileExists(path: buildInfoPath) } then {
+			local String is biRaw: File:fileReadResult(path: buildInfoPath):unwrapOr(default: '');
+			File:fileRemove(path: buildInfoPath);
+			if { biRaw != '' } then {
+				local Map of Any is biObj: Json:parseObjectText(text: biRaw);
+				usedBackend: Json:getString(obj: biObj, key: 'backend');
+			}
+		}
 		res:exitCode: code;
 		if { code != 0 } then {
 			res:errorMessage: "Compiler exited with code {{code}}";
 			return res;
 		}
 
-		if { !appendBundleTrailer(m: m, outPath: outPath, res: res) } then {
+		if { !appendBundleTrailer(m: m, outPath: outPath, usedBackend: usedBackend, res: res) } then {
 			return res;
 		}
 		res:ok: true;
 		return res;
 	}
 
-	local Function of Boolean is appendBundleTrailer(BuildManifest is m, String is outPath, BuildResult is res){
+	local Function of Boolean is appendBundleTrailer(BuildManifest is m, String is outPath, String is usedBackend, BuildResult is res){
 		local Array of String is dests: Array();
 		local Array of String is payloads: Array();
 		times m:bundled:length() { (Int is i)
@@ -162,7 +174,8 @@ Class is BuildRunner{
 			category: m:category,
 			icon: m:icon,
 			physicalPixelDimensions: m:physicalPixelDimensions,
-			buildTimestamp: DateTime():utcNow():getEpochSec()
+			buildTimestamp: DateTime():utcNow():getEpochSec(),
+			backend: usedBackend
 		);
 		dests:add(item: '.specbuild/config.json');
 		payloads:add(item: JsonMapper():serialize(source: cfgDoc));
@@ -206,4 +219,5 @@ Class of JsonModel is RunnerBuildConfigDoc{
 	String is icon: '';
 	Boolean is physicalPixelDimensions: false;
 	Int is buildTimestamp: 0;
+	String is backend: '';
 }

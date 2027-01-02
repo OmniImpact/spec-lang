@@ -19,6 +19,7 @@ Class of JsonModel is AboutInfo{
 	String is icon: '';
 	Boolean is physicalPixelDimensions: false;
 	Int is buildTimestamp: 0;
+	String is backend: '';
 	String is iconSvg: '';
 
 	replace Function of [String] is jsonIgnored(){

@@ -34,6 +34,7 @@ Class of Dialog is AboutDialog{
 	## @param description: Optional description override (defaults to bundled `description`).
 	## @param iconSvg: Optional SVG markup override (defaults to bundled `.specbuild/app-icon.svg`).
 	## @param buildTimestamp: Optional Unix build timestamp override in seconds (defaults to bundled `buildTimestamp`).
+	## @param backend: Optional compiler backend override (defaults to bundled `backend`).
 	merge Function is init(
 		BoolEmitter is open: (initial: false),
 		Theme is theme: Theme:forPreset(preset: ThemePreset:LIGHT),
@@ -41,7 +42,8 @@ Class of Dialog is AboutDialog{
 		String is version: '',
 		String is description: '',
 		String is iconSvg: '',
-		Int is buildTimestamp: 0
+		Int is buildTimestamp: 0,
+		String is backend: ''
 	){
 		local AboutInfo is info: AboutInfo:fromBundle();
 		local String is resName: if({ appName != '' }, { appName }, { info:title() });
@@ -50,6 +52,7 @@ Class of Dialog is AboutDialog{
 		local String is resDesc: if({ description != '' }, { description }, { info:description });
 		local String is resIcon: if({ iconSvg != '' }, { iconSvg }, { info:iconSvg });
 		local Int is resTs: if({ buildTimestamp > 0 }, { buildTimestamp }, { info:buildTimestamp });
+		local String is resBackend: if({ backend != '' }, { backend }, { info:backend });
 
 		local AboutInfo is dateInfo: (buildTimestamp: resTs);
 		local String is buildDateStr: dateInfo:formattedBuildDate();
@@ -89,10 +92,18 @@ Class of Dialog is AboutDialog{
 				)
 			) as Node);
 		}
-		if { buildDateStr != '' } then {
+		local String is buildMetaLine: '';
+		if { buildDateStr != '' && resBackend != '' } then {
+			buildMetaLine: "Built {{buildDateStr}} · {{resBackend}}";
+		} else if { buildDateStr != '' } then {
+			buildMetaLine: "Built {{buildDateStr}}";
+		} else if { resBackend != '' } then {
+			buildMetaLine: "Backend: {{resBackend}}";
+		}
+		if { buildMetaLine != '' } then {
 			kids:add(item: Center(
 				child: Label(
-					text: "Built {{buildDateStr}}",
+					text: buildMetaLine,
 					muted: true
 				)
 			) as Node);

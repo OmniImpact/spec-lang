@@ -93,6 +93,12 @@
       "description": "Emit pure-LLVM OS runtime IR to file"
     },
     {
+      "long": "emit-build-info",
+      "type": "string",
+      "arg": "file.json",
+      "description": "Write selected backend build metadata JSON to file"
+    },
+    {
       "short": "O",
       "long": "opt",
       "type": "string",

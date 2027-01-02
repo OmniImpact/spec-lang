@@ -33,7 +33,7 @@ Class is AssetBundler{
 		}
 	}
 
-	local Function of String is injectCliMetadata(String is rawJson, String is appName, String is appVersion, String is appDescription){
+	local Function of String is injectCliMetadata(String is rawJson, String is appName, String is appVersion, String is appDescription, String is appBackend: ''){
 		if { rawJson:trim() == '' } then { return rawJson; }
 		local CliMetaDoc is doc: ();
 		local JsonMapper is mapper: ();
@@ -43,6 +43,7 @@ Class is AssetBundler{
 		if { appName != '' } then { doc:name: appName; }
 		if { appVersion != '' } then { doc:version: appVersion; }
 		if { appDescription != '' } then { doc:description: appDescription; }
+		if { appBackend != '' } then { doc:backend: appBackend; }
 		return mapper:serialize(source: doc);
 	}
 
@@ -58,6 +59,7 @@ Class is AssetBundler{
 		String is appCategory: '',
 		String is appIcon: '',
 		Boolean is physicalPixelDimensions: false,
+		String is appBackend: '',
 		IBuildReporter is reporter
 	){
 		errorMessage: '';
@@ -106,7 +108,8 @@ Class is AssetBundler{
 			category: appCategory,
 			icon: appIcon,
 			physicalPixelDimensions: physicalPixelDimensions,
-			buildTimestamp: DateTime():utcNow():getEpochSec()
+			buildTimestamp: DateTime():utcNow():getEpochSec(),
+			backend: appBackend
 		);
 		dests:add(item: '.specbuild/config.json');
 		payloads:add(item: JsonMapper():serialize(source: cfgDoc));
@@ -118,7 +121,8 @@ Class is AssetBundler{
 					rawJson: payloads:get(index: pi, default: ''),
 					appName: appName,
 					appVersion: appVersion,
-					appDescription: appDescription
+					appDescription: appDescription,
+					appBackend: appBackend
 				);
 				payloads:set(index: pi, item: updated);
 			}
@@ -182,6 +186,7 @@ Class is CliMetaDoc{
 	String is name: '';
 	String is version: '';
 	String is description: '';
+	String is backend: '';
 	String is usage: '';
 	Array of CliMetaOption is options: Array();
 }
@@ -201,4 +206,5 @@ Class of JsonModel is BuildConfigDoc{
 	String is icon: '';
 	Boolean is physicalPixelDimensions: false;
 	Int is buildTimestamp: 0;
+	String is backend: '';
 }

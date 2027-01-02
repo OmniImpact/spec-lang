@@ -14,4 +14,5 @@ Class of JsonModel is EmbeddedBuildConfig{
 	String is version: '';
 	String is description: '';
 	Int is buildTimestamp: 0;
+	String is backend: '';
 }
