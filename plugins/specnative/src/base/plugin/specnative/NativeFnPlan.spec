@@ -35,9 +35,11 @@ Class is NativeFnPlan{
 	Array of Boolean is blockIsCold: Array();
 	## Ordered block indices for emission (hot path first, cold blocks moved to tail).
 	Array of Int is blockOrder: Array();
-	## True when the function contains zero calls (eligible for red-zone / frameless leaf lowering).
+	## True when the function contains zero returning calls (eligible for cross-block XMM / leaf GP regs).
 	Boolean is isLeaf: false;
-	## True when the function can skip frame setup (`!debugMode && isLeaf && usedRegs == 0`).
+	## True when the function contains any non-inlined call (including noreturn panic traps).
+	Boolean is hasAnyCall: false;
+	## True when the function can skip frame setup (`!debugMode && isLeaf && !hasAnyCall && usedRegs == 0`).
 	Boolean is isFramelessLeaf: false;
 
 	replace Function is init(){

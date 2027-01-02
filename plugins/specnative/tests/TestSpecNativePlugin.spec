@@ -197,7 +197,8 @@ Class of SpecUnitTest is TestSpecNativePlugin{
 		b2:append(inst: IrInst:Ret(hasVal: true, val: '%a', ty: IrType:I64));
 
 		local NativeFnPlan is p1: pipe:planFunction(fn: fn, debugMode: false);
-		Assert:isFalse(p1:isLeaf);
+		Assert:isTrue(p1:isLeaf);
+		Assert:isTrue(p1:hasAnyCall);
 		Assert:isFalse(p1:isFramelessLeaf);
 		Assert:isTrue(p1:blockIsCold:get(index: 1, default: false));
 		Assert:areEqualInt(0, p1:blockOrder:get(index: 0, default: -1));
@@ -486,5 +487,39 @@ Class of SpecUnitTest is TestSpecNativePlugin{
 		Assert:isFalse(plan:isLeaf);
 		Assert:isTrue(plan:allocaRegs:has(key: '%sum'));
 		Assert:isTrue(plan:paramRegs:has(key: '%dt'));
+	}
+
+	Function is testColdPanicKeepsLeafXmmAllocation(){
+		local NativePipeline is pipe: ();
+		pipe:register(pass: NativeLoopAndColdPass());
+		pipe:register(pass: NativeBlockLayoutPass());
+		pipe:register(pass: X64RegAlloc());
+		pipe:register(pass: NativeLeafFramePass());
+
+		local IrFunction is fn: (name: 'fpWithBoundsTrap', retType: IrType:F64);
+		fn:addParam(name: '%x', ty: IrType:F64);
+		fn:addParam(name: '%i', ty: IrType:I64);
+		local IrBlock is b0: fn:addBlock(label: 'entry');
+		b0:append(inst: IrInst:Alloca(slot: '%acc', ty: IrType:F64));
+		b0:append(inst: IrInst:Store(slot: '%acc', val: '%x', ty: IrType:F64));
+		b0:append(inst: IrInst:Cmp(dst: '%ok', op: '>=', lhs: '%i', rhs: '0', ty: IrType:I64));
+		b0:append(inst: IrInst:CondBr(cond: '%ok', thenLabel: 'hot', elseLabel: 'trap'));
+
+		local IrBlock is bHot: fn:addBlock(label: 'hot');
+		bHot:append(inst: IrInst:Load(dst: '%a0', slot: '%acc', ty: IrType:F64));
+		bHot:append(inst: IrInst:BinOp(dst: '%a1', op: '*', lhs: '%a0', rhs: '%x', ty: IrType:F64));
+		bHot:append(inst: IrInst:Store(slot: '%acc', val: '%a1', ty: IrType:F64));
+		bHot:append(inst: IrInst:Load(dst: '%a2', slot: '%acc', ty: IrType:F64));
+		bHot:append(inst: IrInst:Ret(hasVal: true, val: '%a2', ty: IrType:F64));
+
+		local IrBlock is bTrap: fn:addBlock(label: 'trap');
+		bTrap:append(inst: IrInst:IrCall(dst: '', hasDst: false, retType: IrType:Void, callee: 'spec_panic', argTypes: [IrType:Ptr], args: ['null']));
+		bTrap:append(inst: IrInst:Ret(hasVal: true, val: '0.0', ty: IrType:F64));
+
+		local NativeFnPlan is plan: pipe:planFunction(fn: fn, debugMode: false);
+		Assert:isTrue(plan:isLeaf);
+		Assert:isTrue(plan:hasAnyCall);
+		Assert:isFalse(plan:isFramelessLeaf);
+		Assert:isTrue(plan:xmmRegs:has(key: '%acc'));
 	}
 }

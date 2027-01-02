@@ -10,7 +10,7 @@ Class of SpecOptimizer is IrLicmPass{
 	merge [[String]] is using: [
 		['base', 'compiler', 'opt', [SpecOptimizer, IrLoopInfo]],
 		['base', 'compiler', 'opt', as IrLoopAnalysis()],
-		['base', 'compiler', 'ir', [IrModule, IrFunction, IrBlock, IrInst, IrType]],
+		['base', 'compiler', 'ir', [IrModule, IrFunction, IrBlock, IrInst, IrType, RuntimeSymbols]],
 		['base', 'struct', Map],
 		['base', 'sys', 'thread', ThreadScope]
 	];
@@ -31,20 +31,23 @@ Class of SpecOptimizer is IrLicmPass{
 		runParallelFunctions(mod: mod, scope: scope, threads: threads);
 	}
 
-	## Returns true if [callee] is a known pure/read-only intrinsic that cannot mutate heap fields.
+	## Returns true if [callee] is a known pure/read-only intrinsic or noreturn panic trap
+	## that cannot return to mutate heap fields.
 	local Function of Boolean is isReadOnlyCallee(String is callee){
-		return callee == 'sqrt'
-			|| callee == 'fabs'
-			|| callee == 'fmin'
-			|| callee == 'fmax'
-			|| callee == '__spec_mem_load_i8'
-			|| callee == '__spec_mem_load_u8'
-			|| callee == '__spec_mem_load_i32'
-			|| callee == '__spec_mem_load_u32'
-			|| callee == '__spec_mem_load_i64'
-			|| callee == '__spec_mem_load_f32'
-			|| callee == '__spec_mem_load_f64'
-			|| callee == '__spec_mem_load_ptr';
+		local String is bare: if({ callee:startsWith(prefix: '@') }, { callee:substring(start: 1, end: callee:length()) }, { callee });
+		if { RuntimeSymbols:isPanic(callee: bare) } then { return true; }
+		return bare == 'sqrt'
+			|| bare == 'fabs'
+			|| bare == 'fmin'
+			|| bare == 'fmax'
+			|| bare == '__spec_mem_load_i8'
+			|| bare == '__spec_mem_load_u8'
+			|| bare == '__spec_mem_load_i32'
+			|| bare == '__spec_mem_load_u32'
+			|| bare == '__spec_mem_load_i64'
+			|| bare == '__spec_mem_load_f32'
+			|| bare == '__spec_mem_load_f64'
+			|| bare == '__spec_mem_load_ptr';
 	}
 
 	## Returns true if [reg] is defined outside [inLoop] (or is a function parameter).

@@ -72,6 +72,7 @@ Class of INativePass is NativeLoopAndColdPass{
 			plan:blockIsCold:add(item: false);
 		}
 		local Boolean is leaf: true;
+		local Boolean is hasAnyCall: false;
 		times nb { (Int is bi)
 			local IrBlock is blk: fn:blocks:get(index: bi);
 			local Boolean is cold: blk:isCold;
@@ -86,11 +87,15 @@ Class of INativePass is NativeLoopAndColdPass{
 					},
 					IrInst:IrCall: local Function(String is _d, Boolean is _h, IrType is _r, String is callee, [IrType] is _at, [String] is args){
 						local String is bare: stripAt(sym: callee);
-						if { RuntimeSymbols:isPanic(callee: bare) } then {
+						local Boolean is isTrap: RuntimeSymbols:isPanic(callee: bare);
+						if { isTrap } then {
 							cold: true;
 						}
 						if { !NativeLoopAndColdPass:isInlinedZeroCallIntrinsic(bareCallee: bare, argc: args:length()) } then {
-							leaf: false;
+							hasAnyCall: true;
+							if { !isTrap } then {
+								leaf: false;
+							}
 						}
 					},
 					IrInst:IrCallVariadic: local Function(String is _d, Boolean is _h, IrType is _r, String is _c, [IrType] is _ft, [IrType] is _at, [String] is _args){
@@ -130,5 +135,6 @@ Class of INativePass is NativeLoopAndColdPass{
 			}
 		}
 		plan:isLeaf: leaf;
+		plan:hasAnyCall: hasAnyCall || !leaf;
 	}
 }

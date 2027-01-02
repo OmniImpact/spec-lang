@@ -104,7 +104,7 @@ Class of INativePass is NativeLeafFramePass{
 
 	replace Function is runOnFunction(IrFunction is fn, NativeFnPlan is plan, Boolean is debugMode){
 		plan:isFramelessLeaf: false;
-		if { debugMode || !plan:isLeaf } then {
+		if { debugMode || !plan:isLeaf || plan:hasAnyCall } then {
 			return;
 		}
 		local Boolean is singleBlock: fn:blocks:length() == 1;
