@@ -19,6 +19,7 @@ Class is IrFunction{
 	Boolean is isSpecializedGeneric: false;
 	String is sysAbiOs: '';
 	Boolean is alwaysInline: false;
+	Boolean is isLeaf: false;
 	String is sourceFile: '';
 	Int is line: 0;
 

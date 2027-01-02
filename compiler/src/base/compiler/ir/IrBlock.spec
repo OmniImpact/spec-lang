@@ -12,6 +12,8 @@ Class is IrBlock{
 	[IrInst] is insts: [];
 	[Int] is instLines: [];
 	[Int] is instCols: [];
+	Int is loopDepth: 0;
+	Boolean is isCold: false;
 
 	replace Function is init(){
 	}

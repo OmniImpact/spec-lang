@@ -1,9 +1,9 @@
-#! Package base:plugin:specnative
-#! Computes provably acyclic [IrStruct] types so [SpecNativeLowerer] allocates
-#! them via `spec_rt_alloc_acyclic` (`sf |= 16`), skipping cycle-root tracking.
+#! Package base:compiler:ir
+#! Computes provably acyclic [IrStruct] types so backends can allocate them
+#! via `spec_rt_alloc_acyclic` (`sf |= 16`), skipping cycle-root tracking.
 
 Class is AcyclicStructAnalysis{
-	replace [String] is namespace: ['base', 'plugin', 'specnative'];
+	replace [String] is namespace: ['base', 'compiler', 'ir'];
 
 	merge [[String]] is using: [
 		['base', 'compiler', 'ir', IrStruct],

@@ -6,8 +6,8 @@ Class is NativeDataLayout{
 	replace [String] is namespace: ['base', 'plugin', 'specnative'];
 
 	merge [[String]] is using: [
-		['base', 'compiler', 'ir', [IrBlock, IrFunction, IrInst, IrModule, IrStruct, IrType]],
-		['base', 'plugin', 'specnative', [AcyclicStructAnalysis, Elf64Writer, LinuxRegistryEmitter, StaticStringSlot]],
+		['base', 'compiler', 'ir', [AcyclicStructAnalysis, IrBlock, IrFunction, IrInst, IrModule, IrStruct, IrType]],
+		['base', 'plugin', 'specnative', [Elf64Writer, LinuxRegistryEmitter, StaticStringSlot]],
 		['base', 'struct', [Array, Map]]
 	];
 

@@ -10,7 +10,7 @@ Class is IrBuilder{
 		['base', 'compiler', 'lexer', Keyword],
 		['base', 'compiler', 'ir', [
 			IrBinaryCodec, IrType, IrInst, IrBlock, IrFunction, IrStruct, IrModule,
-			LibCachePolicy, LibCacheSlice, LibMetaSummary, NamespaceMerkleHasher
+			LibCachePolicy, LibCacheSlice, LibMetaSummary, NamespaceMerkleHasher, RuntimeSymbols
 		]],
 		['base', 'compiler', 'lower', [CallLowerer, CallLowererRegistry, GenericSpecializer, InlineScopeSnapshot, IrFnState, PathFieldTarget, IrReachabilityAnalyzer, IrClassHelperBuilder, IrHeldAndLazyBuilder, IrLibCacheEmitter, IrStaticAnalysis, IrStmtLowerer, IrExprLowerer, IrClosureAndCallLowerer]],
 		['base', 'compiler', [Error, ErrorCode]],
@@ -842,6 +842,14 @@ Class is IrBuilder{
 	Function is emit(IrInst is inst){
 		local Boolean is hoisted: false;
 		match inst when [
+			IrInst:IrCall: local Function(String is _d, Boolean is _h, IrType is _r, String is callee, [IrType] is _at, [String] is _args){
+				if { !blkTerminated } then {
+					local String is bare: if({ callee:startsWith(prefix: '@') }, { callee:substring(start: 1, end: callee:length()) }, { callee });
+					if { RuntimeSymbols:isPanic(callee: bare) } then {
+						curBlk:isCold: true;
+					}
+				}
+			},
 			IrInst:Alloca: local Function(String is slot, IrType is ty){
 				if { curFn:blocks:length() > 0 } then {
 					local IrBlock is entryBlk: curFn:blocks:get(index: 0);
