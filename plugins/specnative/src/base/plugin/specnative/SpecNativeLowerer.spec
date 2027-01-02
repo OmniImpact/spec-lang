@@ -1585,7 +1585,12 @@ Class is SpecNativeLowerer{
 			},
 			IrInst:Store: local Function(String is slot, String is val, IrType is ty){
 				if { curPlan:allocaRegs:has(key: slot) } then {
-					emitLoadVal(slots: slots, val: val, dstReg: curPlan:allocaRegs:get(key: slot, default: X64Encoder:RBX));
+					local Int is aReg: curPlan:allocaRegs:get(key: slot, default: X64Encoder:RBX);
+					if { ty == IrType:F64 && regOf(val: val) < 0 && xmmOf(val: val) < 0 && !slots:has(key: val) && !fnConstFloatBits:has(key: val) } then {
+						enc:movRI64(dst: aReg, imm: Mem:floatToBits(val: parseFloatExact(text: val)));
+					} else {
+						emitLoadVal(slots: slots, val: val, dstReg: aReg);
+					}
 					return;
 				}
 				if { isXmmAlloca(slot: slot) } then {
@@ -2055,6 +2060,148 @@ Class is SpecNativeLowerer{
 		enc:cmpRR(lhs: lReg, rhs: rReg);
 	}
 
+	local Function of Map of Int is buildBlkIdxByLabel(IrFunction is fn){
+		local Map of Int is m: Map();
+		times fn:blocks:length() { (Int is bi)
+			m:set(key: fn:blocks:get(index: bi):label, value: bi);
+		}
+		return m;
+	}
+
+	local Function of Map of Int is countBlockPreds(IrFunction is fn){
+		local Map of Int is preds: Map();
+		times fn:blocks:length() { (Int is bi)
+			local IrBlock is blk: fn:blocks:get(index: bi);
+			local Int is n: blk:insts:length();
+			if { n > 0 } then {
+				match blk:insts:get(index: n - 1) when [
+					IrInst:Br: local Function(String is target){
+						preds:set(key: target, value: preds:get(key: target, default: 0) + 1);
+					},
+					IrInst:CondBr: local Function(String is _c, String is tLbl, String is eLbl){
+						preds:set(key: tLbl, value: preds:get(key: tLbl, default: 0) + 1);
+						preds:set(key: eLbl, value: preds:get(key: eLbl, default: 0) + 1);
+					},
+					else: {}
+				]
+			}
+		}
+		return preds;
+	}
+
+	local Function of String is matchSingleIncBlock(IrBlock is blk, String is joinLabel){
+		local Int is n: blk:insts:length();
+		if { n != 4 && n != 5 } then { return ''; }
+		local String is loadDst: '';
+		local String is loadSlot: '';
+		match blk:insts:get(index: 0) when [
+			IrInst:Load: local Function(String is dst, String is slot, IrType is ty){
+				if { ty == IrType:I64 && curPlan:allocaRegs:has(key: slot) } then {
+					loadDst: dst;
+					loadSlot: slot;
+				}
+			},
+			else: {}
+		]
+		if { loadSlot == '' || curPlan:useCounts:get(key: loadDst, default: 0) != 1 } then { return ''; }
+		local Int is binIdx: 1;
+		local String is oneSym: '1';
+		if { n == 5 } then {
+			local Boolean is okOne: match blk:insts:get(index: 1) when [
+				IrInst:ConstInt: local Function of Boolean(String is dst, Int is value){
+					if { value == 1 && curPlan:useCounts:get(key: dst, default: 0) == 1 } then { oneSym: dst; return true; }
+					return false;
+				},
+				else: { false }
+			];
+			if { !okOne } then { return ''; }
+			binIdx: 2;
+		}
+		local String is binDst: '';
+		match blk:insts:get(index: binIdx) when [
+			IrInst:BinOp: local Function(String is dst, String is op, String is lhs, String is rhs, IrType is ty){
+				if { op == '+' && ty == IrType:I64 && ((lhs == loadDst && rhs == oneSym) || (lhs == oneSym && rhs == loadDst)) } then {
+					binDst: dst;
+				}
+			},
+			else: {}
+		]
+		if { binDst == '' || curPlan:useCounts:get(key: binDst, default: 0) != 1 } then { return ''; }
+		local Boolean is okStore: match blk:insts:get(index: binIdx + 1) when [
+			IrInst:Store: local Function of Boolean(String is slot, String is val, IrType is ty){
+				return slot == loadSlot && val == binDst && ty == IrType:I64;
+			},
+			else: { false }
+		];
+		if { !okStore } then { return ''; }
+		local Boolean is okBr: match blk:insts:get(index: binIdx + 2) when [
+			IrInst:Br: local Function of Boolean(String is target){
+				return target == joinLabel;
+			},
+			else: { false }
+		];
+		return if({ okBr }, { loadSlot }, { '' });
+	}
+
+	local Function of Boolean is tryLowerBranchlessDiamondInc(
+		IrFunction is fn,
+		Map of Int is slots,
+		IrBlock is blk,
+		Int is ii,
+		Map of Int is blkIdxByLabel,
+		Map of Int is predCounts,
+		Map of Int is labelPositions,
+		Map of Boolean is skippedBlocks,
+		Array of SymReloc is brRelocs
+	){
+		if { disableOpts() || ii + 1 != blk:insts:length() - 1 } then { return false; }
+		return match blk:insts:get(index: ii) when [
+			IrInst:Cmp: local Function of Boolean(String is dst, String is op, String is lhs, String is rhs, IrType is ty){
+				if { curPlan:useCounts:get(key: dst, default: 0) != 1 } then { return false; }
+				return match blk:insts:get(index: ii + 1) when [
+					IrInst:CondBr: local Function of Boolean(String is cond, String is thenLabel, String is elseLabel){
+						if { cond != dst || !blkIdxByLabel:has(key: thenLabel) || labelPositions:has(key: thenLabel) } then { return false; }
+						if { predCounts:get(key: thenLabel, default: 0) != 1 } then { return false; }
+						local IrBlock is thenBlk: fn:blocks:get(index: blkIdxByLabel:get(key: thenLabel, default: 0));
+						local String is incSlot: matchSingleIncBlock(blk: thenBlk, joinLabel: elseLabel);
+						if { incSlot == '' } then { return false; }
+						local Int is cc: 0;
+						if { isFloatType(ty: ty) } then {
+							local Boolean is isGt: op == '>' || op == 'ogt' || op == '<' || op == 'olt';
+							local Boolean is isGe: op == '>=' || op == 'oge' || op == '<=' || op == 'ole';
+							if { !isGt && !isGe } then { return false; }
+							local Boolean is swap: op == '<' || op == 'olt' || op == '<=' || op == 'ole';
+							local String is aVal: if({ swap }, { rhs }, { lhs });
+							local String is bVal: if({ swap }, { lhs }, { rhs });
+							local Int is aX: resolveXmmOrLoad(slots: slots, val: aVal, ty: ty, scratchXmm: X64Encoder:XMM0);
+							if { isSpilledFloatSlot(slots: slots, val: bVal) } then {
+								local Int is cmpPfx: if({ ty == IrType:F32 }, { 0 }, { 0x66 });
+								enc:sseScalarOpMem(prefix: cmpPfx, op: 0x2E, dstXmm: aX, base: X64Encoder:RBP, disp: slots:get(key: bVal, default: -8));
+							} else {
+								local Int is bX: resolveXmmOrLoad(slots: slots, val: bVal, ty: ty, scratchXmm: X64Encoder:XMM1);
+								if { ty == IrType:F32 } then { enc:ucomiss(lhsXmm: aX, rhsXmm: bX); } else { enc:ucomisd(lhsXmm: aX, rhsXmm: bX); }
+							}
+							cc: if({ isGt }, { 0x97 }, { 0x93 });
+						} else {
+							emitIntCmpFlags(slots: slots, lhs: lhs, rhs: rhs);
+							cc: cmpCcForOp(op: op);
+						}
+						enc:setccRax(cc: cc);
+						local Int is slotReg: curPlan:allocaRegs:get(key: incSlot, default: X64Encoder:RBX);
+						enc:addRR(dst: slotReg, src: X64Encoder:RAX);
+						skippedBlocks:set(key: thenLabel, value: true);
+						if { elseLabel != curNextBlock } then {
+							brRelocs:add(item: SymReloc(patchPos: enc:jmpRel32Placeholder(), name: elseLabel));
+						}
+						return true;
+					},
+					else: { false }
+				];
+			},
+			else: { false }
+		];
+	}
+
 	local Function of Boolean is tryFuseCmpCondBr(
 		Map of Int is slots,
 		IrBlock is blk,
@@ -2073,15 +2220,20 @@ Class is SpecNativeLowerer{
 							local Boolean is isGt: op == '>' || op == 'ogt' || op == '<' || op == 'olt';
 							local Boolean is isGe: op == '>=' || op == 'oge' || op == '<=' || op == 'ole';
 							if { !isGt && !isGe } then { return false; }
-							local Int is lx: resolveXmmOrLoad(slots: slots, val: lhs, ty: ty, scratchXmm: X64Encoder:XMM0);
-							local Int is rx: resolveXmmOrLoad(slots: slots, val: rhs, ty: ty, scratchXmm: X64Encoder:XMM1);
 							local Boolean is swap: op == '<' || op == 'olt' || op == '<=' || op == 'ole';
-							local Int is aX: if({ swap }, { rx }, { lx });
-							local Int is bX: if({ swap }, { lx }, { rx });
-							if { ty == IrType:F32 } then {
-								enc:ucomiss(lhsXmm: aX, rhsXmm: bX);
+							local String is aVal: if({ swap }, { rhs }, { lhs });
+							local String is bVal: if({ swap }, { lhs }, { rhs });
+							local Int is aX: resolveXmmOrLoad(slots: slots, val: aVal, ty: ty, scratchXmm: X64Encoder:XMM0);
+							if { !disableOpts() && isSpilledFloatSlot(slots: slots, val: bVal) } then {
+								local Int is cmpPfx: if({ ty == IrType:F32 }, { 0 }, { 0x66 });
+								enc:sseScalarOpMem(prefix: cmpPfx, op: 0x2E, dstXmm: aX, base: X64Encoder:RBP, disp: slots:get(key: bVal, default: -8));
 							} else {
-								enc:ucomisd(lhsXmm: aX, rhsXmm: bX);
+								local Int is bX: resolveXmmOrLoad(slots: slots, val: bVal, ty: ty, scratchXmm: X64Encoder:XMM1);
+								if { ty == IrType:F32 } then {
+									enc:ucomiss(lhsXmm: aX, rhsXmm: bX);
+								} else {
+									enc:ucomisd(lhsXmm: aX, rhsXmm: bX);
+								}
 							}
 							cc: if({ isGt }, { 0x97 }, { 0x93 });
 						} else {
@@ -2176,6 +2328,21 @@ Class is SpecNativeLowerer{
 						emitArgRegsTyped(slots: slots, argTypes: argTypes, args: args);
 						emitFnFrameTeardown();
 						callRelocs:add(item: SymReloc(patchPos: enc:jmpRel32Placeholder(), name: callee));
+						return true;
+					},
+					else: { false }
+				];
+			},
+			IrInst:Release: local Function of Boolean(String is val){
+				if { val == '' || val == 'null' || (fnConstInts:has(key: val) && fnConstInts:get(key: val, default: 0) == 0) } then {
+					return false;
+				}
+				return match blk:insts:get(index: ii + 1) when [
+					IrInst:Ret: local Function of Boolean(Boolean is hasVal, String is _v, IrType is _t){
+						if { hasVal } then { return false; }
+						emitLoadVal(slots: slots, val: val, dstReg: X64Encoder:RDI);
+						emitFnFrameTeardown();
+						callRelocs:add(item: SymReloc(patchPos: enc:jmpRel32Placeholder(), name: 'spec_rt_release'));
 						return true;
 					},
 					else: { false }
@@ -2288,36 +2455,48 @@ Class is SpecNativeLowerer{
 		local Map of Int is labelPositions: Map();
 		local Array of SymReloc is brRelocs: Array();
 
+		local Map of Int is blkIdxByLabel: buildBlkIdxByLabel(fn: fn);
+		local Map of Int is predCounts: countBlockPreds(fn: fn);
+		local Map of Boolean is skippedBlocks: Map();
+
 		local Int is nOrd: curPlan:blockOrder:length();
 		times nOrd { (Int is oi)
 			local Int is bi: curPlan:blockOrder:get(index: oi, default: oi);
 			local IrBlock is blk: fn:blocks:get(index: bi);
-			blkScratchRegs: regAlloc:allocateBlockScratch(plan: curPlan, blk: blk, disabled: noOpt);
-			blkXmmScratchRegs: regAlloc:allocateBlockXmmScratch(plan: curPlan, blk: blk, disabled: noOpt);
-			curNextBlock: if({ oi + 1 < nOrd }, { fn:blocks:get(index: curPlan:blockOrder:get(index: oi + 1, default: 0)):label }, { '' });
-			labelPositions:set(key: blk:label, value: enc:pos());
-			local Int is ii: 0;
-			while { ii < blk:insts:length() } {
-				if { emitDebug && ii < blk:instLines:length() } then {
-					local Int is ln: blk:instLines:get(index: ii, default: 0);
-					local Int is col: if({ ii < blk:instCols:length() }, { blk:instCols:get(index: ii, default: 1) }, { 1 });
-					if { ln > 0 } then {
-						dbg:addLine(codeOff: enc:pos(), fileId: fnFileId, line: ln, col: col);
+			if { !skippedBlocks:has(key: blk:label) } then {
+				blkScratchRegs: regAlloc:allocateBlockScratch(plan: curPlan, blk: blk, disabled: noOpt);
+				blkXmmScratchRegs: regAlloc:allocateBlockXmmScratch(plan: curPlan, blk: blk, disabled: noOpt);
+				curNextBlock: if({ oi + 1 < nOrd }, { fn:blocks:get(index: curPlan:blockOrder:get(index: oi + 1, default: 0)):label }, { '' });
+				labelPositions:set(key: blk:label, value: enc:pos());
+				local Int is ii: 0;
+				while { ii < blk:insts:length() } {
+					if { emitDebug && ii < blk:instLines:length() } then {
+						local Int is ln: blk:instLines:get(index: ii, default: 0);
+						local Int is col: if({ ii < blk:instCols:length() }, { blk:instCols:get(index: ii, default: 1) }, { 1 });
+						if { ln > 0 } then {
+							dbg:addLine(codeOff: enc:pos(), fileId: fnFileId, line: ln, col: col);
+						}
 					}
-				}
-				if { tryFuseAdjacentF64Pair(slots: slots, blk: blk, ii: ii) } then {
-					ii: ii + 6;
-				} else if { tryAliasLoad(slots: slots, blk: blk, ii: ii) } then {
-					ii++;
-				} else if { tryFuseBinOpStore(slots: slots, blk: blk, ii: ii) } then {
-					ii: ii + 2;
-				} else if { tryFuseCmpCondBr(slots: slots, blk: blk, ii: ii, brRelocs: brRelocs) } then {
-					ii: ii + 2;
-				} else if { tryLowerTailCall(slots: slots, blk: blk, ii: ii) } then {
-					ii: ii + 2;
-				} else {
-					lowerInst(mod: mod, slots: slots, nextOff: nextOff, inst: blk:insts:get(index: ii), brRelocs: brRelocs);
-					ii++;
+					if { tryFuseAdjacentF64Pair(slots: slots, blk: blk, ii: ii) } then {
+						ii: ii + 6;
+					} else if { tryAliasLoad(slots: slots, blk: blk, ii: ii) } then {
+						ii++;
+					} else if { tryFuseBinOpStore(slots: slots, blk: blk, ii: ii) } then {
+						ii: ii + 2;
+					} else if { tryLowerBranchlessDiamondInc(
+						fn: fn, slots: slots, blk: blk, ii: ii,
+						blkIdxByLabel: blkIdxByLabel, predCounts: predCounts,
+						labelPositions: labelPositions, skippedBlocks: skippedBlocks, brRelocs: brRelocs
+					) } then {
+						ii: ii + 2;
+					} else if { tryFuseCmpCondBr(slots: slots, blk: blk, ii: ii, brRelocs: brRelocs) } then {
+						ii: ii + 2;
+					} else if { tryLowerTailCall(slots: slots, blk: blk, ii: ii) } then {
+						ii: ii + 2;
+					} else {
+						lowerInst(mod: mod, slots: slots, nextOff: nextOff, inst: blk:insts:get(index: ii), brRelocs: brRelocs);
+						ii++;
+					}
 				}
 			}
 		}
@@ -2328,7 +2507,7 @@ Class is SpecNativeLowerer{
 		if { framePatchPos >= 0 } then {
 			local Int is totalFrame: (nextOff:get(index: 0, default: 0) + 15) & -16;
 			local Int is subAmt: if({ totalFrame > savedBytes }, { totalFrame - savedBytes }, { 0 });
-			if { !noOpt && curPlan:isLeaf && savedBytes == 0 && totalFrame <= 128 } then {
+			if { !noOpt && curPlan:isLeaf && !curPlan:hasAnyCall && savedBytes == 0 && totalFrame <= 128 } then {
 				subAmt: 0;
 			}
 			enc:code:patchI32(offset: framePatchPos, v: subAmt);

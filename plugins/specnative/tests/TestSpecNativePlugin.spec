@@ -522,4 +522,42 @@ Class of SpecUnitTest is TestSpecNativePlugin{
 		Assert:isFalse(plan:isFramelessLeaf);
 		Assert:isTrue(plan:xmmRegs:has(key: '%acc'));
 	}
+
+	Function is testBranchlessDiamondIncAndTailRelease(){
+		# 1. Branchless diamond increment: if (x <= 1.0) h++;
+		local IrModule is mod: ();
+		local IrFunction is fn: (name: 'main', retType: IrType:I64);
+		local IrBlock is b0: fn:addBlock(label: 'entry');
+		b0:append(inst: IrInst:Alloca(slot: '%h', ty: IrType:I64));
+		b0:append(inst: IrInst:Store(slot: '%h', val: '0', ty: IrType:I64));
+		b0:append(inst: IrInst:ConstFloat(dst: '%x', text: '0.5'));
+		b0:append(inst: IrInst:ConstFloat(dst: '%one', text: '1.0'));
+		b0:append(inst: IrInst:Cmp(dst: '%le', op: '<=', lhs: '%x', rhs: '%one', ty: IrType:F64));
+		b0:append(inst: IrInst:CondBr(cond: '%le', thenLabel: 'inc', elseLabel: 'done'));
+
+		local IrBlock is bInc: fn:addBlock(label: 'inc');
+		bInc:append(inst: IrInst:Load(dst: '%h0', slot: '%h', ty: IrType:I64));
+		bInc:append(inst: IrInst:ConstInt(dst: '%c1', value: 1));
+		bInc:append(inst: IrInst:BinOp(dst: '%h1', op: '+', lhs: '%h0', rhs: '%c1', ty: IrType:I64));
+		bInc:append(inst: IrInst:Store(slot: '%h', val: '%h1', ty: IrType:I64));
+		bInc:append(inst: IrInst:Br(target: 'done'));
+
+		local IrBlock is bDone: fn:addBlock(label: 'done');
+		bDone:append(inst: IrInst:Load(dst: '%res', slot: '%h', ty: IrType:I64));
+		bDone:append(inst: IrInst:Ret(hasVal: true, val: '%res', ty: IrType:I64));
+		mod:addFunction(fn: fn);
+
+		# 2. Tail-call Release + Ret(Void)
+		local IrFunction is dtor: (name: 'Node_destroy', retType: IrType:Void);
+		dtor:addParam(name: '%p', ty: IrType:Ptr);
+		local IrBlock is db: dtor:addBlock(label: 'entry');
+		db:append(inst: IrInst:Release(val: '%p'));
+		db:append(inst: IrInst:Ret(hasVal: false, val: '', ty: IrType:Void));
+		mod:addFunction(fn: dtor);
+
+		local SpecNativeLowerer is low: ();
+		local ByteBuf is elf: low:buildExecutable(mod: mod, features: X64Features(), optLevel: 1);
+		Assert:areEqualString('', low:errorMessage);
+		Assert:isTrue(elf:length() > 64);
+	}
 }
