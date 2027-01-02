@@ -964,20 +964,21 @@ Class is SpecNativeLowerer{
 		if { argc == 2 && (bareCallee == '__spec_mem_load_i64' || bareCallee == '__spec_mem_load_ptr') } then {
 			local String is ptrArg: args:get(index: 0, default: '0');
 			local String is offArg: args:get(index: 1, default: '0');
+			local Int is dstReg: if({ hasDst && dst != '' }, { targetRegFor(dst: dst) }, { X64Encoder:RAX });
 			if { fnConstInts:has(key: offArg) } then {
 				local Int is imm: fnConstInts:get(key: offArg, default: 0);
 				if { imm >= -2147483648 && imm <= 2147483647 } then {
 					local Int is baseReg: resolveRegOrLoad(slots: slots, val: ptrArg, scratchReg: X64Encoder:R10);
-					enc:loadMem(dst: X64Encoder:RAX, base: baseReg, disp: imm);
-					if { hasDst && dst != '' } then {
+					enc:loadMem(dst: dstReg, base: baseReg, disp: imm);
+					if { hasDst && dst != '' && !hasRegTarget(dst: dst) } then {
 						emitStoreResult(slots: slots, nextOff: nextOff, dst: dst, srcReg: X64Encoder:RAX);
 					}
 					return true;
 				}
 			}
 			emitMemAddrToR10(slots: slots, ptrVal: ptrArg, offVal: offArg);
-			enc:loadMem(dst: X64Encoder:RAX, base: X64Encoder:R10, disp: 0);
-			if { hasDst && dst != '' } then {
+			enc:loadMem(dst: dstReg, base: X64Encoder:R10, disp: 0);
+			if { hasDst && dst != '' && !hasRegTarget(dst: dst) } then {
 				emitStoreResult(slots: slots, nextOff: nextOff, dst: dst, srcReg: X64Encoder:RAX);
 			}
 			return true;
@@ -1506,6 +1507,29 @@ Class is SpecNativeLowerer{
 					lowerFloatBinOp(slots: slots, nextOff: nextOff, dst: dst, op: op, lhs: lhs, rhs: rhs, ty: ty);
 					return;
 				}
+				if { hasRegTarget(dst: dst) && (op == '+' || op == '-' || op == '*' || op == '&' || op == '|' || op == '^' || op == '<<' || op == '>>' || op == '>>>') } then {
+					local Int is dstReg: targetRegFor(dst: dst);
+					if { fnConstInts:has(key: rhs) } then {
+						emitLoadVal(slots: slots, val: lhs, dstReg: dstReg);
+						if { tryLowerBinOpImmReg(reg: dstReg, op: op, rhs: rhs) } then {
+							return;
+						}
+						emitLoadVal(slots: slots, val: rhs, dstReg: X64Encoder:RCX);
+						if { tryLowerInPlaceRegOp(dstReg: dstReg, op: op, rhsReg: X64Encoder:RCX) } then {
+							return;
+						}
+					} else if { op == '+' || op == '-' || op == '*' || op == '&' || op == '|' || op == '^' } then {
+						local Int is rhsReg: resolveRegOrLoad(slots: slots, val: rhs, scratchReg: X64Encoder:RCX);
+						if { rhsReg == dstReg } then {
+							enc:movRR(dst: X64Encoder:RCX, src: rhsReg);
+							rhsReg: X64Encoder:RCX;
+						}
+						emitLoadVal(slots: slots, val: lhs, dstReg: dstReg);
+						if { tryLowerInPlaceRegOp(dstReg: dstReg, op: op, rhsReg: rhsReg) } then {
+							return;
+						}
+					}
+				}
 				emitLoadVal(slots: slots, val: lhs, dstReg: X64Encoder:RAX);
 				if { !tryLowerBinOpImm(op: op, rhs: rhs) } then {
 					emitLoadVal(slots: slots, val: rhs, dstReg: X64Encoder:RCX);
@@ -1679,6 +1703,94 @@ Class is SpecNativeLowerer{
 		if { op == '|' } then { enc:orRR(dst: dstReg, src: rhsReg); return true; }
 		if { op == '^' } then { enc:xorRR(dst: dstReg, src: rhsReg); return true; }
 		return false;
+	}
+
+	local Function of Int is packedOpCodeFor(String is op){
+		if { op == '+' } then { return 0x58; }
+		if { op == '-' } then { return 0x5C; }
+		if { op == '*' } then { return 0x59; }
+		if { op == '/' } then { return 0x5E; }
+		return -1;
+	}
+
+	## Matches a 3-instruction `Load(fp, F64) -> BinOp(op, v, rhs, F64) -> Store(fp, r, F64)`
+	## update on a cached field pointer. Returns `[fp, v, op, rhs, r]` or empty list.
+	local Function of [String] is matchFieldF64Update(IrBlock is blk, Int is idx){
+		if { idx + 2 >= blk:insts:length() } then { return []; }
+		local String is ldDst: '';
+		local String is ldSlot: '';
+		match blk:insts:get(index: idx) when [
+			IrInst:Load: local Function(String is dst, String is slot, IrType is ty){
+				if { ty == IrType:F64 && fnFieldBases:has(key: slot) } then {
+					ldDst: dst;
+					ldSlot: slot;
+				}
+			},
+			else: {}
+		];
+		if { ldDst == '' || curPlan:useCounts:get(key: ldDst, default: 0) != 1 } then { return []; }
+		local String is opDst: '';
+		local String is opStr: '';
+		local String is opRhs: '';
+		match blk:insts:get(index: idx + 1) when [
+			IrInst:BinOp: local Function(String is dst, String is op, String is lhs, String is rhs, IrType is ty){
+				if { ty == IrType:F64 && lhs == ldDst && packedOpCodeFor(op: op) >= 0 } then {
+					opDst: dst;
+					opStr: op;
+					opRhs: rhs;
+				}
+			},
+			else: {}
+		];
+		if { opDst == '' || curPlan:useCounts:get(key: opDst, default: 0) != 1 } then { return []; }
+		local Boolean is stOk: match(on: blk:insts:get(index: idx + 2), when: [
+			IrInst:Store: local Function of Boolean(String is slot, String is val, IrType is ty){
+				return ty == IrType:F64 && slot == ldSlot && val == opDst;
+			},
+			else: { return false; }
+		]);
+		if { !stOk } then { return []; }
+		return [ldSlot, ldDst, opStr, opRhs, opDst];
+	}
+
+	## Fuses two consecutive F64 field updates on adjacent fields (`disp` and `disp + 8`) of the
+	## same object into baseline SSE2 packed-double (`movupd` + `addpd`/`subpd`/`mulpd`/`divpd` + `movupd`).
+	local Function of Boolean is tryFuseAdjacentF64Pair(Map of Int is slots, IrBlock is blk, Int is ii){
+		if { emitDebug || ii + 5 >= blk:insts:length() } then { return false; }
+		local [String] is u0: matchFieldF64Update(blk: blk, idx: ii);
+		if { u0:length() != 5 } then { return false; }
+		local [String] is u1: matchFieldF64Update(blk: blk, idx: ii + 3);
+		if { u1:length() != 5 } then { return false; }
+		if { u0:get(index: 2) != u1:get(index: 2) } then { return false; }
+		local String is fp0: u0:get(index: 0);
+		local String is fp1: u1:get(index: 0);
+		local String is baseObj: fnFieldBases:get(key: fp0, default: '');
+		if { baseObj == '' || baseObj != fnFieldBases:get(key: fp1, default: '') } then { return false; }
+		local Int is disp0: fnFieldDisps:get(key: fp0, default: -1);
+		local Int is disp1: fnFieldDisps:get(key: fp1, default: -1);
+		if { disp0 < 0 || disp1 != disp0 + 8 } then { return false; }
+		local String is rhs0: u0:get(index: 3);
+		local String is rhs1: u1:get(index: 3);
+		local String is v0: u0:get(index: 1);
+		local String is r0: u0:get(index: 4);
+		local String is v1: u1:get(index: 1);
+		local String is r1: u1:get(index: 4);
+		if { rhs0 == v0 || rhs0 == r0 || rhs0 == v1 || rhs0 == r1 } then { return false; }
+		if { rhs1 == v0 || rhs1 == r0 || rhs1 == v1 || rhs1 == r1 } then { return false; }
+
+		local Int is opCode: packedOpCodeFor(op: u0:get(index: 2));
+		emitLoadFloatVal(slots: slots, val: rhs0, ty: IrType:F64, dstXmm: X64Encoder:XMM1);
+		if { rhs1 == rhs0 } then {
+			enc:unpcklpdRR(dstXmm: X64Encoder:XMM1, srcXmm: X64Encoder:XMM1);
+		} else {
+			emitLoadFloatVal(slots: slots, val: rhs1, ty: IrType:F64, dstXmm: X64Encoder:XMM0);
+			enc:unpcklpdRR(dstXmm: X64Encoder:XMM1, srcXmm: X64Encoder:XMM0);
+		}
+		local Int is baseReg: resolveRegOrLoad(slots: slots, val: baseObj, scratchReg: X64Encoder:R10);
+		enc:movupdLoadMem(xmm: X64Encoder:XMM0, base: baseReg, disp: disp0);
+		enc:ssePackedPdOp(op: opCode, dstXmm: X64Encoder:XMM0, srcXmm: X64Encoder:XMM1);
+		enc:movupdStoreMem(base: baseReg, disp: disp0, xmm: X64Encoder:XMM0);
+		return true;
 	}
 
 	local Function of Boolean is tryAliasLoad(Map of Int is slots, IrBlock is blk, Int is ii){
@@ -2020,7 +2132,9 @@ Class is SpecNativeLowerer{
 						dbg:addLine(codeOff: enc:pos(), fileId: fnFileId, line: ln, col: col);
 					}
 				}
-				if { tryAliasLoad(slots: slots, blk: blk, ii: ii) } then {
+				if { tryFuseAdjacentF64Pair(slots: slots, blk: blk, ii: ii) } then {
+					ii: ii + 6;
+				} else if { tryAliasLoad(slots: slots, blk: blk, ii: ii) } then {
 					ii++;
 				} else if { tryFuseBinOpStore(slots: slots, blk: blk, ii: ii) } then {
 					ii: ii + 2;

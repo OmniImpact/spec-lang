@@ -60,6 +60,15 @@ Class is X64Encoder{
 		if { b != 0x40 } then { code:writeU8(v: b); }
 	}
 
+	local Function is rex3(Boolean is w, Int is reg, Int is index, Int is rm){
+		local Int is rBit: if({ reg >= 8 }, { 4 }, { 0 });
+		local Int is xBit: if({ index >= 8 }, { 2 }, { 0 });
+		local Int is bBit: if({ rm >= 8 }, { 1 }, { 0 });
+		local Int is wBit: if({ w }, { 8 }, { 0 });
+		local Int is b: 0x40 | wBit | rBit | xBit | bBit;
+		if { b != 0x40 } then { code:writeU8(v: b); }
+	}
+
 	## Emits `push reg`.
 	Function is push(Int is reg){
 		if { reg >= 8 } then { code:writeU8(v: 0x41); }
@@ -204,6 +213,34 @@ Class is X64Encoder{
 		rex(w: true, reg: src, rm: base);
 		code:writeU8(v: 0x89);
 		emitDispModRm(reg: src, base: base, disp: disp);
+	}
+
+	local Function is emitSib8ModRm(Int is reg, Int is base, Int is index){
+		local Int is b7: base & 7;
+		local Int is i7: index & 7;
+		local Int is sib: 0xC0 | (i7 << 3) | b7;
+		if { b7 == 5 } then {
+			code:writeU8(v: 0x40 | ((reg & 7) << 3) | 4);
+			code:writeU8(v: sib);
+			code:writeU8(v: 0);
+		} else {
+			code:writeU8(v: ((reg & 7) << 3) | 4);
+			code:writeU8(v: sib);
+		}
+	}
+
+	## Emits `mov dst, [base + index*8]` (64-bit; caller must ensure `index != RSP`).
+	Function is loadMemSib8(Int is dst, Int is base, Int is index){
+		rex3(w: true, reg: dst, index: index, rm: base);
+		code:writeU8(v: 0x8B);
+		emitSib8ModRm(reg: dst, base: base, index: index);
+	}
+
+	## Emits `mov [base + index*8], src` (64-bit; caller must ensure `index != RSP`).
+	Function is storeMemSib8(Int is base, Int is index, Int is src){
+		rex3(w: true, reg: src, index: index, rm: base);
+		code:writeU8(v: 0x89);
+		emitSib8ModRm(reg: src, base: base, index: index);
 	}
 
 	## Emits 64-bit ALU/cmp with signed 8-bit or 32-bit immediate (`subOp`: 0=add, 1=or, 4=and, 5=sub, 6=xor, 7=cmp).
@@ -675,6 +712,15 @@ Class is X64Encoder{
 		rex(w: false, reg: dstXmm, rm: srcXmm);
 		code:writeU8(v: 0x0F);
 		code:writeU8(v: op);
+		code:writeU8(v: 0xC0 | ((dstXmm & 7) << 3) | (srcXmm & 7));
+	}
+
+	## Emits `unpcklpd dstXmm, srcXmm` (packs `[dstXmm[0], srcXmm[0]]` into `dstXmm`; baseline SSE2).
+	Function is unpcklpdRR(Int is dstXmm, Int is srcXmm){
+		code:writeU8(v: 0x66);
+		rex(w: false, reg: dstXmm, rm: srcXmm);
+		code:writeU8(v: 0x0F);
+		code:writeU8(v: 0x14);
 		code:writeU8(v: 0xC0 | ((dstXmm & 7) << 3) | (srcXmm & 7));
 	}
 
