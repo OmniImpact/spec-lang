@@ -1968,7 +1968,8 @@ Class is Driver{
 		local String is compFp: if({ useLibCache }, { PackageCacheKey:compilerFingerprint(exePath: Dir:exePath()) }, { '' });
 		local Loader is loader: ();
 		loader:setPluginScopes(scopes: pluginScopes);
-		loader:setLibDirs(dirs: libDirs);
+		local [String] is batchLibDirs: if({ useLibCache }, { buildCacheLibDirs(libDirs: libDirs, sourceDirs: sourceDirs) }, { libDirs });
+		loader:setLibDirs(dirs: batchLibDirs);
 		if { useLibCache && compFp != '' } then {
 			loader:astCacheDir: PackageCacheKey:astCacheDir();
 			loader:astCacheCompilerId: compFp;
@@ -1988,6 +1989,7 @@ Class is Driver{
 			local Int is tabIdx: entry:indexOf(search: "\t");
 			local String is itemInput: entry:substring(start: 0, end: tabIdx):trim();
 			local String is itemOutput: entry:substring(start: tabIdx + 1, end: entry:length()):trim();
+			loader:entryFilePath: LibCachePolicy:normPath(rawPath: itemInput);
 			if { bi > 0 } then {
 				loader:resetForNextProgram(nextRootPath: itemInput);
 			}

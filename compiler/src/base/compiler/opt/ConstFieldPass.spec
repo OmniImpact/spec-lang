@@ -66,6 +66,9 @@ Class of SpecOptimizer is ConstFieldPass{
 			mod: mod, addrTaken: addrTaken, fnCalled: fnCalled, paramConsts: paramConsts,
 			sIdx: 0, eIdx: mod:functions:length()
 		);
+		if { hasCalledReflectiveFieldMutator(mod: mod, fnCalled: fnCalled, addrTaken: addrTaken) } then {
+			markReflectedStructsMutable(mod: mod, polyStructs: polyStructs);
+		}
 		rewriteRange(mod: mod, polyStructs: polyStructs, fieldConsts: fieldConsts, sIdx: 0, eIdx: mod:functions:length());
 	}
 
@@ -125,6 +128,9 @@ Class of SpecOptimizer is ConstFieldPass{
 			}
 		}
 
+		if { hasCalledReflectiveFieldMutator(mod: mod, fnCalled: fnCalled, addrTaken: addrTaken) } then {
+			markReflectedStructsMutable(mod: mod, polyStructs: polyStructs);
+		}
 		Process:mapFreeze(m: polyStructs);
 		Process:mapFreeze(m: fieldConsts);
 		local [Task of Int] is rwTasks: [];
@@ -601,6 +607,46 @@ Class of SpecOptimizer is ConstFieldPass{
 			}
 		}
 		return poly;
+	}
+
+	local Function of Boolean is hasCalledReflectiveFieldMutator(
+		IrModule is mod,
+		Map of Boolean is fnCalled,
+		Map of Boolean is addrTaken
+	){
+		local Boolean is found: false;
+		each mod:functions { (IrFunction is fn)
+			if { !found && !fn:isExternal && (fnCalled:has(key: fn:name) || addrTaken:has(key: fn:name)) } then {
+				local Boolean is readsFieldMeta: false;
+				local Boolean is writesRawMem: false;
+				each fn:blocks { (IrBlock is blk)
+					each blk:insts { (IrInst is inst)
+						match inst when [
+							IrInst:IrCall: local Function(String is _d, Boolean is _h, IrType is _rt, String is callee, [IrType] is _at, [String] is _a){
+								if { callee:endsWith(suffix: '_findFieldMeta') } then { readsFieldMeta: true; }
+								if { callee:startsWith(prefix: '__spec_mem_store_') } then { writesRawMem: true; }
+							},
+							else: {}
+						]
+					}
+				}
+				if { readsFieldMeta && writesRawMem } then {
+					found: true;
+				}
+			}
+		}
+		return found;
+	}
+
+	local Function is markReflectedStructsMutable(IrModule is mod, Map of Boolean is polyStructs){
+		each mod:structs { (IrStruct is st)
+			if { st:metaFieldNames:length() > 0 } then {
+				polyStructs:set(key: st:name, value: true);
+				if { st:fullName != '' } then {
+					polyStructs:set(key: st:fullName, value: true);
+				}
+			}
+		}
 	}
 
 	local Function is seedLocalConsts(IrFunction is fn, Map of ConstVal is rConsts){
