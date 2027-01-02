@@ -97,4 +97,49 @@ Class is Simd{
 	Function is blitSpanSrcOver(Int is dst, Int is src, Int is count){
 		base:sysinternal:Simd:blitSpanSrcOver(dst: dst, src: src, count: count);
 	}
+
+	## Fills [count] 64-bit floats at [dst] with [val] using tiered SIMD.
+	Function is spanF64Fill(Int is dst, Int is count, Float is val){
+		base:sysinternal:Simd:spanF64Fill(dst: dst, count: count, val: val);
+	}
+
+	## Computes `dst[i] = a[i] + b[i]` for [count] 64-bit floats using tiered SIMD.
+	Function is spanF64Add(Int is dst, Int is a, Int is b, Int is count){
+		base:sysinternal:Simd:spanF64Add(dst: dst, a: a, b: b, count: count);
+	}
+
+	## Computes `dst[i] = a[i] - b[i]` for [count] 64-bit floats using tiered SIMD.
+	Function is spanF64Sub(Int is dst, Int is a, Int is b, Int is count){
+		base:sysinternal:Simd:spanF64Sub(dst: dst, a: a, b: b, count: count);
+	}
+
+	## Computes `dst[i] = a[i] * b[i]` for [count] 64-bit floats using tiered SIMD.
+	Function is spanF64Mul(Int is dst, Int is a, Int is b, Int is count){
+		base:sysinternal:Simd:spanF64Mul(dst: dst, a: a, b: b, count: count);
+	}
+
+	## Computes `dst[i] = a[i] * scalar` for [count] 64-bit floats using tiered SIMD.
+	Function is spanF64Scale(Int is dst, Int is a, Int is count, Float is scalar){
+		base:sysinternal:Simd:spanF64Scale(dst: dst, a: a, count: count, scalar: scalar);
+	}
+
+	## Computes `dst[i] = a[i] * scalar + b[i]` for [count] 64-bit floats using tiered SIMD.
+	Function is spanF64Axpy(Int is dst, Int is a, Int is b, Int is count, Float is scalar){
+		base:sysinternal:Simd:spanF64Axpy(dst: dst, a: a, b: b, count: count, scalar: scalar);
+	}
+
+	## Clamps `a[i]` to `[lo, hi]` and writes [count] 64-bit floats to [dst] using tiered SIMD.
+	Function is spanF64Clamp(Int is dst, Int is a, Int is count, Float is lo, Float is hi){
+		base:sysinternal:Simd:spanF64Clamp(dst: dst, a: a, count: count, lo: lo, hi: hi);
+	}
+
+	## Returns the sum of [count] 64-bit floats at [a] using tiered SIMD.
+	Function of Float is spanF64Sum(Int is a, Int is count){
+		return base:sysinternal:Simd:spanF64Sum(a: a, count: count);
+	}
+
+	## Returns the dot product of [count] 64-bit floats at [a] and [b] using tiered SIMD.
+	Function of Float is spanF64Dot(Int is a, Int is b, Int is count){
+		return base:sysinternal:Simd:spanF64Dot(a: a, b: b, count: count);
+	}
 }

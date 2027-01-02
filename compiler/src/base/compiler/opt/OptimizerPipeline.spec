@@ -10,7 +10,7 @@ Class is OptimizerPipeline{
 		['base', 'compiler', 'opt', [
 			SpecOptimizer, ConstantFoldPass, ConstFieldPass, ClosureSpecPass, ArcPeepholePass, ArcBorrowPass, PoolElisionPass,
 			IrInlinePass, WrapperUnwrapPass, ConcatFusionPass, StackAllocPass, AllocaPromoPass, InlineHintPass, DevirtPass,
-			IrSmallUnrollPass, IrLicmPass, IrPrunePass
+			IrSmallUnrollPass, IrLicmPass, IrSimdLoopPass, IrPrunePass
 		]],
 		['base', 'compiler', 'ir', [IrFunction, IrModule]],
 		['base', 'struct', Array],
@@ -56,6 +56,7 @@ Class is OptimizerPipeline{
 			defaults:push(item: InlineHintPass());
 			defaults:push(item: IrSmallUnrollPass());
 			defaults:push(item: IrLicmPass());
+			defaults:push(item: IrSimdLoopPass());
 			defaults:push(item: IrPrunePass());
 		}
 		times defaults:length() { (Int is i)

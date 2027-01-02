@@ -29,15 +29,108 @@ Class of SysinternalCallLowerer is SimdCallLowerer{
 		match call:name when [
 			'init': { ok: true; },
 			['sum4']: { ok: argc >= 1; },
-			['fill4', 'dot4', 'sqrt4', 'abs4']: { ok: argc >= 2; },
-			['add4', 'sub4', 'mul4', 'scale4', 'min4', 'max4', 'fillSpanI32', 'blendSpanConstArgb', 'blitSpanSrcOver']: { ok: argc >= 3; },
-			['fma4', 'axpy4', 'clamp4', 'blendSpanAlphaCov']: { ok: argc >= 4; }
+			['fill4', 'dot4', 'sqrt4', 'abs4', 'spanF64Sum']: { ok: argc >= 2; },
+			['add4', 'sub4', 'mul4', 'scale4', 'min4', 'max4', 'fillSpanI32', 'blendSpanConstArgb', 'blitSpanSrcOver', 'spanF64Fill', 'spanF64Dot']: { ok: argc >= 3; },
+			['fma4', 'axpy4', 'clamp4', 'blendSpanAlphaCov', 'spanF64Add', 'spanF64Sub', 'spanF64Mul', 'spanF64Scale']: { ok: argc >= 4; },
+			['spanF64Axpy', 'spanF64Clamp']: { ok: argc >= 5; }
 		]
 		return ok;
 	}
 
+	local Function of String is lowerSpanF64(IrBuilder is b, CallData is call, String is nm){
+		local String is res: '0';
+		match nm when [
+			'spanF64Fill': {
+				local String is d: lowerNamedArg(b: b, call: call, argName: 'dst', posIdx: 0, defVal: '0');
+				local String is c: lowerNamedArg(b: b, call: call, argName: 'count', posIdx: 1, defVal: '0');
+				local String is v: lowerNamedArg(b: b, call: call, argName: 'val', posIdx: 2, defVal: '0.0');
+				res: emitSysCall(
+					b: b, retType: IrType:Void, callee: 'spec_simd_span_f64_fill',
+					argTypes: [IrType:I64, IrType:I64, IrType:F64], args: [d, c, v]
+				);
+			},
+			'spanF64Add': {
+				local String is d: lowerNamedArg(b: b, call: call, argName: 'dst', posIdx: 0, defVal: '0');
+				local String is a: lowerNamedArg(b: b, call: call, argName: 'a', posIdx: 1, defVal: '0');
+				local String is bArg: lowerNamedArg(b: b, call: call, argName: 'b', posIdx: 2, defVal: '0');
+				local String is c: lowerNamedArg(b: b, call: call, argName: 'count', posIdx: 3, defVal: '0');
+				res: emitSysCall(
+					b: b, retType: IrType:Void, callee: 'spec_simd_span_f64_add',
+					argTypes: [IrType:I64, IrType:I64, IrType:I64, IrType:I64], args: [d, a, bArg, c]
+				);
+			},
+			'spanF64Sub': {
+				local String is d: lowerNamedArg(b: b, call: call, argName: 'dst', posIdx: 0, defVal: '0');
+				local String is a: lowerNamedArg(b: b, call: call, argName: 'a', posIdx: 1, defVal: '0');
+				local String is bArg: lowerNamedArg(b: b, call: call, argName: 'b', posIdx: 2, defVal: '0');
+				local String is c: lowerNamedArg(b: b, call: call, argName: 'count', posIdx: 3, defVal: '0');
+				res: emitSysCall(
+					b: b, retType: IrType:Void, callee: 'spec_simd_span_f64_sub',
+					argTypes: [IrType:I64, IrType:I64, IrType:I64, IrType:I64], args: [d, a, bArg, c]
+				);
+			},
+			'spanF64Mul': {
+				local String is d: lowerNamedArg(b: b, call: call, argName: 'dst', posIdx: 0, defVal: '0');
+				local String is a: lowerNamedArg(b: b, call: call, argName: 'a', posIdx: 1, defVal: '0');
+				local String is bArg: lowerNamedArg(b: b, call: call, argName: 'b', posIdx: 2, defVal: '0');
+				local String is c: lowerNamedArg(b: b, call: call, argName: 'count', posIdx: 3, defVal: '0');
+				res: emitSysCall(
+					b: b, retType: IrType:Void, callee: 'spec_simd_span_f64_mul',
+					argTypes: [IrType:I64, IrType:I64, IrType:I64, IrType:I64], args: [d, a, bArg, c]
+				);
+			},
+			'spanF64Scale': {
+				local String is d: lowerNamedArg(b: b, call: call, argName: 'dst', posIdx: 0, defVal: '0');
+				local String is a: lowerNamedArg(b: b, call: call, argName: 'a', posIdx: 1, defVal: '0');
+				local String is c: lowerNamedArg(b: b, call: call, argName: 'count', posIdx: 2, defVal: '0');
+				local String is s: lowerNamedArg(b: b, call: call, argName: 'scalar', posIdx: 3, defVal: '0.0');
+				res: emitSysCall(
+					b: b, retType: IrType:Void, callee: 'spec_simd_span_f64_scale',
+					argTypes: [IrType:I64, IrType:I64, IrType:I64, IrType:F64], args: [d, a, c, s]
+				);
+			},
+			'spanF64Axpy': {
+				local String is d: lowerNamedArg(b: b, call: call, argName: 'dst', posIdx: 0, defVal: '0');
+				local String is a: lowerNamedArg(b: b, call: call, argName: 'a', posIdx: 1, defVal: '0');
+				local String is bArg: lowerNamedArg(b: b, call: call, argName: 'b', posIdx: 2, defVal: '0');
+				local String is c: lowerNamedArg(b: b, call: call, argName: 'count', posIdx: 3, defVal: '0');
+				local String is s: lowerNamedArg(b: b, call: call, argName: 'scalar', posIdx: 4, defVal: '0.0');
+				res: emitSysCall(
+					b: b, retType: IrType:Void, callee: 'spec_simd_span_f64_axpy',
+					argTypes: [IrType:I64, IrType:I64, IrType:I64, IrType:I64, IrType:F64], args: [d, a, bArg, c, s]
+				);
+			},
+			'spanF64Clamp': {
+				local String is d: lowerNamedArg(b: b, call: call, argName: 'dst', posIdx: 0, defVal: '0');
+				local String is a: lowerNamedArg(b: b, call: call, argName: 'a', posIdx: 1, defVal: '0');
+				local String is c: lowerNamedArg(b: b, call: call, argName: 'count', posIdx: 2, defVal: '0');
+				local String is lo: lowerNamedArg(b: b, call: call, argName: 'lo', posIdx: 3, defVal: '0.0');
+				local String is hi: lowerNamedArg(b: b, call: call, argName: 'hi', posIdx: 4, defVal: '1.0');
+				res: emitSysCall(
+					b: b, retType: IrType:Void, callee: 'spec_simd_span_f64_clamp',
+					argTypes: [IrType:I64, IrType:I64, IrType:I64, IrType:F64, IrType:F64], args: [d, a, c, lo, hi]
+				);
+			},
+			'spanF64Sum': {
+				local String is a: lowerNamedArg(b: b, call: call, argName: 'a', posIdx: 0, defVal: '0');
+				local String is c: lowerNamedArg(b: b, call: call, argName: 'count', posIdx: 1, defVal: '0');
+				res: emitSysCall(b: b, retType: IrType:F64, callee: 'spec_simd_span_f64_sum', argTypes: [IrType:I64, IrType:I64], args: [a, c]);
+			},
+			'spanF64Dot': {
+				local String is a: lowerNamedArg(b: b, call: call, argName: 'a', posIdx: 0, defVal: '0');
+				local String is bArg: lowerNamedArg(b: b, call: call, argName: 'b', posIdx: 1, defVal: '0');
+				local String is c: lowerNamedArg(b: b, call: call, argName: 'count', posIdx: 2, defVal: '0');
+				res: emitSysCall(b: b, retType: IrType:F64, callee: 'spec_simd_span_f64_dot', argTypes: [IrType:I64, IrType:I64, IrType:I64], args: [a, bArg, c]);
+			}
+		]
+		return res;
+	}
+
 	replace Function of String is lower(IrBuilder is b, Expression is expr, CallData is call){
 		local String is nm: call:name;
+		if { nm:startsWith(prefix: 'spanF64') } then {
+			return lowerSpanF64(b: b, call: call, nm: nm);
+		}
 		local String is res: '0';
 		match nm when [
 			'init': { res: 'null'; },

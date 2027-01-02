@@ -344,6 +344,80 @@ Class is IrLoopAnalysis{
 		}
 	}
 
+	local Function of Boolean is regListUsesAny([String] is regs, Map of Boolean is regSet){
+		times regs:length() { (Int is i)
+			if { regSet:has(key: regs:get(index: i)) } then { return true; }
+		}
+		return false;
+	}
+
+	## Returns true if [inst] reads any SSA register in [regSet].
+	Function of Boolean is instUsesAny(IrInst is inst, Map of Boolean is regSet){
+		return match(on: inst, when: [
+			IrInst:Load: local Function of Boolean(String is _d, String is slot, IrType is _t){
+				return regSet:has(key: slot);
+			},
+			IrInst:Store: local Function of Boolean(String is slot, String is val, IrType is _t){
+				return regSet:has(key: slot) || regSet:has(key: val);
+			},
+			IrInst:BinOp: local Function of Boolean(String is _d, String is _o, String is l, String is r, IrType is _t){
+				return regSet:has(key: l) || regSet:has(key: r);
+			},
+			IrInst:UnaryOp: local Function of Boolean(String is _d, String is _o, String is opnd, IrType is _t){
+				return regSet:has(key: opnd);
+			},
+			IrInst:Cmp: local Function of Boolean(String is _d, String is _o, String is l, String is r, IrType is _t){
+				return regSet:has(key: l) || regSet:has(key: r);
+			},
+			IrInst:IrCall: local Function of Boolean(
+				String is _d, Boolean is _h, IrType is _rt, String is _c, [IrType] is _at, [String] is args
+			){
+				return regListUsesAny(regs: args, regSet: regSet);
+			},
+			IrInst:IrCallVariadic: local Function of Boolean(
+				String is _d, Boolean is _h, IrType is _rt, String is _c, [IrType] is _ft, [IrType] is _at, [String] is args
+			){
+				return regListUsesAny(regs: args, regSet: regSet);
+			},
+			IrInst:IndirectCall: local Function of Boolean(
+				String is _d, Boolean is _h, IrType is _rt, String is fp, [IrType] is _at, [String] is args
+			){
+				return regSet:has(key: fp) || regListUsesAny(regs: args, regSet: regSet);
+			},
+			IrInst:IndirectCallVariadic: local Function of Boolean(
+				String is _d, Boolean is _h, IrType is _rt, String is fp, [IrType] is _ft, [IrType] is _at, [String] is args
+			){
+				return regSet:has(key: fp) || regListUsesAny(regs: args, regSet: regSet);
+			},
+			IrInst:IndirectCallAbi: local Function of Boolean(
+				String is _d, Boolean is _h, String is _ra, String is ro, String is fp, [String] is _aa, [String] is args
+			){
+				return regSet:has(key: ro) || regSet:has(key: fp) || regListUsesAny(regs: args, regSet: regSet);
+			},
+			IrInst:FieldPtr: local Function of Boolean(String is _d, String is objPtr, String is _s, Int is _f){
+				return regSet:has(key: objPtr);
+			},
+			IrInst:PtrElem: local Function of Boolean(String is _d, String is basePtr, Int is _i){
+				return regSet:has(key: basePtr);
+			},
+			IrInst:IrCast: local Function of Boolean(String is _d, String is val, IrType is _ft, IrType is _tt){
+				return regSet:has(key: val);
+			},
+			IrInst:IrCastU: local Function of Boolean(String is _d, String is val, IrType is _ft, IrType is _tt){
+				return regSet:has(key: val);
+			},
+			IrInst:Retain: local Function of Boolean(String is val){ return regSet:has(key: val); },
+			IrInst:Release: local Function of Boolean(String is val){ return regSet:has(key: val); },
+			IrInst:Ret: local Function of Boolean(Boolean is hv, String is val, IrType is _t){
+				return hv && regSet:has(key: val);
+			},
+			IrInst:CondBr: local Function of Boolean(String is c, String is _tl, String is _el){
+				return regSet:has(key: c);
+			},
+			else: { return false; }
+		]);
+	}
+
 	## Scans [fn] for Alloca slots (all or I64-only) and marks slots whose address escapes Load/Store slot use.
 	Function is collectAllocasAndEscapes(
 		IrFunction is fn,

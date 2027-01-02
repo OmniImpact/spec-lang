@@ -7,7 +7,7 @@ Class is LinuxRuntimeStubs{
 	replace [String] is namespace: ['base', 'plugin', 'specnative'];
 
 	merge [[String]] is using: [
-		['base', 'plugin', 'specnative', [AddrReloc, LinuxFloatStubs, LinuxSimdStubs, LinuxSpanStubs, LinuxStringStubs, LinuxThreadStubs, SymReloc, X64Encoder, X64Features]],
+		['base', 'plugin', 'specnative', [AddrReloc, LinuxF64SpanStubs, LinuxFloatStubs, LinuxSimdStubs, LinuxSpanStubs, LinuxStringStubs, LinuxThreadStubs, SymReloc, X64Encoder, X64Features]],
 		['base', 'struct', [Array, Map]]
 	];
 
@@ -229,6 +229,11 @@ Class is LinuxRuntimeStubs{
 			);
 			local LinuxSpanStubs is spans: ();
 			spans:emitAll(
+				enc: enc, runtimeOffsets: runtimeOffsets, addrRelocs: addrRelocs,
+				features: features, cpuFeaturesOff: cpuFeaturesOff
+			);
+			local LinuxF64SpanStubs is f64Spans: ();
+			f64Spans:emitAll(
 				enc: enc, runtimeOffsets: runtimeOffsets, addrRelocs: addrRelocs,
 				features: features, cpuFeaturesOff: cpuFeaturesOff
 			);

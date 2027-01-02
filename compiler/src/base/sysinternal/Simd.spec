@@ -24,4 +24,13 @@ Class is Simd{
 	Function is blendSpanConstArgb(Int is dst, Int is count, Int is argb);
 	Function is blendSpanAlphaCov(Int is dst, Int is covPtr, Int is count, Int is argb);
 	Function is blitSpanSrcOver(Int is dst, Int is src, Int is count);
+	Function is spanF64Fill(Int is dst, Int is count, Float is val);
+	Function is spanF64Add(Int is dst, Int is a, Int is b, Int is count);
+	Function is spanF64Sub(Int is dst, Int is a, Int is b, Int is count);
+	Function is spanF64Mul(Int is dst, Int is a, Int is b, Int is count);
+	Function is spanF64Scale(Int is dst, Int is a, Int is count, Float is scalar);
+	Function is spanF64Axpy(Int is dst, Int is a, Int is b, Int is count, Float is scalar);
+	Function is spanF64Clamp(Int is dst, Int is a, Int is count, Float is lo, Float is hi);
+	Function of Float is spanF64Sum(Int is a, Int is count);
+	Function of Float is spanF64Dot(Int is a, Int is b, Int is count);
 }

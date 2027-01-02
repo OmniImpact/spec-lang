@@ -724,6 +724,14 @@ Class is X64Encoder{
 		code:writeU8(v: 0xC0 | ((dstXmm & 7) << 3) | (srcXmm & 7));
 	}
 
+	## Emits `movhlps dstXmm, srcXmm` (moves high 64 bits of `srcXmm` into low 64 bits of `dstXmm`; baseline SSE).
+	Function is movhlpsRR(Int is dstXmm, Int is srcXmm){
+		rex(w: false, reg: dstXmm, rm: srcXmm);
+		code:writeU8(v: 0x0F);
+		code:writeU8(v: 0x12);
+		code:writeU8(v: 0xC0 | ((dstXmm & 7) << 3) | (srcXmm & 7));
+	}
+
 	## Emits `ucomisd lhsXmm, rhsXmm` (64-bit float compare setting EFLAGS).
 	Function is ucomisd(Int is lhsXmm, Int is rhsXmm){
 		code:writeU8(v: 0x66);
@@ -884,6 +892,13 @@ Class is X64Encoder{
 		code:writeU8(v: 0xC0 | ((dstYmm & 7) << 3) | (addYmm & 7));
 	}
 
+	## Emits `vfmadd231pd dstYmm, src1Ymm, src2Ymm` (`dst = src1 * src2 + dst`, FMA3 256-bit).
+	Function is vfmadd231pd256(Int is dstYmm, Int is src1Ymm, Int is src2Ymm){
+		vex3(pp: 1, mapSel: 2, w: 1, l: 1, reg: dstYmm, vvvv: src1Ymm, rm: src2Ymm);
+		code:writeU8(v: 0xB8);
+		code:writeU8(v: 0xC0 | ((dstYmm & 7) << 3) | (src2Ymm & 7));
+	}
+
 	## Emits `vextractf128 dstXmm, srcYmm, imm8` (AVX).
 	Function is vextractf128(Int is dstXmm, Int is srcYmm, Int is imm8){
 		vex3(pp: 1, mapSel: 3, w: 0, l: 1, reg: srcYmm, vvvv: 0, rm: dstXmm);
@@ -1030,6 +1045,63 @@ Class is X64Encoder{
 		evex(pp: 1, mapSel: 2, w: 0, ll: 2, reg: dstZmm, vvvv: 0, rm: srcXmm);
 		code:writeU8(v: 0x58);
 		code:writeU8(v: 0xC0 | ((dstZmm & 7) << 3) | (srcXmm & 7));
+	}
+
+	## Emits `vmovupd zmm, [base]` (AVX-512F 512-bit unaligned 8x f64 load).
+	Function is vmovupdLoadMem512(Int is zmm, Int is base){
+		evex(pp: 1, mapSel: 1, w: 1, ll: 2, reg: zmm, vvvv: 0, rm: base);
+		code:writeU8(v: 0x10);
+		emitIndirectModRm(reg: zmm, base: base);
+	}
+
+	## Emits `vmovupd [base], zmm` (AVX-512F 512-bit unaligned 8x f64 store).
+	Function is vmovupdStoreMem512(Int is base, Int is zmm){
+		evex(pp: 1, mapSel: 1, w: 1, ll: 2, reg: zmm, vvvv: 0, rm: base);
+		code:writeU8(v: 0x11);
+		emitIndirectModRm(reg: zmm, base: base);
+	}
+
+	## Emits `vbroadcastsd zmm, xmm` (AVX-512F 512-bit 8x f64 broadcast).
+	Function is vbroadcastsd512(Int is dstZmm, Int is srcXmm){
+		evex(pp: 1, mapSel: 2, w: 1, ll: 2, reg: dstZmm, vvvv: 0, rm: srcXmm);
+		code:writeU8(v: 0x19);
+		code:writeU8(v: 0xC0 | ((dstZmm & 7) << 3) | (srcXmm & 7));
+	}
+
+	## Emits AVX-512F 512-bit packed-double op (`op`: `0x58`=add, `0x5C`=sub, `0x59`=mul, `0x5D`=min, `0x5F`=max).
+	Function is evexPdOp512(Int is op, Int is dstZmm, Int is src1Zmm, Int is src2Zmm){
+		evex(pp: 1, mapSel: 1, w: 1, ll: 2, reg: dstZmm, vvvv: src1Zmm, rm: src2Zmm);
+		code:writeU8(v: op);
+		code:writeU8(v: 0xC0 | ((dstZmm & 7) << 3) | (src2Zmm & 7));
+	}
+
+	## Emits `vfmadd213pd dstZmm, mulZmm, addZmm` (`dst = dst * mul + add`, AVX-512F 512-bit).
+	Function is vfmadd213pd512(Int is dstZmm, Int is mulZmm, Int is addZmm){
+		evex(pp: 1, mapSel: 2, w: 1, ll: 2, reg: dstZmm, vvvv: mulZmm, rm: addZmm);
+		code:writeU8(v: 0xA8);
+		code:writeU8(v: 0xC0 | ((dstZmm & 7) << 3) | (addZmm & 7));
+	}
+
+	## Emits `vfmadd231pd dstZmm, src1Zmm, src2Zmm` (`dst = src1 * src2 + dst`, AVX-512F 512-bit).
+	Function is vfmadd231pd512(Int is dstZmm, Int is src1Zmm, Int is src2Zmm){
+		evex(pp: 1, mapSel: 2, w: 1, ll: 2, reg: dstZmm, vvvv: src1Zmm, rm: src2Zmm);
+		code:writeU8(v: 0xB8);
+		code:writeU8(v: 0xC0 | ((dstZmm & 7) << 3) | (src2Zmm & 7));
+	}
+
+	## Emits `vpxorq dstZmm, src1Zmm, src2Zmm` (AVX-512F 512-bit bitwise XOR; zeroes dst when src1 == src2).
+	Function is vpxorq512(Int is dstZmm, Int is src1Zmm, Int is src2Zmm){
+		evex(pp: 1, mapSel: 1, w: 1, ll: 2, reg: dstZmm, vvvv: src1Zmm, rm: src2Zmm);
+		code:writeU8(v: 0xEF);
+		code:writeU8(v: 0xC0 | ((dstZmm & 7) << 3) | (src2Zmm & 7));
+	}
+
+	## Emits `vshuff64x2 dstZmm, src1Zmm, src2Zmm, imm8` (pure AVX-512F 128-bit lane shuffle).
+	Function is vshuff64x2(Int is dstZmm, Int is src1Zmm, Int is src2Zmm, Int is imm8){
+		evex(pp: 1, mapSel: 3, w: 1, ll: 2, reg: dstZmm, vvvv: src1Zmm, rm: src2Zmm);
+		code:writeU8(v: 0x23);
+		code:writeU8(v: 0xC0 | ((dstZmm & 7) << 3) | (src2Zmm & 7));
+		code:writeU8(v: imm8 & 0xFF);
 	}
 
 	## Emits `mov dst, qword fs:[disp32]`.

@@ -1636,6 +1636,200 @@ define internal void @spec_simd_max4(i64 %dst, i64 %a, i64 %b) alwaysinline {
   %pd = inttoptr i64 %dst to ptr
   store <4 x double> %vr, ptr %pd, align 8
   ret void
+}
+define internal void @spec_simd_span_f64_fill(i64 %dst, i64 %count, double %val) {
+entry:
+  %ok = icmp sgt i64 %count, 0
+  br i1 %ok, label %loop, label %done
+loop:
+  %i = phi i64 [ 0, %entry ], [ %ni, %loop ]
+  %off = shl i64 %i, 3
+  %addr = add i64 %dst, %off
+  %p = inttoptr i64 %addr to ptr
+  store double %val, ptr %p, align 8
+  %ni = add i64 %i, 1
+  %cont = icmp slt i64 %ni, %count
+  br i1 %cont, label %loop, label %done
+done:
+  ret void
+}
+define internal void @spec_simd_span_f64_add(i64 %dst, i64 %a, i64 %b, i64 %count) {
+entry:
+  %ok = icmp sgt i64 %count, 0
+  br i1 %ok, label %loop, label %done
+loop:
+  %i = phi i64 [ 0, %entry ], [ %ni, %loop ]
+  %off = shl i64 %i, 3
+  %pa = inttoptr i64 %a to ptr
+  %ga = getelementptr i8, ptr %pa, i64 %off
+  %va = load double, ptr %ga, align 8
+  %pb = inttoptr i64 %b to ptr
+  %gb = getelementptr i8, ptr %pb, i64 %off
+  %vb = load double, ptr %gb, align 8
+  %r = fadd double %va, %vb
+  %pd = inttoptr i64 %dst to ptr
+  %gd = getelementptr i8, ptr %pd, i64 %off
+  store double %r, ptr %gd, align 8
+  %ni = add i64 %i, 1
+  %cont = icmp slt i64 %ni, %count
+  br i1 %cont, label %loop, label %done
+done:
+  ret void
+}
+define internal void @spec_simd_span_f64_sub(i64 %dst, i64 %a, i64 %b, i64 %count) {
+entry:
+  %ok = icmp sgt i64 %count, 0
+  br i1 %ok, label %loop, label %done
+loop:
+  %i = phi i64 [ 0, %entry ], [ %ni, %loop ]
+  %off = shl i64 %i, 3
+  %pa = inttoptr i64 %a to ptr
+  %ga = getelementptr i8, ptr %pa, i64 %off
+  %va = load double, ptr %ga, align 8
+  %pb = inttoptr i64 %b to ptr
+  %gb = getelementptr i8, ptr %pb, i64 %off
+  %vb = load double, ptr %gb, align 8
+  %r = fsub double %va, %vb
+  %pd = inttoptr i64 %dst to ptr
+  %gd = getelementptr i8, ptr %pd, i64 %off
+  store double %r, ptr %gd, align 8
+  %ni = add i64 %i, 1
+  %cont = icmp slt i64 %ni, %count
+  br i1 %cont, label %loop, label %done
+done:
+  ret void
+}
+define internal void @spec_simd_span_f64_mul(i64 %dst, i64 %a, i64 %b, i64 %count) {
+entry:
+  %ok = icmp sgt i64 %count, 0
+  br i1 %ok, label %loop, label %done
+loop:
+  %i = phi i64 [ 0, %entry ], [ %ni, %loop ]
+  %off = shl i64 %i, 3
+  %pa = inttoptr i64 %a to ptr
+  %ga = getelementptr i8, ptr %pa, i64 %off
+  %va = load double, ptr %ga, align 8
+  %pb = inttoptr i64 %b to ptr
+  %gb = getelementptr i8, ptr %pb, i64 %off
+  %vb = load double, ptr %gb, align 8
+  %r = fmul double %va, %vb
+  %pd = inttoptr i64 %dst to ptr
+  %gd = getelementptr i8, ptr %pd, i64 %off
+  store double %r, ptr %gd, align 8
+  %ni = add i64 %i, 1
+  %cont = icmp slt i64 %ni, %count
+  br i1 %cont, label %loop, label %done
+done:
+  ret void
+}
+define internal void @spec_simd_span_f64_scale(i64 %dst, i64 %a, i64 %count, double %scalar) {
+entry:
+  %ok = icmp sgt i64 %count, 0
+  br i1 %ok, label %loop, label %done
+loop:
+  %i = phi i64 [ 0, %entry ], [ %ni, %loop ]
+  %off = shl i64 %i, 3
+  %pa = inttoptr i64 %a to ptr
+  %ga = getelementptr i8, ptr %pa, i64 %off
+  %va = load double, ptr %ga, align 8
+  %r = fmul double %va, %scalar
+  %pd = inttoptr i64 %dst to ptr
+  %gd = getelementptr i8, ptr %pd, i64 %off
+  store double %r, ptr %gd, align 8
+  %ni = add i64 %i, 1
+  %cont = icmp slt i64 %ni, %count
+  br i1 %cont, label %loop, label %done
+done:
+  ret void
+}
+define internal void @spec_simd_span_f64_axpy(i64 %dst, i64 %a, i64 %b, i64 %count, double %scalar) {
+entry:
+  %ok = icmp sgt i64 %count, 0
+  br i1 %ok, label %loop, label %done
+loop:
+  %i = phi i64 [ 0, %entry ], [ %ni, %loop ]
+  %off = shl i64 %i, 3
+  %pa = inttoptr i64 %a to ptr
+  %ga = getelementptr i8, ptr %pa, i64 %off
+  %va = load double, ptr %ga, align 8
+  %pb = inttoptr i64 %b to ptr
+  %gb = getelementptr i8, ptr %pb, i64 %off
+  %vb = load double, ptr %gb, align 8
+  %m = fmul double %va, %scalar
+  %r = fadd double %m, %vb
+  %pd = inttoptr i64 %dst to ptr
+  %gd = getelementptr i8, ptr %pd, i64 %off
+  store double %r, ptr %gd, align 8
+  %ni = add i64 %i, 1
+  %cont = icmp slt i64 %ni, %count
+  br i1 %cont, label %loop, label %done
+done:
+  ret void
+}
+define internal void @spec_simd_span_f64_clamp(i64 %dst, i64 %a, i64 %count, double %lo, double %hi) {
+entry:
+  %ok = icmp sgt i64 %count, 0
+  br i1 %ok, label %loop, label %done
+loop:
+  %i = phi i64 [ 0, %entry ], [ %ni, %loop ]
+  %off = shl i64 %i, 3
+  %pa = inttoptr i64 %a to ptr
+  %ga = getelementptr i8, ptr %pa, i64 %off
+  %va = load double, ptr %ga, align 8
+  %c1 = fcmp olt double %va, %lo
+  %r1 = select i1 %c1, double %lo, double %va
+  %c2 = fcmp ogt double %r1, %hi
+  %r2 = select i1 %c2, double %hi, double %r1
+  %pd = inttoptr i64 %dst to ptr
+  %gd = getelementptr i8, ptr %pd, i64 %off
+  store double %r2, ptr %gd, align 8
+  %ni = add i64 %i, 1
+  %cont = icmp slt i64 %ni, %count
+  br i1 %cont, label %loop, label %done
+done:
+  ret void
+}
+define internal double @spec_simd_span_f64_sum(i64 %a, i64 %count) {
+entry:
+  %ok = icmp sgt i64 %count, 0
+  br i1 %ok, label %loop, label %done
+loop:
+  %i = phi i64 [ 0, %entry ], [ %ni, %loop ]
+  %acc = phi double [ 0.0, %entry ], [ %nacc, %loop ]
+  %off = shl i64 %i, 3
+  %pa = inttoptr i64 %a to ptr
+  %ga = getelementptr i8, ptr %pa, i64 %off
+  %va = load double, ptr %ga, align 8
+  %nacc = fadd double %acc, %va
+  %ni = add i64 %i, 1
+  %cont = icmp slt i64 %ni, %count
+  br i1 %cont, label %loop, label %done
+done:
+  %res = phi double [ 0.0, %entry ], [ %nacc, %loop ]
+  ret double %res
+}
+define internal double @spec_simd_span_f64_dot(i64 %a, i64 %b, i64 %count) {
+entry:
+  %ok = icmp sgt i64 %count, 0
+  br i1 %ok, label %loop, label %done
+loop:
+  %i = phi i64 [ 0, %entry ], [ %ni, %loop ]
+  %acc = phi double [ 0.0, %entry ], [ %nacc, %loop ]
+  %off = shl i64 %i, 3
+  %pa = inttoptr i64 %a to ptr
+  %ga = getelementptr i8, ptr %pa, i64 %off
+  %va = load double, ptr %ga, align 8
+  %pb = inttoptr i64 %b to ptr
+  %gb = getelementptr i8, ptr %pb, i64 %off
+  %vb = load double, ptr %gb, align 8
+  %p = fmul double %va, %vb
+  %nacc = fadd double %acc, %p
+  %ni = add i64 %i, 1
+  %cont = icmp slt i64 %ni, %count
+  br i1 %cont, label %loop, label %done
+done:
+  %res = phi double [ 0.0, %entry ], [ %nacc, %loop ]
+  ret double %res
 }''';
 	}
 
@@ -2419,7 +2613,10 @@ done:
 			'spec_simd_axpy4', 'spec_simd_sum4', 'spec_simd_sqrt4',
 			'spec_simd_abs4', 'spec_simd_min4', 'spec_simd_max4',
 			'spec_simd_fill_span_i32', 'spec_simd_blend_span_const_argb',
-			'spec_simd_blend_span_alpha_cov', 'spec_simd_blit_span_src_over'
+			'spec_simd_blend_span_alpha_cov', 'spec_simd_blit_span_src_over',
+			'spec_simd_span_f64_fill', 'spec_simd_span_f64_add', 'spec_simd_span_f64_sub',
+			'spec_simd_span_f64_mul', 'spec_simd_span_f64_scale', 'spec_simd_span_f64_axpy',
+			'spec_simd_span_f64_clamp', 'spec_simd_span_f64_sum', 'spec_simd_span_f64_dot'
 		]);
 	}
 
