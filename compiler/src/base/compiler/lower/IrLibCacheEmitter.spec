@@ -213,14 +213,14 @@ Class is IrLibCacheEmitter{
 				targetMod: b:mod, seenFns: seenFns, unitVariantsOut: b:pendingUnitVariants,
 				unwindOut: b:canUnwindCallees, nonEscOut: b:nonEscapingFnParams,
 				overriddenMethods: b:overriddenMethods, fnNamesOut: decodedFns,
-				skipFnDecls: false
+				skipFnDecls: b:useIrSliceCache
 			);
 		} else {
 			savedAnon: IrBinaryCodec:decodeStdlibMeta(
 				data: metaRaw, targetMod: b:mod, seenFns: seenFns, unitVariantsOut: b:pendingUnitVariants,
 				unwindOut: b:canUnwindCallees, nonEscOut: b:nonEscapingFnParams,
 				overriddenMethods: b:overriddenMethods, fnNamesOut: decodedFns,
-				skipFnDecls: false
+				skipFnDecls: b:useIrSliceCache
 			);
 		}
 		inProgressSpecSliceIds:remove(key: depId);
@@ -289,14 +289,14 @@ Class is IrLibCacheEmitter{
 				targetMod: b:mod, seenFns: seenFns, unitVariantsOut: b:pendingUnitVariants,
 				unwindOut: b:canUnwindCallees, nonEscOut: b:nonEscapingFnParams,
 				overriddenMethods: b:overriddenMethods, fnNamesOut: fnNamesOut,
-				skipFnDecls: false
+				skipFnDecls: b:useIrSliceCache
 			);
 		} else {
 			savedAnon: IrBinaryCodec:decodeStdlibMeta(
 				data: metaRaw, targetMod: b:mod, seenFns: seenFns, unitVariantsOut: b:pendingUnitVariants,
 				unwindOut: b:canUnwindCallees, nonEscOut: b:nonEscapingFnParams,
 				overriddenMethods: b:overriddenMethods, fnNamesOut: fnNamesOut,
-				skipFnDecls: false
+				skipFnDecls: b:useIrSliceCache
 			);
 		}
 		if { savedAnon < 0 } then { return false; }
@@ -742,29 +742,33 @@ Class is IrLibCacheEmitter{
 				each sGroup { (ClassInfo is cand)
 					if { cand:outerName == '' } then { headCls: cand; }
 				}
-				local String is lookupName: if({ b:specClassArgsMap:has(key: headCls:name) }, { headCls:name }, { headCls:outerName });
-				local String is baseTpl: b:specBaseMap:get(key: lookupName, default: '');
-				local [Type] is tArgs: b:specClassArgsMap:get(key: lookupName, default: []);
-				local String is sLayout: merkleSpecLayoutHash(sName: sName, headCls: headCls, tArgs: tArgs);
-				if { sLayout != '' && colSuffix != '' } then {
-					sLayout: "{{sLayout}}{{colSuffix}}";
-				}
-				if { sLayout == '' } then {
-					if { !abiPreparedRef:get(index: 0) } then {
-						abiHasher:prepare(classes: rawClasses);
-						abiPreparedRef:set(index: 0, item: true);
-					}
-					sLayout: abiHasher:hashSpecializedClass(
-						clsName: sName, specCls: headCls, baseTemplateName: baseTpl, typeArgs: tArgs
-					);
-				}
 				local String is cleanTplPath: LibCachePolicy:normPath(rawPath: headCls:sourceFile);
 				local [String] is sPaths: [cleanTplPath];
-				local String is sKey: PackageCacheKey:computePackageKey(
-					compilerId: b:libCacheCompilerId, flagsKey: b:libCacheFlags,
-					pkgName: sName, sourcePaths: sPaths, layoutHash: sLayout
-				);
-				local Boolean is merkleSpecKeyed: sLayout:startsWith(prefix: 'nsm-spec:');
+				local String is sKey: b:precomputedLibKeys:get(key: sName, default: '');
+				local Boolean is merkleSpecKeyed: true;
+				if { sKey == '' } then {
+					local String is lookupName: if({ b:specClassArgsMap:has(key: headCls:name) }, { headCls:name }, { headCls:outerName });
+					local String is baseTpl: b:specBaseMap:get(key: lookupName, default: '');
+					local [Type] is tArgs: b:specClassArgsMap:get(key: lookupName, default: []);
+					local String is sLayout: merkleSpecLayoutHash(sName: sName, headCls: headCls, tArgs: tArgs);
+					if { sLayout != '' && colSuffix != '' } then {
+						sLayout: "{{sLayout}}{{colSuffix}}";
+					}
+					if { sLayout == '' } then {
+						if { !abiPreparedRef:get(index: 0) } then {
+							abiHasher:prepare(classes: rawClasses);
+							abiPreparedRef:set(index: 0, item: true);
+						}
+						sLayout: abiHasher:hashSpecializedClass(
+							clsName: sName, specCls: headCls, baseTemplateName: baseTpl, typeArgs: tArgs
+						);
+					}
+					merkleSpecKeyed: sLayout:startsWith(prefix: 'nsm-spec:');
+					sKey: PackageCacheKey:computePackageKey(
+						compilerId: b:libCacheCompilerId, flagsKey: b:libCacheFlags,
+						pkgName: sName, sourcePaths: sPaths, layoutHash: sLayout
+					);
+				}
 				local String is depRec: SpecDepRecord(
 					depName: sName, depKey: sKey,
 					tplPath: if({ merkleSpecKeyed }, { '' }, { cleanTplPath }),
@@ -914,6 +918,7 @@ Class is IrLibCacheEmitter{
 		}
 		if { nJobs < 8 } then { return; }
 		local Int is nWorkers: if({ b:threads < nJobs }, { b:threads }, { nJobs });
+		local Boolean is skipFns: b:useIrSliceCache;
 		local >>DecodedLibMeta<< is resQ: ();
 		ThreadScope:open(
 			body: local Function(ThreadScope is scope){
@@ -928,7 +933,7 @@ Class is IrLibCacheEmitter{
 							if { !got || job:sliceName == '' } then {
 								running: false;
 							} else {
-								local DecodedLibMeta is dm: localBc:parseStdlibMeta(data: job:rawMeta);
+								local DecodedLibMeta is dm: localBc:parseStdlibMeta(data: job:rawMeta, skipFnDecls: skipFns);
 								dm:sliceName: job:sliceName;
 								if { dm:valid && job:irSlicePath != '' && File:fileExists(path: job:irSlicePath) } then {
 									local String is irRaw: File:fileReadResult(path: job:irSlicePath):unwrapOr(default: '');

@@ -1364,21 +1364,29 @@ Class is TypeChecker{
 		}
 
 		# E2/E3: validate as-form instance imports per class.
-		fi: 0;
-		while { fi < flattened:length() } {
-			:checkInstanceImports(classDef: flattened:get(index: fi));
-			:collectUsingBindings(cls: flattened:get(index: fi), out: Map(), checkDup: true);
-			fi++;
+		if { !skipAnnotateSkippedDefaults } then {
+			fi: 0;
+			while { fi < flattened:length() } {
+				local ClassInfo is c1: flattened:get(index: fi);
+				if { !c1:skipBodyCheck } then {
+					:checkInstanceImports(classDef: c1);
+					:collectUsingBindings(cls: c1, out: Map(), checkDup: true);
+				}
+				fi++;
+			}
+			# E4: the instance-import graph must be a DAG.
+			:checkInstanceImportGraph();
+			# §I.1: overload legality across all classes.
+			:checkOverloadLegality();
 		}
-		# E4: the instance-import graph must be a DAG.
-		:checkInstanceImportGraph();
-		# §I.1: overload legality across all classes.
-		:checkOverloadLegality();
 
 		# Pass 1: Inheritance contract validation & type propagation
 		fi: 0;
 		while { fi < flattened:length() } {
-			:checkInheritance(classDef: flattened:get(index: fi));
+			local ClassInfo is c2: flattened:get(index: fi);
+			if { !c2:skipBodyCheck } then {
+				:checkInheritance(classDef: c2);
+			}
 			fi++;
 		}
 	}
@@ -1425,11 +1433,19 @@ Class is TypeChecker{
 		}
 		range 1 nCls { (Int is si)
 			local Int is keyIdx: sortedIdx:get(index: si);
-			local Int is keyW: program:classes:get(index: keyIdx):members:length();
+			local ClassInfo is kCls: program:classes:get(index: keyIdx);
+			local Int is keyW: if({ kCls:skipBodyCheck }, { 1 }, { kCls:members:length() * 8 + 8 });
 			local Int is sj: si - 1;
-			while { sj >= 0 && program:classes:get(index: sortedIdx:get(index: sj)):members:length() < keyW } {
-				sortedIdx:set(index: sj + 1, item: sortedIdx:get(index: sj));
-				sj: sj - 1;
+			local Boolean is shifting: true;
+			while { sj >= 0 && shifting } {
+				local ClassInfo is jCls: program:classes:get(index: sortedIdx:get(index: sj));
+				local Int is jW: if({ jCls:skipBodyCheck }, { 1 }, { jCls:members:length() * 8 + 8 });
+				if { jW < keyW } then {
+					sortedIdx:set(index: sj + 1, item: sortedIdx:get(index: sj));
+					sj: sj - 1;
+				} else {
+					shifting: false;
+				}
 			}
 			sortedIdx:set(index: sj + 1, item: keyIdx);
 		}
@@ -1442,7 +1458,8 @@ Class is TypeChecker{
 		}
 		times nCls { (Int is pi)
 			local Int is ci: sortedIdx:get(index: pi);
-			local Int is wVal: program:classes:get(index: ci):members:length() + 1;
+			local ClassInfo is pCls: program:classes:get(index: ci);
+			local Int is wVal: if({ pCls:skipBodyCheck }, { 1 }, { pCls:members:length() * 8 + 8 });
 			local Int is bestW: 0;
 			local Int is bestLoad: bucketWeights:get(index: 0);
 			range 1 nWorkers { (Int is bi)

@@ -1019,7 +1019,37 @@ Class is InheritanceChecker{
 		}
 	}
 
+	local Function of Boolean is isSimpleLiteralExpr(Expression is expr){
+		local Boolean is simple: false;
+		match expr when [
+			Expression:NumberLit: local Function(Int is _v, String is _t){ simple: true; },
+			Expression:FloatLit: local Function(String is _v){ simple: true; },
+			Expression:StringLit: local Function(String is _v){ simple: true; },
+			Expression:BoolLit: local Function(Boolean is _v){ simple: true; }
+		] default {}
+		return simple;
+	}
+
+	local Function of Boolean is skippedClassNeedsDefaultWork(ClassInfo is classDef){
+		times classDef:members:length() { (Int is mi)
+			local Member is m: classDef:members:get(index: mi);
+			if { m:kind == MemberKind:FIELD && m:hasInit && m:name != MetadataField:USING:value() && m:name != MetadataField:NAMESPACE:value() } then {
+				if { !isSimpleLiteralExpr(expr: m:initExpr) } then { return true; }
+			} else if { m:kind == MemberKind:METHOD } then {
+				if { m:explicitTypeParams:length() > 0 && !classDef:bodiesOmitted } then { return true; }
+				times m:params:length() { (Int is pi)
+					local Parameter is p: m:params:get(index: pi);
+					if { p:hasDefault && !isSimpleLiteralExpr(expr: p:defaultExpr) } then { return true; }
+				}
+			} else if { m:kind == MemberKind:CLASS } then {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	local Function is annotateSkippedClassDefaults(ClassInfo is classDef){
+		if { !skippedClassNeedsDefaultWork(classDef: classDef) } then { return; }
 		tc:currentClassName: classDef:name;
 		tc:currentClassDef: classDef;
 		tc:currentSourceFile: classDef:sourceFile;
@@ -1032,15 +1062,17 @@ Class is InheritanceChecker{
 		times classDef:members:length() { (Int is mi)
 			local Member is m: classDef:members:get(index: mi);
 			if { m:kind == MemberKind:FIELD && m:hasInit && m:name != MetadataField:USING:value() && m:name != MetadataField:NAMESPACE:value() } then {
-				local SemType is fSem: tc:semTypeFromAst(t: m:memberType);
-				tc:inferExpressionType(expr: m:initExpr, expected: fSem);
+				if { !isSimpleLiteralExpr(expr: m:initExpr) } then {
+					local SemType is fSem: tc:semTypeFromAst(t: m:memberType);
+					tc:inferExpressionType(expr: m:initExpr, expected: fSem);
+				}
 			} else if { m:kind == MemberKind:METHOD } then {
-				if { m:explicitTypeParams:length() > 0 } then {
+				if { m:explicitTypeParams:length() > 0 && !classDef:bodiesOmitted } then {
 					checkClassMethodMember(classDef: classDef, m: m);
 				} else {
 					times m:params:length() { (Int is pi)
 						local Parameter is p: m:params:get(index: pi);
-						if { p:hasDefault } then {
+						if { p:hasDefault && !isSimpleLiteralExpr(expr: p:defaultExpr) } then {
 							local SemType is pSem: tc:semTypeFromAst(t: p:paramType);
 							tc:inferExpressionType(expr: p:defaultExpr, expected: pSem);
 						}

@@ -5,7 +5,7 @@ Class is AccessAndVisibilityChecker{
 	replace [String] is namespace: ['base', 'compiler', 'checker'];
 
 	merge [[String]] is using: [
-		['base', 'compiler', 'ast', [Type, SemType, Expression, Parameter, Member, MemberKind, ClassInfo, NamedArg, Primitive]],
+		['base', 'compiler', 'ast', [Type, SemType, Expression, Parameter, Member, MemberKind, ClassInfo, NamedArg]],
 		['base', 'compiler', 'checker', [TypeChecker]],
 		['base', 'compiler', 'checker', as SemTypes()],
 		['base', 'struct', [Array, Map]],
@@ -559,7 +559,10 @@ Class is AccessAndVisibilityChecker{
 
 	Function is checkOverloadLegality(){
 		times tc:programClasses:length() { (Int is pci)
-			checkClassOverloadLegality(c: tc:programClasses:get(index: pci));
+			local ClassInfo is c: tc:programClasses:get(index: pci);
+			if { !c:skipBodyCheck } then {
+				checkClassOverloadLegality(c: c);
+			}
 		}
 	}
 

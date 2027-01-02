@@ -28,7 +28,10 @@ Class is IrReachabilityAnalyzer{
 	local Map of ClassInfo is classByStruct: Map();
 	local Map of Boolean is calledAnyMethods: Map();
 	local Map[String, [String]] is calledOnStruct: Map();
+	local Map of Boolean is calledOnStructSet: Map();
 	local Map[String, [String]] is omittedVirtualsOnStruct: Map();
+	local Map of Boolean is omittedVirtualsSet: Map();
+	local Map of Boolean is seenExtSyms: Map();
 	local [String] is queue: [];
 
 	replace Function is init(IrBuilder is b){
@@ -710,12 +713,12 @@ Class is IrReachabilityAnalyzer{
 	local Function is markClassMethodHierarchy(String is sname, String is mname){
 		if { mname == '' } then { return; }
 		if { sname != '' } then {
-			local [String] is ms: calledOnStruct:get(key: sname, default: []);
-			local Boolean is already: false;
-			each ms { (String is ex)
-				if { ex == mname } then { already: true; }
-			}
+			local String is pairKey: "{{sname}}:{{mname}}";
+			local Boolean is already: calledOnStructSet:has(key: pairKey);
+			if { already && liveClasses:has(key: sname) } then { return; }
 			if { !already } then {
+				calledOnStructSet:set(key: pairKey, value: true);
+				local [String] is ms: calledOnStruct:get(key: sname, default: []);
 				ms:push(item: mname);
 				calledOnStruct:set(key: sname, value: ms);
 			}
@@ -1105,7 +1108,7 @@ Class is IrReachabilityAnalyzer{
 		}
 	}
 
-	Function of Map of Boolean is computeReachableMethods([ClassInfo] is allClasses, Map of ClassInfo is clsMap, String is entryClass){
+	local Function is resetReachState(){
 		knownStructs: Map();
 		parentsOf: Map();
 		childrenOf: Map();
@@ -1116,8 +1119,15 @@ Class is IrReachabilityAnalyzer{
 		classByStruct: Map();
 		calledAnyMethods: Map();
 		calledOnStruct: Map();
+		calledOnStructSet: Map();
 		omittedVirtualsOnStruct: Map();
+		omittedVirtualsSet: Map();
+		seenExtSyms: Map();
 		queue: [];
+	}
+
+	Function of Map of Boolean is computeReachableMethods([ClassInfo] is allClasses, Map of ClassInfo is clsMap, String is entryClass){
+		resetReachState();
 		local [Member] is allMethods: [];
 		local [String] is allMethodOwners: [];
 		local [Int] is nextSameKey: [];
@@ -1226,19 +1236,18 @@ Class is IrReachabilityAnalyzer{
 	}
 
 	local Function is seedExternalCalleeSymbol(String is sym){
+		if { seenExtSyms:has(key: sym) } then { return; }
+		seenExtSyms:set(key: sym, value: true);
 		local Int is bestSplit: -1;
-		local Int is pos: 0;
 		local Int is n: sym:length();
-		while { pos < n } {
-			local Int is us: sym:indexOfFrom(search: '_', from: pos, default: -1);
-			if { us < 0 } then {
-				pos: n;
-			} else {
-				if { us > 0 && knownStructs:has(key: sym:substring(start: 0, end: us)) } then {
-					bestSplit: us;
+		local Int is scan: n - 1;
+		while { scan > 0 && bestSplit < 0 } {
+			if { sym:byteAt(index: scan) == 95 } then {
+				if { knownStructs:has(key: sym:substring(start: 0, end: scan)) } then {
+					bestSplit: scan;
 				}
-				pos: us + 1;
 			}
+			scan--;
 		}
 		if { bestSplit <= 0 || bestSplit + 1 >= n } then { return; }
 		local String is ownerSn: sym:substring(start: 0, end: bestSplit);
@@ -1285,21 +1294,23 @@ Class is IrReachabilityAnalyzer{
 	}
 
 	local Function is seedOmittedStructVirtuals(String is osn){
-		if { !classByStruct:has(key: osn) } then { return; }
+		if { !classByStruct:has(key: osn) || !childrenOf:has(key: osn) } then { return; }
 		local ClassInfo is ocls: classByStruct:get(key: osn, default: ClassInfo:EMPTY);
+		local [String] is ms: omittedVirtualsOnStruct:get(key: osn, default: []);
+		local Boolean is msChanged: false;
 		each ocls:members { (Member is om)
 			if { om:kind == MemberKind:METHOD && !om:hasModifier(kw: Keyword:LOCAL) } then {
-				local [String] is ms: omittedVirtualsOnStruct:get(key: osn, default: []);
-				local Boolean is already: false;
-				each ms { (String is ex)
-					if { ex == om:name } then { already: true; }
-				}
-				if { !already } then {
+				local String is vKey: "{{osn}}:{{om:name}}";
+				if { !omittedVirtualsSet:has(key: vKey) } then {
+					omittedVirtualsSet:set(key: vKey, value: true);
 					ms:push(item: om:name);
-					omittedVirtualsOnStruct:set(key: osn, value: ms);
+					msChanged: true;
+					markNonOmittedDownLive(sname: osn, mname: om:name, vis: Map());
 				}
-				markNonOmittedDownLive(sname: osn, mname: om:name, vis: Map());
 			}
+		}
+		if { msChanged } then {
+			omittedVirtualsOnStruct:set(key: osn, value: ms);
 		}
 	}
 

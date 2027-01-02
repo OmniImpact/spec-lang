@@ -32,6 +32,7 @@ Class is DecodedLibMeta{
 	[String] is visitDests: [];
 	[String] is visitFns: [];
 	[IrFunction] is fns: [];
+	[String] is fnNames: [];
 	[String] is nonEscs: [];
 	[String] is linkLibs: [];
 	[String] is linkFrameworks: [];

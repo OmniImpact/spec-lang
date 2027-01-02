@@ -293,7 +293,7 @@ Class is IrBinaryCodec{
 	}
 
 	local Function of Boolean is isNonEscOverridden(String is neKey, Map of Boolean is overriddenMethods){
-		if { overriddenMethods:keys():length() == 0 } then { return false; }
+		if { overriddenMethods:isEmpty() } then { return false; }
 		local Int is sep: neKey:indexOf(search: '#', default: -1);
 		if { sep < 0 } then { sep: neKey:indexOf(search: '@', default: -1); }
 		if { sep <= 0 } then { return false; }
@@ -343,9 +343,44 @@ Class is IrBinaryCodec{
 
 	## Decodes a library slice metadata manifest atomically into [targetMod], [seenFns], and
 	## output collections. Returns the saved anonCounter (>= 0), or -1 on error without mutating outputs.
+	local Function is readOrSkipMetaFn(BinaryReader is r, DecodedLibMeta is out){
+		local String is fnm: r:readStringOr(default: '');
+		local IrType is rty: byteToType(b: r:readByteOr(default: 0));
+		local Boolean is aInl: r:readBoolOr(default: false);
+		local Boolean is isVar: r:readBoolOr(default: false);
+		local Boolean is isCabi: r:readBoolOr(default: false);
+		local Int is nParams: readCount(r: r);
+		if { isCabi } then {
+			local IrFunction is fn: (name: fnm, retType: rty);
+			fn:isExternal: true;
+			fn:alwaysInline: aInl;
+			fn:isVariadic: isVar;
+			fn:isCAbi: true;
+			times nParams { (Int is _pi)
+				if { !streamTruncated } then {
+					local String is pnm: r:readStringOr(default: '');
+					local IrType is pty: byteToType(b: r:readByteOr(default: 5));
+					if { r:hasError() } then { streamTruncated: true; } else { fn:addParam(name: pnm, ty: pty); }
+				}
+			}
+			if { r:hasError() } then { streamTruncated: true; }
+			out:fns:push(item: fn);
+			return;
+		}
+		times nParams { (Int is _pi)
+			if { !streamTruncated } then {
+				r:readStringOr(default: '');
+				r:readByteOr(default: 5);
+				if { r:hasError() } then { streamTruncated: true; }
+			}
+		}
+		if { r:hasError() } then { streamTruncated: true; }
+		out:fnNames:push(item: fnm);
+	}
+
 	## Pure, thread-safe parser for a `.meta` manifest blob.
 	## Returns a [DecodedLibMeta] with `valid: true` on success.
-	Function of DecodedLibMeta is parseStdlibMeta(String is data){
+	Function of DecodedLibMeta is parseStdlibMeta(String is data, Boolean is skipFnDecls: false){
 		local DecodedLibMeta is out: ();
 		streamTruncated: false;
 		local BinaryReader is r: BinaryReader:fromString(data: data);
@@ -394,7 +429,13 @@ Class is IrBinaryCodec{
 		}
 		local Int is nFns: readCount(r: r);
 		times nFns { (Int is _fi)
-			if { !streamTruncated } then { out:fns:push(item: readMetaFn(r: r)); }
+			if { !streamTruncated } then {
+				if { skipFnDecls } then {
+					readOrSkipMetaFn(r: r, out: out);
+				} else {
+					out:fns:push(item: readMetaFn(r: r));
+				}
+			}
 		}
 		out:nonEscs: readStringList(r: r);
 		out:linkLibs: readStringList(r: r);
@@ -440,9 +481,17 @@ Class is IrBinaryCodec{
 		}
 		each dm:fns { (IrFunction is fn)
 			fnNamesOut:push(item: fn:name);
-			if { !skipFnDecls && !seenFns:has(key: fn:name) } then {
+			if { !seenFns:has(key: fn:name) } then {
 				seenFns:set(key: fn:name, value: true);
-				targetMod:addFunction(fn: fn);
+				if { !skipFnDecls || fn:isCAbi } then {
+					targetMod:addFunction(fn: fn);
+				}
+			}
+		}
+		each dm:fnNames { (String is fnm)
+			fnNamesOut:push(item: fnm);
+			if { !seenFns:has(key: fnm) } then {
+				seenFns:set(key: fnm, value: true);
 			}
 		}
 		each dm:nonEscs { (String is ne)
@@ -467,7 +516,7 @@ Class is IrBinaryCodec{
 		[String] is fnNamesOut: [],
 		Boolean is skipFnDecls: false
 	){
-		local DecodedLibMeta is dm: parseStdlibMeta(data: data);
+		local DecodedLibMeta is dm: parseStdlibMeta(data: data, skipFnDecls: skipFnDecls);
 		return applyDecodedMeta(
 			dm: dm, targetMod: targetMod, seenFns: seenFns, unitVariantsOut: unitVariantsOut,
 			unwindOut: unwindOut, nonEscOut: nonEscOut, specDepsOut: specDepsOut,
