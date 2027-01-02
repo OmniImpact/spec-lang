@@ -1393,7 +1393,7 @@ Class is TypeChecker{
 				local ClassInfo is ownerCls: :findClass(name: ownerName);
 				local Array of String is nsSegs: ownerCls:namespaceSegments();
 				local Boolean is isStdlibOwner: nsSegs:length() > 0 && nsSegs:get(index: 0) == 'base';
-				if { !isStdlibOwner } then {
+				if { !isStdlibOwner && !ownerCls:skipBodyCheck } then {
 					local String is tpName: genericMethodTemplates:getString(key: gmKey);
 					local Int is ln: genericMethodLines:get(key: gmKey, default: 0);
 					local String is savedFile: currentSourceFile;

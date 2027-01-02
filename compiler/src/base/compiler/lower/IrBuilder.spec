@@ -103,6 +103,7 @@ Class is IrBuilder{
 	Map of Int is structTierMap: Map();
 	String is libCacheFlags: '';
 	String is libCacheCompilerId: '';
+	String is entryFilePath: '';
 	Boolean is useIrSliceCache: false;
 	[String] is cachedLibObjPaths: [];
 	Int is cachedIrSliceCount: 0;

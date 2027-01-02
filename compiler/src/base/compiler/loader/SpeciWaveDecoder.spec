@@ -116,7 +116,8 @@ Class is SpeciWaveDecoder{
 		[String] is libDirPrefixes,
 		Map of String is memLibAstCache,
 		ThreadScope is scope,
-		Int is threads
+		Int is threads,
+		String is entryFilePath: ''
 	){
 		local Int is n: wave:length();
 		if { n == 0 } then { return []; }
@@ -136,8 +137,10 @@ Class is SpeciWaveDecoder{
 			local SpeciWaveTaskInput is ch: chunks:get(index: wi);
 			times sz {
 				local String is fp: wave:get(index: idx);
-				local Boolean is isLib: LibCachePolicy:isLibraryPath(rawPath: fp, libDirPrefixes: libDirPrefixes);
-				local String is nk: if({ isLib }, { LibCachePolicy:normPath(rawPath: fp) }, { '' });
+				local String is normFp: LibCachePolicy:normPath(rawPath: fp);
+				local Boolean is isEntry: entryFilePath != '' && normFp == entryFilePath;
+				local Boolean is isLib: !isEntry && LibCachePolicy:isLibraryPath(rawPath: fp, libDirPrefixes: libDirPrefixes);
+				local String is nk: if({ isLib }, { normFp }, { '' });
 				local String is mraw: if({ isLib && memLibAstCache:has(key: nk) }, { memLibAstCache:get(key: nk, default: '') }, { '' });
 				ch:filePaths:push(item: fp);
 				ch:normKeys:push(item: nk);

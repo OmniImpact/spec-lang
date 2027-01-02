@@ -188,6 +188,8 @@ Class is Loader{
 	}
 
 	## Configures library source directories eligible for in-memory AST caching.
+	String is entryFilePath: '';
+
 	Function is setLibDirs([String] is dirs){
 		libDirs: dirs;
 		libDirPrefixes: LibCachePolicy:normalizeDirPrefixes(libDirs: dirs);
@@ -195,6 +197,9 @@ Class is Loader{
 
 	## Returns true when [filePath] belongs to stdlib or any configured library directory.
 	Function of Boolean is isLibraryPath(String is filePath){
+		if { entryFilePath != '' && LibCachePolicy:normPath(rawPath: filePath) == entryFilePath } then {
+			return false;
+		}
 		return LibCachePolicy:isLibraryPath(rawPath: filePath, libDirPrefixes: libDirPrefixes);
 	}
 
@@ -371,7 +376,8 @@ Class is Loader{
 		local [SpeciWaveItem] is items: SpeciWaveDecoder():decodeWave(
 			wave: todo, astCacheDir: astCacheDir, compId: astCacheCompilerId,
 			flags: astCacheFlags, libDirPrefixes: libDirPrefixes,
-			memLibAstCache: memLibAstCache, scope: scope, threads: threads
+			memLibAstCache: memLibAstCache, scope: scope, threads: threads,
+			entryFilePath: entryFilePath
 		);
 		each items { (SpeciWaveItem is it)
 			waveDecoded:set(key: it:filePath, value: it);

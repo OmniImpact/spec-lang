@@ -449,11 +449,13 @@ Class is Driver{
 		if { useLibCache && compFp == '' } then {
 			compFp: PackageCacheKey:compilerFingerprint(exePath: Dir:exePath());
 		}
+		local String is entryNorm: LibCachePolicy:normPath(rawPath: inputPath);
 		local Loader is loader: if({ useSharedLoader }, { sharedLoader }, { Loader() });
+		loader:entryFilePath: entryNorm;
 		if { !useSharedLoader } then {
 			configureLoader(
 				loader: loader, libDirs: libDirs, sourceDirs: sourceDirs,
-				useLibCache: useLibCache, compFp: compFp, astFlags: astFlagsForOs(targetOs: targetOs)
+				useLibCache: useLibCache, compFp: compFp, astFlags: astFlagsForOs(targetOs: targetOs), entryFilePath: entryNorm
 			);
 		}
 		local ProgramNode is program: loader:loadProgramScoped(rootPath: inputPath, scope: scope, threads: threadCount);
@@ -492,7 +494,7 @@ Class is Driver{
 				program: program, loader: loader, libDirs: libDirs, compFp: compFp,
 				libCacheFlags: libCacheFlags, scope: scope, threads: threadCount,
 				br: br, verifiedLibPaths: sharedVerifiedLibPaths,
-				requireObjShards: !useIrSliceCache
+				requireObjShards: !useIrSliceCache, entryFilePath: entryNorm
 			);
 		} else {
 			reparseOmittedWithoutCache(program: program, loader: loader, scope: scope, threads: threadCount);
@@ -505,7 +507,8 @@ Class is Driver{
 		if { errCount == 0 && useLibCache && compFp != '' && speciCacheDir != '' && pendingSpeciKeys:keys():length() > 0 } then {
 			captureLibrarySpeciBlobs(
 				program: program, tc: tc, libDirs: libDirs,
-				pendingKeys: pendingSpeciKeys, astDir: speciCacheDir, br: br
+				pendingKeys: pendingSpeciKeys, astDir: speciCacheDir, br: br,
+				entryFilePath: entryNorm
 			);
 		}
 		if { useSharedLoader && useLibCache && errCount == 0 } then {
@@ -547,9 +550,11 @@ Class is Driver{
 		Array of String is sourceDirs,
 		Boolean is useLibCache,
 		String is compFp,
-		String is astFlags
+		String is astFlags,
+		String is entryFilePath: ''
 	){
 		loader:setPluginScopes(scopes: pluginScopes);
+		loader:entryFilePath: entryFilePath;
 		loader:setLibDirs(dirs: libDirs);
 		if { useLibCache && compFp != '' } then {
 			loader:astCacheDir: PackageCacheKey:astCacheDir();
@@ -671,6 +676,7 @@ Class is Driver{
 		if { useLibCache && compFp != '' } then {
 			irb:useLibCache: true;
 			irb:useIrSliceCache: useIrSliceCache;
+			irb:entryFilePath: LibCachePolicy:normPath(rawPath: inputPath);
 			irb:libDirs: libDirs;
 			irb:libCacheFlags: libCacheFlags;
 			irb:libCacheCompilerId: compFp;
@@ -1050,13 +1056,19 @@ Class is Driver{
 		]
 	}
 
-	local Function of Map of Boolean is computeUncachedNonGenDeps(ProgramNode is program, [String] is libPrefixes){
+	local Function of Map of Boolean is computeUncachedNonGenDeps(
+		ProgramNode is program,
+		[String] is libPrefixes,
+		String is entryFilePath: ''
+	){
 		local Map of Boolean is uncached: Map();
 		local Map of [String] is importsByCls: Map();
 		each program:classes { (ClassInfo is c0)
 			if { !c0:isSpecializedGeneric && !c0:isAnonymous } then {
 				local Boolean is isSysInt: c0:namespaceJoined() == 'base:sysinternal';
-				local Boolean is nonLib: !isSysInt && c0:sourceFile != '' && !LibCachePolicy:isLibraryPath(rawPath: c0:sourceFile, libDirPrefixes: libPrefixes);
+				local Boolean is isEntry: entryFilePath != '' && LibCachePolicy:normPath(rawPath: c0:sourceFile) == entryFilePath;
+				local Boolean is nonLib: !isSysInt && c0:sourceFile != ''
+					&& (isEntry || !LibCachePolicy:isLibraryPath(rawPath: c0:sourceFile, libDirPrefixes: libPrefixes));
 				if { nonLib } then {
 					uncached:set(key: c0:name, value: true);
 				}
@@ -1108,7 +1120,8 @@ Class is Driver{
 		[String] is libDirs,
 		Map of String is pendingKeys,
 		String is astDir,
-		BuildResult is br
+		BuildResult is br,
+		String is entryFilePath: ''
 	){
 		local [String] is libPrefixes: LibCachePolicy:normalizeDirPrefixes(libDirs: libDirs);
 		local Map of Boolean is blockedFiles: Map();
@@ -1121,7 +1134,8 @@ Class is Driver{
 		local Map of [ClassInfo] is byFile: Map();
 		each program:classes { (ClassInfo is cls)
 			local String is sf: cls:sourceFile;
-			local Boolean is eligibleCls: sf != '' && !cls:bodiesOmitted && !cls:isAnonymous
+			local Boolean is isEntry: entryFilePath != '' && LibCachePolicy:normPath(rawPath: sf) == entryFilePath;
+			local Boolean is eligibleCls: sf != '' && !isEntry && !cls:bodiesOmitted && !cls:isAnonymous
 				&& !cls:isSpecializedGeneric && !blockedFiles:has(key: sf) && pendingKeys:has(key: sf);
 			if { eligibleCls && LibCachePolicy:isLibraryPath(rawPath: sf, libDirPrefixes: libPrefixes) } then {
 				eligibleKeys:set(key: sf, value: pendingKeys:get(key: sf, default: ''));
@@ -1133,7 +1147,9 @@ Class is Driver{
 		if { files:length() == 0 } then { return; }
 		Sort:sortStrings(values: files);
 		tc:cacheMethodPurities(program: program, fileKeys: eligibleKeys);
-		local Map of Boolean is uncachedNonGenDeps: computeUncachedNonGenDeps(program: program, libPrefixes: libPrefixes);
+		local Map of Boolean is uncachedNonGenDeps: computeUncachedNonGenDeps(
+			program: program, libPrefixes: libPrefixes, entryFilePath: entryFilePath
+		);
 		local AstBinaryCodec is codec: ();
 		each files { (String is fp)
 			local String is fKey: eligibleKeys:get(key: fp, default: '');
@@ -1296,7 +1312,8 @@ Class is Driver{
 		Int is threads,
 		BuildResult is br,
 		Map of Boolean is verifiedLibPaths: Map(),
-		Boolean is requireObjShards: true
+		Boolean is requireObjShards: true,
+		String is entryFilePath: ''
 	){
 		local [String] is libPrefixes: LibCachePolicy:normalizeDirPrefixes(libDirs: libDirs);
 		local String is irDir: PackageCacheKey:irCacheDir();
@@ -1320,7 +1337,8 @@ Class is Driver{
 					reparsePaths:push(item: cls:sourceFile);
 				}
 				local String is sf: LibCachePolicy:normPath(rawPath: cls:sourceFile);
-				if { LibCachePolicy:isLibraryPath(rawPath: cls:sourceFile, libDirPrefixes: libPrefixes) } then {
+				local Boolean is isEntry: entryFilePath != '' && sf == entryFilePath;
+				if { !isEntry && LibCachePolicy:isLibraryPath(rawPath: cls:sourceFile, libDirPrefixes: libPrefixes) } then {
 					skipped: skipped + registerLibClassForCacheProbe(
 						cls: cls, sf: sf, hasGenM: hasGenM, verifiedLibPaths: verifiedLibPaths,
 						seenReparse: seenReparse, abiClassesByPkg: abiClassesByPkg,
@@ -2462,6 +2480,27 @@ Class is Driver{
 		return llLines;
 	}
 
+	local Function of [String] is buildCacheLibDirs([String] is libDirs, Array of String is sourceDirs){
+		local [String] is out: [];
+		local Map of Boolean is seen: Map();
+		each libDirs { (String is ld)
+			local String is norm: LibCachePolicy:normPath(rawPath: ld);
+			if { norm != '' && !seen:has(key: norm) } then {
+				seen:set(key: norm, value: true);
+				out:push(item: ld);
+			}
+		}
+		times sourceDirs:length() { (Int is si)
+			local String is sd: sourceDirs:get(index: si, default: '');
+			local String is norm: LibCachePolicy:normPath(rawPath: sd);
+			if { norm != '' && !seen:has(key: norm) && !ToolchainConfig:isStdlibDir(dir: sd) && !LibCachePolicy:isStdlibPath(rawPath: "{{norm}}/base/x") } then {
+				seen:set(key: norm, value: true);
+				out:push(item: sd);
+			}
+		}
+		return out;
+	}
+
 	local Function of Int is runPipeline(
 		Cli is cli,
 		Map of String is args,
@@ -2514,8 +2553,9 @@ Class is Driver{
 			noOpt: cli:getBool(name: 'no-opt'), nativeCpu: nativeCpu, targetOs: effOs,
 			cacheMode: cacheMode
 		);
+		local [String] is effLibDirs: if({ useLibCache }, { buildCacheLibDirs(libDirs: libDirs, sourceDirs: sourceDirs) }, { libDirs });
 		local BuildResult is br: loadCheckAndBuildIr(
-			inputPath: inputPath, sourceDirs: sourceDirs, libDirs: libDirs, useLibCache: useLibCache,
+			inputPath: inputPath, sourceDirs: sourceDirs, libDirs: effLibDirs, useLibCache: useLibCache,
 			libCacheFlags: libFlagsKey, scope: scope, threadCount: threadCount, report: report,
 			targetOs: targetOs, emitOsShardsDir: emitOsShardsDir,
 			useSharedLoader: useSharedLoader, sharedLoader: sharedLoader,
