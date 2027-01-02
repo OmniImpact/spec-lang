@@ -174,7 +174,6 @@ Class is IrLibCacheEmitter{
 		local Int is nShards: depSum:shardCount;
 		if { nShards < 1 || metaRaw == '' } then { return false; }
 		local [String] is objPaths: [];
-		local String is irSliceRaw: '';
 		local String is depPreKey: "__dep__:{{depId}}";
 		local DecodedLibMeta is preDm: ();
 		local Boolean is hasPreDm: false;
@@ -192,11 +191,10 @@ Class is IrLibCacheEmitter{
 				if { File:fileExists(path: op) } then { objPaths:push(item: op); } else { allObjsOk: false; }
 			}
 			if { !allObjsOk } then { return false; }
-		} else if { !hasPreDm || preDm:irSliceFns:length() == 0 } then {
-			local String is irPath: LibCachePolicy:irSlicePath(irDir: dir, sliceName: rec:depName, cacheKey: rec:depKey);
-			if { !File:fileExists(path: irPath) } then { return false; }
-			irSliceRaw: File:fileReadResult(path: irPath):unwrapOr(default: '');
-			if { irSliceRaw == '' } then { return false; }
+		} else {
+			local String is ncPath: LibCachePolicy:nativeChunkPath(irDir: dir, sliceName: rec:depName, cacheKey: rec:depKey);
+			if { !File:fileExists(path: ncPath) } then { return false; }
+			objPaths:push(item: ncPath);
 		}
 		inProgressSpecSliceIds:set(key: depId, value: true);
 		local Boolean is depsOk: true;
@@ -207,19 +205,6 @@ Class is IrLibCacheEmitter{
 			inProgressSpecSliceIds:remove(key: depId);
 			return false;
 		}
-		local [IrFunction] is irFns: [];
-		if { b:useIrSliceCache } then {
-			if { hasPreDm && preDm:irSliceFns:length() > 0 } then {
-				irFns: preDm:irSliceFns;
-				IrBinaryCodec:applyDecodedIrSlice(fns: irFns, localStrings: preDm:irSliceStrings, targetMod: b:mod);
-			} else {
-				irFns: IrBinaryCodec:decodeIrSlice(data: irSliceRaw, targetMod: b:mod);
-			}
-			if { irFns:length() == 0 } then {
-				inProgressSpecSliceIds:remove(key: depId);
-				return false;
-			}
-		}
 		local [String] is decodedFns: [];
 		local Int is savedAnon: -1;
 		if { hasPreDm } then {
@@ -228,25 +213,19 @@ Class is IrLibCacheEmitter{
 				targetMod: b:mod, seenFns: seenFns, unitVariantsOut: b:pendingUnitVariants,
 				unwindOut: b:canUnwindCallees, nonEscOut: b:nonEscapingFnParams,
 				overriddenMethods: b:overriddenMethods, fnNamesOut: decodedFns,
-				skipFnDecls: b:useIrSliceCache
+				skipFnDecls: false
 			);
 		} else {
 			savedAnon: IrBinaryCodec:decodeStdlibMeta(
 				data: metaRaw, targetMod: b:mod, seenFns: seenFns, unitVariantsOut: b:pendingUnitVariants,
 				unwindOut: b:canUnwindCallees, nonEscOut: b:nonEscapingFnParams,
 				overriddenMethods: b:overriddenMethods, fnNamesOut: decodedFns,
-				skipFnDecls: b:useIrSliceCache
+				skipFnDecls: false
 			);
 		}
 		inProgressSpecSliceIds:remove(key: depId);
 		if { savedAnon < 0 } then { return false; }
 		if { b:useIrSliceCache } then {
-			each irFns { (IrFunction is irf)
-				if { !seenFns:has(key: irf:name) } then {
-					seenFns:set(key: irf:name, value: true);
-					b:mod:addFunction(fn: irf);
-				}
-			}
 			b:cachedIrSliceCount: b:cachedIrSliceCount + 1;
 		}
 		loadedSpecSliceIds:set(key: depId, value: true);
@@ -280,7 +259,6 @@ Class is IrLibCacheEmitter{
 		}
 		if { nShards < 1 || metaRaw == '' } then { return false; }
 		local [String] is objPaths: [];
-		local String is irSliceRaw: '';
 		local DecodedLibMeta is preDm: ();
 		local Boolean is hasPreDm: false;
 		if { preDecodedMeta:has(key: tierName) && b:precomputedLibKeys:get(key: tierName, default: '') == tierKey } then {
@@ -294,27 +272,16 @@ Class is IrLibCacheEmitter{
 				if { File:fileExists(path: op) } then { objPaths:push(item: op); } else { allObjsOk: false; }
 			}
 			if { !allObjsOk } then { return false; }
-		} else if { !hasPreDm || preDm:irSliceFns:length() == 0 } then {
-			local String is irPath: LibCachePolicy:irSlicePath(irDir: dir, sliceName: tierName, cacheKey: tierKey);
-			if { !File:fileExists(path: irPath) } then { return false; }
-			irSliceRaw: File:fileReadResult(path: irPath):unwrapOr(default: '');
-			if { irSliceRaw == '' } then { return false; }
+		} else {
+			local String is ncPath: LibCachePolicy:nativeChunkPath(irDir: dir, sliceName: tierName, cacheKey: tierKey);
+			if { !File:fileExists(path: ncPath) } then { return false; }
+			objPaths:push(item: ncPath);
 		}
 		local Boolean is depsOk: true;
 		each specDeps { (String is sd)
 			if { depsOk && !tryLoadSpecDep(dir: dir, depRec: sd, seenFns: seenFns) } then { depsOk: false; }
 		}
 		if { !depsOk } then { return false; }
-		local [IrFunction] is irFns: [];
-		if { b:useIrSliceCache } then {
-			if { hasPreDm && preDm:irSliceFns:length() > 0 } then {
-				irFns: preDm:irSliceFns;
-				IrBinaryCodec:applyDecodedIrSlice(fns: irFns, localStrings: preDm:irSliceStrings, targetMod: b:mod);
-			} else {
-				irFns: IrBinaryCodec:decodeIrSlice(data: irSliceRaw, targetMod: b:mod);
-			}
-			if { irFns:length() == 0 } then { return false; }
-		}
 		local Int is savedAnon: -1;
 		if { hasPreDm } then {
 			savedAnon: IrBinaryCodec:applyDecodedMeta(
@@ -322,24 +289,18 @@ Class is IrLibCacheEmitter{
 				targetMod: b:mod, seenFns: seenFns, unitVariantsOut: b:pendingUnitVariants,
 				unwindOut: b:canUnwindCallees, nonEscOut: b:nonEscapingFnParams,
 				overriddenMethods: b:overriddenMethods, fnNamesOut: fnNamesOut,
-				skipFnDecls: b:useIrSliceCache
+				skipFnDecls: false
 			);
 		} else {
 			savedAnon: IrBinaryCodec:decodeStdlibMeta(
 				data: metaRaw, targetMod: b:mod, seenFns: seenFns, unitVariantsOut: b:pendingUnitVariants,
 				unwindOut: b:canUnwindCallees, nonEscOut: b:nonEscapingFnParams,
 				overriddenMethods: b:overriddenMethods, fnNamesOut: fnNamesOut,
-				skipFnDecls: b:useIrSliceCache
+				skipFnDecls: false
 			);
 		}
 		if { savedAnon < 0 } then { return false; }
 		if { b:useIrSliceCache } then {
-			each irFns { (IrFunction is irf)
-				if { !seenFns:has(key: irf:name) } then {
-					seenFns:set(key: irf:name, value: true);
-					b:mod:addFunction(fn: irf);
-				}
-			}
 			b:cachedIrSliceCount: b:cachedIrSliceCount + 1;
 		}
 		if { savedAnon > b:anonCounter } then { b:anonCounter: savedAnon; }
@@ -930,7 +891,6 @@ Class is IrLibCacheEmitter{
 		preDecodedMeta: Map();
 		if { b:threads <= 1 } then { return; }
 		local Array of String is keys: b:preloadedMetaBySlice:keys();
-		local String is irDir: if({ b:useIrSliceCache }, { PackageCacheKey:irCacheDir() }, { '' });
 		local >>DecodedLibMeta<< is jobQ: ();
 		local Int is nJobs: 0;
 		local Map of Boolean is queuedDepIds: Map();
@@ -938,8 +898,7 @@ Class is IrLibCacheEmitter{
 			local LibMetaSummary is sum: b:preloadedMetaBySlice:get(key: k, default: LibMetaSummary());
 			if { sum:metaRaw != '' } then {
 				local String is kKey: b:precomputedLibKeys:get(key: k, default: '');
-				local String is sp: if({ irDir != '' && kKey != '' }, { LibCachePolicy:irSlicePath(irDir: irDir, sliceName: k, cacheKey: kKey) }, { '' });
-				jobQ:push(item: DecodedLibMeta(sliceName: k, rawMeta: sum:metaRaw, irSlicePath: sp));
+				jobQ:push(item: DecodedLibMeta(sliceName: k, rawMeta: sum:metaRaw));
 				nJobs: nJobs + 1;
 				if { kKey != '' } then { queuedDepIds:set(key: "{{k}}_{{kKey}}", value: true); }
 			}
@@ -948,8 +907,7 @@ Class is IrLibCacheEmitter{
 			if { !queuedDepIds:has(key: depId) } then {
 				local LibMetaSummary is dsum: b:depMetaById:get(key: depId, default: LibMetaSummary());
 				if { dsum:shardCount >= 1 && dsum:metaRaw != '' } then {
-					local String is dp: if({ irDir != '' }, { "{{irDir}}/{{depId}}.specir" }, { '' });
-					jobQ:push(item: DecodedLibMeta(sliceName: "__dep__:{{depId}}", rawMeta: dsum:metaRaw, irSlicePath: dp));
+					jobQ:push(item: DecodedLibMeta(sliceName: "__dep__:{{depId}}", rawMeta: dsum:metaRaw));
 					nJobs: nJobs + 1;
 				}
 			}

@@ -30,6 +30,9 @@ Class is BackendBuildConfig{
 	Array of String is shardIrPaths: Array();
 	String is extraLinkArg: '';
 	Array of String is extraLinkObjs: Array();
+	Array of String is cachedNativeChunkPaths: Array();
+	Array of String is pendingNativeChunkPaths: Array();
+	[Array of String] is pendingNativeChunkFnNames: [];
 	Array of String is linkFlags: Array();
 	String is irCacheDir: '';
 	Int is maxWorkers: 1;

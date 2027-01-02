@@ -10,8 +10,10 @@ Class of SpecUnitTest is TestSpecNativePlugin{
 		['base', 'compiler', 'ir', [IrBlock, IrFunction, IrInst, IrModule, IrType]],
 		['base', 'compiler', 'plugin', BackendRegistry],
 		['base', 'plugin', 'specllvm', SpecLlvmPlugin],
-		['base', 'plugin', 'specnative', [ByteBuf, Elf64DebugEmitter, Elf64Writer, NativeBlockLayoutPass, NativeFnPlan, NativeLeafFramePass, NativeLoopAndColdPass, NativePipeline, SpecNativeLowerer, SpecNativePlugin, X64Encoder, X64Features, X64RegAlloc]],
-		['base', 'struct', Array]
+		['base', 'plugin', 'specnative', [ByteBuf, Elf64DebugEmitter, Elf64Writer, LoweredChunk, NativeBlockLayoutPass, NativeChunkCodec, NativeFnPlan, NativeLeafFramePass, NativeLoopAndColdPass, NativePipeline, SpecNativeLowerer, SpecNativePlugin, SymDataReloc, SymReloc, X64Encoder, X64Features, X64RegAlloc]],
+		['base', 'struct', Array],
+		['base', 'sys', as File()],
+		['base', 'sys', 'thread', ThreadScope]
 	];
 
 	replace [Str] is testGroup: ['plugins', 'specnative'];
@@ -320,5 +322,108 @@ Class of SpecUnitTest is TestSpecNativePlugin{
 		Assert:areEqualInt(0x3B, enc:code:byteAt(index: p2 + 1));
 		Assert:areEqualInt(0x45, enc:code:byteAt(index: p2 + 2));
 		Assert:areEqualInt(0xF8, enc:code:byteAt(index: p2 + 3));
+	}
+
+	Function is testNativeChunkCodecRoundTrip(){
+		local ByteBuf is code: ();
+		code:writeU8(v: 0x55);
+		code:writeU8(v: 0xC3);
+		local LoweredChunk is src: (code: code);
+		src:fnNames:add(item: 'Foo_bar');
+		src:fnRelOffsets:add(item: 0);
+		src:stringPool:add(item: 'hello_nc');
+		src:callRelocs:add(item: SymReloc(patchPos: 1, name: 'callee_fn'));
+		src:symDataRelocs:add(item: SymDataReloc(patchPos: 0, kind: SymDataReloc:STR_HDR, bits: 0));
+		src:symDataRelocs:add(item: SymDataReloc(patchPos: 1, kind: SymDataReloc:SYM, name: '@.vtable.Foo'));
+		src:symDataRelocs:add(item: SymDataReloc(patchPos: 2, kind: SymDataReloc:TLS_SLOT, bits: 32));
+
+		local String is blob: NativeChunkCodec:encodeChunk(chunk: src, optLevel: 1, cpuTier: 3);
+		Assert:isTrue(blob:byteLength() > 16);
+
+		local LoweredChunk is dec: NativeChunkCodec:decodeChunk(data: blob, expectedOptLevel: 1, expectedCpuTier: 3);
+		Assert:areEqualInt(2, dec:code:length());
+		Assert:areEqualInt(0x55, dec:code:byteAt(index: 0));
+		Assert:areEqualInt(1, dec:fnNames:length());
+		Assert:areEqualString('Foo_bar', dec:fnNames:get(index: 0, default: ''));
+		Assert:areEqualInt(1, dec:stringPool:length());
+		Assert:areEqualString('hello_nc', dec:stringPool:get(index: 0, default: ''));
+		Assert:areEqualInt(1, dec:callRelocs:length());
+		Assert:areEqualInt(3, dec:symDataRelocs:length());
+		Assert:areEqualString('@.vtable.Foo', dec:symDataRelocs:get(index: 1):name);
+		Assert:areEqualInt(32, dec:symDataRelocs:get(index: 2):bits);
+
+		# Opt-level / CPU-tier mismatch must reject cleanly with an empty chunk
+		local LoweredChunk is badOpt: NativeChunkCodec:decodeChunk(data: blob, expectedOptLevel: 0, expectedCpuTier: 3);
+		Assert:areEqualInt(0, badOpt:fnNames:length());
+		local LoweredChunk is badCpu: NativeChunkCodec:decodeChunk(data: blob, expectedOptLevel: 1, expectedCpuTier: 1);
+		Assert:areEqualInt(0, badCpu:fnNames:length());
+	}
+
+	Function is testIncrementalNativeChunkCacheScoped(){
+		local String is chunkPath: '/tmp/specnative_test_lib_chunk.specnc';
+		local IrModule is coldMod: ();
+		coldMod:stringLiterals:push(item: 'cached_hello');
+
+		local IrFunction is libFn: (name: 'Lib_getMsg', retType: IrType:Ptr);
+		local IrBlock is lb: libFn:addBlock(label: 'entry');
+		lb:append(inst: IrInst:GlobalAddr(dst: '%s', globalName: '.str.0'));
+		lb:append(inst: IrInst:Ret(hasVal: true, val: '%s', ty: IrType:Ptr));
+		coldMod:addFunction(fn: libFn);
+
+		local IrFunction is mainFn: (name: 'main', retType: IrType:I64);
+		local IrBlock is mb: mainFn:addBlock(label: 'entry');
+		mb:append(inst: IrInst:IrCall(dst: '%m', hasDst: true, retType: IrType:Ptr, callee: 'Lib_getMsg', argTypes: [], args: []));
+		mb:append(inst: IrInst:Ret(hasVal: true, val: '0', ty: IrType:I64));
+		coldMod:addFunction(fn: mainFn);
+
+		local SpecNativeLowerer is coldLow: ();
+		local SpecNativeLowerer is warmLow: ();
+		local Array of ByteBuf is results: ();
+		ThreadScope:open(body: local Function(ThreadScope is scope){
+			local Array of String is pendPaths: ();
+			pendPaths:add(item: chunkPath);
+			local Array of String is libFns: ();
+			libFns:add(item: 'Lib_getMsg');
+			results:add(item: coldLow:buildExecutableScoped(
+				mod: coldMod,
+				features: X64Features(),
+				scope: scope,
+				threads: 1,
+				optLevel: 1,
+				pendingChunkPaths: pendPaths,
+				pendingChunkFnNames: [libFns]
+			));
+			if { coldLow:savedChunkBlobs:length() == 1 } then {
+				File:fileWrite(path: chunkPath, content: coldLow:savedChunkBlobs:get(index: 0, default: ''));
+			}
+
+			# Warm module: ONLY main() — no Lib_getMsg body and no string literal!
+			local IrModule is warmMod: ();
+			warmMod:addFunction(fn: mainFn);
+			local Array of String is cachedPaths: ();
+			cachedPaths:add(item: chunkPath);
+			results:add(item: warmLow:buildExecutableScoped(
+				mod: warmMod,
+				features: X64Features(),
+				scope: scope,
+				threads: 1,
+				optLevel: 1,
+				cachedChunkPaths: cachedPaths
+			));
+		});
+		File:fileRemove(path: chunkPath);
+
+		Assert:areEqualString('', coldLow:errorMessage);
+		Assert:areEqualInt(1, coldLow:savedChunkPaths:length());
+		Assert:areEqualString('', warmLow:errorMessage);
+		Assert:areEqualInt(2, results:length());
+		local ByteBuf is coldElf: results:get(index: 0);
+		local ByteBuf is warmElf: results:get(index: 1);
+		Assert:isTrue(coldElf:length() > 64);
+		Assert:isTrue(warmElf:length() > 64);
+		Assert:areEqualInt(0x7F, warmElf:byteAt(index: 0));
+		Assert:areEqualInt(0x45, warmElf:byteAt(index: 1));
+		Assert:areEqualInt(0x4C, warmElf:byteAt(index: 2));
+		Assert:areEqualInt(0x46, warmElf:byteAt(index: 3));
 	}
 }

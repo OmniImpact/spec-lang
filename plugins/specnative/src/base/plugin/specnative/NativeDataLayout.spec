@@ -7,7 +7,7 @@ Class is NativeDataLayout{
 
 	merge [[String]] is using: [
 		['base', 'compiler', 'ir', [AcyclicStructAnalysis, IrBlock, IrFunction, IrInst, IrModule, IrStruct, IrType]],
-		['base', 'plugin', 'specnative', [Elf64Writer, LinuxRegistryEmitter, StaticStringSlot]],
+		['base', 'plugin', 'specnative', [Elf64Writer, LinuxRegistryEmitter, LoweredChunk, StaticStringSlot, SymDataReloc]],
 		['base', 'struct', [Array, Map]],
 		['base', 'sys', [as Mem(), as Process()]]
 	];
@@ -17,6 +17,7 @@ Class is NativeDataLayout{
 	Map of Int is globalDataOffsets: Map();
 	Map of Int is rodataSymOffsets: Map();
 	Map of Int is f64ConstOffsets: Map();
+	Map of Int is staticStrTextIdx: Map();
 	Int is f64AbsMaskOff: -1;
 	Array of StaticStringSlot is staticStrings: Array();
 	Map of Boolean is knownFnNames: Map();
@@ -31,6 +32,7 @@ Class is NativeDataLayout{
 		globalDataOffsets: Map();
 		rodataSymOffsets: Map();
 		f64ConstOffsets: Map();
+		staticStrTextIdx: Map();
 		f64AbsMaskOff: -1;
 		staticStrings: Array();
 		knownFnNames: Map();
@@ -111,9 +113,22 @@ Class is NativeDataLayout{
 	}
 
 	## Computes acyclic struct set, precomputes struct sizes, and registers known reachable function names.
-	Function is prepareMetadata(IrModule is mod, Array of IrFunction is reachable){
+	Function is prepareMetadata(
+		IrModule is mod,
+		Array of IrFunction is reachable,
+		[LoweredChunk] is cachedChunks: [],
+		Array of Boolean is chunkReachable: Array()
+	){
 		times reachable:length() { (Int is ri)
 			knownFnNames:set(key: reachable:get(index: ri):name, value: true);
+		}
+		times cachedChunks:length() { (Int is ci)
+			if { chunkReachable:get(index: ci, default: false) } then {
+				local LoweredChunk is ch: cachedChunks:get(index: ci);
+				times ch:fnNames:length() { (Int is fi)
+					knownFnNames:set(key: ch:fnNames:get(index: fi, default: ''), value: true);
+				}
+			}
 		}
 		collectFieldPtrStructSizes(fns: reachable);
 		times mod:structs:length() { (Int is si)
@@ -130,7 +145,6 @@ Class is NativeDataLayout{
 		Process:mapFreeze(m: stringCstrOffsets);
 		Process:mapFreeze(m: globalDataOffsets);
 		Process:mapFreeze(m: rodataSymOffsets);
-		Process:mapFreeze(m: f64ConstOffsets);
 		Process:mapFreeze(m: knownFnNames);
 		Process:mapFreeze(m: acyclicStructs);
 		Process:mapFreeze(m: structSizes);
@@ -140,12 +154,14 @@ Class is NativeDataLayout{
 
 	local Function is enqueueReachable(
 		Map of IrFunction is fnByName,
+		Map of Int is cachedFnToChunk,
 		Map of Boolean is visited,
 		Array of String is queue,
 		String is fnName
 	){
 		local String is bare: stripAt(sym: fnName);
-		if { bare != '' && bare != 'null' && fnByName:has(key: bare) && !visited:has(key: bare) } then {
+		local Boolean is known: fnByName:has(key: bare) || cachedFnToChunk:has(key: bare);
+		if { bare != '' && bare != 'null' && known && !visited:has(key: bare) } then {
 			visited:set(key: bare, value: true);
 			queue:add(item: bare);
 		}
@@ -155,6 +171,7 @@ Class is NativeDataLayout{
 		IrModule is mod,
 		String is structName,
 		Map of IrFunction is fnByName,
+		Map of Int is cachedFnToChunk,
 		Map of Boolean is visited,
 		Array of String is queue,
 		Map of Boolean is visitedStructs
@@ -165,12 +182,12 @@ Class is NativeDataLayout{
 		visitedStructs:set(key: structName, value: true);
 		local IrStruct is st: mod:structMap:get(key: structName, default: IrStruct(name: ''));
 		times st:vtableFns:length() { (Int is vi)
-			enqueueReachable(fnByName: fnByName, visited: visited, queue: queue, fnName: st:vtableFns:get(index: vi));
+			enqueueReachable(fnByName: fnByName, cachedFnToChunk: cachedFnToChunk, visited: visited, queue: queue, fnName: st:vtableFns:get(index: vi));
 		}
 		times st:itableKeys:length() { (Int is ii)
 			local [String] is fns: st:itableFns:get(index: ii);
 			times fns:length() { (Int is fi)
-				enqueueReachable(fnByName: fnByName, visited: visited, queue: queue, fnName: fns:get(index: fi));
+				enqueueReachable(fnByName: fnByName, cachedFnToChunk: cachedFnToChunk, visited: visited, queue: queue, fnName: fns:get(index: fi));
 			}
 		}
 	}
@@ -179,31 +196,44 @@ Class is NativeDataLayout{
 		IrModule is mod,
 		IrInst is inst,
 		Map of IrFunction is fnByName,
+		Map of Int is cachedFnToChunk,
 		Map of Boolean is visited,
 		Array of String is queue,
 		Map of Boolean is visitedStructs
 	){
 		match inst when [
 			IrInst:IrCall: local Function(String is _d, Boolean is _h, IrType is _r, String is callee, [IrType] is _at, [String] is _args){
-				enqueueReachable(fnByName: fnByName, visited: visited, queue: queue, fnName: callee);
+				enqueueReachable(fnByName: fnByName, cachedFnToChunk: cachedFnToChunk, visited: visited, queue: queue, fnName: callee);
 			},
 			IrInst:GlobalAddr: local Function(String is _d, String is globalName){
-				enqueueReachable(fnByName: fnByName, visited: visited, queue: queue, fnName: globalName);
+				enqueueReachable(fnByName: fnByName, cachedFnToChunk: cachedFnToChunk, visited: visited, queue: queue, fnName: globalName);
 				local String is bare: stripAt(sym: globalName);
 				if { bare:startsWith(prefix: '.vtable.') } then {
 					local String is sn: bare:substring(start: 8, end: bare:length());
-					enqueueStructMethods(mod: mod, structName: sn, fnByName: fnByName, visited: visited, queue: queue, visitedStructs: visitedStructs);
+					enqueueStructMethods(
+						mod: mod, structName: sn, fnByName: fnByName, cachedFnToChunk: cachedFnToChunk,
+						visited: visited, queue: queue, visitedStructs: visitedStructs
+					);
 				}
 			},
 			IrInst:AllocObj: local Function(String is _d, String is structName, String is destroyFn){
-				enqueueReachable(fnByName: fnByName, visited: visited, queue: queue, fnName: destroyFn);
-				enqueueStructMethods(mod: mod, structName: structName, fnByName: fnByName, visited: visited, queue: queue, visitedStructs: visitedStructs);
+				enqueueReachable(fnByName: fnByName, cachedFnToChunk: cachedFnToChunk, visited: visited, queue: queue, fnName: destroyFn);
+				enqueueStructMethods(
+					mod: mod, structName: structName, fnByName: fnByName, cachedFnToChunk: cachedFnToChunk,
+					visited: visited, queue: queue, visitedStructs: visitedStructs
+				);
 			},
 			IrInst:InitStackObj: local Function(String is _d, String is structName){
-				enqueueStructMethods(mod: mod, structName: structName, fnByName: fnByName, visited: visited, queue: queue, visitedStructs: visitedStructs);
+				enqueueStructMethods(
+					mod: mod, structName: structName, fnByName: fnByName, cachedFnToChunk: cachedFnToChunk,
+					visited: visited, queue: queue, visitedStructs: visitedStructs
+				);
 			},
 			IrInst:AllocaStruct: local Function(String is _s, String is structName){
-				enqueueStructMethods(mod: mod, structName: structName, fnByName: fnByName, visited: visited, queue: queue, visitedStructs: visitedStructs);
+				enqueueStructMethods(
+					mod: mod, structName: structName, fnByName: fnByName, cachedFnToChunk: cachedFnToChunk,
+					visited: visited, queue: queue, visitedStructs: visitedStructs
+				);
 			},
 			else: {}
 		]
@@ -212,6 +242,7 @@ Class is NativeDataLayout{
 	local Function is enqueueReflectionRoots(
 		IrModule is mod,
 		Map of IrFunction is fnByName,
+		Map of Int is cachedFnToChunk,
 		Map of Boolean is visited,
 		Array of String is queue,
 		Map of Boolean is visitedStructs,
@@ -223,14 +254,14 @@ Class is NativeDataLayout{
 			times mod:structs:length() { (Int is si)
 				local IrStruct is st: mod:structs:get(index: si);
 				if { !st:isAnonymous } then {
-					enqueueReachable(fnByName: fnByName, visited: visited, queue: queue, fnName: st:constructFn);
+					enqueueReachable(fnByName: fnByName, cachedFnToChunk: cachedFnToChunk, visited: visited, queue: queue, fnName: st:constructFn);
 					enqueueStructMethods(
-						mod: mod, structName: st:name, fnByName: fnByName,
+						mod: mod, structName: st:name, fnByName: fnByName, cachedFnToChunk: cachedFnToChunk,
 						visited: visited, queue: queue, visitedStructs: visitedStructs
 					);
 					if { mod:emitMethodMeta } then {
 						times st:metaMethodFns:length() { (Int is mi)
-							enqueueReachable(fnByName: fnByName, visited: visited, queue: queue, fnName: st:metaMethodFns:get(index: mi));
+							enqueueReachable(fnByName: fnByName, cachedFnToChunk: cachedFnToChunk, visited: visited, queue: queue, fnName: st:metaMethodFns:get(index: mi));
 						}
 					}
 				}
@@ -241,24 +272,102 @@ Class is NativeDataLayout{
 				local IrStruct is st: mod:structs:get(index: si);
 				if { !st:isAnonymous } then {
 					times st:heldGetters:length() { (Int is hi)
-						enqueueReachable(fnByName: fnByName, visited: visited, queue: queue, fnName: st:heldGetters:get(index: hi));
+						enqueueReachable(fnByName: fnByName, cachedFnToChunk: cachedFnToChunk, visited: visited, queue: queue, fnName: st:heldGetters:get(index: hi));
 					}
 				}
 			}
 		}
 		if { visitReg } then {
-			enqueueReachable(fnByName: fnByName, visited: visited, queue: queue, fnName: 'Arc_visitByDestroy');
-			enqueueReachable(fnByName: fnByName, visited: visited, queue: queue, fnName: 'Arc_onVisitEdge');
-			enqueueReachable(fnByName: fnByName, visited: visited, queue: queue, fnName: 'Arc_addPossibleRoot');
+			enqueueReachable(fnByName: fnByName, cachedFnToChunk: cachedFnToChunk, visited: visited, queue: queue, fnName: 'Arc_visitByDestroy');
+			enqueueReachable(fnByName: fnByName, cachedFnToChunk: cachedFnToChunk, visited: visited, queue: queue, fnName: 'Arc_onVisitEdge');
+			enqueueReachable(fnByName: fnByName, cachedFnToChunk: cachedFnToChunk, visited: visited, queue: queue, fnName: 'Arc_addPossibleRoot');
 			times mod:visitFns:length() { (Int is vi)
-				enqueueReachable(fnByName: fnByName, visited: visited, queue: queue, fnName: mod:visitDestroyFns:get(index: vi));
-				enqueueReachable(fnByName: fnByName, visited: visited, queue: queue, fnName: mod:visitFns:get(index: vi));
+				enqueueReachable(fnByName: fnByName, cachedFnToChunk: cachedFnToChunk, visited: visited, queue: queue, fnName: mod:visitDestroyFns:get(index: vi));
+				enqueueReachable(fnByName: fnByName, cachedFnToChunk: cachedFnToChunk, visited: visited, queue: queue, fnName: mod:visitFns:get(index: vi));
 			}
 		}
 	}
 
-	## Collects all IR functions reachable from [entryName] and runtime floor hooks.
-	Function of Array of IrFunction is collectReachable(IrModule is mod, String is entryName){
+	local Function is maybeTriggerReflection(
+		String is bare,
+		IrModule is mod,
+		Map of IrFunction is fnByName,
+		Map of Int is cachedFnToChunk,
+		Map of Boolean is visited,
+		Array of String is queue,
+		Map of Boolean is visitedStructs,
+		Array of Boolean is regFlags
+	){
+		if { !regFlags:get(index: 0, default: false) && (bare == '__spec_mem_class_reg_addr' || bare == '__spec_mem_class_reg_count') } then {
+			regFlags:set(index: 0, item: true);
+			enqueueReflectionRoots(
+				mod: mod, fnByName: fnByName, cachedFnToChunk: cachedFnToChunk, visited: visited, queue: queue,
+				visitedStructs: visitedStructs, classReg: true, heldReg: false, visitReg: false
+			);
+		} else if { !regFlags:get(index: 1, default: false) && bare == '__spec_mem_held_reg_addr' } then {
+			regFlags:set(index: 1, item: true);
+			enqueueReflectionRoots(
+				mod: mod, fnByName: fnByName, cachedFnToChunk: cachedFnToChunk, visited: visited, queue: queue,
+				visitedStructs: visitedStructs, classReg: false, heldReg: true, visitReg: false
+			);
+		} else if { !regFlags:get(index: 2, default: false) && (bare == '__spec_mem_visit_reg_addr' || bare == '__spec_mem_visit_reg_count') } then {
+			regFlags:set(index: 2, item: true);
+			enqueueReflectionRoots(
+				mod: mod, fnByName: fnByName, cachedFnToChunk: cachedFnToChunk, visited: visited, queue: queue,
+				visitedStructs: visitedStructs, classReg: false, heldReg: false, visitReg: true
+			);
+		}
+	}
+
+	local Function is scanChunkReachable(
+		IrModule is mod,
+		LoweredChunk is chunk,
+		Map of IrFunction is fnByName,
+		Map of Int is cachedFnToChunk,
+		Map of Boolean is visited,
+		Array of String is queue,
+		Map of Boolean is visitedStructs,
+		Array of Boolean is regFlags
+	){
+		times chunk:callRelocs:length() { (Int is i)
+			local String is bare: stripAt(sym: chunk:callRelocs:get(index: i):name);
+			enqueueReachable(fnByName: fnByName, cachedFnToChunk: cachedFnToChunk, visited: visited, queue: queue, fnName: bare);
+			maybeTriggerReflection(
+				bare: bare, mod: mod, fnByName: fnByName, cachedFnToChunk: cachedFnToChunk,
+				visited: visited, queue: queue, visitedStructs: visitedStructs, regFlags: regFlags
+			);
+		}
+		times chunk:fnAddrRelocs:length() { (Int is i)
+			local String is bare: stripAt(sym: chunk:fnAddrRelocs:get(index: i):name);
+			enqueueReachable(fnByName: fnByName, cachedFnToChunk: cachedFnToChunk, visited: visited, queue: queue, fnName: bare);
+		}
+		times chunk:symDataRelocs:length() { (Int is i)
+			local SymDataReloc is r: chunk:symDataRelocs:get(index: i);
+			if { r:kind == SymDataReloc:SYM } then {
+				local String is bare: stripAt(sym: r:name);
+				if { bare:startsWith(prefix: '.vtable.') } then {
+					enqueueStructMethods(
+						mod: mod, structName: bare:substring(start: 8, end: bare:length()),
+						fnByName: fnByName, cachedFnToChunk: cachedFnToChunk, visited: visited, queue: queue, visitedStructs: visitedStructs
+					);
+				} else if { bare:startsWith(prefix: '.typename.') } then {
+					enqueueStructMethods(
+						mod: mod, structName: bare:substring(start: 10, end: bare:length()),
+						fnByName: fnByName, cachedFnToChunk: cachedFnToChunk, visited: visited, queue: queue, visitedStructs: visitedStructs
+					);
+				}
+			}
+		}
+	}
+
+	## Collects all IR functions reachable from [entryName] and runtime floor hooks,
+	## also marking any reachable cached [LoweredChunk] entries in [chunkReachableOut].
+	Function of Array of IrFunction is collectReachable(
+		IrModule is mod,
+		String is entryName,
+		[LoweredChunk] is cachedChunks: [],
+		Array of Boolean is chunkReachableOut: Array()
+	){
 		local Map of IrFunction is fnByName: Map();
 		times mod:functions:length() { (Int is fi)
 			local IrFunction is fn: mod:functions:get(index: fi);
@@ -266,13 +375,22 @@ Class is NativeDataLayout{
 				fnByName:set(key: fn:name, value: fn);
 			}
 		}
+		local Map of Int is cachedFnToChunk: Map();
+		times cachedChunks:length() { (Int is ci)
+			chunkReachableOut:add(item: false);
+			local LoweredChunk is ch: cachedChunks:get(index: ci);
+			times ch:fnNames:length() { (Int is fi)
+				local String is nm: ch:fnNames:get(index: fi, default: '');
+				if { nm != '' && !fnByName:has(key: nm) && !cachedFnToChunk:has(key: nm) } then {
+					cachedFnToChunk:set(key: nm, value: ci);
+				}
+			}
+		}
 		local Array of IrFunction is result: Array();
 		local Map of Boolean is visited: Map();
 		local Map of Boolean is visitedStructs: Map();
 		local Array of String is queue: Array();
-		local Boolean is addedClassReg: false;
-		local Boolean is addedHeldReg: false;
-		local Boolean is addedVisitReg: false;
+		local Array of Boolean is regFlags: Array([false, false, false]);
 		local [String] is seeds: [
 			entryName, 'Heap_allocMem', 'Heap_freeMem', 'Heap_reallocMem',
 			'Arc_allocObj', 'Arc_allocObjAcyclic', 'Arc_retain', 'Arc_release',
@@ -280,47 +398,43 @@ Class is NativeDataLayout{
 			'Pool_threadCleanup', 'Intern_internCstr'
 		];
 		times seeds:length() { (Int is si)
-			enqueueReachable(fnByName: fnByName, visited: visited, queue: queue, fnName: seeds:get(index: si));
+			enqueueReachable(fnByName: fnByName, cachedFnToChunk: cachedFnToChunk, visited: visited, queue: queue, fnName: seeds:get(index: si));
 		}
 		local Int is qi: 0;
 		while { qi < queue:length() } {
 			local String is name: queue:get(index: qi, default: '');
 			qi++;
-			local IrFunction is fn: fnByName:get(key: name, default: IrFunction(name: '', retType: IrType:Void));
-			result:add(item: fn);
-			times fn:blocks:length() { (Int is bi)
-				local IrBlock is blk: fn:blocks:get(index: bi);
-				times blk:insts:length() { (Int is ii)
-					local IrInst is inst: blk:insts:get(index: ii);
-					scanInstReachable(
-						mod: mod, inst: inst,
-						fnByName: fnByName, visited: visited, queue: queue, visitedStructs: visitedStructs
+			if { fnByName:has(key: name) } then {
+				local IrFunction is fn: fnByName:get(key: name, default: IrFunction(name: '', retType: IrType:Void));
+				result:add(item: fn);
+				times fn:blocks:length() { (Int is bi)
+					local IrBlock is blk: fn:blocks:get(index: bi);
+					times blk:insts:length() { (Int is ii)
+						local IrInst is inst: blk:insts:get(index: ii);
+						scanInstReachable(
+							mod: mod, inst: inst,
+							fnByName: fnByName, cachedFnToChunk: cachedFnToChunk, visited: visited, queue: queue, visitedStructs: visitedStructs
+						);
+						match inst when [
+							IrInst:IrCall: local Function(String is _d, Boolean is _h, IrType is _r, String is callee, [IrType] is _at, [String] is _args){
+								maybeTriggerReflection(
+									bare: stripAt(sym: callee), mod: mod, fnByName: fnByName, cachedFnToChunk: cachedFnToChunk,
+									visited: visited, queue: queue, visitedStructs: visitedStructs, regFlags: regFlags
+								);
+							},
+							else: {}
+						]
+					}
+				}
+			} else if { cachedFnToChunk:has(key: name) } then {
+				local Int is ci: cachedFnToChunk:get(key: name, default: -1);
+				if { ci >= 0 && !chunkReachableOut:get(index: ci, default: false) } then {
+					chunkReachableOut:set(index: ci, item: true);
+					scanChunkReachable(
+						mod: mod, chunk: cachedChunks:get(index: ci), fnByName: fnByName,
+						cachedFnToChunk: cachedFnToChunk, visited: visited, queue: queue,
+						visitedStructs: visitedStructs, regFlags: regFlags
 					);
-					match inst when [
-						IrInst:IrCall: local Function(String is _d, Boolean is _h, IrType is _r, String is callee, [IrType] is _at, [String] is _args){
-							local String is bare: stripAt(sym: callee);
-							if { !addedClassReg && (bare == '__spec_mem_class_reg_addr' || bare == '__spec_mem_class_reg_count') } then {
-								addedClassReg: true;
-								enqueueReflectionRoots(
-									mod: mod, fnByName: fnByName, visited: visited, queue: queue, visitedStructs: visitedStructs,
-									classReg: true, heldReg: false, visitReg: false
-								);
-							} else if { !addedHeldReg && bare == '__spec_mem_held_reg_addr' } then {
-								addedHeldReg: true;
-								enqueueReflectionRoots(
-									mod: mod, fnByName: fnByName, visited: visited, queue: queue, visitedStructs: visitedStructs,
-									classReg: false, heldReg: true, visitReg: false
-								);
-							} else if { !addedVisitReg && (bare == '__spec_mem_visit_reg_addr' || bare == '__spec_mem_visit_reg_count') } then {
-								addedVisitReg: true;
-								enqueueReflectionRoots(
-									mod: mod, fnByName: fnByName, visited: visited, queue: queue, visitedStructs: visitedStructs,
-									classReg: false, heldReg: false, visitReg: true
-								);
-							}
-						},
-						else: {}
-					]
 				}
 			}
 		}
@@ -366,11 +480,40 @@ Class is NativeDataLayout{
 	}
 
 	## Scans [reachable] for `DynLib`, `libm`, and external C symbol calls to decide static vs dynamic ELF64 output.
+	local Function is classifyDynamicCallee(
+		String is b,
+		Boolean is checkDynLib,
+		Map of Boolean is extDecls,
+		Map of Boolean is definedFns,
+		Map of Boolean is seenExt,
+		Array of String is extSyms,
+		Array of Boolean is dynFlags
+	){
+		local Boolean is isDlCall: b == 'spec_rt_dynlib_open' || b == 'spec_rt_dynlib_sym' || b == 'spec_rt_dynlib_close'
+			|| b == 'DynLib_open' || b == 'DynLib_sym' || b == 'DynLib_close';
+		if { checkDynLib && isDlCall } then {
+			dynFlags:set(index: 0, item: true);
+		} else if { b == 'spec_math_log' } then {
+			recordExtImport(sym: 'log', libm: true, seenExt: seenExt, extSyms: extSyms, dynFlags: dynFlags);
+		} else if { b == 'spec_math_log2' } then {
+			recordExtImport(sym: 'log2', libm: true, seenExt: seenExt, extSyms: extSyms, dynFlags: dynFlags);
+		} else if { b == 'spec_math_log10' } then {
+			recordExtImport(sym: 'log10', libm: true, seenExt: seenExt, extSyms: extSyms, dynFlags: dynFlags);
+		} else if { isLibmSymbol(name: b) } then {
+			recordExtImport(sym: b, libm: true, seenExt: seenExt, extSyms: extSyms, dynFlags: dynFlags);
+		} else if { extDecls:has(key: b) && !definedFns:has(key: b) && !isNativeBuiltinSymbol(name: b) } then {
+			recordExtImport(sym: b, libm: false, seenExt: seenExt, extSyms: extSyms, dynFlags: dynFlags);
+		}
+	}
+
+	## Scans [reachable] and reachable [cachedChunks] to detect dynamic-linking needs and external imports.
 	Function is collectDynamicNeeds(
 		IrModule is mod,
 		Array of IrFunction is reachable,
 		Array of String is extSyms,
-		Array of Boolean is dynFlags
+		Array of Boolean is dynFlags,
+		[LoweredChunk] is cachedChunks: [],
+		Array of Boolean is chunkReachable: Array()
 	){
 		local Map of Boolean is extDecls: Map();
 		local Map of Boolean is definedFns: Map();
@@ -380,6 +523,14 @@ Class is NativeDataLayout{
 				extDecls:set(key: fn:name, value: true);
 			} else {
 				definedFns:set(key: fn:name, value: true);
+			}
+		}
+		times cachedChunks:length() { (Int is ci)
+			if { chunkReachable:get(index: ci, default: false) } then {
+				local LoweredChunk is ch: cachedChunks:get(index: ci);
+				times ch:fnNames:length() { (Int is fi)
+					definedFns:set(key: ch:fnNames:get(index: fi, default: ''), value: true);
+				}
 			}
 		}
 		local Map of Boolean is seenExt: Map();
@@ -402,30 +553,36 @@ Class is NativeDataLayout{
 						else: { '' }
 					];
 					if { rawCallee != '' } then {
-						local String is b: stripAt(sym: rawCallee);
-						local Boolean is isDlCall: b == 'spec_rt_dynlib_open' || b == 'spec_rt_dynlib_sym' || b == 'spec_rt_dynlib_close'
-							|| b == 'DynLib_open' || b == 'DynLib_sym' || b == 'DynLib_close';
-						if { checkDynLib && isDlCall } then {
-							dynFlags:set(index: 0, item: true);
-						} else if { b == 'spec_math_log' } then {
-							recordExtImport(sym: 'log', libm: true, seenExt: seenExt, extSyms: extSyms, dynFlags: dynFlags);
-						} else if { b == 'spec_math_log2' } then {
-							recordExtImport(sym: 'log2', libm: true, seenExt: seenExt, extSyms: extSyms, dynFlags: dynFlags);
-						} else if { b == 'spec_math_log10' } then {
-							recordExtImport(sym: 'log10', libm: true, seenExt: seenExt, extSyms: extSyms, dynFlags: dynFlags);
-						} else if { isLibmSymbol(name: b) } then {
-							recordExtImport(sym: b, libm: true, seenExt: seenExt, extSyms: extSyms, dynFlags: dynFlags);
-						} else if { extDecls:has(key: b) && !definedFns:has(key: b) && !isNativeBuiltinSymbol(name: b) } then {
-							recordExtImport(sym: b, libm: false, seenExt: seenExt, extSyms: extSyms, dynFlags: dynFlags);
-						}
+						classifyDynamicCallee(
+							b: stripAt(sym: rawCallee), checkDynLib: checkDynLib, extDecls: extDecls,
+							definedFns: definedFns, seenExt: seenExt, extSyms: extSyms, dynFlags: dynFlags
+						);
 					}
+				}
+			}
+		}
+		times cachedChunks:length() { (Int is ci)
+			if { chunkReachable:get(index: ci, default: false) } then {
+				local LoweredChunk is ch: cachedChunks:get(index: ci);
+				local Boolean is isDynLibChunk: ch:fnNames:length() > 0
+					&& (ch:fnNames:get(index: 0, default: ''):startsWith(prefix: 'LinuxThreadAbi_')
+						|| ch:fnNames:get(index: 0, default: ''):startsWith(prefix: 'DynLib_'));
+				times ch:callRelocs:length() { (Int is ri)
+					classifyDynamicCallee(
+						b: stripAt(sym: ch:callRelocs:get(index: ri):name), checkDynLib: !isDynLibChunk,
+						extDecls: extDecls, definedFns: definedFns, seenExt: seenExt, extSyms: extSyms, dynFlags: dynFlags
+					);
 				}
 			}
 		}
 	}
 
-	## Collects all runtime helper symbols referenced by [reachable] to gate optional runtime stub groups.
-	Function of Map of Boolean is collectUsedRuntimeSyms(Array of IrFunction is reachable){
+	## Collects all runtime helper symbols referenced by [reachable] and reachable [cachedChunks].
+	Function of Map of Boolean is collectUsedRuntimeSyms(
+		Array of IrFunction is reachable,
+		[LoweredChunk] is cachedChunks: [],
+		Array of Boolean is chunkReachable: Array()
+	){
 		local Map of Boolean is used: Map();
 		times reachable:length() { (Int is fi)
 			local IrFunction is fn: reachable:get(index: fi);
@@ -452,6 +609,17 @@ Class is NativeDataLayout{
 						},
 						else: {}
 					]
+				}
+			}
+		}
+		times cachedChunks:length() { (Int is ci)
+			if { chunkReachable:get(index: ci, default: false) } then {
+				local LoweredChunk is ch: cachedChunks:get(index: ci);
+				times ch:callRelocs:length() { (Int is ri)
+					used:set(key: stripAt(sym: ch:callRelocs:get(index: ri):name), value: true);
+				}
+				times ch:fnAddrRelocs:length() { (Int is ri)
+					used:set(key: stripAt(sym: ch:fnAddrRelocs:get(index: ri):name), value: true);
 				}
 			}
 		}
@@ -538,7 +706,7 @@ Class is NativeDataLayout{
 
 		times mod:stringLiterals:length() { (Int is si)
 			local String is lit: mod:stringLiterals:get(index: si, default: '');
-			local StaticStringSlot is slot: addStaticString(elf: elf, text: lit);
+			local StaticStringSlot is slot: ensureStaticString(elf: elf, text: lit);
 			stringCstrOffsets:set(key: "{{si}}", value: slot:cstrOff);
 			stringHdrOffsets:set(key: "{{si}}", value: slot:hdrOff);
 			rodataSymOffsets:set(key: "@.str.{{si}}", value: slot:cstrOff);
@@ -583,6 +751,40 @@ Class is NativeDataLayout{
 				globalDataOffsets:set(key: "@.itable.{{st:name}}", value: elf:reserveDataBytes(bytes: (nIt + 1) * 16));
 			}
 		}
+	}
+
+	## Returns the deduplicated [StaticStringSlot] for [text], emitting it into `.rodata` on first use.
+	Function of StaticStringSlot is ensureStaticString(Elf64Writer is elf, String is text){
+		if { staticStrTextIdx:has(key: text) } then {
+			return staticStrings:get(index: staticStrTextIdx:get(key: text, default: 0));
+		}
+		local Int is idx: staticStrings:length();
+		local StaticStringSlot is slot: addStaticString(elf: elf, text: text);
+		staticStrTextIdx:set(key: text, value: idx);
+		return slot;
+	}
+
+	## Returns the `.rodata` offset for IEEE-754 f64 constant [bits], emitting it on first use.
+	Function of Int is ensureF64Const(Elf64Writer is elf, Int is bits){
+		local String is k: "{{bits}}";
+		if { f64ConstOffsets:has(key: k) } then {
+			return f64ConstOffsets:get(key: k, default: 0);
+		}
+		elf:rodata:alignTo(alignment: 8);
+		local Int is off: elf:rodata:length();
+		f64ConstOffsets:set(key: k, value: off);
+		elf:rodata:writeU64(v: bits);
+		return off;
+	}
+
+	## Returns the 16-byte aligned `.rodata` offset for the `fabs` sign-clear mask, emitting it on first use.
+	Function of Int is ensureF64AbsMask(Elf64Writer is elf){
+		if { f64AbsMaskOff >= 0 } then { return f64AbsMaskOff; }
+		elf:rodata:alignTo(alignment: 16);
+		f64AbsMaskOff: elf:rodata:length();
+		elf:rodata:writeU64(v: 0x7FFFFFFFFFFFFFFF);
+		elf:rodata:writeU64(v: 0x7FFFFFFFFFFFFFFF);
+		return f64AbsMaskOff;
 	}
 
 	## Parses decimal float literal [text] with exact integer mantissa scaling for simple decimals.

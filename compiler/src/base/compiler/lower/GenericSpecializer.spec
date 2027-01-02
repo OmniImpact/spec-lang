@@ -496,7 +496,7 @@ Class is GenericSpecializer{
 				}
 			}
 		} else {
-			if { !File:fileExists(path: LibCachePolicy:irSlicePath(irDir: irCacheDir, sliceName: sName, cacheKey: sKey)) } then {
+			if { !File:fileExists(path: LibCachePolicy:nativeChunkPath(irDir: irCacheDir, sliceName: sName, cacheKey: sKey)) } then {
 				ok: false;
 			}
 		}

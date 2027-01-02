@@ -6,7 +6,7 @@ Class is LoweredChunk{
 	replace [String] is namespace: ['base', 'plugin', 'specnative'];
 
 	merge [[String]] is using: [
-		['base', 'plugin', 'specnative', [AddrReloc, ByteBuf, SymReloc]],
+		['base', 'plugin', 'specnative', [AddrReloc, ByteBuf, SymDataReloc, SymReloc]],
 		['base', 'struct', Array]
 	];
 
@@ -15,6 +15,8 @@ Class is LoweredChunk{
 	Array of Int is fnRelOffsets: Array();
 	Array of SymReloc is callRelocs: Array();
 	Array of AddrReloc is dataRelocs: Array();
+	Array of SymDataReloc is symDataRelocs: Array();
+	Array of String is stringPool: Array();
 	Array of SymReloc is fnAddrRelocs: Array();
 	String is unsupportedList: '';
 	String is unresolvedGlobals: '';

@@ -792,15 +792,19 @@ Class is Driver{
 	}
 
 	local Function is saveLibCacheSlice(LibCacheSlice is sl, String is tmpTag, BuildResult is br){
-		if { sl:saveIrSlicePath != '' && sl:saveIrSliceData != '' } then {
+		if { sl:saveIrSlicePath != '' } then {
 			if { sl:saveMetaPath != '' && fileExists(path: sl:saveMetaPath) } then { return; }
-			local String is tmpIr: "{{sl:saveIrSlicePath}}.tmp.{{tmpTag}}";
-			if { !fileWrite(path: tmpIr, content: sl:saveIrSliceData) } then {
-				fileRemove(path: tmpIr);
-				return;
-			}
-			if { !replaceFileAtomically(src: tmpIr, dst: sl:saveIrSlicePath) } then {
-				fileRemove(path: tmpIr);
+			if { sl:saveIrSliceData != '' } then {
+				local String is tmpIr: "{{sl:saveIrSlicePath}}.tmp.{{tmpTag}}";
+				if { !fileWrite(path: tmpIr, content: sl:saveIrSliceData) } then {
+					fileRemove(path: tmpIr);
+					return;
+				}
+				if { !replaceFileAtomically(src: tmpIr, dst: sl:saveIrSlicePath) } then {
+					fileRemove(path: tmpIr);
+					return;
+				}
+			} else if { !fileExists(path: sl:saveIrSlicePath) } then {
 				return;
 			}
 			if { sl:saveMetaPath != '' && sl:saveMetaData != '' } then {
@@ -2359,8 +2363,11 @@ Class is Driver{
 					sl: sl, definedByName: definedByName, ownedBySlices: br:pendingLibFnNames
 				);
 				appendMissingSliceStructs(sl: sl, sliceFns: sliceFns, mod: br:irMod);
-				sl:saveIrSlicePath: LibCachePolicy:irSlicePath(irDir: irDir, sliceName: sl:name, cacheKey: sl:cacheKey);
-				sl:saveIrSliceData: IrBinaryCodec:encodeIrSlice(fns: sliceFns, strings: br:irMod:stringLiterals);
+				sl:saveIrSlicePath: LibCachePolicy:nativeChunkPath(irDir: irDir, sliceName: sl:name, cacheKey: sl:cacheKey);
+				sl:saveIrSliceData: '';
+				each sliceFns { (IrFunction is sf)
+					sl:fnNames:set(key: sf:name, value: true);
+				}
 				sl:saveMetaPath: LibCachePolicy:metaPath(irDir: irDir, sliceName: sl:name, cacheKey: sl:cacheKey);
 				sl:saveMetaData: IrBinaryCodec:encodeStdlibMeta(
 					mod: br:irMod,
@@ -2549,11 +2556,11 @@ Class is Driver{
 			|| (backends:has(name: peekedBackend) && backends:get(name: peekedBackend):supportsObjLibCache());
 		local Boolean is useLibCache: useShardsCfg && !cli:getBool(name: 'debug') && !cli:getBool(name: 'no-cache') && !isReleaseOpt && emitOsShardsDir == '';
 		local Boolean is useIrSliceCache: useLibCache && !peekSupportsObj;
-		local String is cacheMode: if({ useIrSliceCache }, { 'ir' }, { '' });
+		local String is cacheMode: if({ useIrSliceCache }, { 'nc' }, { '' });
 		local String is libFlagsKey: LibCachePolicy:formatLibFlagsKey(
 			optFlag: optFlag, useThinLto: useThinLto, debugMode: debugMode,
 			noOpt: cli:getBool(name: 'no-opt'), nativeCpu: nativeCpu, targetOs: effOs,
-			cacheMode: cacheMode
+			cacheMode: cacheMode, cpuMode: args:getString(key: 'cpu')
 		);
 		local [String] is effLibDirs: if({ useLibCache }, { buildCacheLibDirs(libDirs: libDirs, sourceDirs: sourceDirs) }, { libDirs });
 		local BuildResult is br: loadCheckAndBuildIr(
@@ -2666,6 +2673,45 @@ Class is Driver{
 		return 1;
 	}
 
+	local Function is collectBackendCacheInputs(
+		IBackendPlugin is backend,
+		BuildResult is br,
+		CompilationReport is report,
+		Array of String is extraLinkObjs,
+		Array of String is cachedNcPaths,
+		Array of String is pendingNcPaths,
+		[Array of String] is pendingNcFnNames
+	){
+		if { br:cachedLibObjPaths:length() > 0 } then {
+			if { backend:supportsObjLibCache() } then {
+				local String is archivePath: ensureConsolidatedLibArchive(
+					objPaths: br:cachedLibObjPaths, tmpTok: "{{Process:getPid()}}_{{Process:clockMs()}}"
+				);
+				if { archivePath != '' } then {
+					extraLinkObjs:add(item: archivePath);
+					report:substep(label: "library archive hit ({{br:cachedLibObjPaths:length()}} shards -> .a)", detail: 'cached');
+				} else {
+					each br:cachedLibObjPaths { (String is op)
+						extraLinkObjs:add(item: op);
+					}
+					report:substep(label: "library cache hit ({{br:cachedLibObjPaths:length()}} shards)", detail: 'cached');
+				}
+			} else {
+				each br:cachedLibObjPaths { (String is ncp)
+					cachedNcPaths:add(item: ncp);
+				}
+				report:substep(label: "native chunk cache hit ({{cachedNcPaths:length()}} slices)", detail: 'cached');
+			}
+		}
+		if { !backend:supportsObjLibCache() && br:pendingLibSlices:length() > 0 } then {
+			local String is irDirNc: PackageCacheKey:irCacheDir();
+			each br:pendingLibSlices { (LibCacheSlice is sl)
+				pendingNcPaths:add(item: LibCachePolicy:nativeChunkPath(irDir: irDirNc, sliceName: sl:name, cacheKey: sl:cacheKey));
+				pendingNcFnNames:push(item: sl:fnNames:keys());
+			}
+		}
+	}
+
 	local Function of Int is runBackendBuildStage(
 		IBackendPlugin is backend,
 		Map of String is args,
@@ -2700,20 +2746,13 @@ Class is Driver{
 		local String is linkObjRaw: args:getString(key: 'link-obj');
 		local Array of String is extraLinkObjs: if({ linkObjRaw != '' }, { linkObjRaw:split(delimiter: "\n") }, { Array() });
 		local Array of String is llOsFlags: buildLinkFlags(irMod: br:irMod);
-		if { br:cachedLibObjPaths:length() > 0 } then {
-			local String is archivePath: ensureConsolidatedLibArchive(
-				objPaths: br:cachedLibObjPaths, tmpTok: "{{Process:getPid()}}_{{Process:clockMs()}}"
-			);
-			if { archivePath != '' } then {
-				extraLinkObjs:add(item: archivePath);
-				report:substep(label: "library archive hit ({{br:cachedLibObjPaths:length()}} shards -> .a)", detail: 'cached');
-			} else {
-				each br:cachedLibObjPaths { (String is op)
-					extraLinkObjs:add(item: op);
-				}
-				report:substep(label: "library cache hit ({{br:cachedLibObjPaths:length()}} shards)", detail: 'cached');
-			}
-		}
+		local Array of String is cachedNcPaths: Array();
+		local Array of String is pendingNcPaths: Array();
+		local [Array of String] is pendingNcFnNames: [];
+		collectBackendCacheInputs(
+			backend: backend, br: br, report: report, extraLinkObjs: extraLinkObjs,
+			cachedNcPaths: cachedNcPaths, pendingNcPaths: pendingNcPaths, pendingNcFnNames: pendingNcFnNames
+		);
 		local BackendBuildConfig is cfg: (
 			inputPath: inputPath,
 			outputPath: outputPath,
@@ -2733,6 +2772,9 @@ Class is Driver{
 			shardIrPaths: shardLlPaths,
 			extraLinkArg: extraLinkArg,
 			extraLinkObjs: extraLinkObjs,
+			cachedNativeChunkPaths: cachedNcPaths,
+			pendingNativeChunkPaths: pendingNcPaths,
+			pendingNativeChunkFnNames: pendingNcFnNames,
 			linkFlags: llOsFlags,
 			irCacheDir: PackageCacheKey:irCacheDir(),
 			maxWorkers: threadCount,

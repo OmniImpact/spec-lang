@@ -95,7 +95,7 @@ Class is LibCacheVerifier{
 				}
 			}
 		} else {
-			if { !File:fileExists(path: LibCachePolicy:irSlicePath(irDir: irDir, sliceName: rec:depName, cacheKey: rec:depKey)) } then {
+			if { !File:fileExists(path: LibCachePolicy:nativeChunkPath(irDir: irDir, sliceName: rec:depName, cacheKey: rec:depKey)) } then {
 				objsOk: false;
 			}
 		}
@@ -166,7 +166,7 @@ Class is LibCacheVerifier{
 				}
 			}
 		} else {
-			if { !File:fileExists(path: LibCachePolicy:irSlicePath(irDir: irDir, sliceName: job:name, cacheKey: jKey)) } then {
+			if { !File:fileExists(path: LibCachePolicy:nativeChunkPath(irDir: irDir, sliceName: job:name, cacheKey: jKey)) } then {
 				ok: false;
 			}
 		}

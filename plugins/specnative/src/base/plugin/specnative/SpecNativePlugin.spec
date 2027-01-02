@@ -10,7 +10,7 @@ Class of IBackendPlugin is SpecNativePlugin{
 		['base', 'compiler', 'plugin', [BackendBuildConfig, IBackendPlugin]],
 		['base', 'plugin', 'specnative', [ByteBuf, SpecNativeLowerer, X64Features]],
 		['base', 'struct', Map],
-		['base', 'sys', [as File(), as Mem(), as Process(), as Syscall()]],
+		['base', 'sys', [as Dir(), as File(), as Mem(), as Process(), as Syscall()]],
 		['base', 'sys', 'thread', ThreadScope]
 	];
 
@@ -88,6 +88,38 @@ Class of IBackendPlugin is SpecNativePlugin{
 		Boolean is debugMode: false
 	){}
 
+	local Function is persistSavedNativeChunks(SpecNativeLowerer is lowerer, String is irCacheDir){
+		if { lowerer:savedChunkPaths:length() == 0 || irCacheDir == '' } then { return; }
+		Dir:makeDirAll(path: irCacheDir);
+		local Int is pid: Process:getPid();
+		times lowerer:savedChunkPaths:length() { (Int is ci)
+			local String is dstPath: lowerer:savedChunkPaths:get(index: ci, default: '');
+			local String is blob: lowerer:savedChunkBlobs:get(index: ci, default: '');
+			if { dstPath != '' && blob != '' } then {
+				local String is tmpPath: "{{dstPath}}.tmp.{{pid}}";
+				if { fileWrite(path: tmpPath, content: blob) } then {
+					local Int is srcBuf: allocCstr(text: tmpPath);
+					local Int is dstBuf: allocCstr(text: dstPath);
+					local Boolean is renamed: false;
+					if { srcBuf != 0 && dstBuf != 0 } then {
+						local Int is rc: Syscall:call5(
+							nr: SpecNativePlugin:SYS_RENAMEAT,
+							a1: SpecNativePlugin:AT_FDCWD,
+							a2: srcBuf,
+							a3: SpecNativePlugin:AT_FDCWD,
+							a4: dstBuf,
+							a5: 0
+						);
+						renamed: rc == 0;
+					}
+					if { srcBuf != 0 } then { Mem:free(ptr: srcBuf); }
+					if { dstBuf != 0 } then { Mem:free(ptr: dstBuf); }
+					if { !renamed } then { fileRemove(path: tmpPath); }
+				}
+			}
+		}
+	}
+
 	replace Function of Int is compileAndLink(IrModule is mod, BackendBuildConfig is config, ThreadScope is scope){
 		local Int is t0: Process:clockMs();
 		if { config:outputPath == '' } then {
@@ -104,7 +136,10 @@ Class of IBackendPlugin is SpecNativePlugin{
 		local SpecNativeLowerer is lowerer: ();
 		local ByteBuf is exeBuf: lowerer:buildExecutableScoped(
 			mod: mod, features: features, scope: scope, threads: workers,
-			debugMode: config:debugMode, inputPath: config:inputPath, optLevel: nativeOpt
+			debugMode: config:debugMode, inputPath: config:inputPath, optLevel: nativeOpt,
+			cachedChunkPaths: config:cachedNativeChunkPaths,
+			pendingChunkPaths: config:pendingNativeChunkPaths,
+			pendingChunkFnNames: config:pendingNativeChunkFnNames
 		);
 		if { exeBuf:length() == 0 } then {
 			config:errorMessage: lowerer:errorMessage;
@@ -151,6 +186,7 @@ Class of IBackendPlugin is SpecNativePlugin{
 			return 1;
 		}
 		config:compileMs: Process:clockMs() - t0;
+		persistSavedNativeChunks(lowerer: lowerer, irCacheDir: config:irCacheDir);
 		config:onLinkSuccess();
 		local String is elfKind: if({ lowerer:isDynamicOutput }, { 'dynamic' }, { 'static' });
 		config:onSubstep(label: "emitted {{elfKind}} ELF64 directly -> {{config:outputPath}}", detail: "{{exeBuf:length()}} bytes");

@@ -8,14 +8,16 @@ Class is SpecNativeLowerer{
 
 	merge [[String]] is using: [
 		['base', 'compiler', 'ir', [IrBlock, IrDebugVar, IrFunction, IrInst, IrModule, IrParam, IrType]],
-		['base', 'plugin', 'specnative', [AddrReloc, ByteBuf, Elf64DebugEmitter, Elf64Writer, LinuxRuntimeStubs, LinuxTrampolineEmitter, LoweredChunk, NativeBlockLayoutPass, NativeDataLayout, NativeFnPlan, NativeLeafFramePass, NativeLoopAndColdPass, NativePipeline, SymReloc, X64Encoder, X64Features, X64RegAlloc]],
+		['base', 'plugin', 'specnative', [AddrReloc, ByteBuf, Elf64DebugEmitter, Elf64Writer, LinuxRuntimeStubs, LinuxTrampolineEmitter, LoweredChunk, NativeBlockLayoutPass, NativeChunkCodec, NativeDataLayout, NativeFnPlan, NativeLeafFramePass, NativeLoopAndColdPass, NativePipeline, StaticStringSlot, SymDataReloc, SymReloc, X64Encoder, X64Features, X64RegAlloc]],
 		['base', 'struct', [Array, Map]],
-		['base', 'sys', as Mem()],
+		['base', 'sys', [as File(), as Mem()]],
 		['base', 'sys', 'thread', [Task, ThreadScope]]
 	];
 
 	String is errorMessage: '';
 	Boolean is isDynamicOutput: false;
+	Array of String is savedChunkPaths: Array();
+	Array of String is savedChunkBlobs: Array();
 
 	local Elf64Writer is elf: ();
 	local Elf64DebugEmitter is dbg: ();
@@ -44,6 +46,10 @@ Class is SpecNativeLowerer{
 	local Map of Int is fnOffsets: Map();
 	local Array of SymReloc is callRelocs: Array();
 	local Array of AddrReloc is dataRelocs: Array();
+	local Array of SymDataReloc is symDataRelocs: Array();
+	local Array of String is chunkStringPool: Array();
+	local Map of Int is chunkStringIdx: Map();
+	local IrModule is curMod: ();
 	local Array of SymReloc is fnAddrRelocs: Array();
 	local Map of Boolean is seenUnsupported: Map();
 	local String is unsupportedList: '';
@@ -131,23 +137,52 @@ Class is SpecNativeLowerer{
 		}
 	}
 
+	local Function of Int is internChunkString(String is text){
+		if { chunkStringIdx:has(key: text) } then {
+			return chunkStringIdx:get(key: text, default: 0);
+		}
+		local Int is idx: chunkStringPool:length();
+		chunkStringPool:add(item: text);
+		chunkStringIdx:set(key: text, value: idx);
+		return idx;
+	}
+
+	local Function is emitConstStrHdrLoad(Int is strId, Int is dstReg){
+		local String is lit: curMod:stringLiterals:get(index: strId, default: '');
+		local Int is idx: internChunkString(text: lit);
+		symDataRelocs:add(item: SymDataReloc(
+			patchPos: enc:leaRipRel32Placeholder(dst: dstReg),
+			kind: SymDataReloc:STR_HDR,
+			bits: idx
+		));
+	}
+
 	local Function is emitGlobalLoad(String is globalName, Int is dstReg){
-		local String is normName: if({ globalName:startsWith(prefix: '@') }, { globalName }, { "@{{globalName}}" });
-		if { layout:rodataSymOffsets:has(key: normName) } then {
-			emitAddrReloc(dstReg: dstReg, kind: AddrReloc:RODATA, off: layout:rodataSymOffsets:get(key: normName, default: 0));
-			return;
-		}
 		local String is bare: stripAt(sym: globalName);
-		if { layout:globalDataOffsets:has(key: globalName) } then {
-			emitAddrReloc(dstReg: dstReg, kind: AddrReloc:DATA, off: layout:globalDataOffsets:get(key: globalName, default: 0));
-			return;
+		if { bare:startsWith(prefix: '.str.') } then {
+			local String is idTxt: bare:substring(start: 5, end: bare:length());
+			local Int is sid: parseIntOrZero(s: idTxt);
+			if { sid >= 0 && sid < curMod:stringLiterals:length() } then {
+				local Int is idx: internChunkString(text: curMod:stringLiterals:get(index: sid, default: ''));
+				symDataRelocs:add(item: SymDataReloc(
+					patchPos: enc:leaRipRel32Placeholder(dst: dstReg),
+					kind: SymDataReloc:STR_CSTR,
+					bits: idx
+				));
+				return;
+			}
 		}
-		if { layout:globalDataOffsets:has(key: normName) } then {
-			emitAddrReloc(dstReg: dstReg, kind: AddrReloc:DATA, off: layout:globalDataOffsets:get(key: normName, default: 0));
-			return;
-		}
-		if { layout:globalDataOffsets:has(key: bare) } then {
-			emitAddrReloc(dstReg: dstReg, kind: AddrReloc:DATA, off: layout:globalDataOffsets:get(key: bare, default: 0));
+		local String is normName: if({ globalName:startsWith(prefix: '@') }, { globalName }, { "@{{globalName}}" });
+		local Boolean is isDataSym: layout:rodataSymOffsets:has(key: normName)
+			|| layout:globalDataOffsets:has(key: globalName)
+			|| layout:globalDataOffsets:has(key: normName)
+			|| layout:globalDataOffsets:has(key: bare);
+		if { isDataSym } then {
+			symDataRelocs:add(item: SymDataReloc(
+				patchPos: enc:leaRipRel32Placeholder(dst: dstReg),
+				kind: SymDataReloc:SYM,
+				name: globalName
+			));
 			return;
 		}
 		if { layout:knownFnNames:has(key: bare) || rt:runtimeOffsets:has(key: bare) } then {
@@ -232,7 +267,7 @@ Class is SpecNativeLowerer{
 			return;
 		}
 		if { fnConstStrings:has(key: val) } then {
-			emitAddrReloc(dstReg: dstReg, kind: AddrReloc:RODATA, off: layout:stringHdrOffsets:get(key: "{{fnConstStrings:get(key: val, default: 0)}}", default: 0));
+			emitConstStrHdrLoad(strId: fnConstStrings:get(key: val, default: 0), dstReg: dstReg);
 			return;
 		}
 		if { fnGlobalAddrs:has(key: val) } then {
@@ -351,17 +386,11 @@ Class is SpecNativeLowerer{
 			enc:xorpdRR(dstXmm: dstXmm, srcXmm: dstXmm);
 			return;
 		}
-		local String is k: "{{bits}}";
-		if { layout:f64ConstOffsets:has(key: k) } then {
-			dataRelocs:add(item: AddrReloc(
-				patchPos: enc:movsdRipRel32Placeholder(xmm: dstXmm),
-				kind: AddrReloc:RODATA,
-				offset: layout:f64ConstOffsets:get(key: k, default: 0)
-			));
-			return;
-		}
-		enc:movRI64(dst: X64Encoder:RAX, imm: bits);
-		enc:movqXmmR(xmm: dstXmm, gp: X64Encoder:RAX);
+		symDataRelocs:add(item: SymDataReloc(
+			patchPos: enc:movsdRipRel32Placeholder(xmm: dstXmm),
+			kind: SymDataReloc:F64_CONST,
+			bits: bits
+		));
 	}
 
 	local Function is emitLoadFloatVal(Map of Int is slots, String is val, IrType is ty, Int is dstXmm){
@@ -901,6 +930,18 @@ Class is SpecNativeLowerer{
 		enc:addRR(dst: X64Encoder:R10, src: offReg);
 	}
 
+	local Function is emitTlsLoadSlot(Int is dstReg, Int is slotByteOff){
+		local Int is tlsBase: if({ elf:isDynamic }, { -256 }, { 0 });
+		enc:fsLoadMem(dst: dstReg, disp: tlsBase + slotByteOff);
+		symDataRelocs:add(item: SymDataReloc(patchPos: enc:pos() - 4, kind: SymDataReloc:TLS_SLOT, bits: slotByteOff));
+	}
+
+	local Function is emitTlsStoreSlot(Int is slotByteOff, Int is srcReg){
+		local Int is tlsBase: if({ elf:isDynamic }, { -256 }, { 0 });
+		enc:fsStoreMem(disp: tlsBase + slotByteOff, src: srcReg);
+		symDataRelocs:add(item: SymDataReloc(patchPos: enc:pos() - 4, kind: SymDataReloc:TLS_SLOT, bits: slotByteOff));
+	}
+
 	local Function of Boolean is tryInlineStaticTlsIntrinsic(
 		Map of Int is slots,
 		Array of Int is nextOff,
@@ -909,11 +950,9 @@ Class is SpecNativeLowerer{
 		String is bareCallee,
 		[String] is args
 	){
-		local Int is tlsBase: if({ elf:isDynamic }, { -256 }, { 0 });
-		local Int is poolTopDisp: tlsBase + 32;
 		local Int is argc: args:length();
 		if { argc == 0 && bareCallee == 'spec_pool_frame' } then {
-			enc:fsLoadMem(dst: X64Encoder:RAX, disp: poolTopDisp);
+			emitTlsLoadSlot(dstReg: X64Encoder:RAX, slotByteOff: 32);
 			if { hasDst && dst != '' } then {
 				emitStoreResult(slots: slots, nextOff: nextOff, dst: dst, srcReg: X64Encoder:RAX);
 			}
@@ -921,7 +960,7 @@ Class is SpecNativeLowerer{
 		}
 		if { argc == 1 && bareCallee == 'spec_pool_release_to' } then {
 			local Int is markReg: resolveRegOrLoad(slots: slots, val: args:get(index: 0, default: '0'), scratchReg: X64Encoder:RDI);
-			enc:fsLoadMem(dst: X64Encoder:RAX, disp: poolTopDisp);
+			emitTlsLoadSlot(dstReg: X64Encoder:RAX, slotByteOff: 32);
 			enc:cmpRR(lhs: X64Encoder:RAX, rhs: markReg);
 			local Int is skipRel: enc:jleRel32Placeholder();
 			enc:movRR(dst: X64Encoder:RDI, src: markReg);
@@ -931,7 +970,7 @@ Class is SpecNativeLowerer{
 		}
 		if { argc == 2 && bareCallee == 'spec_pool_release_to_transfer' } then {
 			local Int is markReg: resolveRegOrLoad(slots: slots, val: args:get(index: 0, default: '0'), scratchReg: X64Encoder:RDI);
-			enc:fsLoadMem(dst: X64Encoder:RAX, disp: poolTopDisp);
+			emitTlsLoadSlot(dstReg: X64Encoder:RAX, slotByteOff: 32);
 			enc:cmpRR(lhs: X64Encoder:RAX, rhs: markReg);
 			local Int is skipTr: enc:jleRel32Placeholder();
 			enc:movRR(dst: X64Encoder:RDI, src: markReg);
@@ -943,8 +982,7 @@ Class is SpecNativeLowerer{
 		if { argc == 1 && bareCallee == '__spec_mem_tls_get_i64' } then {
 			local String is slotArg: args:get(index: 0, default: '0');
 			if { fnConstInts:has(key: slotArg) } then {
-				local Int is disp: tlsBase + ((fnConstInts:get(key: slotArg, default: 0) & 31) * 8);
-				enc:fsLoadMem(dst: X64Encoder:RAX, disp: disp);
+				emitTlsLoadSlot(dstReg: X64Encoder:RAX, slotByteOff: (fnConstInts:get(key: slotArg, default: 0) & 31) * 8);
 				if { hasDst && dst != '' } then {
 					emitStoreResult(slots: slots, nextOff: nextOff, dst: dst, srcReg: X64Encoder:RAX);
 				}
@@ -954,9 +992,8 @@ Class is SpecNativeLowerer{
 		if { argc == 2 && bareCallee == '__spec_mem_tls_set_i64' } then {
 			local String is slotArg: args:get(index: 0, default: '0');
 			if { fnConstInts:has(key: slotArg) } then {
-				local Int is disp: tlsBase + ((fnConstInts:get(key: slotArg, default: 0) & 31) * 8);
 				local Int is valReg: resolveRegOrLoad(slots: slots, val: args:get(index: 1, default: '0'), scratchReg: X64Encoder:RAX);
-				enc:fsStoreMem(disp: disp, src: valReg);
+				emitTlsStoreSlot(slotByteOff: (fnConstInts:get(key: slotArg, default: 0) & 31) * 8, srcReg: valReg);
 				return true;
 			}
 		}
@@ -1128,12 +1165,11 @@ Class is SpecNativeLowerer{
 			}
 			return true;
 		}
-		if { argc == 1 && bareCallee == 'fabs' && layout:f64AbsMaskOff >= 0 } then {
+		if { argc == 1 && bareCallee == 'fabs' } then {
 			emitLoadFloatVal(slots: slots, val: args:get(index: 0, default: '0.0'), ty: IrType:F64, dstXmm: dstXmm);
-			dataRelocs:add(item: AddrReloc(
+			symDataRelocs:add(item: SymDataReloc(
 				patchPos: enc:andpdRipRel32Placeholder(xmm: dstXmm),
-				kind: AddrReloc:RODATA,
-				offset: layout:f64AbsMaskOff
+				kind: SymDataReloc:F64_ABS_MASK
 			));
 			if { hasDst && dst != '' } then {
 				emitStoreF64Result(slots: slots, nextOff: nextOff, dst: dst, srcXmm: dstXmm);
@@ -1431,7 +1467,7 @@ Class is SpecNativeLowerer{
 					return;
 				}
 				local Int is dstReg: targetRegFor(dst: dst);
-				emitAddrReloc(dstReg: dstReg, kind: AddrReloc:RODATA, off: layout:stringHdrOffsets:get(key: "{{strId}}", default: 0));
+				emitConstStrHdrLoad(strId: strId, dstReg: dstReg);
 				if { !hasRegTarget(dst: dst) } then {
 					enc:storeRbp(disp: assignSlot(slots: slots, nextOff: nextOff, name: dst, bytes: 8), src: X64Encoder:RAX);
 				}
@@ -2321,11 +2357,16 @@ Class is SpecNativeLowerer{
 		fnOffsets: Map();
 		callRelocs: Array();
 		dataRelocs: Array();
+		symDataRelocs: Array();
+		chunkStringPool: Array();
+		chunkStringIdx: Map();
 		fnAddrRelocs: Array();
 		seenUnsupported: Map();
 		unsupportedList: '';
 		seenUnresolvedGlobals: Map();
 		unresolvedGlobals: '';
+		savedChunkPaths: Array();
+		savedChunkBlobs: Array();
 	}
 
 	local Function is attachSymbolAndDebugSections(Int is textVaddr, Int is textLen, String is inputPath){
@@ -2373,6 +2414,7 @@ Class is SpecNativeLowerer{
 		Int is optLvl: 1
 	){
 		resetState();
+		curMod: mod;
 		emitDebug: false;
 		optLevel: optLvl;
 		layout: sharedLayout;
@@ -2394,6 +2436,8 @@ Class is SpecNativeLowerer{
 			fnRelOffsets: offs,
 			callRelocs: callRelocs,
 			dataRelocs: dataRelocs,
+			symDataRelocs: symDataRelocs,
+			stringPool: chunkStringPool,
 			fnAddrRelocs: fnAddrRelocs,
 			unsupportedList: unsupportedList,
 			unresolvedGlobals: unresolvedGlobals
@@ -2432,6 +2476,44 @@ Class is SpecNativeLowerer{
 		});
 	}
 
+	local Function is resolveSymDataRelocs(Int is baseOff, Array of SymDataReloc is relocs, Array of String is strPool){
+		local Int is tlsBase: if({ elf:isDynamic }, { -256 }, { 0 });
+		times relocs:length() { (Int is i)
+			local SymDataReloc is r: relocs:get(index: i);
+			local Int is p: baseOff + r:patchPos;
+			if { r:kind == SymDataReloc:STR_HDR } then {
+				local StaticStringSlot is sl: layout:ensureStaticString(elf: elf, text: strPool:get(index: r:bits, default: ''));
+				dataRelocs:add(item: AddrReloc(patchPos: p, kind: AddrReloc:RODATA, offset: sl:hdrOff));
+			} else if { r:kind == SymDataReloc:STR_CSTR } then {
+				local StaticStringSlot is sl: layout:ensureStaticString(elf: elf, text: strPool:get(index: r:bits, default: ''));
+				dataRelocs:add(item: AddrReloc(patchPos: p, kind: AddrReloc:RODATA, offset: sl:cstrOff));
+			} else if { r:kind == SymDataReloc:F64_CONST } then {
+				local Int is fOff: layout:ensureF64Const(elf: elf, bits: r:bits);
+				dataRelocs:add(item: AddrReloc(patchPos: p, kind: AddrReloc:RODATA, offset: fOff));
+			} else if { r:kind == SymDataReloc:F64_ABS_MASK } then {
+				local Int is mOff: layout:ensureF64AbsMask(elf: elf);
+				dataRelocs:add(item: AddrReloc(patchPos: p, kind: AddrReloc:RODATA, offset: mOff));
+			} else if { r:kind == SymDataReloc:TLS_SLOT } then {
+				enc:code:patchI32(offset: p, v: tlsBase + r:bits);
+			} else if { r:kind == SymDataReloc:SYM } then {
+				local String is gn: r:name;
+				local String is normName: if({ gn:startsWith(prefix: '@') }, { gn }, { "@{{gn}}" });
+				local String is bare: stripAt(sym: gn);
+				if { layout:rodataSymOffsets:has(key: normName) } then {
+					dataRelocs:add(item: AddrReloc(patchPos: p, kind: AddrReloc:RODATA, offset: layout:rodataSymOffsets:get(key: normName, default: 0)));
+				} else if { layout:globalDataOffsets:has(key: gn) } then {
+					dataRelocs:add(item: AddrReloc(patchPos: p, kind: AddrReloc:DATA, offset: layout:globalDataOffsets:get(key: gn, default: 0)));
+				} else if { layout:globalDataOffsets:has(key: normName) } then {
+					dataRelocs:add(item: AddrReloc(patchPos: p, kind: AddrReloc:DATA, offset: layout:globalDataOffsets:get(key: normName, default: 0)));
+				} else if { layout:globalDataOffsets:has(key: bare) } then {
+					dataRelocs:add(item: AddrReloc(patchPos: p, kind: AddrReloc:DATA, offset: layout:globalDataOffsets:get(key: bare, default: 0)));
+				} else {
+					recordUnresolvedGlobal(name: gn);
+				}
+			}
+		}
+	}
+
 	local Function is mergeLoweredChunk(LoweredChunk is chunk){
 		local Int is baseOff: enc:pos();
 		enc:code:writeBuf(other: chunk:code);
@@ -2446,6 +2528,7 @@ Class is SpecNativeLowerer{
 			local AddrReloc is r: chunk:dataRelocs:get(index: i);
 			dataRelocs:add(item: AddrReloc(patchPos: baseOff + r:patchPos, kind: r:kind, offset: r:offset));
 		}
+		resolveSymDataRelocs(baseOff: baseOff, relocs: chunk:symDataRelocs, strPool: chunk:stringPool);
 		times chunk:fnAddrRelocs:length() { (Int is i)
 			local SymReloc is r: chunk:fnAddrRelocs:get(index: i);
 			fnAddrRelocs:add(item: SymReloc(patchPos: baseOff + r:patchPos, name: r:name));
@@ -2485,30 +2568,211 @@ Class is SpecNativeLowerer{
 		}
 	}
 
+	local Function of [LoweredChunk] is decodeCachedChunksScoped(
+		Array of String is paths,
+		Int is optLvl,
+		Int is cpuTier,
+		ThreadScope is scope,
+		Int is threads
+	){
+		local [LoweredChunk] is out: [];
+		local Int is n: paths:length();
+		if { n == 0 } then { return out; }
+		if { threads <= 1 || n < 8 } then {
+			times n { (Int is i)
+				local String is raw: File:fileReadResult(path: paths:get(index: i, default: '')):unwrapOr(default: '');
+				local LoweredChunk is ch: NativeChunkCodec:decodeChunk(data: raw, expectedOptLevel: optLvl, expectedCpuTier: cpuTier);
+				if { ch:fnNames:length() > 0 } then { out:push(item: ch); }
+			}
+			return out;
+		}
+		local Int is nW: if({ threads < n }, { threads }, { n });
+		local Int is base: n / nW;
+		local Int is rem: n % nW;
+		local [Task of [LoweredChunk]] is tasks: [];
+		local Int is cur: 0;
+		times nW { (Int is w)
+			local Int is cnt: base + if({ w < rem }, { 1 }, { 0 });
+			local Int is s: cur;
+			local Int is e: cur + cnt;
+			cur: e;
+			local >>Array of String<< is pQ: ();
+			pQ:push(item: paths);
+			tasks:push(item: scope:spawnTyped(task: local Function of [LoweredChunk](){
+				local Array of String is wp: pQ:pop(default: Array());
+				local [LoweredChunk] is part: [];
+				local Int is idx: s;
+				while { idx < e } {
+					local String is raw: File:fileReadResult(path: wp:get(index: idx, default: '')):unwrapOr(default: '');
+					local LoweredChunk is ch: NativeChunkCodec:decodeChunk(data: raw, expectedOptLevel: optLvl, expectedCpuTier: cpuTier);
+					if { ch:fnNames:length() > 0 } then { part:push(item: ch); }
+					idx++;
+				}
+				return part;
+			}));
+		}
+		times tasks:length() { (Int is ti)
+			local [LoweredChunk] is part: tasks:get(index: ti):await();
+			times part:length() { (Int is pi)
+				out:push(item: part:get(index: pi));
+			}
+		}
+		return out;
+	}
+
+	local Function of Array of IrFunction is lowerPendingSlices(
+		IrModule is mod,
+		Array of IrFunction is reachable,
+		Array of String is pendingPaths,
+		[Array of String] is pendingFnNames,
+		ThreadScope is scope,
+		Int is threads,
+		Int is cpuTier
+	){
+		if { pendingPaths:length() == 0 || emitDebug } then { return reachable; }
+		local Map of IrFunction is fnByName: Map();
+		times mod:functions:length() { (Int is fi)
+			local IrFunction is fn: mod:functions:get(index: fi);
+			if { !fn:isExternal } then { fnByName:set(key: fn:name, value: fn); }
+		}
+		local Map of Boolean is reachSet: Map();
+		times reachable:length() { (Int is ri)
+			reachSet:set(key: reachable:get(index: ri):name, value: true);
+		}
+		local Map of Boolean is ownedByPending: Map();
+		local [Array of IrFunction] is sliceFnLists: [];
+		local Array of Boolean is sliceReach: Array();
+		local Array of String is activePaths: Array();
+		times pendingPaths:length() { (Int is pi)
+			local Array of String is fns: pendingFnNames:get(index: pi);
+			local Array of IrFunction is list: Array();
+			local Map of Boolean is inSlice: Map();
+			local Boolean is anyReach: false;
+			times fns:length() { (Int is fi)
+				local String is nm: fns:get(index: fi, default: '');
+				local Boolean is isCspec: nm:contains(needle: '__cspec_');
+				local Boolean is canAdd: if({ isCspec }, { !inSlice:has(key: nm) }, { !ownedByPending:has(key: nm) });
+				if { fnByName:has(key: nm) && canAdd } then {
+					local IrFunction is fObj: fnByName:get(key: nm, default: IrFunction(name: '', retType: IrType:Void));
+					if { !isCspec } then { ownedByPending:set(key: nm, value: true); }
+					inSlice:set(key: nm, value: true);
+					list:add(item: fObj);
+					if { reachSet:has(key: nm) } then { anyReach: true; }
+				}
+			}
+			# Pull in any ClosureSpecPass (__cspec_) helper clones called by this slice so the .specnc chunk is self-contained.
+			local Int is li: 0;
+			while { li < list:length() } {
+				local IrFunction is sf: list:get(index: li);
+				times sf:blocks:length() { (Int is bi)
+					local IrBlock is blk: sf:blocks:get(index: bi);
+					times blk:insts:length() { (Int is ii)
+						match blk:insts:get(index: ii) when [
+							IrInst:IrCall: local Function(String is _d, Boolean is _h, IrType is _r, String is callee, [IrType] is _at, [String] is _args){
+								local String is b: stripAt(sym: callee);
+								if { b:contains(needle: '__cspec_') && fnByName:has(key: b) && !inSlice:has(key: b) } then {
+									inSlice:set(key: b, value: true);
+									list:add(item: fnByName:get(key: b, default: IrFunction(name: '', retType: IrType:Void)));
+								}
+							},
+							else: {}
+						]
+					}
+				}
+				li++;
+			}
+			if { list:length() > 0 } then {
+				sliceFnLists:push(item: list);
+				sliceReach:add(item: anyReach);
+				activePaths:add(item: pendingPaths:get(index: pi, default: ''));
+			}
+		}
+		local Int is nSlices: sliceFnLists:length();
+		if { nSlices == 0 } then { return reachable; }
+
+		layout:freezeForParallel(mod: mod, runtimeOffsets: rt:runtimeOffsets);
+		local [LoweredChunk] is chunks: [];
+		if { threads > 1 && nSlices >= 4 } then {
+			local [Task of LoweredChunk] is tasks: [];
+			times nSlices { (Int is si)
+				local Array of IrFunction is sFns: sliceFnLists:get(index: si);
+				tasks:push(item: spawnLowerWorker(
+					scope: scope, mod: mod, sharedLayout: layout, sharedRtOffsets: rt:runtimeOffsets,
+					isDynamic: elf:isDynamic, reachable: sFns, sIdx: 0, eIdx: sFns:length(), optLvl: optLevel
+				));
+			}
+			times tasks:length() { (Int is ti)
+				chunks:push(item: tasks:get(index: ti):await());
+			}
+		} else {
+			times nSlices { (Int is si)
+				local Array of IrFunction is sFns: sliceFnLists:get(index: si);
+				local SpecNativeLowerer is worker: ();
+				chunks:push(item: worker:lowerRangeChunk(
+					mod: mod, sharedLayout: layout, sharedRtOffsets: rt:runtimeOffsets,
+					isDynamic: elf:isDynamic, reachable: sFns, sIdx: 0, eIdx: sFns:length(), optLvl: optLevel
+				));
+			}
+		}
+		times nSlices { (Int is si)
+			local LoweredChunk is ch: chunks:get(index: si);
+			if { ch:unsupportedList == '' && ch:unresolvedGlobals == '' } then {
+				savedChunkPaths:add(item: activePaths:get(index: si, default: ''));
+				savedChunkBlobs:add(item: NativeChunkCodec:encodeChunk(chunk: ch, optLevel: optLevel, cpuTier: cpuTier));
+			}
+			if { sliceReach:get(index: si, default: false) } then {
+				mergeLoweredChunk(chunk: ch);
+			}
+		}
+		local Array of IrFunction is remaining: Array();
+		times reachable:length() { (Int is ri)
+			local IrFunction is fn: reachable:get(index: ri);
+			if { !fnOffsets:has(key: fn:name) } then {
+				remaining:add(item: fn);
+			}
+		}
+		return remaining;
+	}
+
 	local Function of ByteBuf is buildExecutableCore(
 		IrModule is mod,
 		X64Features is features,
 		Boolean is debugMode,
 		String is inputPath,
 		Int is optLvl,
+		[LoweredChunk] is cachedChunks,
 		Function of Void(Array of IrFunction) is lowerAll
 	){
 		resetState();
+		curMod: mod;
 		emitDebug: debugMode;
 		optLevel: if({ debugMode }, { 0 }, { optLvl });
 		local String is entryName: 'main';
-		local Array of IrFunction is reachable: layout:collectReachable(mod: mod, entryName: entryName);
+		local Array of Boolean is chunkReachable: Array();
+		local Array of IrFunction is reachable: layout:collectReachable(
+			mod: mod, entryName: entryName, cachedChunks: cachedChunks, chunkReachableOut: chunkReachable
+		);
 		if { reachable:length() == 0 && mod:entryFunction != '' } then {
 			entryName: mod:entryFunction;
-			reachable: layout:collectReachable(mod: mod, entryName: entryName);
+			chunkReachable: Array();
+			reachable: layout:collectReachable(
+				mod: mod, entryName: entryName, cachedChunks: cachedChunks, chunkReachableOut: chunkReachable
+			);
 		}
-		if { reachable:length() == 0 } then {
+		local Boolean is anyChunkReach: false;
+		times chunkReachable:length() { (Int is ci)
+			if { chunkReachable:get(index: ci, default: false) } then { anyChunkReach: true; }
+		}
+		if { reachable:length() == 0 && !anyChunkReach } then {
 			errorMessage: "specnative: entry function '{{entryName}}' not found in IR module.";
 			return ByteBuf();
 		}
 		local Array of String is extSyms: Array();
 		local Array of Boolean is dynFlags: Array([false, false]);
-		layout:collectDynamicNeeds(mod: mod, reachable: reachable, extSyms: extSyms, dynFlags: dynFlags);
+		layout:collectDynamicNeeds(
+			mod: mod, reachable: reachable, extSyms: extSyms, dynFlags: dynFlags,
+			cachedChunks: cachedChunks, chunkReachable: chunkReachable
+		);
 		layout:prepareDataSections(
 			mod: mod, elf: elf,
 			needsDynamic: dynFlags:get(index: 0, default: false),
@@ -2516,13 +2780,30 @@ Class is SpecNativeLowerer{
 			extSyms: extSyms
 		);
 		layout:prepareFloatConstPool(elf: elf, reachable: reachable);
-		local Map of Boolean is usedRtSyms: layout:collectUsedRuntimeSyms(reachable: reachable);
+		local Map of Boolean is usedRtSyms: layout:collectUsedRuntimeSyms(
+			reachable: reachable, cachedChunks: cachedChunks, chunkReachable: chunkReachable
+		);
 		rt:emitAll(
 			enc: enc, dataOffs: layout:globalDataOffsets, rodataOffs: layout:stringCstrOffsets,
 			features: features, gotOffsets: elf:gotSymOffsets, isDynamic: elf:isDynamic, usedSyms: usedRtSyms
 		);
-		layout:prepareMetadata(mod: mod, reachable: reachable);
+		local Array of IrFunction is allMetaFns: Array();
+		times mod:functions:length() { (Int is fi)
+			local IrFunction is fn: mod:functions:get(index: fi);
+			if { !fn:isExternal } then { allMetaFns:add(item: fn); }
+		}
+		layout:prepareMetadata(
+			mod: mod, reachable: allMetaFns, cachedChunks: cachedChunks, chunkReachable: chunkReachable
+		);
 		lowerAll(reachable);
+		times cachedChunks:length() { (Int is ci)
+			if { chunkReachable:get(index: ci, default: false) } then {
+				mergeLoweredChunk(chunk: cachedChunks:get(index: ci));
+			}
+		}
+		if { symDataRelocs:length() > 0 } then {
+			resolveSymDataRelocs(baseOff: 0, relocs: symDataRelocs, strPool: chunkStringPool);
+		}
 		if { unsupportedList != '' } then {
 			errorMessage: "specnative: unsupported IR op(s): {{unsupportedList}}.";
 			return ByteBuf();
@@ -2543,7 +2824,21 @@ Class is SpecNativeLowerer{
 		local Int is textVaddr: Elf64Writer:BASE_VADDR + elf:codeOffset();
 		local Int is rodataVaddr: Elf64Writer:BASE_VADDR + elf:rodataOffset(textLen: textLen);
 		local Int is dataVaddr: Elf64Writer:BASE_VADDR + elf:dataOffset(textLen: textLen);
+		if { !patchFinalExecutable(mod: mod, entryName: entryName, textVaddr: textVaddr, rodataVaddr: rodataVaddr, dataVaddr: dataVaddr) } then {
+			return ByteBuf();
+		}
+		isDynamicOutput: elf:isDynamic;
+		attachSymbolAndDebugSections(textVaddr: textVaddr, textLen: textLen, inputPath: inputPath);
+		return elf:buildExecutable(textBuf: enc:code, entryCodeOffset: rt:startOffset);
+	}
 
+	local Function of Boolean is patchFinalExecutable(
+		IrModule is mod,
+		String is entryName,
+		Int is textVaddr,
+		Int is rodataVaddr,
+		Int is dataVaddr
+	){
 		elf:patchDynamicTables(rodataVaddr: rodataVaddr, dataVaddr: dataVaddr);
 		layout:patchStaticStrings(elf: elf, rodataVaddr: rodataVaddr);
 		layout:patchRttiPairs(mod: mod, elf: elf, rodataVaddr: rodataVaddr);
@@ -2556,7 +2851,7 @@ Class is SpecNativeLowerer{
 
 		if { !fnOffsets:has(key: entryName) } then {
 			errorMessage: "specnative: entry function '{{entryName}}' not found in IR module.";
-			return ByteBuf();
+			return false;
 		}
 		enc:patchRel32(patchPos: rt:mainCallPatch, targetPos: fnOffsets:get(key: entryName, default: 0));
 
@@ -2570,7 +2865,7 @@ Class is SpecNativeLowerer{
 		}
 		if { unresolvedCalls != '' } then {
 			errorMessage: "specnative: unresolved call target(s): {{unresolvedCalls}}.";
-			return ByteBuf();
+			return false;
 		}
 
 		times fnAddrRelocs:length() { (Int is fi)
@@ -2593,10 +2888,7 @@ Class is SpecNativeLowerer{
 			local Int is base: if({ r:kind == AddrReloc:RODATA }, { rodataVaddr }, { dataVaddr });
 			enc:code:patchI32(offset: r:patchPos, v: (base + r:offset) - (textVaddr + r:patchPos + 4));
 		}
-
-		isDynamicOutput: elf:isDynamic;
-		attachSymbolAndDebugSections(textVaddr: textVaddr, textLen: textLen, inputPath: inputPath);
-		return elf:buildExecutable(textBuf: enc:code, entryCodeOffset: rt:startOffset);
+		return true;
 	}
 
 	## Lowers [mod] into a runnable Linux x86-64 ELF64 executable buffer on a single thread.
@@ -2608,7 +2900,8 @@ Class is SpecNativeLowerer{
 		Int is optLevel: 1
 	){
 		return buildExecutableCore(
-			mod: mod, features: features, debugMode: debugMode, inputPath: inputPath, optLvl: optLevel,
+			mod: mod, features: features, debugMode: debugMode, inputPath: inputPath,
+			optLvl: optLevel, cachedChunks: [],
 			lowerAll: local Function(Array of IrFunction is reachable){
 				times reachable:length() { (Int is fi)
 					lowerFunction(mod: mod, fn: reachable:get(index: fi));
@@ -2618,7 +2911,8 @@ Class is SpecNativeLowerer{
 	}
 
 	## Lowers [mod] into a runnable Linux x86-64 ELF64 executable buffer, lowering reachable
-	## functions in parallel across up to [threads] workers in [scope] when `!debugMode`.
+	## functions in parallel across up to [threads] workers in [scope] when `!debugMode`,
+	## and reusing/producing per-class `.specnc` native chunks when provided.
 	Function of ByteBuf is buildExecutableScoped(
 		IrModule is mod,
 		X64Features is features: (),
@@ -2626,16 +2920,30 @@ Class is SpecNativeLowerer{
 		Int is threads: 1,
 		Boolean is debugMode: false,
 		String is inputPath: '',
-		Int is optLevel: 1
+		Int is optLevel: 1,
+		Array of String is cachedChunkPaths: Array(),
+		Array of String is pendingChunkPaths: Array(),
+		[Array of String] is pendingChunkFnNames: []
 	){
+		local Int is effOpt: if({ debugMode }, { 0 }, { optLevel });
+		local [LoweredChunk] is cachedChunks: if({ !debugMode && cachedChunkPaths:length() > 0 }, {
+			decodeCachedChunksScoped(
+				paths: cachedChunkPaths, optLvl: effOpt, cpuTier: features:staticMask, scope: scope, threads: threads
+			)
+		}, { [] });
 		return buildExecutableCore(
-			mod: mod, features: features, debugMode: debugMode, inputPath: inputPath, optLvl: optLevel,
+			mod: mod, features: features, debugMode: debugMode, inputPath: inputPath,
+			optLvl: effOpt, cachedChunks: cachedChunks,
 			lowerAll: local Function(Array of IrFunction is reachable){
-				if { !debugMode && threads > 1 && reachable:length() >= 32 } then {
-					lowerAllParallel(mod: mod, reachable: reachable, scope: scope, threads: threads);
+				local Array of IrFunction is rem: lowerPendingSlices(
+					mod: mod, reachable: reachable, pendingPaths: pendingChunkPaths,
+					pendingFnNames: pendingChunkFnNames, scope: scope, threads: threads, cpuTier: features:staticMask
+				);
+				if { !debugMode && threads > 1 && rem:length() >= 32 } then {
+					lowerAllParallel(mod: mod, reachable: rem, scope: scope, threads: threads);
 				} else {
-					times reachable:length() { (Int is fi)
-						lowerFunction(mod: mod, fn: reachable:get(index: fi));
+					times rem:length() { (Int is fi)
+						lowerFunction(mod: mod, fn: rem:get(index: fi));
 					}
 				}
 			}

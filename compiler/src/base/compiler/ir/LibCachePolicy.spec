@@ -247,7 +247,7 @@ Class is LibCachePolicy{
 		return found;
 	}
 
-	## Formats the canonical cache-flags key shared by AST (`.speci`) and IR (`.meta`/`.o`/`.specir`) caches.
+	## Formats the canonical cache-flags key shared by AST (`.speci`) and IR (`.meta`/`.o`/`.specnc`) caches.
 	held Function of String is formatLibFlagsKey(
 		String is optFlag,
 		Boolean is useThinLto,
@@ -255,10 +255,14 @@ Class is LibCachePolicy{
 		Boolean is noOpt,
 		Boolean is nativeCpu,
 		String is targetOs: '',
-		String is cacheMode: ''
+		String is cacheMode: '',
+		String is cpuMode: ''
 	){
 		local String is effOs: if({ targetOs != '' }, { targetOs }, { Process:osName() });
 		local String is base: "opt={{optFlag}}|lto={{useThinLto}}|dbg={{debugMode}}|noopt={{noOpt}}|cpu={{nativeCpu}}|os={{effOs}}";
+		if { cpuMode != '' } then {
+			base: "{{base}}|cm={{cpuMode}}";
+		}
 		if { cacheMode != '' } then {
 			return "{{base}}|cache={{cacheMode}}";
 		}
@@ -306,5 +310,10 @@ Class is LibCachePolicy{
 	## Returns the `.specir` binary IR slice path for [sliceName] and [cacheKey] inside [irDir].
 	held Function of String is irSlicePath(String is irDir, String is sliceName, String is cacheKey){
 		return "{{irDir}}/{{sliceName}}_{{cacheKey}}.specir";
+	}
+
+	## Returns the `.specnc` native lowered-chunk cache path for [sliceName] and [cacheKey] inside [irDir].
+	held Function of String is nativeChunkPath(String is irDir, String is sliceName, String is cacheKey){
+		return "{{irDir}}/{{sliceName}}_{{cacheKey}}.specnc";
 	}
 }
