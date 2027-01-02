@@ -85,6 +85,13 @@ To compile a Spec program into a native executable:
 ./spec -i <input.spec> -o <output_binary>
 ```
 
+Select a code generation backend with `--backend` (default `specllvm`; `specnative` emits Linux x86-64 dynamic ELF64 executables directly without LLVM or `clang`) and optimization level with `-O` (`0`, `1`, `2`, `s`, `g`):
+
+```bash
+./spec -i <input.spec> -o <output_binary> --backend specnative -O 1
+./spec -i <input.spec> -o <output_binary> --backend specllvm -O 2 --lto
+```
+
 To emit the generated LLVM IR or standalone pure-LLVM OS runtime IR (either standalone or alongside `-o`):
 
 ```bash
@@ -110,17 +117,19 @@ replace [[String]] is using: [
 ];
 ```
 
-The module loader (`compiler/src/base/compiler/loader/Loader.spec`) scans the explicit source directories (`-s` / `--source-dirs` / manifest `sourceDirs`), the directory of the `.spec` file being compiled, and the working directory. When `stdlib/src` or `compiler/src` are not explicitly passed (such as in standalone projects created by `specinit`), `Driver.spec` automatically appends them via `base:data:ToolchainConfig` (`SPEC_HOME` → `~/.config/spec/toolchain.json`). An import's segments name the package; the namespace declared inside a file is what makes it that package. A class-form import loads the candidate and verifies its declared namespace; a wildcard form (no trailing class) loads everything in the package.
+The module loader (`compiler/src/base/compiler/loader/Loader.spec`) scans the explicit source directories (`-s` / `--source-dirs` / manifest `sourceDirs`), cached library directories (`--lib-dir` / manifest `libDirs`), the directory of the `.spec` file being compiled, and the working directory. When `stdlib/src` or `compiler/src` are not explicitly passed (such as in standalone projects created by `specinit`), `Driver.spec` automatically appends them via `base:data:ToolchainConfig` (`SPEC_HOME` → `~/.config/spec/toolchain.json`). An import's segments name the package; the namespace declared inside a file is what makes it that package. A class-form import loads the candidate and verifies its declared namespace; a wildcard form (no trailing class) loads everything in the package.
 
 All resolved classes are merged into an AST with per-file source provenance before type checking and code generation, allowing seamless multi-file compilation without manual linker flags.
 
 ### Compilation Pipeline
 1. **Lexing (`lexer/`)**: Breaks source text into tokens quickly without allocating per character.
-2. **Loading (`loader/`)**: Finds and parses imported modules declared in `using` blocks along with the core runtime and standard library foundations.
+2. **Loading (`loader/`)**: Finds and parses imported modules declared in `using` blocks along with the core runtime and standard library foundations, reusing `.speci` binary AST caches on warm builds.
 3. **Parsing (`parser/`, `ast/`)**: Builds the syntax tree, expands template strings and instance imports, and reports accurate `[file:line:col]` syntax errors with recovery.
 4. **Type Checking (`checker/`)**: Validates types, generics, definite field initialization, interfaces, inheritance overrides (`replace`/`merge`), and thread-safety rules.
-5. **Optimization (`ir/`, `opt/`)**: Lowers the program to an intermediate representation and runs deterministic multi-core optimization passes (constant folding, devirtualization, wrapper unwrapping, loop-aware inlining, unused-allocation removal, stack allocation, and string-concatenation fusion).
-6. **Code Generation & Caching (`llvm/`, `stdlib/src/base/sysabi/`)**: Emits LLVM IR, reuses cached library archives across builds, and links with the OS layer and runtime via `clang` to produce a standalone executable. Temporary `.ll` files are deleted on success unless `--emit-llvm` is passed.
+5. **Optimization (`ir/`, `opt/`)**: Lowers the program to Spec IR and runs deterministic multi-core optimization passes (constant folding, per-function closed-world devirtualization, structural `isNoReturn` panic analysis, wrapper unwrapping, loop-aware inlining, dominator mem2reg, cold-aware hierarchy-safe LICM, unused-allocation removal, stack allocation, and string-concatenation fusion).
+6. **Code Generation & Caching (`plugins/specllvm/`, `plugins/specnative/`, `stdlib/src/base/sysabi/`)**:
+   - **`specllvm`**: Emits LLVM IR, reuses cached `.a` library archives across builds, and links with the OS layer and runtime via `clang` (recommended for `-O 2 --lto` release builds).
+   - **`specnative`**: Runs native analysis/planning passes (`INativePass` / `NativePipeline`), allocates registers (`X64RegAlloc`), reuses per-class `.specnc` lowered machine-code chunks plus `.specir` inline/noReturn sidecars, and writes a standalone dynamic ELF64 executable directly (recommended for fast `-O 0` / `-O 1` Linux x86-64 development builds).
 
 ---
 

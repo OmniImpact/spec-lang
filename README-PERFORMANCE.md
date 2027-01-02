@@ -222,6 +222,28 @@ Wall time and peak RSS for building each standalone benchmark binary in release 
 
 ---
 
+## 10. Native Dev Backend (`specnative`)
+
+In addition to the release LLVM backend (`specllvm -O 2 --lto` benchmarked above), Spec includes a pure-Spec Linux x86-64 native backend (`--backend specnative`) that emits dynamic ELF64 executables directly without LLVM or `clang`.
+
+- **Warm compile times (standalone benchmarks):** **`0.37s–0.50s`** at `-O 0`, **`~0.70s`** at `-O 1` (with per-class `.specnc` machine-code caching and `.specir` inline/noReturn sidecars).
+- **Runtime performance (`specnative -O 1`, default cached build vs. `specllvm -O 0` and `-O 2`):**
+
+| Workload | `specllvm -O 0` | `specnative -O 1` | `specllvm -O 2` | `sn1` vs. `O0` | `sn1` vs. `O2` |
+|---|---:|---:|---:|---:|---:|
+| `mc_pi` (1T, 1B) | 5.25s | **4.51s** | 2.40s | **1.16× faster** | 1.88× |
+| `mc_pi` (8T, 1B) | 0.83s | **0.74s** | 0.39s | **1.12× faster** | 1.90× |
+| `binary_trees` (1T, 18) | 2.22s | **1.60s–1.74s** | 0.87s | **1.28–1.39× faster** | 1.84–2.00× |
+| `binary_trees` (8T, 18) | 0.63s | **0.51s–0.54s** | 0.40s | **1.17–1.24× faster** | 1.28–1.35× |
+| `word_freq` | 0.63s | **0.23s** | 0.12s | **2.74× faster** | 1.92× |
+| `poly_dispatch` | 1.75s | **0.51s** | 0.24s | **3.43× faster** | 2.13× |
+| `channel_pipe` | 0.08s | **0.10s** | 0.08s | ~parity | 1.25× |
+| `sort_array` (2M) | 0.81s | **0.35s** | 0.27s | **2.31× faster** | 1.30× |
+| `nbody` (10M) | 4.04s | **1.01s** | 0.37s | **4.00× faster** | 2.73× |
+| `closure_pipe` | 0.12s | **0.04s** | 0.03s | **3.00× faster** | 1.33× |
+
+---
+
 ## Methodology & Notes
 
 - **Hardware & OS:** AMD Ryzen AI Max+ 392, Linux.
