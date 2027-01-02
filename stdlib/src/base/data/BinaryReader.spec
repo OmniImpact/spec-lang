@@ -118,6 +118,7 @@ Class is BinaryReader{
 	}
 
 	local Function is clearError(){
+		if { !hasErr } then { return; }
 		hasErr: false;
 		lastErr: SpecError(kind: BinaryError:INVALID_FORMAT, description: '');
 	}
