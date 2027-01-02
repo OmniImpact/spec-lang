@@ -7,7 +7,7 @@ Class is LinuxFloatStubs{
 	replace [String] is namespace: ['base', 'plugin', 'specnative'];
 
 	merge [[String]] is using: [
-		['base', 'plugin', 'specnative', [AddrReloc, X64Encoder, X64Features]],
+		['base', 'plugin', 'specnative', [AddrReloc, SymReloc, X64Encoder, X64Features]],
 		['base', 'struct', [Array, Map]]
 	];
 
@@ -266,7 +266,7 @@ Class is LinuxFloatStubs{
 		X64Encoder is enc,
 		Map of Int is runtimeOffsets,
 		Array of AddrReloc is addrRelocs,
-		Int is bufAllocOff,
+		Array of SymReloc is extCalls,
 		Int is nanStrOff,
 		Int is infStrOff,
 		Int is negInfStrOff
@@ -366,21 +366,12 @@ Class is LinuxFloatStubs{
 		enc:movRI64(dst: X64Encoder:RDX, imm: 45);
 		enc:storeU8(base: X64Encoder:R11, src: X64Encoder:RDX);
 		enc:patchRel32(patchPos: noSign, targetPos: enc:pos());
-		# Allocate SpecBuf of len = (rbp - 40) - R11 and copy bytes
+		# NUL-terminate [rbp - 40] and intern the formatted C-string at R11
 		enc:leaRbp(dst: X64Encoder:RDI, disp: -40);
-		enc:subRR(dst: X64Encoder:RDI, src: X64Encoder:R11);
-		enc:storeRbp(disp: -24, src: X64Encoder:R11);
-		enc:storeRbp(disp: -32, src: X64Encoder:RDI);
-		local Int is allocCall: enc:callRel32Placeholder();
-		enc:patchRel32(patchPos: allocCall, targetPos: bufAllocOff);
-		enc:storeRbp(disp: -8, src: X64Encoder:RAX);
-		enc:movRR(dst: X64Encoder:RDI, src: X64Encoder:RDX);
-		enc:loadRbp(dst: X64Encoder:RSI, disp: -24);
-		enc:loadRbp(dst: X64Encoder:RCX, disp: -32);
-		enc:repMovsb();
 		enc:xorRR(dst: X64Encoder:RAX, src: X64Encoder:RAX);
 		enc:storeU8(base: X64Encoder:RDI, src: X64Encoder:RAX);
-		enc:loadRbp(dst: X64Encoder:RAX, disp: -8);
+		enc:movRR(dst: X64Encoder:RDI, src: X64Encoder:R11);
+		extCalls:add(item: SymReloc(patchPos: enc:callRel32Placeholder(), name: 'spec_string_intern'));
 		enc:epilogue();
 	}
 }

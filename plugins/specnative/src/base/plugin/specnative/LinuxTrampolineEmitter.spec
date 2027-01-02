@@ -296,6 +296,10 @@ Class is LinuxTrampolineEmitter{
 			local Int is intOff: enc:pos();
 			enc:testRR(lhs: X64Encoder:RDI, rhs: X64Encoder:RDI);
 			local Int is intNull: enc:jeRel32Placeholder();
+			enc:loadMem(dst: X64Encoder:RAX, base: X64Encoder:RDI, disp: 8);
+			enc:xorRR(dst: X64Encoder:RCX, src: X64Encoder:RCX);
+			enc:cmpRR(lhs: X64Encoder:RAX, rhs: X64Encoder:RCX);
+			local Int is intEmptyLen: enc:jleRel32Placeholder();
 			enc:loadMem(dst: X64Encoder:RSI, base: X64Encoder:RDI, disp: 0);
 			enc:testRR(lhs: X64Encoder:RSI, rhs: X64Encoder:RSI);
 			local Int is intNoData: enc:jeRel32Placeholder();
@@ -307,6 +311,7 @@ Class is LinuxTrampolineEmitter{
 			local Int is jpInt: enc:jmpRel32Placeholder();
 			enc:patchRel32(patchPos: jpInt, targetPos: fnOffsets:get(key: 'Intern_internCstr', default: 0));
 			enc:patchRel32(patchPos: intNull, targetPos: enc:pos());
+			enc:patchRel32(patchPos: intEmptyLen, targetPos: enc:pos());
 			enc:patchRel32(patchPos: intNoData, targetPos: enc:pos());
 			emitDataReloc(
 				enc: enc, dataRelocs: dataRelocs, dstReg: X64Encoder:RAX,
@@ -314,6 +319,26 @@ Class is LinuxTrampolineEmitter{
 			);
 			enc:ret();
 			fnOffsets:set(key: '__spec_mem_intern_str', value: intOff);
+
+			local Int is cstrIntOff: enc:pos();
+			enc:testRR(lhs: X64Encoder:RDI, rhs: X64Encoder:RDI);
+			local Int is ciNull: enc:jeRel32Placeholder();
+			enc:movRR(dst: X64Encoder:RSI, src: X64Encoder:RDI);
+			enc:xorRR(dst: X64Encoder:RDI, src: X64Encoder:RDI);
+			emitDataReloc(
+				enc: enc, dataRelocs: dataRelocs, dstReg: X64Encoder:RDX,
+				kind: AddrReloc:DATA, off: globalDataOffsets:get(key: '__intern_state__', default: 0)
+			);
+			local Int is jpCi: enc:jmpRel32Placeholder();
+			enc:patchRel32(patchPos: jpCi, targetPos: fnOffsets:get(key: 'Intern_internCstr', default: 0));
+			enc:patchRel32(patchPos: ciNull, targetPos: enc:pos());
+			emitDataReloc(
+				enc: enc, dataRelocs: dataRelocs, dstReg: X64Encoder:RAX,
+				kind: AddrReloc:RODATA, off: stringCstrOffsets:get(key: '__empty_hdr__', default: 0)
+			);
+			enc:ret();
+			fnOffsets:set(key: 'spec_string_intern', value: cstrIntOff);
+			fnOffsets:set(key: '__spec_mem_cstr_to_str', value: cstrIntOff);
 		}
 	}
 

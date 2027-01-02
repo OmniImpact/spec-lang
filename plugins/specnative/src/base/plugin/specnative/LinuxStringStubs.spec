@@ -144,11 +144,17 @@ Class is LinuxStringStubs{
 
 		runtimeOffsets:set(key: '__spec_mem_intern_str', value: enc:pos());
 		enc:prologue(frameSize: 16);
+		enc:testRR(lhs: X64Encoder:RDI, rhs: X64Encoder:RDI);
+		local Int is isNull: enc:jeRel32Placeholder();
 		enc:storeRbp(disp: -8, src: X64Encoder:RDI);
 		emitExtCall(enc: enc, extCalls: extCalls, name: 'spec_rt_mark_immortal');
 		enc:loadRbp(dst: X64Encoder:RAX, disp: -8);
 		enc:epilogue();
+		enc:patchRel32(patchPos: isNull, targetPos: enc:pos());
+		emitRelocImm(enc: enc, addrRelocs: addrRelocs, dst: X64Encoder:RAX, kind: AddrReloc:RODATA, off: emptyStrOff);
+		enc:epilogue();
 
+		runtimeOffsets:set(key: 'spec_string_intern', value: enc:pos());
 		runtimeOffsets:set(key: '__spec_mem_cstr_to_str', value: enc:pos());
 		enc:prologue(frameSize: 16);
 		enc:storeRbp(disp: -8, src: X64Encoder:RDI);
@@ -158,6 +164,10 @@ Class is LinuxStringStubs{
 		enc:movRR(dst: X64Encoder:RSI, src: X64Encoder:RAX);
 		local Int is csMkCall: enc:callRel32Placeholder();
 		enc:patchRel32(patchPos: csMkCall, targetPos: runtimeOffsets:get(key: '__spec_mem_str_from_bytes', default: 0));
+		enc:storeRbp(disp: -16, src: X64Encoder:RAX);
+		enc:movRR(dst: X64Encoder:RDI, src: X64Encoder:RAX);
+		emitExtCall(enc: enc, extCalls: extCalls, name: 'spec_rt_mark_immortal');
+		enc:loadRbp(dst: X64Encoder:RAX, disp: -16);
 		enc:epilogue();
 
 		runtimeOffsets:set(key: 'spec_string_concat', value: enc:pos());
@@ -214,6 +224,7 @@ Class is LinuxStringStubs{
 		X64Encoder is enc,
 		Map of Int is runtimeOffsets,
 		Array of AddrReloc is addrRelocs,
+		Array of SymReloc is extCalls,
 		Int is emptyStrOff,
 		Int is typeStrOff,
 		Int is trueStrOff,
@@ -242,8 +253,7 @@ Class is LinuxStringStubs{
 		enc:loadMem(dst: X64Encoder:RDI, base: X64Encoder:RDI, disp: 0);
 		enc:testRR(lhs: X64Encoder:RDI, rhs: X64Encoder:RDI);
 		local Int is tnEmp1: enc:jeRel32Placeholder();
-		local Int is tnCstr: enc:jmpRel32Placeholder();
-		enc:patchRel32(patchPos: tnCstr, targetPos: runtimeOffsets:get(key: '__spec_mem_cstr_to_str', default: 0));
+		extCalls:add(item: SymReloc(patchPos: enc:jmpRel32Placeholder(), name: '__spec_mem_cstr_to_str'));
 		enc:patchRel32(patchPos: tnStr0, targetPos: enc:pos());
 		enc:patchRel32(patchPos: tnStr1, targetPos: enc:pos());
 		emitRelocImm(enc: enc, addrRelocs: addrRelocs, dst: X64Encoder:RAX, kind: AddrReloc:RODATA, off: typeStrOff);
@@ -310,7 +320,7 @@ Class is LinuxStringStubs{
 		emitSpecBufHelpers(enc: enc, runtimeOffsets: runtimeOffsets, addrRelocs: addrRelocs, extCalls: extCalls);
 		emitStringOps(enc: enc, runtimeOffsets: runtimeOffsets, addrRelocs: addrRelocs, extCalls: extCalls, emptyStrOff: emptyStrOff);
 		emitStringTypeAndBool(
-			enc: enc, runtimeOffsets: runtimeOffsets, addrRelocs: addrRelocs,
+			enc: enc, runtimeOffsets: runtimeOffsets, addrRelocs: addrRelocs, extCalls: extCalls,
 			emptyStrOff: emptyStrOff, typeStrOff: typeStrOff, trueStrOff: trueStrOff, falseStrOff: falseStrOff
 		);
 		emitFmtI64(enc: enc, runtimeOffsets: runtimeOffsets);

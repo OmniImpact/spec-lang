@@ -18,7 +18,6 @@ Class is LinuxRuntimeStubs{
 	Int is mainCallPatch: 0;
 	Int is bumpAllocOff: 0;
 	Int is bufDestroyOff: 0;
-	Int is bufAllocOff: 0;
 	Int is closureDestroyOff: 0;
 	Int is boxDestroyOff: 0;
 	Int is noopOff: 0;
@@ -202,7 +201,6 @@ Class is LinuxRuntimeStubs{
 			emptyStrOff: emptyStrOff, typeStrOff: typeStrOff, trueStrOff: trueStrOff, falseStrOff: falseStrOff
 		);
 		bufDestroyOff: strs:bufDestroyOff;
-		bufAllocOff: strs:bufAllocOff;
 		emitClosures(enc: enc);
 		emitBoxes(enc: enc);
 		emitVtableDispatch(enc: enc);
@@ -216,8 +214,8 @@ Class is LinuxRuntimeStubs{
 		}
 		if { usedSyms:length() == 0 || usedSyms:has(key: 'spec_to_string_float') } then {
 			flt:emitFloatToString(
-				enc: enc, runtimeOffsets: runtimeOffsets, addrRelocs: addrRelocs,
-				bufAllocOff: bufAllocOff, nanStrOff: nanStrOff, infStrOff: infStrOff, negInfStrOff: negInfStrOff
+				enc: enc, runtimeOffsets: runtimeOffsets, addrRelocs: addrRelocs, extCalls: extCalls,
+				nanStrOff: nanStrOff, infStrOff: infStrOff, negInfStrOff: negInfStrOff
 			);
 		}
 
