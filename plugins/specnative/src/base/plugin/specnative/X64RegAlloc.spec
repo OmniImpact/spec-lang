@@ -559,6 +559,109 @@ Class of INativePass is X64RegAlloc{
 		return -1;
 	}
 
+	local Function of String is xmmScratchDefName(IrInst is inst){
+		return match inst when [
+			IrInst:Load: local Function of String(String is dst, String is _s, IrType is ty){
+				return if({ ty == IrType:F64 }, { dst }, { '' });
+			},
+			IrInst:BinOp: local Function of String(String is dst, String is op, String is _l, String is _r, IrType is ty){
+				return if({ ty == IrType:F64 && op != '%' }, { dst }, { '' });
+			},
+			IrInst:UnaryOp: local Function of String(String is dst, String is _op, String is _o, IrType is ty){
+				return if({ ty == IrType:F64 }, { dst }, { '' });
+			},
+			IrInst:IrCast: local Function of String(String is dst, String is _v, IrType is _ft, IrType is toType){
+				return if({ toType == IrType:F64 }, { dst }, { '' });
+			},
+			IrInst:IrCastU: local Function of String(String is dst, String is _v, IrType is _ft, IrType is toType){
+				return if({ toType == IrType:F64 }, { dst }, { '' });
+			},
+			IrInst:IrCall: local Function of String(String is dst, Boolean is hasDst, IrType is retType, String is _c, [IrType] is _at, [String] is _args){
+				return if({ hasDst && retType == IrType:F64 }, { dst }, { '' });
+			},
+			IrInst:IndirectCall: local Function of String(String is dst, Boolean is hasDst, IrType is retType, String is _fp, [IrType] is _at, [String] is _args){
+				return if({ hasDst && retType == IrType:F64 }, { dst }, { '' });
+			},
+			else: { '' }
+		];
+	}
+
+	local Function of Boolean is canUseXmmScratchInterval([Boolean] is callFlags, Int is defAt, Int is endAt){
+		local Int is k: defAt + 1;
+		while { k <= endAt } {
+			if { callFlags:get(index: k) } then { return false; }
+			k++;
+		}
+		return true;
+	}
+
+	local Function of Int is pickFreePoolReg(Array of Int is regEnd, Int is ii){
+		times regEnd:length() { (Int is pi)
+			if { regEnd:get(index: pi, default: -1) < ii } then {
+				return pi;
+			}
+		}
+		return -1;
+	}
+
+	## Allocates volatile XMM scratch registers (`XMM2`..`XMM7`, skipping registers in `plan:xmmRegs`)
+	## to intra-block, call-free `F64` SSA temporaries in [blk].
+	Function of Map of Int is allocateBlockXmmScratch(NativeFnPlan is plan, IrBlock is blk, Boolean is disabled){
+		local Map of Int is result: Map();
+		local Int is n: blk:insts:length();
+		if { disabled || n < 2 } then { return result; }
+		local [Int] is candRegs: [
+			X64Encoder:XMM2, X64Encoder:XMM3, X64Encoder:XMM4,
+			X64Encoder:XMM5, X64Encoder:XMM6, X64Encoder:XMM7
+		];
+		local Map of Boolean is usedByPlan: Map();
+		local Array of String is xKeys: plan:xmmRegs:keys();
+		times xKeys:length() { (Int is ki)
+			local Int is xr: plan:xmmRegs:get(key: xKeys:get(index: ki, default: ''), default: -1);
+			if { xr >= 0 } then { usedByPlan:set(key: "{{xr}}", value: true); }
+		}
+		local [Int] is pool: [];
+		local Array of Int is regEnd: Array();
+		times candRegs:length() { (Int is ci)
+			local Int is r: candRegs:get(index: ci);
+			if { !usedByPlan:has(key: "{{r}}") } then {
+				pool:push(item: r);
+				regEnd:add(item: -1);
+			}
+		}
+		if { pool:length() == 0 } then { return result; }
+
+		local Map of Int is defIdx: Map();
+		local Map of Int is localUses: Map();
+		local Map of Int is lastUse: Map();
+		local Map of Boolean is disq: Map();
+		local [Boolean] is callFlags: [];
+		times n { (Int is ii)
+			local IrInst is inst: blk:insts:get(index: ii);
+			callFlags:push(item: isCallClobber(inst: inst));
+			local String is d: xmmScratchDefName(inst: inst);
+			if { d != '' && !plan:xmmRegs:has(key: d) && plan:useCounts:get(key: d, default: 0) >= 1 } then {
+				defIdx:set(key: d, value: ii);
+			}
+			scanScratchUses(inst: inst, ii: ii, defIdx: defIdx, localUses: localUses, lastUse: lastUse, disq: disq);
+		}
+		times n { (Int is ii)
+			local String is d: xmmScratchDefName(inst: blk:insts:get(index: ii));
+			local Int is lu: localUses:get(key: d, default: 0);
+			local Int is endAt: lastUse:get(key: d, default: -1);
+			local Boolean is eligible: d != '' && defIdx:has(key: d) && !disq:has(key: d)
+				&& lu > 0 && lu == plan:useCounts:get(key: d, default: 0) && endAt > ii;
+			if { eligible && canUseXmmScratchInterval(callFlags: callFlags, defAt: ii, endAt: endAt) } then {
+				local Int is picked: pickFreePoolReg(regEnd: regEnd, ii: ii);
+				if { picked >= 0 } then {
+					result:set(key: d, value: pool:get(index: picked));
+					regEnd:set(index: picked, item: endAt);
+				}
+			}
+		}
+		return result;
+	}
+
 	## Allocates volatile scratch registers (`R8`, `R9`, `R11`) to intra-block, call-free SSA temporaries in [blk].
 	Function of Map of Int is allocateBlockScratch(NativeFnPlan is plan, IrBlock is blk, Boolean is disabled){
 		local Map of Int is result: Map();
