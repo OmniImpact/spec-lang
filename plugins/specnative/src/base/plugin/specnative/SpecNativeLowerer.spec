@@ -2714,21 +2714,90 @@ Class is SpecNativeLowerer{
 				));
 			}
 		}
+		return mergeReachablePendingChunks(
+			chunks: chunks, activePaths: activePaths, sliceReach: sliceReach,
+			reachable: reachable, fnByName: fnByName, cpuTier: cpuTier
+		);
+	}
+
+	local Function is collectRelocDepsForMergedChunk(
+		LoweredChunk is ch,
+		Map of Int is pendingFnToSlice,
+		Map of IrFunction is fnByName,
+		Array of Boolean is mergedSlice,
+		Array of Int is mergeQ,
+		Map of Boolean is extraSeen,
+		Array of IrFunction is extraFns
+	){
+		local Function is visitSym: local Function(String is raw){
+			local String is sym: stripAt(sym: raw);
+			if { pendingFnToSlice:has(key: sym) } then {
+				local Int is depSi: pendingFnToSlice:get(key: sym, default: -1);
+				if { depSi >= 0 && !mergedSlice:get(index: depSi, default: false) } then {
+					mergedSlice:set(index: depSi, item: true);
+					mergeQ:add(item: depSi);
+				}
+			} else if { fnByName:has(key: sym) && !fnOffsets:has(key: sym) && !extraSeen:has(key: sym) } then {
+				extraSeen:set(key: sym, value: true);
+				extraFns:add(item: fnByName:get(key: sym, default: IrFunction(name: '', retType: IrType:Void)));
+			}
+		};
+		times ch:callRelocs:length() { (Int is ri) visitSym(ch:callRelocs:get(index: ri):name); }
+		times ch:fnAddrRelocs:length() { (Int is fi) visitSym(ch:fnAddrRelocs:get(index: fi):name); }
+	}
+
+	local Function of Array of IrFunction is mergeReachablePendingChunks(
+		[LoweredChunk] is chunks,
+		Array of String is activePaths,
+		Array of Boolean is sliceReach,
+		Array of IrFunction is reachable,
+		Map of IrFunction is fnByName,
+		Int is cpuTier
+	){
+		local Int is nSlices: chunks:length();
+		local Map of Int is pendingFnToSlice: Map();
+		local Array of Boolean is mergedSlice: Array();
+		local Array of Int is mergeQ: Array();
 		times nSlices { (Int is si)
 			local LoweredChunk is ch: chunks:get(index: si);
 			if { ch:unsupportedList == '' && ch:unresolvedGlobals == '' } then {
 				savedChunkPaths:add(item: activePaths:get(index: si, default: ''));
 				savedChunkBlobs:add(item: NativeChunkCodec:encodeChunk(chunk: ch, optLevel: optLevel, cpuTier: cpuTier));
 			}
-			if { sliceReach:get(index: si, default: false) } then {
-				mergeLoweredChunk(chunk: ch);
+			times ch:fnNames:length() { (Int is fi)
+				local String is fnm: ch:fnNames:get(index: fi, default: '');
+				if { fnm != '' && !pendingFnToSlice:has(key: fnm) } then {
+					pendingFnToSlice:set(key: fnm, value: si);
+				}
 			}
+			local Boolean is initReach: sliceReach:get(index: si, default: false);
+			mergedSlice:add(item: initReach);
+			if { initReach } then { mergeQ:add(item: si); }
+		}
+		local Map of Boolean is extraSeen: Map();
+		local Array of IrFunction is extraFns: Array();
+		local Int is qi: 0;
+		while { qi < mergeQ:length() } {
+			local LoweredChunk is mch: chunks:get(index: mergeQ:get(index: qi, default: 0));
+			mergeLoweredChunk(chunk: mch);
+			collectRelocDepsForMergedChunk(
+				ch: mch, pendingFnToSlice: pendingFnToSlice, fnByName: fnByName,
+				mergedSlice: mergedSlice, mergeQ: mergeQ, extraSeen: extraSeen, extraFns: extraFns
+			);
+			qi++;
 		}
 		local Array of IrFunction is remaining: Array();
 		times reachable:length() { (Int is ri)
 			local IrFunction is fn: reachable:get(index: ri);
 			if { !fnOffsets:has(key: fn:name) } then {
+				extraSeen:set(key: fn:name, value: true);
 				remaining:add(item: fn);
+			}
+		}
+		times extraFns:length() { (Int is ei)
+			local IrFunction is efn: extraFns:get(index: ei);
+			if { !fnOffsets:has(key: efn:name) } then {
+				remaining:add(item: efn);
 			}
 		}
 		return remaining;
