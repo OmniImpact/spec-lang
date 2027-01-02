@@ -34,6 +34,10 @@ Class is IrModule{
 	Boolean is isOsShardOnly: false;
 	Boolean is isLibCacheBuild: false;
 	Boolean is emitMethodMeta: true;
+	Map of Boolean is noReturnFns: Map();
+	Boolean is noReturnComputed: false;
+	[IrFunction] is detachedPreOptFns: [];
+	Map of Boolean is cachedExportFns: Map();
 
 	replace Function is init(){
 	}

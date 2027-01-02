@@ -83,9 +83,14 @@ Class of SpecOptimizer is IrLicmPass{
 	}
 
 	replace Function is runOnModule(IrModule is mod){
-		noReturnFns: PanicAnalysis:markNoReturn(mod: mod);
-		noReturnComputed: true;
-		Process:mapFreeze(m: noReturnFns);
+		if { mod:noReturnComputed } then {
+			noReturnFns: mod:noReturnFns;
+			noReturnComputed: true;
+		} else {
+			noReturnFns: PanicAnalysis:markNoReturn(mod: mod);
+			noReturnComputed: true;
+			Process:mapFreeze(m: noReturnFns);
+		}
 		buildFieldAliasMap(mod: mod);
 		times mod:functions:length() { (Int is fi)
 			local IrFunction is fn: mod:functions:get(index: fi);
@@ -94,12 +99,17 @@ Class of SpecOptimizer is IrLicmPass{
 	}
 
 	replace Function is runOnModuleScoped(IrModule is mod, ThreadScope is scope, Int is threads: 1){
-		seedNoReturnFromMod(mod: mod);
-		if { !noReturnComputed } then {
-			noReturnFns: PanicAnalysis:markNoReturnScoped(mod: mod, scope: scope, threads: threads);
+		if { mod:noReturnComputed } then {
+			noReturnFns: mod:noReturnFns;
 			noReturnComputed: true;
+		} else {
+			seedNoReturnFromMod(mod: mod);
+			if { !noReturnComputed } then {
+				noReturnFns: PanicAnalysis:markNoReturnScoped(mod: mod, scope: scope, threads: threads);
+				noReturnComputed: true;
+			}
+			Process:mapFreeze(m: noReturnFns);
 		}
-		Process:mapFreeze(m: noReturnFns);
 		buildFieldAliasMap(mod: mod);
 		runParallelFunctions(mod: mod, scope: scope, threads: threads);
 	}

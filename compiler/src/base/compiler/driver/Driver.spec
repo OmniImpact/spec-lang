@@ -30,7 +30,7 @@ Class is Driver{
 			ClassAbiHash, IrBlock, IrFunction, IrInst, IrModule, IrStruct, IrType, LibCachePolicy, LibCacheProbeJob, LibCacheProbeResult,
 			LibCacheSlice, LibCacheVerifier, LibMetaSummary, NamespaceMerkleHasher, as IrBinaryCodec(), as PackageCacheKey()
 		]],
-		['base', 'compiler', 'opt', OptimizerPipeline],
+		['base', 'compiler', 'opt', [OptimizerPipeline, IrInlinePass]],
 		['base', 'compiler', 'lower', IrBuilder],
 		['base', 'struct', [Array, Map, as Sort()]],
 		['base', 'iterator'],
@@ -707,6 +707,11 @@ Class is Driver{
 		br:cachedIrSliceCount: irb:cachedIrSliceCount;
 		br:pendingLibSlices: irb:pendingLibSlices;
 		br:pendingLibFnNames: irb:pendingLibFnNames;
+		local Map of Boolean is exportFns: Map();
+		each irb:pendingLibFnNames:keys() { (String is ek)
+			exportFns:set(key: ek, value: true);
+		}
+		irMod:cachedExportFns: exportFns;
 		local Int is irBuildMs: Process:clockMs() - br:irGenT0;
 		local Int is irPeakMb: Process:peakMemoryKb() / 1024;
 		report:stage(n: 3, total: 6, label: "building IR · {{irMod:functions:length()}} functions, {{irMod:structs:length()}} structs · {{irPeakMb}} MB");
@@ -806,6 +811,16 @@ Class is Driver{
 				}
 			} else if { !fileExists(path: sl:saveIrSlicePath) } then {
 				return;
+			}
+			if { sl:saveInlineIrPath != '' && sl:saveInlineIrData != '' } then {
+				local String is tmpInl: "{{sl:saveInlineIrPath}}.tmp.{{tmpTag}}";
+				if { fileWrite(path: tmpInl, content: sl:saveInlineIrData) } then {
+					if { !replaceFileAtomically(src: tmpInl, dst: sl:saveInlineIrPath) } then {
+						fileRemove(path: tmpInl);
+					}
+				} else {
+					fileRemove(path: tmpInl);
+				}
 			}
 			if { sl:saveMetaPath != '' && sl:saveMetaData != '' } then {
 				local String is tmpMeta: "{{sl:saveMetaPath}}.tmp.{{tmpTag}}";
@@ -2348,9 +2363,31 @@ Class is Driver{
 		}
 	}
 
+	local Function is loadCachedInlineSlices(BuildResult is br){
+		local Int is n: br:cachedLibObjPaths:length();
+		local Int is i: 0;
+		while { i < n } {
+			local String is ncPath: br:cachedLibObjPaths:get(index: i);
+			if { ncPath:endsWith(suffix: '.specnc') } then {
+				local String is irPath: ncPath:substring(start: 0, end: ncPath:length() - 7) . '.specir';
+				if { fileExists(path: irPath) } then {
+					local String is raw: fileReadResult(path: irPath):unwrapOr(default: '');
+					if { raw != '' } then {
+						local [IrFunction] is fns: IrBinaryCodec:decodeIrSlice(data: raw, targetMod: br:irMod);
+						each fns { (IrFunction is fn)
+							br:irMod:detachedPreOptFns:push(item: fn);
+						}
+					}
+				}
+			}
+			i++;
+		}
+	}
+
 	local Function is preparePendingIrSlices(BuildResult is br){
 		if { br:pendingLibSlices:length() == 0 } then { return; }
 		local String is irDir: PackageCacheKey:irCacheDir();
+		local IrInlinePass is inlPass: ();
 		local Map of IrFunction is definedByName: Map();
 		each br:irMod:functions { (IrFunction is mf)
 			if { !mf:isExternal } then {
@@ -2365,8 +2402,16 @@ Class is Driver{
 				appendMissingSliceStructs(sl: sl, sliceFns: sliceFns, mod: br:irMod);
 				sl:saveIrSlicePath: LibCachePolicy:nativeChunkPath(irDir: irDir, sliceName: sl:name, cacheKey: sl:cacheKey);
 				sl:saveIrSliceData: '';
+				local [IrFunction] is inlFns: [];
 				each sliceFns { (IrFunction is sf)
 					sl:fnNames:set(key: sf:name, value: true);
+					if { inlPass:isEligibleCallee(fn: sf) || sf:isNoReturn } then {
+						inlFns:push(item: sf);
+					}
+				}
+				if { inlFns:length() > 0 } then {
+					sl:saveInlineIrPath: LibCachePolicy:irSlicePath(irDir: irDir, sliceName: sl:name, cacheKey: sl:cacheKey);
+					sl:saveInlineIrData: IrBinaryCodec:encodeIrSlice(fns: inlFns, strings: br:irMod:stringLiterals);
 				}
 				sl:saveMetaPath: LibCachePolicy:metaPath(irDir: irDir, sliceName: sl:name, cacheKey: sl:cacheKey);
 				sl:saveMetaData: IrBinaryCodec:encodeStdlibMeta(
@@ -2579,6 +2624,9 @@ Class is Driver{
 		local Boolean is devFastOpt: (!isReleaseOpt && optFlag == '-O0')
 			|| (!isReleaseOpt && optFlag != '-O1' && emitLlvmPath == ''
 				&& br:pendingLibSlices:length() == 0 && (br:cachedLibObjPaths:length() > 0 || br:cachedIrSliceCount > 0));
+		if { !devFastOpt && useIrSliceCache && br:cachedLibObjPaths:length() > 0 } then {
+			loadCachedInlineSlices(br: br);
+		}
 		runIrOptimization(
 			args: args, debugMode: debugMode, nativeCpu: nativeCpu, irMod: br:irMod,
 			scope: scope, threadCount: threadCount, report: report, devFast: devFastOpt

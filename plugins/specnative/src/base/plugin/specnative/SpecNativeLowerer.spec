@@ -2639,6 +2639,11 @@ Class is SpecNativeLowerer{
 
 	local Function is seedNoReturnFns(IrModule is mod){
 		local Map of Boolean is nr: Map();
+		if { mod:noReturnComputed } then {
+			each mod:noReturnFns:keys() { (String is k)
+				nr:set(key: k, value: true);
+			}
+		}
 		times mod:functions:length() { (Int is fi)
 			local IrFunction is fn: mod:functions:get(index: fi);
 			if { fn:isNoReturn } then { nr:set(key: fn:name, value: true); }

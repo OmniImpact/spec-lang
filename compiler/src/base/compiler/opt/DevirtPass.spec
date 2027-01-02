@@ -48,7 +48,8 @@ Class of SpecOptimizer is DevirtPass{
 		each scanned:get(index: 0) { (String is fnm) noOpInit:set(key: fnm, value: true); }
 		each scanned:get(index: 1) { (String is fnm) unusedSelf:set(key: fnm, value: true); }
 
-		local Boolean is useClosedWorld: !mod:isLibCacheBuild && !mod:splitOsShards;
+		local Boolean is useClosedWorld: !mod:splitOsShards;
+		Process:mapFreeze(m: mod:cachedExportFns);
 		local VtableFamily is vtFam: if({ useClosedWorld }, { VtableFamily(mod: mod) }, { VtableFamily(mod: IrModule()) });
 		local Map of Boolean is itableKeys: Map();
 		if { useClosedWorld } then {
@@ -104,7 +105,8 @@ Class of SpecOptimizer is DevirtPass{
 		Process:mapFreeze(m: noOpInit);
 		Process:mapFreeze(m: unusedSelf);
 
-		local Boolean is useClosedWorld: !mod:isLibCacheBuild && !mod:splitOsShards;
+		local Boolean is useClosedWorld: !mod:splitOsShards;
+		Process:mapFreeze(m: mod:cachedExportFns);
 		local VtableFamily is vtFam: if({ useClosedWorld }, { VtableFamily(mod: mod) }, { VtableFamily(mod: IrModule()) });
 		local Map of Boolean is itableKeys: Map();
 		if { useClosedWorld } then {
@@ -165,9 +167,10 @@ Class of SpecOptimizer is DevirtPass{
 		range sIdx eIdx { (Int is fi)
 			local IrFunction is fn: mod:functions:get(index: fi);
 			if { !fn:isExternal } then {
+				local Boolean is fnClosedWorld: useClosedWorld && !mod:cachedExportFns:has(key: fn:name);
 				processFunction(
 					fn: fn, structMap: structMap, noOpInit: noOpInit, unusedSelf: unusedSelf,
-					vtFam: vtFam, itableKeys: itableKeys, useClosedWorld: useClosedWorld
+					vtFam: vtFam, itableKeys: itableKeys, useClosedWorld: fnClosedWorld
 				);
 			}
 		}

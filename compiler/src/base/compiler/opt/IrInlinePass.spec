@@ -41,9 +41,19 @@ Class of SpecOptimizer is IrInlinePass{
 		return;
 	}
 
+	local Function is collectPreOptSnapshots(IrModule is mod, [IrFunction] is out){
+		times mod:detachedPreOptFns:length() { (Int is fi)
+			local IrFunction is fn: mod:detachedPreOptFns:get(index: fi);
+			if { !fn:isExternal && !(mod:splitOsShards && fn:sysAbiOs != '') && isEligibleCallee(fn: fn) } then {
+				out:push(item: snapshotFunction(fn: fn));
+			}
+		}
+	}
+
 	replace Function is runOnModule(IrModule is mod){
 		local Int is nFn: mod:functions:length();
 		local [IrFunction] is snaps: collectSnapshotsRange(mod: mod, sIdx: 0, eIdx: nFn);
+		collectPreOptSnapshots(mod: mod, out: snaps);
 		if { snaps:length() == 0 } then { return; }
 		local Map of IrFunction is calleeSnaps: Map();
 		local Map of Int is calleeSizes: Map();
@@ -90,6 +100,16 @@ Class of SpecOptimizer is IrInlinePass{
 				if { isTinyLeafCallee(fn: sf, instCount: sz) } then {
 					tinyLeaves:set(key: sf:name, value: true);
 				}
+			}
+		}
+		local [IrFunction] is preOptSnaps: [];
+		collectPreOptSnapshots(mod: mod, out: preOptSnaps);
+		each preOptSnaps { (IrFunction is sf)
+			local Int is sz: countInsts(fn: sf);
+			calleeSnaps:set(key: sf:name, value: sf);
+			calleeSizes:set(key: sf:name, value: sz);
+			if { isTinyLeafCallee(fn: sf, instCount: sz) } then {
+				tinyLeaves:set(key: sf:name, value: true);
 			}
 		}
 		if { calleeSnaps:length() == 0 } then { return; }
@@ -208,7 +228,7 @@ Class of SpecOptimizer is IrInlinePass{
 		return total;
 	}
 
-	local Function of Boolean is isEligibleCallee(IrFunction is fn){
+	Function of Boolean is isEligibleCallee(IrFunction is fn){
 		if { fn:blocks:length() == 0 } then { return false; }
 		if { fn:name == 'Pool_recordPendingFrame' } then { return false; }
 		local Int is total: countInsts(fn: fn);

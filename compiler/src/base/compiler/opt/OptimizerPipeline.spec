@@ -13,7 +13,7 @@ Class is OptimizerPipeline{
 			IrSmallUnrollPass, IrLicmPass, IrSimdLoopPass, IrPrunePass, PanicAnalysis
 		]],
 		['base', 'compiler', 'ir', [IrFunction, IrModule]],
-		['base', 'struct', Array],
+		['base', 'struct', [Array, Map]],
 		['base', 'sys', as Process()],
 		['base', 'sys', 'thread', ThreadScope]
 	];
@@ -95,6 +95,9 @@ Class is OptimizerPipeline{
 			if { fn:isExternal || fn:isPreOptimized } then {
 				externs:push(item: fn);
 				wasDetachedOut:push(item: true);
+				if { fn:isPreOptimized && !fn:isExternal } then {
+					mod:detachedPreOptFns:push(item: fn);
+				}
 			} else {
 				defined:push(item: fn);
 				wasDetachedOut:push(item: false);
@@ -105,6 +108,7 @@ Class is OptimizerPipeline{
 	}
 
 	local Function is reattachExternFunctions(IrModule is mod, [IrFunction] is externs, [Boolean] is wasDetached){
+		mod:detachedPreOptFns: [];
 		if { externs:length() == 0 } then { return; }
 		if { wasDetached:length() == externs:length() + mod:functions:length() } then {
 			local [IrFunction] is merged: [];
@@ -128,9 +132,12 @@ Class is OptimizerPipeline{
 	}
 
 	Function is run(IrModule is mod){
+		local Map of Boolean is nrFns: PanicAnalysis:markNoReturn(mod: mod);
+		Process:mapFreeze(m: nrFns);
+		mod:noReturnFns: nrFns;
+		mod:noReturnComputed: true;
 		local [Boolean] is wasDetached: [];
 		local [IrFunction] is externs: detachExternFunctions(mod: mod, wasDetachedOut: wasDetached);
-		PanicAnalysis:markNoReturn(mod: mod);
 		times passes:length() { (Int is i)
 			passes:get(index: i):runOnModule(mod: mod);
 		}
@@ -146,9 +153,12 @@ Class is OptimizerPipeline{
 		Function(Int, Int, String, Int, Int, Int) is onPassDone: local Function(Int is _idx, Int is _tot, String is _name, Int is _ord, Int is _ms, Int is _fns){},
 		Function of Boolean() is isCancelled: local Function of Boolean(){ false }
 	){
+		local Map of Boolean is nrFns: PanicAnalysis:markNoReturnScoped(mod: mod, scope: scope, threads: threads);
+		Process:mapFreeze(m: nrFns);
+		mod:noReturnFns: nrFns;
+		mod:noReturnComputed: true;
 		local [Boolean] is wasDetached: [];
 		local [IrFunction] is externs: detachExternFunctions(mod: mod, wasDetachedOut: wasDetached);
-		PanicAnalysis:markNoReturnScoped(mod: mod, scope: scope, threads: threads);
 		local Int is total: passes:length();
 		times total { (Int is i)
 			if { isCancelled() } then {

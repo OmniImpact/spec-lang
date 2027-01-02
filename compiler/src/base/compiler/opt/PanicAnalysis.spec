@@ -149,8 +149,11 @@ Class is PanicAnalysis{
 	}
 
 	## Computes all always-panicking defined functions in [mod] serially.
-	held Function of Map of Boolean is compute(IrModule is mod){
+	held Function of Map of Boolean is compute(IrModule is mod, Map of Boolean is seedPanic: Map()){
 		local Map of Boolean is alwaysPanic: Map();
+		each seedPanic:keys() { (String is sk)
+			alwaysPanic:set(key: sk, value: true);
+		}
 		local Map of Boolean is frontier: Map();
 		local PanicAnalysis is pa: ();
 		local Boolean is filterFrontier: false;
@@ -175,13 +178,18 @@ Class is PanicAnalysis{
 	}
 
 	## Computes all always-panicking defined functions in [mod] using [threads] workers in [scope].
-	held Function of Map of Boolean is computeScoped(IrModule is mod, ThreadScope is scope, Int is threads: 1){
+	held Function of Map of Boolean is computeScoped(
+		IrModule is mod, ThreadScope is scope, Int is threads: 1, Map of Boolean is seedPanic: Map()
+	){
 		local Int is nFn: mod:functions:length();
 		if { threads <= 1 || nFn <= 1 } then {
-			return PanicAnalysis:compute(mod: mod);
+			return PanicAnalysis:compute(mod: mod, seedPanic: seedPanic);
 		}
 		local PanicAnalysis is pa: ();
 		local Map of Boolean is alwaysPanic: Map();
+		each seedPanic:keys() { (String is sk)
+			alwaysPanic:set(key: sk, value: true);
+		}
 		local Map of Boolean is frontier: Map();
 		local Boolean is filterFrontier: false;
 		local Boolean is keepGoing: true;
@@ -232,9 +240,31 @@ Class is PanicAnalysis{
 		return alwaysPanic;
 	}
 
+	local held Function is scanPreOptNoReturn(IrModule is mod, Map of Boolean is alwaysPanic){
+		if { mod:detachedPreOptFns:length() == 0 } then { return; }
+		local Boolean is changed: true;
+		while { changed } {
+			changed: false;
+			times mod:detachedPreOptFns:length() { (Int is fi)
+				local IrFunction is fn: mod:detachedPreOptFns:get(index: fi);
+				if { !fn:isExternal && !alwaysPanic:has(key: fn:name) } then {
+					if { PanicAnalysis:fnAlwaysPanics(fn: fn, alwaysPanic: alwaysPanic) } then {
+						alwaysPanic:set(key: fn:name, value: true);
+						fn:isNoReturn: true;
+						changed: true;
+					}
+				}
+			}
+		}
+	}
+
 	## Marks `fn:isNoReturn = true` for all always-panicking functions in [mod] and returns the set.
 	held Function of Map of Boolean is markNoReturnScoped(IrModule is mod, ThreadScope is scope, Int is threads: 1){
-		local Map of Boolean is alwaysPanic: PanicAnalysis:computeScoped(mod: mod, scope: scope, threads: threads);
+		local Map of Boolean is seedPanic: Map();
+		PanicAnalysis:scanPreOptNoReturn(mod: mod, alwaysPanic: seedPanic);
+		local Map of Boolean is alwaysPanic: PanicAnalysis:computeScoped(
+			mod: mod, scope: scope, threads: threads, seedPanic: seedPanic
+		);
 		times mod:functions:length() { (Int is fi)
 			local IrFunction is fn: mod:functions:get(index: fi);
 			if { !fn:isExternal && alwaysPanic:has(key: fn:name) } then {
@@ -246,7 +276,9 @@ Class is PanicAnalysis{
 
 	## Single-threaded variant of [markNoReturnScoped].
 	held Function of Map of Boolean is markNoReturn(IrModule is mod){
-		local Map of Boolean is alwaysPanic: PanicAnalysis:compute(mod: mod);
+		local Map of Boolean is seedPanic: Map();
+		PanicAnalysis:scanPreOptNoReturn(mod: mod, alwaysPanic: seedPanic);
+		local Map of Boolean is alwaysPanic: PanicAnalysis:compute(mod: mod, seedPanic: seedPanic);
 		times mod:functions:length() { (Int is fi)
 			local IrFunction is fn: mod:functions:get(index: fi);
 			if { !fn:isExternal && alwaysPanic:has(key: fn:name) } then {
