@@ -148,7 +148,11 @@ Class of INativePass is NativeLeafFramePass{
 		if { !allBlocksSlotFree(fn: fn, plan: plan) } then { return; }
 
 		if { didRemap } then {
-			plan:paramRegs: remapParams;
+			local Array of String is rKeys: remapParams:keys();
+			times rKeys:length() { (Int is ri)
+				local String is rk: rKeys:get(index: ri, default: '');
+				plan:paramRegs:set(key: rk, value: remapParams:get(key: rk, default: X64Encoder:RDI));
+			}
 			plan:usedRegs: Array();
 		}
 		plan:isFramelessLeaf: true;

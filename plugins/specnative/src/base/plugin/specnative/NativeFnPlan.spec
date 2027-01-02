@@ -17,6 +17,8 @@ Class is NativeFnPlan{
 	Map of Int is ssaRegs: Map();
 	## Ordered list of callee-saved GP registers used by the function.
 	Array of Int is usedRegs: Array();
+	## Set of volatile scratch registers (`R8`, `R9`, `R11`) reserved function-wide for leaf GP values.
+	Map of Boolean is leafScratchReserved: Map();
 	## Maps hot call-free float `Alloca` / SSA value name -> XMM register (`XMM2`..`XMM15`).
 	Map of Int is xmmRegs: Map();
 	## Total operand use count of every `%name` across the function.

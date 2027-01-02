@@ -237,4 +237,57 @@ Class of SpecUnitTest is TestSpecNativePlugin{
 		Assert:areEqualInt(0x7F, exe1:byteAt(index: 0));
 		Assert:isTrue(exe1:length() <= exe0:length());
 	}
+
+	Function is testIntervalRegReuseAndLeafZeroSaveRegs(){
+		local NativePipeline is pipe: ();
+		pipe:register(pass: NativeLoopAndColdPass());
+		pipe:register(pass: X64RegAlloc());
+		pipe:register(pass: NativeBlockLayoutPass());
+		pipe:register(pass: NativeLeafFramePass());
+
+		# Leaf function with 2 hot locals -> assigned zero-save R11/R9, usedRegs stays empty
+		local IrFunction is leafFn: (name: 'leafTwoLocals', retType: IrType:I64);
+		leafFn:addParam(name: '%a', ty: IrType:I64);
+		local IrBlock is lb: leafFn:addBlock(label: 'entry');
+		lb:append(inst: IrInst:Alloca(slot: '%s1', ty: IrType:I64));
+		lb:append(inst: IrInst:Store(slot: '%s1', val: '%a', ty: IrType:I64));
+		lb:append(inst: IrInst:Load(dst: '%v1', slot: '%s1', ty: IrType:I64));
+		lb:append(inst: IrInst:BinOp(dst: '%v2', op: '+', lhs: '%v1', rhs: '%a', ty: IrType:I64));
+		lb:append(inst: IrInst:Store(slot: '%s1', val: '%v2', ty: IrType:I64));
+		lb:append(inst: IrInst:Load(dst: '%v3', slot: '%s1', ty: IrType:I64));
+		lb:append(inst: IrInst:Ret(hasVal: true, val: '%v3', ty: IrType:I64));
+
+		local NativeFnPlan is lp: pipe:planFunction(fn: leafFn, debugMode: false);
+		Assert:isTrue(lp:isLeaf);
+		Assert:areEqualInt(0, lp:usedRegs:length());
+		Assert:isTrue(lp:allocaRegs:has(key: '%s1'));
+		Assert:isTrue(lp:leafScratchReserved:length() >= 1);
+
+		# Multi-phase non-leaf function with 6 non-overlapping SSA values -> all 6 fit in <= 5 saved regs
+		local IrFunction is seqFn: (name: 'seqPhases', retType: IrType:I64);
+		seqFn:addParam(name: '%p', ty: IrType:I64);
+		local IrBlock is b0: seqFn:addBlock(label: 'b0');
+		b0:append(inst: IrInst:BinOp(dst: '%x0', op: '+', lhs: '%p', rhs: '%p', ty: IrType:I64));
+		b0:append(inst: IrInst:BinOp(dst: '%x1', op: '+', lhs: '%x0', rhs: '%x0', ty: IrType:I64));
+		b0:append(inst: IrInst:IrCall(dst: '%c0', hasDst: true, retType: IrType:I64, callee: 'ext_f', argTypes: [IrType:I64], args: ['%x1']));
+		b0:append(inst: IrInst:BinOp(dst: '%x2', op: '+', lhs: '%x1', rhs: '%c0', ty: IrType:I64));
+		b0:append(inst: IrInst:Br(target: 'b1'));
+
+		local IrBlock is b1: seqFn:addBlock(label: 'b1');
+		b1:append(inst: IrInst:BinOp(dst: '%y0', op: '+', lhs: '%x2', rhs: '%x2', ty: IrType:I64));
+		b1:append(inst: IrInst:BinOp(dst: '%y1', op: '+', lhs: '%y0', rhs: '%y0', ty: IrType:I64));
+		b1:append(inst: IrInst:IrCall(dst: '%c1', hasDst: true, retType: IrType:I64, callee: 'ext_f', argTypes: [IrType:I64], args: ['%y1']));
+		b1:append(inst: IrInst:BinOp(dst: '%y2', op: '+', lhs: '%y1', rhs: '%c1', ty: IrType:I64));
+		b1:append(inst: IrInst:Br(target: 'b2'));
+
+		local IrBlock is b2: seqFn:addBlock(label: 'b2');
+		b2:append(inst: IrInst:BinOp(dst: '%z0', op: '+', lhs: '%y2', rhs: '%y2', ty: IrType:I64));
+		b2:append(inst: IrInst:BinOp(dst: '%z1', op: '+', lhs: '%z0', rhs: '%z0', ty: IrType:I64));
+		b2:append(inst: IrInst:Ret(hasVal: true, val: '%z1', ty: IrType:I64));
+
+		local NativeFnPlan is sp: pipe:planFunction(fn: seqFn, debugMode: false);
+		Assert:isFalse(sp:isLeaf);
+		Assert:isTrue(sp:usedRegs:length() <= 5);
+		Assert:isTrue(sp:ssaRegs:length() >= 6);
+	}
 }
