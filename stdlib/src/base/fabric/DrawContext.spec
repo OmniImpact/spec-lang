@@ -25,7 +25,8 @@ Class is DrawContext{
 	held Font is sharedMonoBoldFont: ();
 	held Font is sharedMonoItalicFont: ();
 	held Font is sharedMonoBoldItalicFont: ();
-	held Array of Int is sharedFontState: Array([0, 0, 0, 0, 0, 0, 0, 0]);
+	held |Int| is sharedFontMask: 0;
+	held SpinLock is sharedFontLock: ();
 	held DrawContext is shared: (canvas: PixelCanvas:EMPTY);
 
 	PixelCanvas is canvas: PixelCanvas:EMPTY;
@@ -296,12 +297,22 @@ Class is DrawContext{
 		}
 	}
 
+	## Lazily initializes shared font [slot] (`0..7`) under [sharedFontLock] before publishing its ready bit.
+	local Function is ensureSharedFontLoaded(Int is slot, Function is loader){
+		local Int is bit: 1 << slot;
+		if { (DrawContext:sharedFontMask:get() & bit) != 0 } then { return; }
+		DrawContext:sharedFontLock:lock();
+		local Int is cur: DrawContext:sharedFontMask:get();
+		if { (cur & bit) == 0 } then {
+			loader();
+			DrawContext:sharedFontMask:set(value: cur | bit);
+		}
+		DrawContext:sharedFontLock:unlock();
+	}
+
 	## Computes/returns active font (`Font`).
 	Function of Font is activeFont(){
-		if { DrawContext:sharedFontState:get(index: 0) == 0 } then {
-			DrawContext:sharedFontState:set(index: 0, item: 1);
-			DrawContext:sharedFont:loadDefault();
-		}
+		ensureSharedFontLoaded(slot: 0, loader: { DrawContext:sharedFont:loadDefault(); });
 		return DrawContext:sharedFont;
 	}
 
@@ -309,52 +320,31 @@ Class is DrawContext{
 	Function of Font is styledFont(Boolean is bold: false, Boolean is italic: false, Boolean is mono: false){
 		if { mono } then {
 			if { bold && italic } then {
-				if { DrawContext:sharedFontState:get(index: 7) == 0 } then {
-					DrawContext:sharedFontState:set(index: 7, item: 1);
-					DrawContext:sharedMonoBoldItalicFont:loadMonoStyled(bold: true, italic: true);
-				}
+				ensureSharedFontLoaded(slot: 7, loader: { DrawContext:sharedMonoBoldItalicFont:loadMonoStyled(bold: true, italic: true); });
 				if { DrawContext:sharedMonoBoldItalicFont:isLoaded() } then { return DrawContext:sharedMonoBoldItalicFont; }
 			}
 			if { bold } then {
-				if { DrawContext:sharedFontState:get(index: 5) == 0 } then {
-					DrawContext:sharedFontState:set(index: 5, item: 1);
-					DrawContext:sharedMonoBoldFont:loadMonoStyled(bold: true, italic: false);
-				}
+				ensureSharedFontLoaded(slot: 5, loader: { DrawContext:sharedMonoBoldFont:loadMonoStyled(bold: true, italic: false); });
 				if { DrawContext:sharedMonoBoldFont:isLoaded() } then { return DrawContext:sharedMonoBoldFont; }
 			}
 			if { italic } then {
-				if { DrawContext:sharedFontState:get(index: 6) == 0 } then {
-					DrawContext:sharedFontState:set(index: 6, item: 1);
-					DrawContext:sharedMonoItalicFont:loadMonoStyled(bold: false, italic: true);
-				}
+				ensureSharedFontLoaded(slot: 6, loader: { DrawContext:sharedMonoItalicFont:loadMonoStyled(bold: false, italic: true); });
 				if { DrawContext:sharedMonoItalicFont:isLoaded() } then { return DrawContext:sharedMonoItalicFont; }
 			}
-			if { DrawContext:sharedFontState:get(index: 4) == 0 } then {
-				DrawContext:sharedFontState:set(index: 4, item: 1);
-				DrawContext:sharedMonoFont:loadMonoStyled(bold: false, italic: false);
-			}
+			ensureSharedFontLoaded(slot: 4, loader: { DrawContext:sharedMonoFont:loadMonoStyled(bold: false, italic: false); });
 			if { DrawContext:sharedMonoFont:isLoaded() } then { return DrawContext:sharedMonoFont; }
 		}
 		if { !bold && !italic } then { return activeFont(); }
 		if { bold && italic } then {
-			if { DrawContext:sharedFontState:get(index: 3) == 0 } then {
-				DrawContext:sharedFontState:set(index: 3, item: 1);
-				DrawContext:sharedBoldItalicFont:loadStyled(bold: true, italic: true);
-			}
+			ensureSharedFontLoaded(slot: 3, loader: { DrawContext:sharedBoldItalicFont:loadStyled(bold: true, italic: true); });
 			if { DrawContext:sharedBoldItalicFont:isLoaded() } then { return DrawContext:sharedBoldItalicFont; }
 		}
 		if { bold } then {
-			if { DrawContext:sharedFontState:get(index: 1) == 0 } then {
-				DrawContext:sharedFontState:set(index: 1, item: 1);
-				DrawContext:sharedBoldFont:loadStyled(bold: true, italic: false);
-			}
+			ensureSharedFontLoaded(slot: 1, loader: { DrawContext:sharedBoldFont:loadStyled(bold: true, italic: false); });
 			if { DrawContext:sharedBoldFont:isLoaded() } then { return DrawContext:sharedBoldFont; }
 		}
 		if { italic } then {
-			if { DrawContext:sharedFontState:get(index: 2) == 0 } then {
-				DrawContext:sharedFontState:set(index: 2, item: 1);
-				DrawContext:sharedItalicFont:loadStyled(bold: false, italic: true);
-			}
+			ensureSharedFontLoaded(slot: 2, loader: { DrawContext:sharedItalicFont:loadStyled(bold: false, italic: true); });
 			if { DrawContext:sharedItalicFont:isLoaded() } then { return DrawContext:sharedItalicFont; }
 		}
 		return activeFont();
