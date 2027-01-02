@@ -110,14 +110,36 @@ Class is LinuxRuntimeStubs{
 		enc:callR(reg: X64Encoder:R11);
 	}
 
-	## Emits all Linux x86-64 runtime stubs in a single pass.
+	local Function of Boolean is hasAnyPrefix(Map of Boolean is used, String is prefix){
+		if { used:length() == 0 } then { return true; }
+		local Array of String is ks: used:keys();
+		times ks:length() { (Int is i)
+			if { ks:get(index: i, default: ''):startsWith(prefix: prefix) } then { return true; }
+		}
+		return false;
+	}
+
+	local Function of Boolean is needsFloatMath(Map of Boolean is used){
+		if { used:length() == 0 } then { return true; }
+		local [String] is syms: [
+			'__spec_mem_load_f64', '__spec_mem_store_f64', '__spec_mem_float_to_bits', '__spec_mem_bits_to_float',
+			'fabs', 'sqrt', 'fmin', 'fmax', 'floor', 'ceil', 'round', 'fmod'
+		];
+		times syms:length() { (Int is i)
+			if { used:has(key: syms:get(index: i)) } then { return true; }
+		}
+		return false;
+	}
+
+	## Emits all Linux x86-64 runtime stubs in a single pass, gating optional groups on [usedSyms] when non-empty.
 	Function is emitAll(
 		X64Encoder is enc,
 		Map of Int is dataOffs,
 		Map of Int is rodataOffs,
 		X64Features is features,
 		Map of Int is gotOffsets: Map(),
-		Boolean is isDynamic: false
+		Boolean is isDynamic: false,
+		Map of Boolean is usedSyms: Map()
 	){
 		runtimeOffsets: Map();
 		addrRelocs: Array();
@@ -170,8 +192,12 @@ Class is LinuxRuntimeStubs{
 		emitCloneJoinAndHooks(enc: enc);
 		emitClosureArityAndRandom(enc: enc);
 		emitAsyncAndVisitors(enc: enc);
-		emitDynLibAndOsError(enc: enc);
-		emitCivilTime(enc: enc);
+		if { isDynamic || usedSyms:length() == 0 || hasAnyPrefix(used: usedSyms, prefix: 'spec_rt_dynlib_') || hasAnyPrefix(used: usedSyms, prefix: 'spec_rt_os_last_') } then {
+			emitDynLibAndOsError(enc: enc);
+		}
+		if { usedSyms:length() == 0 || usedSyms:has(key: 'gmtime_r') || usedSyms:has(key: 'localtime_r') } then {
+			emitCivilTime(enc: enc);
+		}
 		emitBumpAlloc(enc: enc);
 		emitFallbackWrappers(enc: enc);
 		emitSpecBufHelpers(enc: enc);
@@ -186,23 +212,28 @@ Class is LinuxRuntimeStubs{
 		local LinuxFloatStubs is flt: ();
 		flt:emitCpuFeatureProbe(enc: enc, runtimeOffsets: runtimeOffsets, addrRelocs: addrRelocs, cpuFeaturesOff: cpuFeaturesOff);
 		enc:patchRel32(patchPos: detectCpuCallPatch, targetPos: flt:detectCpuOff);
-		flt:emitFloatMemAndMath(enc: enc, runtimeOffsets: runtimeOffsets);
-		flt:emitFloatToString(
-			enc: enc, runtimeOffsets: runtimeOffsets, addrRelocs: addrRelocs,
-			bufAllocOff: bufAllocOff, nanStrOff: nanStrOff, infStrOff: infStrOff, negInfStrOff: negInfStrOff
-		);
+		if { needsFloatMath(used: usedSyms) } then {
+			flt:emitFloatMemAndMath(enc: enc, runtimeOffsets: runtimeOffsets);
+		}
+		if { usedSyms:length() == 0 || usedSyms:has(key: 'spec_to_string_float') } then {
+			flt:emitFloatToString(
+				enc: enc, runtimeOffsets: runtimeOffsets, addrRelocs: addrRelocs,
+				bufAllocOff: bufAllocOff, nanStrOff: nanStrOff, infStrOff: infStrOff, negInfStrOff: negInfStrOff
+			);
+		}
 
-		local LinuxSimdStubs is simd: ();
-		simd:emitAll(
-			enc: enc, runtimeOffsets: runtimeOffsets, addrRelocs: addrRelocs,
-			features: features, cpuFeaturesOff: cpuFeaturesOff
-		);
-
-		local LinuxSpanStubs is spans: ();
-		spans:emitAll(
-			enc: enc, runtimeOffsets: runtimeOffsets, addrRelocs: addrRelocs,
-			features: features, cpuFeaturesOff: cpuFeaturesOff
-		);
+		if { hasAnyPrefix(used: usedSyms, prefix: 'spec_simd_') } then {
+			local LinuxSimdStubs is simd: ();
+			simd:emitAll(
+				enc: enc, runtimeOffsets: runtimeOffsets, addrRelocs: addrRelocs,
+				features: features, cpuFeaturesOff: cpuFeaturesOff
+			);
+			local LinuxSpanStubs is spans: ();
+			spans:emitAll(
+				enc: enc, runtimeOffsets: runtimeOffsets, addrRelocs: addrRelocs,
+				features: features, cpuFeaturesOff: cpuFeaturesOff
+			);
+		}
 	}
 
 	## Patches all absolute `.rodata`/`.data`/`.text` immediates recorded during [emitAll].

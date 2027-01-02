@@ -210,7 +210,7 @@ Class of SpecOptimizer is IrInlinePass{
 					){
 						if { callee == fn:name } then { return true; }
 						if { RuntimeSymbols:isPoolFrameOrRelease(callee: callee) } then { return true; }
-						if { RuntimeSymbols:isPanic(callee: callee) } then { return true; }
+						if { RuntimeSymbols:isPanic(callee: callee) && total > 48 } then { return true; }
 						return false;
 					},
 					IrInst:Br: local Function of Boolean(String is target){

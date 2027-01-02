@@ -25,6 +25,8 @@ Class is X64RegAlloc{
 	Map of Boolean is addrTaken: Map();
 	## Set of `%name` slots created by scalar `Alloca` (eligible for block-local load aliasing).
 	Map of Boolean is scalarAllocas: Map();
+	## Set of `Alloca` slots unconditionally written in the entry block before any read (skip zero-init).
+	Map of Boolean is skipZeroInit: Map();
 
 	local Function of Boolean is isFloat(IrType is ty){
 		return ty == IrType:F64 || ty == IrType:F32;
@@ -328,6 +330,264 @@ Class is X64RegAlloc{
 		}
 	}
 
+	local Function of String is scratchDefName(IrInst is inst){
+		return match inst when [
+			IrInst:Load: local Function of String(String is dst, String is slot, IrType is ty){
+				return if({ isFloat(ty: ty) || allocaRegs:has(key: slot) }, { '' }, { dst });
+			},
+			IrInst:BinOp: local Function of String(String is dst, String is _op, String is _l, String is _r, IrType is ty){
+				return if({ isFloat(ty: ty) }, { '' }, { dst });
+			},
+			IrInst:UnaryOp: local Function of String(String is dst, String is _op, String is _v, IrType is ty){
+				return if({ isFloat(ty: ty) }, { '' }, { dst });
+			},
+			IrInst:Cmp: local Function of String(String is dst, String is _op, String is _l, String is _r, IrType is _ty){
+				return dst;
+			},
+			IrInst:IrCast: local Function of String(String is dst, String is _v, IrType is _f, IrType is toType){
+				return if({ isFloat(ty: toType) }, { '' }, { dst });
+			},
+			IrInst:IrCastU: local Function of String(String is dst, String is _v, IrType is _f, IrType is toType){
+				return if({ isFloat(ty: toType) }, { '' }, { dst });
+			},
+			IrInst:IrCall: local Function of String(String is dst, Boolean is hasDst, IrType is retType, String is _c, [IrType] is _at, [String] is _args){
+				return if({ hasDst && !isFloat(ty: retType) }, { dst }, { '' });
+			},
+			IrInst:IndirectCall: local Function of String(String is dst, Boolean is hasDst, IrType is retType, String is _fp, [IrType] is _at, [String] is _args){
+				return if({ hasDst && !isFloat(ty: retType) }, { dst }, { '' });
+			},
+			IrInst:AllocObj: local Function of String(String is dst, String is _s, String is _d){
+				return dst;
+			},
+			IrInst:ConstString: local Function of String(String is dst, Int is _sid){
+				return if({ useCounts:get(key: dst, default: 0) <= 1 }, { '' }, { dst });
+			},
+			IrInst:GlobalAddr: local Function of String(String is dst, String is _g){
+				return if({ useCounts:get(key: dst, default: 0) <= 1 }, { '' }, { dst });
+			},
+			else: { '' }
+		];
+	}
+
+	local Function of Boolean is isCallClobber(IrInst is inst){
+		return match inst when [
+			IrInst:IrCall: { true },
+			IrInst:IrCallVariadic: { true },
+			IrInst:IndirectCall: { true },
+			IrInst:IndirectCallVariadic: { true },
+			IrInst:IndirectCallAbi: { true },
+			IrInst:AllocObj: { true },
+			IrInst:Retain: { true },
+			IrInst:Release: { true },
+			IrInst:BinOp: local Function of Boolean(String is _d, String is op, String is _l, String is _r, IrType is ty){
+				return op == '%' && isFloat(ty: ty);
+			},
+			else: { false }
+		];
+	}
+
+	local Function of Boolean is isSafeLastUseCall(IrInst is inst){
+		return match inst when [
+			IrInst:Retain: { true },
+			IrInst:Release: { true },
+			IrInst:IrCall: local Function of Boolean(String is _d, Boolean is _h, IrType is _r, String is callee, [IrType] is _at, [String] is args){
+				if { callee:startsWith(prefix: '__spec_dynlib_call_') || callee:startsWith(prefix: '@__spec_dynlib_call_') } then {
+					return false;
+				}
+				return args:length() <= 4;
+			},
+			else: { false }
+		];
+	}
+
+	local Function is recordScratchUse(
+		String is name,
+		Int is ii,
+		Boolean is isLazyCap,
+		Map of Int is defIdx,
+		Map of Int is localUses,
+		Map of Int is lastUse,
+		Map of Boolean is disq
+	){
+		if { !defIdx:has(key: name) } then { return; }
+		localUses:set(key: name, value: localUses:get(key: name, default: 0) + 1);
+		lastUse:set(key: name, value: ii);
+		if { isLazyCap } then { disq:set(key: name, value: true); }
+	}
+
+	local Function is recordScratchList(
+		[String] is vals,
+		Int is ii,
+		Map of Int is defIdx,
+		Map of Int is localUses,
+		Map of Int is lastUse,
+		Map of Boolean is disq
+	){
+		times vals:length() { (Int is i)
+			recordScratchUse(
+				name: vals:get(index: i, default: ''), ii: ii, isLazyCap: false,
+				defIdx: defIdx, localUses: localUses, lastUse: lastUse, disq: disq
+			);
+		}
+	}
+
+	local Function is scanScratchUses(
+		IrInst is inst,
+		Int is ii,
+		Map of Int is defIdx,
+		Map of Int is localUses,
+		Map of Int is lastUse,
+		Map of Boolean is disq
+	){
+		match inst when [
+			IrInst:Load: local Function(String is _d, String is slot, IrType is _ty){
+				recordScratchUse(name: slot, ii: ii, isLazyCap: false, defIdx: defIdx, localUses: localUses, lastUse: lastUse, disq: disq);
+			},
+			IrInst:Store: local Function(String is slot, String is val, IrType is _ty){
+				recordScratchUse(name: slot, ii: ii, isLazyCap: false, defIdx: defIdx, localUses: localUses, lastUse: lastUse, disq: disq);
+				recordScratchUse(name: val, ii: ii, isLazyCap: false, defIdx: defIdx, localUses: localUses, lastUse: lastUse, disq: disq);
+			},
+			IrInst:FieldPtr: local Function(String is _d, String is objPtr, String is _s, Int is _fi){
+				recordScratchUse(name: objPtr, ii: ii, isLazyCap: true, defIdx: defIdx, localUses: localUses, lastUse: lastUse, disq: disq);
+			},
+			IrInst:PtrElem: local Function(String is _d, String is basePtr, Int is _idx){
+				recordScratchUse(name: basePtr, ii: ii, isLazyCap: true, defIdx: defIdx, localUses: localUses, lastUse: lastUse, disq: disq);
+			},
+			IrInst:BinOp: local Function(String is _d, String is _op, String is lhs, String is rhs, IrType is _ty){
+				recordScratchUse(name: lhs, ii: ii, isLazyCap: false, defIdx: defIdx, localUses: localUses, lastUse: lastUse, disq: disq);
+				recordScratchUse(name: rhs, ii: ii, isLazyCap: false, defIdx: defIdx, localUses: localUses, lastUse: lastUse, disq: disq);
+			},
+			IrInst:UnaryOp: local Function(String is _d, String is _op, String is operand, IrType is _ty){
+				recordScratchUse(name: operand, ii: ii, isLazyCap: false, defIdx: defIdx, localUses: localUses, lastUse: lastUse, disq: disq);
+			},
+			IrInst:Cmp: local Function(String is _d, String is _op, String is lhs, String is rhs, IrType is _ty){
+				recordScratchUse(name: lhs, ii: ii, isLazyCap: false, defIdx: defIdx, localUses: localUses, lastUse: lastUse, disq: disq);
+				recordScratchUse(name: rhs, ii: ii, isLazyCap: false, defIdx: defIdx, localUses: localUses, lastUse: lastUse, disq: disq);
+			},
+			IrInst:IrCast: local Function(String is _d, String is val, IrType is _f, IrType is _t){
+				recordScratchUse(name: val, ii: ii, isLazyCap: false, defIdx: defIdx, localUses: localUses, lastUse: lastUse, disq: disq);
+			},
+			IrInst:IrCastU: local Function(String is _d, String is val, IrType is _f, IrType is _t){
+				recordScratchUse(name: val, ii: ii, isLazyCap: false, defIdx: defIdx, localUses: localUses, lastUse: lastUse, disq: disq);
+			},
+			IrInst:IrCall: local Function(String is _d, Boolean is _h, IrType is _r, String is _c, [IrType] is _at, [String] is args){
+				recordScratchList(vals: args, ii: ii, defIdx: defIdx, localUses: localUses, lastUse: lastUse, disq: disq);
+			},
+			IrInst:IrCallVariadic: local Function(String is _d, Boolean is _h, IrType is _r, String is _c, [IrType] is _ft, [IrType] is _at, [String] is args){
+				recordScratchList(vals: args, ii: ii, defIdx: defIdx, localUses: localUses, lastUse: lastUse, disq: disq);
+			},
+			IrInst:IndirectCall: local Function(String is _d, Boolean is _h, IrType is _r, String is fnPtr, [IrType] is _at, [String] is args){
+				recordScratchUse(name: fnPtr, ii: ii, isLazyCap: false, defIdx: defIdx, localUses: localUses, lastUse: lastUse, disq: disq);
+				recordScratchList(vals: args, ii: ii, defIdx: defIdx, localUses: localUses, lastUse: lastUse, disq: disq);
+			},
+			IrInst:IndirectCallVariadic: local Function(
+				String is _d, Boolean is _h, IrType is _r, String is fnPtr,
+				[IrType] is _ft, [IrType] is _at, [String] is args
+			){
+				recordScratchUse(name: fnPtr, ii: ii, isLazyCap: false, defIdx: defIdx, localUses: localUses, lastUse: lastUse, disq: disq);
+				recordScratchList(vals: args, ii: ii, defIdx: defIdx, localUses: localUses, lastUse: lastUse, disq: disq);
+			},
+			IrInst:IndirectCallAbi: local Function(String is _d, Boolean is _h, String is _ra, String is ro, String is fnPtr, [String] is _aa, [String] is args){
+				recordScratchUse(name: ro, ii: ii, isLazyCap: false, defIdx: defIdx, localUses: localUses, lastUse: lastUse, disq: disq);
+				recordScratchUse(name: fnPtr, ii: ii, isLazyCap: false, defIdx: defIdx, localUses: localUses, lastUse: lastUse, disq: disq);
+				recordScratchList(vals: args, ii: ii, defIdx: defIdx, localUses: localUses, lastUse: lastUse, disq: disq);
+			},
+			IrInst:Retain: local Function(String is val){
+				recordScratchUse(name: val, ii: ii, isLazyCap: false, defIdx: defIdx, localUses: localUses, lastUse: lastUse, disq: disq);
+			},
+			IrInst:Release: local Function(String is val){
+				recordScratchUse(name: val, ii: ii, isLazyCap: false, defIdx: defIdx, localUses: localUses, lastUse: lastUse, disq: disq);
+			},
+			IrInst:CondBr: local Function(String is cond, String is _t, String is _e){
+				recordScratchUse(name: cond, ii: ii, isLazyCap: false, defIdx: defIdx, localUses: localUses, lastUse: lastUse, disq: disq);
+			},
+			IrInst:Ret: local Function(Boolean is hasVal, String is val, IrType is _ty){
+				if { hasVal } then {
+					recordScratchUse(name: val, ii: ii, isLazyCap: false, defIdx: defIdx, localUses: localUses, lastUse: lastUse, disq: disq);
+				}
+			},
+			else: {}
+		]
+	}
+
+	local Function of Boolean is canUseScratchInterval(IrBlock is blk, [Boolean] is callFlags, Int is defAt, Int is endAt){
+		local Int is k: defAt + 1;
+		while { k < endAt } {
+			if { callFlags:get(index: k) } then { return false; }
+			k++;
+		}
+		if { callFlags:get(index: endAt) && !isSafeLastUseCall(inst: blk:insts:get(index: endAt)) } then {
+			return false;
+		}
+		return true;
+	}
+
+	local Function of Int is pickFreeScratchReg(Array of Int is regEnd, Int is ii){
+		times 3 { (Int is pi)
+			if { regEnd:get(index: pi, default: -1) < ii } then {
+				return pi;
+			}
+		}
+		return -1;
+	}
+
+	## Allocates volatile scratch registers (`R8`, `R9`, `R11`) to intra-block, call-free SSA temporaries in [blk].
+	Function of Map of Int is allocateBlockScratch(IrBlock is blk, Boolean is disabled){
+		local Map of Int is result: Map();
+		local Int is n: blk:insts:length();
+		if { disabled || n < 2 } then { return result; }
+		local Map of Int is defIdx: Map();
+		local Map of Int is localUses: Map();
+		local Map of Int is lastUse: Map();
+		local Map of Boolean is disq: Map();
+		local [Boolean] is callFlags: [];
+		times n { (Int is ii)
+			local IrInst is inst: blk:insts:get(index: ii);
+			callFlags:push(item: isCallClobber(inst: inst));
+			local String is d: scratchDefName(inst: inst);
+			if { d != '' && !ssaRegs:has(key: d) && useCounts:get(key: d, default: 0) >= 1 } then {
+				defIdx:set(key: d, value: ii);
+			}
+			scanScratchUses(inst: inst, ii: ii, defIdx: defIdx, localUses: localUses, lastUse: lastUse, disq: disq);
+		}
+		local [Int] is pool: [X64Encoder:R8, X64Encoder:R9, X64Encoder:R11];
+		local Array of Int is regEnd: Array([-1, -1, -1]);
+		times n { (Int is ii)
+			local String is d: scratchDefName(inst: blk:insts:get(index: ii));
+			local Int is lu: localUses:get(key: d, default: 0);
+			local Int is endAt: lastUse:get(key: d, default: -1);
+			local Boolean is eligible: d != '' && defIdx:has(key: d) && !disq:has(key: d)
+				&& lu > 0 && lu == useCounts:get(key: d, default: 0) && endAt > ii;
+			if { eligible && canUseScratchInterval(blk: blk, callFlags: callFlags, defAt: ii, endAt: endAt) } then {
+				local Int is picked: pickFreeScratchReg(regEnd: regEnd, ii: ii);
+				if { picked >= 0 } then {
+					result:set(key: d, value: pool:get(index: picked));
+					regEnd:set(index: picked, item: endAt);
+				}
+			}
+		}
+		return result;
+	}
+
+	local Function is analyzeEntrySkipZeroInit(IrFunction is fn){
+		if { fn:blocks:length() == 0 } then { return; }
+		local IrBlock is entry: fn:blocks:get(index: 0);
+		local Map of Boolean is seenLoad: Map();
+		times entry:insts:length() { (Int is ii)
+			match entry:insts:get(index: ii) when [
+				IrInst:Load: local Function(String is _d, String is slot, IrType is _ty){
+					seenLoad:set(key: slot, value: true);
+				},
+				IrInst:Store: local Function(String is slot, String is _v, IrType is _ty){
+					if { scalarAllocas:has(key: slot) && !addrTaken:has(key: slot) && !seenLoad:has(key: slot) } then {
+						skipZeroInit:set(key: slot, value: true);
+					}
+				},
+				else: {}
+			]
+		}
+	}
+
 	## Analyzes [fn] and assigns up to 5 hot scalar allocas / integer params / SSA values to `RBX`, `R12`..`R15`.
 	Function is analyze(IrFunction is fn, Boolean is disabled){
 		allocaRegs: Map();
@@ -337,6 +597,7 @@ Class is X64RegAlloc{
 		useCounts: Map();
 		addrTaken: Map();
 		scalarAllocas: Map();
+		skipZeroInit: Map();
 
 		local Map of Boolean is allocaCands: Map();
 		local Map of Boolean is floatSlots: Map();
@@ -351,6 +612,7 @@ Class is X64RegAlloc{
 		}
 		if { disabled } then { return; }
 
+		analyzeEntrySkipZeroInit(fn: fn);
 		collectCandidates(
 			fn: fn, allocaCands: allocaCands, floatSlots: floatSlots,
 			candNames: candNames, candKinds: candKinds

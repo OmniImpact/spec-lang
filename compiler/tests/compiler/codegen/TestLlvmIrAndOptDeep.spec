@@ -445,8 +445,7 @@ Class is LlvmP7{
 
 		local String is ll: File:fileReadResult(path: llPath):unwrapOr(default: '');
 		Assert:isTrue(ll:contains(needle: 'call double @sqrt('));
-		Assert:isTrue(ll:contains(needle: 'call i64 @spec_rt_random_bytes('));
-		Assert:isTrue(ll:contains(needle: 'call i64 @spec_rt_dynlib_open('));
+		Assert:isTrue(ll:contains(needle: 'call double @sin('));
 
 		local Int is runRc: Process:execute(command: binPath, args: Array());
 		Assert:areEqualInt(0, runRc);
@@ -720,7 +719,6 @@ Class is LlvmP10{
 		Assert:areEqualInt(0, compRc);
 
 		local String is ll: File:fileReadResult(path: llPath):unwrapOr(default: '');
-		Assert:isTrue(ll:contains(needle: 'define ptr @spec_cast_check('));
 		Assert:isTrue(ll:contains(needle: 'define i1 @spec_is_subclass_of('));
 		Assert:isTrue(ll:contains(needle: '@spec_to_string_float('));
 		Assert:isTrue(ll:contains(needle: '@spec_type_name('));

@@ -25,6 +25,7 @@ Class is SpecNativeLowerer{
 	local Map of Int is fnConstStrings: Map();
 	local Map of String is fnGlobalAddrs: Map();
 	local Map of Int is fnRegAliases: Map();
+	local Map of Int is blkScratchRegs: Map();
 	local Map of Int is fnAllocaBufs: Map();
 	local Map of String is fnFieldBases: Map();
 	local Map of Int is fnFieldDisps: Map();
@@ -372,15 +373,32 @@ Class is SpecNativeLowerer{
 		if { regAlloc:ssaRegs:has(key: val) } then {
 			return regAlloc:ssaRegs:get(key: val, default: -1);
 		}
+		if { blkScratchRegs:has(key: val) } then {
+			return blkScratchRegs:get(key: val, default: -1);
+		}
 		if { fnRegAliases:has(key: val) } then {
 			return fnRegAliases:get(key: val, default: -1);
 		}
 		return -1;
 	}
 
-	local Function is emitStoreResult(Map of Int is slots, Array of Int is nextOff, String is dst, Int is srcReg){
+	local Function of Boolean is hasRegTarget(String is dst){
+		return regAlloc:ssaRegs:has(key: dst) || blkScratchRegs:has(key: dst);
+	}
+
+	local Function of Int is targetRegFor(String is dst){
 		if { regAlloc:ssaRegs:has(key: dst) } then {
-			enc:movRR(dst: regAlloc:ssaRegs:get(key: dst, default: X64Encoder:RBX), src: srcReg);
+			return regAlloc:ssaRegs:get(key: dst, default: X64Encoder:RAX);
+		}
+		if { blkScratchRegs:has(key: dst) } then {
+			return blkScratchRegs:get(key: dst, default: X64Encoder:RAX);
+		}
+		return X64Encoder:RAX;
+	}
+
+	local Function is emitStoreResult(Map of Int is slots, Array of Int is nextOff, String is dst, Int is srcReg){
+		if { hasRegTarget(dst: dst) } then {
+			enc:movRR(dst: targetRegFor(dst: dst), src: srcReg);
 			return;
 		}
 		local Int is d: assignSlot(slots: slots, nextOff: nextOff, name: dst, bytes: 8);
@@ -1633,25 +1651,29 @@ Class is SpecNativeLowerer{
 				fnConstInts:set(key: dst, value: if({ value }, { 1 }, { 0 }));
 			},
 			IrInst:ConstString: local Function(String is dst, Int is strId){
-				if { !emitDebug && !regAlloc:ssaRegs:has(key: dst) && regAlloc:useCounts:get(key: dst, default: 0) <= 1 } then {
+				if { !emitDebug && !hasRegTarget(dst: dst) && regAlloc:useCounts:get(key: dst, default: 0) <= 1 } then {
 					fnConstStrings:set(key: dst, value: strId);
 					return;
 				}
-				local Int is dstReg: if({ regAlloc:ssaRegs:has(key: dst) }, { regAlloc:ssaRegs:get(key: dst, default: X64Encoder:RAX) }, { X64Encoder:RAX });
+				local Int is dstReg: targetRegFor(dst: dst);
 				emitAddrReloc(dstReg: dstReg, kind: AddrReloc:RODATA, off: stringHdrOffsets:get(key: "{{strId}}", default: 0));
-				if { !regAlloc:ssaRegs:has(key: dst) } then {
+				if { !hasRegTarget(dst: dst) } then {
 					enc:storeRbp(disp: assignSlot(slots: slots, nextOff: nextOff, name: dst, bytes: 8), src: X64Encoder:RAX);
 				}
 			},
 			IrInst:Alloca: local Function(String is slot, IrType is _ty){
 				if { regAlloc:allocaRegs:has(key: slot) } then {
-					local Int is reg: regAlloc:allocaRegs:get(key: slot, default: X64Encoder:RBX);
-					enc:xorRR(dst: reg, src: reg);
+					if { !regAlloc:skipZeroInit:has(key: slot) } then {
+						local Int is reg: regAlloc:allocaRegs:get(key: slot, default: X64Encoder:RBX);
+						enc:xorRR(dst: reg, src: reg);
+					}
 				} else {
 					local Int is storageDisp: assignSlot(slots: slots, nextOff: nextOff, name: "{{slot}}__buf", bytes: 8);
 					fnAllocaBufs:set(key: slot, value: storageDisp);
-					enc:xorRR(dst: X64Encoder:RAX, src: X64Encoder:RAX);
-					enc:storeRbp(disp: storageDisp, src: X64Encoder:RAX);
+					if { !regAlloc:skipZeroInit:has(key: slot) } then {
+						enc:xorRR(dst: X64Encoder:RAX, src: X64Encoder:RAX);
+						enc:storeRbp(disp: storageDisp, src: X64Encoder:RAX);
+					}
 				}
 			},
 			IrInst:AllocaStruct: local Function(String is slot, String is structName){
@@ -1666,23 +1688,23 @@ Class is SpecNativeLowerer{
 				if { regAlloc:allocaRegs:has(key: slot) } then {
 					emitStoreResult(slots: slots, nextOff: nextOff, dst: dst, srcReg: regAlloc:allocaRegs:get(key: slot, default: X64Encoder:RBX));
 				} else if { fnAllocaBufs:has(key: slot) } then {
-					local Int is targetReg: if({ regAlloc:ssaRegs:has(key: dst) }, { regAlloc:ssaRegs:get(key: dst, default: X64Encoder:RAX) }, { X64Encoder:RAX });
+					local Int is targetReg: targetRegFor(dst: dst);
 					enc:loadRbp(dst: targetReg, disp: fnAllocaBufs:get(key: slot, default: -8));
-					if { !regAlloc:ssaRegs:has(key: dst) } then {
+					if { !hasRegTarget(dst: dst) } then {
 						enc:storeRbp(disp: assignSlot(slots: slots, nextOff: nextOff, name: dst, bytes: 8), src: X64Encoder:RAX);
 					}
 				} else if { fnFieldBases:has(key: slot) } then {
 					local Int is baseReg: resolveRegOrLoad(slots: slots, val: fnFieldBases:get(key: slot, default: ''), scratchReg: X64Encoder:R10);
-					local Int is targetReg: if({ regAlloc:ssaRegs:has(key: dst) }, { regAlloc:ssaRegs:get(key: dst, default: X64Encoder:RAX) }, { X64Encoder:RAX });
+					local Int is targetReg: targetRegFor(dst: dst);
 					enc:loadMem(dst: targetReg, base: baseReg, disp: fnFieldDisps:get(key: slot, default: 0));
-					if { !regAlloc:ssaRegs:has(key: dst) } then {
+					if { !hasRegTarget(dst: dst) } then {
 						enc:storeRbp(disp: assignSlot(slots: slots, nextOff: nextOff, name: dst, bytes: 8), src: X64Encoder:RAX);
 					}
 				} else {
 					local Int is ptrReg: resolveRegOrLoad(slots: slots, val: slot, scratchReg: X64Encoder:R10);
-					local Int is targetReg: if({ regAlloc:ssaRegs:has(key: dst) }, { regAlloc:ssaRegs:get(key: dst, default: X64Encoder:RAX) }, { X64Encoder:RAX });
+					local Int is targetReg: targetRegFor(dst: dst);
 					enc:loadMem(dst: targetReg, base: ptrReg, disp: 0);
-					if { !regAlloc:ssaRegs:has(key: dst) } then {
+					if { !hasRegTarget(dst: dst) } then {
 						enc:storeRbp(disp: assignSlot(slots: slots, nextOff: nextOff, name: dst, bytes: 8), src: X64Encoder:RAX);
 					}
 				}
@@ -1728,13 +1750,13 @@ Class is SpecNativeLowerer{
 				fnFieldDisps:set(key: dst, value: index * 8);
 			},
 			IrInst:GlobalAddr: local Function(String is dst, String is globalName){
-				if { !emitDebug && !regAlloc:ssaRegs:has(key: dst) && regAlloc:useCounts:get(key: dst, default: 0) <= 1 } then {
+				if { !emitDebug && !hasRegTarget(dst: dst) && regAlloc:useCounts:get(key: dst, default: 0) <= 1 } then {
 					fnGlobalAddrs:set(key: dst, value: globalName);
 					return;
 				}
-				local Int is dstReg: if({ regAlloc:ssaRegs:has(key: dst) }, { regAlloc:ssaRegs:get(key: dst, default: X64Encoder:RAX) }, { X64Encoder:RAX });
+				local Int is dstReg: targetRegFor(dst: dst);
 				emitGlobalLoad(globalName: globalName, dstReg: dstReg);
-				if { !regAlloc:ssaRegs:has(key: dst) } then {
+				if { !hasRegTarget(dst: dst) } then {
 					enc:storeRbp(disp: assignSlot(slots: slots, nextOff: nextOff, name: dst, bytes: 8), src: X64Encoder:RAX);
 				}
 			},
@@ -1913,7 +1935,7 @@ Class is SpecNativeLowerer{
 		if { emitDebug } then { return false; }
 		return match blk:insts:get(index: ii) when [
 			IrInst:Load: local Function of Boolean(String is dst, String is slot, IrType is _ty){
-				if { regAlloc:ssaRegs:has(key: dst) } then { return false; }
+				if { hasRegTarget(dst: dst) } then { return false; }
 				if { regAlloc:allocaRegs:has(key: slot) } then {
 					if { regAlloc:isLoadLocalBeforeStore(blk: blk, loadIdx: ii, dst: dst, slot: slot) } then {
 						fnRegAliases:set(key: dst, value: regAlloc:allocaRegs:get(key: slot, default: X64Encoder:RBX));
@@ -2090,6 +2112,7 @@ Class is SpecNativeLowerer{
 		fnConstStrings: Map();
 		fnGlobalAddrs: Map();
 		fnRegAliases: Map();
+		blkScratchRegs: Map();
 		fnAllocaBufs: Map();
 		fnFieldBases: Map();
 		fnFieldDisps: Map();
@@ -2111,6 +2134,7 @@ Class is SpecNativeLowerer{
 
 		times fn:blocks:length() { (Int is bi)
 			local IrBlock is blk: fn:blocks:get(index: bi);
+			blkScratchRegs: regAlloc:allocateBlockScratch(blk: blk, disabled: emitDebug);
 			curNextBlock: if({ bi + 1 < fn:blocks:length() }, { fn:blocks:get(index: bi + 1):label }, { '' });
 			labelPositions:set(key: blk:label, value: enc:pos());
 			local Int is ii: 0;
@@ -2134,6 +2158,7 @@ Class is SpecNativeLowerer{
 				}
 			}
 		}
+		blkScratchRegs: Map();
 		curNextBlock: '';
 
 		local Int is totalFrame: (nextOff:get(index: 0, default: 0) + 15) & -16;
@@ -2452,6 +2477,7 @@ Class is SpecNativeLowerer{
 		fnConstStrings: Map();
 		fnGlobalAddrs: Map();
 		fnRegAliases: Map();
+		blkScratchRegs: Map();
 		fnAllocaBufs: Map();
 		fnFieldBases: Map();
 		fnFieldDisps: Map();
@@ -2584,7 +2610,41 @@ Class is SpecNativeLowerer{
 		}
 	}
 
+	local Function of Map of Boolean is collectUsedRuntimeSyms(Array of IrFunction is reachable){
+		local Map of Boolean is used: Map();
+		times reachable:length() { (Int is fi)
+			local IrFunction is fn: reachable:get(index: fi);
+			times fn:blocks:length() { (Int is bi)
+				local IrBlock is blk: fn:blocks:get(index: bi);
+				times blk:insts:length() { (Int is ii)
+					match blk:insts:get(index: ii) when [
+						IrInst:IrCall: local Function(String is _d, Boolean is _h, IrType is _r, String is callee, [IrType] is _at, [String] is _args){
+							used:set(key: stripAt(sym: callee), value: true);
+						},
+						IrInst:IrCallVariadic: local Function(
+							String is _d, Boolean is _h, IrType is _r, String is callee,
+							[IrType] is _ft, [IrType] is _at, [String] is _args
+						){
+							used:set(key: stripAt(sym: callee), value: true);
+						},
+						IrInst:GlobalAddr: local Function(String is _d, String is globalName){
+							used:set(key: stripAt(sym: globalName), value: true);
+						},
+						IrInst:BinOp: local Function(String is _d, String is op, String is _l, String is _r, IrType is ty){
+							if { op == '%' && isFloatType(ty: ty) } then {
+								used:set(key: 'fmod', value: true);
+							}
+						},
+						else: {}
+					]
+				}
+			}
+		}
+		return used;
+	}
+
 	local Function is attachSymbolAndDebugSections(Int is textVaddr, Int is textLen, String is inputPath){
+		if { !emitDebug } then { return; }
 		dbg:addFuncSymbol(name: '_start', startOff: rt:startOffset, size: 16);
 		if { rt:runtimeOffsets:has(key: 'spec_panic') } then {
 			dbg:addFuncSymbol(name: 'spec_panic', startOff: rt:runtimeOffsets:get(key: 'spec_panic', default: 0), size: 32);
@@ -2641,9 +2701,10 @@ Class is SpecNativeLowerer{
 			needsLibm: dynFlags:get(index: 1, default: false),
 			extSyms: extSyms
 		);
+		local Map of Boolean is usedRtSyms: collectUsedRuntimeSyms(reachable: reachable);
 		rt:emitAll(
 			enc: enc, dataOffs: globalDataOffsets, rodataOffs: stringCstrOffsets,
-			features: features, gotOffsets: elf:gotSymOffsets, isDynamic: elf:isDynamic
+			features: features, gotOffsets: elf:gotSymOffsets, isDynamic: elf:isDynamic, usedSyms: usedRtSyms
 		);
 		times reachable:length() { (Int is ri)
 			knownFnNames:set(key: reachable:get(index: ri):name, value: true);
