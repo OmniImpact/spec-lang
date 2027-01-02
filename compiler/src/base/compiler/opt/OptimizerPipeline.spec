@@ -10,7 +10,7 @@ Class is OptimizerPipeline{
 		['base', 'compiler', 'opt', [
 			SpecOptimizer, ConstantFoldPass, ConstFieldPass, ClosureSpecPass, ArcPeepholePass, ArcBorrowPass, PoolElisionPass,
 			IrInlinePass, WrapperUnwrapPass, ConcatFusionPass, StackAllocPass, AllocaPromoPass, InlineHintPass, DevirtPass,
-			IrSmallUnrollPass, IrLicmPass, IrSimdLoopPass, IrPrunePass
+			IrSmallUnrollPass, IrLicmPass, IrSimdLoopPass, IrPrunePass, PanicAnalysis
 		]],
 		['base', 'compiler', 'ir', [IrFunction, IrModule]],
 		['base', 'struct', Array],
@@ -130,6 +130,7 @@ Class is OptimizerPipeline{
 	Function is run(IrModule is mod){
 		local [Boolean] is wasDetached: [];
 		local [IrFunction] is externs: detachExternFunctions(mod: mod, wasDetachedOut: wasDetached);
+		PanicAnalysis:markNoReturn(mod: mod);
 		times passes:length() { (Int is i)
 			passes:get(index: i):runOnModule(mod: mod);
 		}
@@ -147,6 +148,7 @@ Class is OptimizerPipeline{
 	){
 		local [Boolean] is wasDetached: [];
 		local [IrFunction] is externs: detachExternFunctions(mod: mod, wasDetachedOut: wasDetached);
+		PanicAnalysis:markNoReturnScoped(mod: mod, scope: scope, threads: threads);
 		local Int is total: passes:length();
 		times total { (Int is i)
 			if { isCancelled() } then {

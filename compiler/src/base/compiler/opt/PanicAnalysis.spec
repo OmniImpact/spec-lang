@@ -22,7 +22,8 @@ Class is PanicAnalysis{
 			IrInst:IrCall: local Function of Boolean(
 				String is _d, Boolean is _hd, IrType is _rt, String is callee, [IrType] is _at, [String] is _args
 			){
-				return RuntimeSymbols:isPanic(callee: callee) || alwaysPanic:has(key: callee);
+				local String is bare: if({ callee:startsWith(prefix: '@') }, { callee:substring(start: 1, end: callee:length()) }, { callee });
+				return RuntimeSymbols:isPanic(callee: bare) || alwaysPanic:has(key: bare);
 			},
 			else: { return false; }
 		]);
@@ -92,7 +93,8 @@ Class is PanicAnalysis{
 					IrInst:IrCall: local Function of Boolean(
 						String is _d, Boolean is _hd, IrType is _rt, String is callee, [IrType] is _at, [String] is _args
 					){
-						return targets:has(key: callee);
+						local String is bare: if({ callee:startsWith(prefix: '@') }, { callee:substring(start: 1, end: callee:length()) }, { callee });
+						return targets:has(key: bare);
 					},
 					else: { return false; }
 				]);
@@ -225,6 +227,30 @@ Class is PanicAnalysis{
 			} else {
 				frontier: nextFrontier;
 				filterFrontier: true;
+			}
+		}
+		return alwaysPanic;
+	}
+
+	## Marks `fn:isNoReturn = true` for all always-panicking functions in [mod] and returns the set.
+	held Function of Map of Boolean is markNoReturnScoped(IrModule is mod, ThreadScope is scope, Int is threads: 1){
+		local Map of Boolean is alwaysPanic: PanicAnalysis:computeScoped(mod: mod, scope: scope, threads: threads);
+		times mod:functions:length() { (Int is fi)
+			local IrFunction is fn: mod:functions:get(index: fi);
+			if { !fn:isExternal && alwaysPanic:has(key: fn:name) } then {
+				fn:isNoReturn: true;
+			}
+		}
+		return alwaysPanic;
+	}
+
+	## Single-threaded variant of [markNoReturnScoped].
+	held Function of Map of Boolean is markNoReturn(IrModule is mod){
+		local Map of Boolean is alwaysPanic: PanicAnalysis:compute(mod: mod);
+		times mod:functions:length() { (Int is fi)
+			local IrFunction is fn: mod:functions:get(index: fi);
+			if { !fn:isExternal && alwaysPanic:has(key: fn:name) } then {
+				fn:isNoReturn: true;
 			}
 		}
 		return alwaysPanic;

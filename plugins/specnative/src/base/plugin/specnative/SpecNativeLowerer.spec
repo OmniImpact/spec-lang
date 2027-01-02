@@ -22,6 +22,7 @@ Class is SpecNativeLowerer{
 	local Elf64Writer is elf: ();
 	local Elf64DebugEmitter is dbg: ();
 	local NativePipeline is pipeline: ();
+	local NativeLoopAndColdPass is loopColdPass: ();
 	local NativeFnPlan is curPlan: ();
 	local X64RegAlloc is regAlloc: ();
 	local NativeDataLayout is layout: ();
@@ -2564,7 +2565,8 @@ Class is SpecNativeLowerer{
 		dbg: Elf64DebugEmitter();
 		regAlloc: X64RegAlloc();
 		pipeline: NativePipeline();
-		pipeline:register(pass: NativeLoopAndColdPass());
+		loopColdPass: NativeLoopAndColdPass();
+		pipeline:register(pass: loopColdPass);
 		pipeline:register(pass: regAlloc);
 		pipeline:register(pass: NativeBlockLayoutPass());
 		pipeline:register(pass: NativeLeafFramePass());
@@ -2635,6 +2637,15 @@ Class is SpecNativeLowerer{
 		}
 	}
 
+	local Function is seedNoReturnFns(IrModule is mod){
+		local Map of Boolean is nr: Map();
+		times mod:functions:length() { (Int is fi)
+			local IrFunction is fn: mod:functions:get(index: fi);
+			if { fn:isNoReturn } then { nr:set(key: fn:name, value: true); }
+		}
+		loopColdPass:noReturnFns: nr;
+	}
+
 	## Lowers a contiguous slice `[sIdx, eIdx)` of [reachable] into an isolated [LoweredChunk].
 	Function of LoweredChunk is lowerRangeChunk(
 		IrModule is mod,
@@ -2648,6 +2659,7 @@ Class is SpecNativeLowerer{
 	){
 		resetState();
 		curMod: mod;
+		seedNoReturnFns(mod: mod);
 		emitDebug: false;
 		optLevel: optLvl;
 		layout: sharedLayout;
@@ -3047,6 +3059,7 @@ Class is SpecNativeLowerer{
 	){
 		resetState();
 		curMod: mod;
+		seedNoReturnFns(mod: mod);
 		emitDebug: debugMode;
 		optLevel: if({ debugMode }, { 0 }, { optLvl });
 		local String is entryName: 'main';

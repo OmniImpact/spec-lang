@@ -8,7 +8,7 @@ Class of SpecOptimizer is AllocaPromoPass{
 	replace [String] is namespace: ['base', 'compiler', 'opt'];
 
 	merge [[String]] is using: [
-		['base', 'compiler', 'opt', SpecOptimizer],
+		['base', 'compiler', 'opt', [SpecOptimizer, IrLoopAnalysis]],
 		['base', 'compiler', 'ir', [IrModule, IrFunction, IrBlock, IrInst, IrType]],
 		['base', 'struct', Map],
 		['base', 'sys', 'thread', ThreadScope]
@@ -47,7 +47,8 @@ Class of SpecOptimizer is AllocaPromoPass{
 	local Function of String is resolveSubst(String is reg, Map of String is subst){
 		local String is cur: reg;
 		local Int is hops: 0;
-		while { subst:has(key: cur) && hops < 32 } {
+		local Int is maxHops: subst:length() + 1;
+		while { subst:has(key: cur) && hops < maxHops } {
 			local String is next: subst:get(key: cur, default: cur);
 			if { next == '' || next == cur } then { return cur; }
 			cur: next;
@@ -160,6 +161,8 @@ Class of SpecOptimizer is AllocaPromoPass{
 		Map of String is singleStoreVal,
 		Map of Int is loadCount,
 		Map of Int is loadBlock,
+		Map of [Int] is loadBlocks,
+		Map of Int is blkFirstLoad,
 		Map of Int is firstLoadIdx,
 		Map of Int is entryFirstLoadIdx,
 		Map of Int is firstStoreIdx
@@ -177,6 +180,13 @@ Class of SpecOptimizer is AllocaPromoPass{
 								loadCount:set(key: slot, value: lc);
 								if { bi == 0 && !entryFirstLoadIdx:has(key: slot) } then {
 									entryFirstLoadIdx:set(key: slot, value: ii);
+								}
+								local String is bk: "{{slot}}@{{bi}}";
+								if { !blkFirstLoad:has(key: bk) } then {
+									blkFirstLoad:set(key: bk, value: ii);
+									local [Int] is lbs: loadBlocks:get(key: slot, default: []);
+									lbs:push(item: bi);
+									loadBlocks:set(key: slot, value: lbs);
 								}
 								if { !loadBlock:has(key: slot) } then {
 									loadBlock:set(key: slot, value: bi);
@@ -279,6 +289,142 @@ Class of SpecOptimizer is AllocaPromoPass{
 		}
 	}
 
+	local Function is forwardIntraBlockLoads(IrFunction is fn, Map of IrType is allocTy, Map of Boolean is escaped){
+		local Map of String is subst: Map();
+		local Boolean is anyFwd: false;
+		times fn:blocks:length() { (Int is bi)
+			local IrBlock is blk: fn:blocks:get(index: bi);
+			local Map of String is curVal: Map();
+			local [IrInst] is nextInsts: [];
+			local [Int] is nextLines: [];
+			local [Int] is nextCols: [];
+			local Int is nLines: blk:instLines:length();
+			local Int is nCols: blk:instCols:length();
+			times blk:insts:length() { (Int is ii)
+				local IrInst is inst: blk:insts:get(index: ii);
+				local Int is ln: if({ ii < nLines }, { blk:instLines:get(index: ii) }, { 0 });
+				local Int is col: if({ ii < nCols }, { blk:instCols:get(index: ii) }, { 1 });
+				local Boolean is drop: false;
+				match inst when [
+					IrInst:Store: local Function(String is slot, String is val, IrType is ty){
+						if { allocTy:has(key: slot) && !escaped:has(key: slot) && allocTy:get(key: slot, default: IrType:Void) == ty } then {
+							curVal:set(key: slot, value: resolveSubst(reg: val, subst: subst));
+						}
+					},
+					IrInst:Load: local Function(String is dst, String is slot, IrType is ty){
+						if { allocTy:has(key: slot) && !escaped:has(key: slot) && allocTy:get(key: slot, default: IrType:Void) == ty && curVal:has(key: slot) } then {
+							subst:set(key: dst, value: curVal:get(key: slot, default: ''));
+							drop: true;
+							anyFwd: true;
+						}
+					},
+					else: {}
+				]
+				if { !drop } then {
+					nextInsts:push(item: inst);
+					nextLines:push(item: ln);
+					nextCols:push(item: col);
+				}
+			}
+			if { nextInsts:length() != blk:insts:length() } then {
+				blk:insts: nextInsts;
+				blk:instLines: nextLines;
+				blk:instCols: nextCols;
+			}
+		}
+		if { !anyFwd } then { return; }
+		times fn:blocks:length() { (Int is bi)
+			local IrBlock is blk: fn:blocks:get(index: bi);
+			times blk:insts:length() { (Int is ii)
+				blk:insts:set(index: ii, item: rewriteInst(inst: blk:insts:get(index: ii), subst: subst));
+			}
+		}
+	}
+
+	local Function of Boolean is storeDominatesAllLoads(
+		Int is sb,
+		Int is sIdx,
+		String is slot,
+		Map of [Int] is loadBlocks,
+		Map of Int is blkFirstLoad,
+		[[Boolean]] is dom
+	){
+		local Int is sameFirst: blkFirstLoad:get(key: "{{slot}}@{{sb}}", default: -1);
+		if { sameFirst >= 0 && sameFirst < sIdx } then { return false; }
+		local [Int] is lbs: loadBlocks:get(key: slot, default: []);
+		times lbs:length() { (Int is i)
+			local Int is lb: lbs:get(index: i);
+			if { lb < 0 || lb >= dom:length() || sb >= dom:get(index: lb):length() || !dom:get(index: lb):get(index: sb) } then {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	local Function of Int is classifyPromotableAllocas(
+		IrFunction is fn,
+		[String] is allocaOrder,
+		Map of Boolean is escaped,
+		Map of Int is storeCount,
+		Map of Int is storeBlock,
+		Map of Int is storeIdx,
+		Map of Int is loadCount,
+		Map of Int is loadBlock,
+		Map of [Int] is loadBlocks,
+		Map of Int is blkFirstLoad,
+		Map of Int is firstLoadIdx,
+		Map of Int is entryFirstLoadIdx,
+		Map of Int is firstStoreIdx,
+		Map of Boolean is entryPromo,
+		Map of Int is localPromo
+	){
+		local [[Boolean]] is dom: [];
+		local Boolean is domReady: false;
+		local Int is promoCount: 0;
+		times allocaOrder:length() { (Int is ai)
+			local String is slot: allocaOrder:get(index: ai);
+			if { !escaped:has(key: slot) } then {
+				local Int is sc: storeCount:get(key: slot, default: 0);
+				local Int is lc: loadCount:get(key: slot, default: 0);
+				if { lc == 0 } then {
+					entryPromo:set(key: slot, value: true);
+					promoCount++;
+				} else {
+					local Int is sb: storeBlock:get(key: slot, default: -2);
+					local Int is lb: loadBlock:get(key: slot, default: -1);
+					if { sc == 1 && sb == 0 } then {
+						local Int is efl: entryFirstLoadIdx:get(key: slot, default: -1);
+						if { efl < 0 || efl >= storeIdx:get(key: slot, default: 0) } then {
+							entryPromo:set(key: slot, value: true);
+							promoCount++;
+						}
+					} else if { sc == 1 && sb > 0 } then {
+						if { !domReady } then {
+							local IrLoopAnalysis is la: ();
+							local Map of Int is lMap: la:buildLabelMap(fn: fn);
+							local [[Int]] is preds: la:buildPreds(fn: fn, labelIdx: lMap);
+							local [Boolean] is reach: la:computeReachable(fn: fn, labelIdx: lMap);
+							dom: la:computeDominators(fn: fn, preds: preds, reach: reach);
+							domReady: true;
+						}
+						local Boolean is domOk: storeDominatesAllLoads(
+							sb: sb, sIdx: storeIdx:get(key: slot, default: 0), slot: slot,
+							loadBlocks: loadBlocks, blkFirstLoad: blkFirstLoad, dom: dom
+						);
+						if { domOk } then {
+							entryPromo:set(key: slot, value: true);
+							promoCount++;
+						}
+					} else if { sc >= 1 && sb >= 0 && lb == sb && firstStoreIdx:get(key: slot, default: 0) < firstLoadIdx:get(key: slot, default: 0) } then {
+						localPromo:set(key: slot, value: sb);
+						promoCount++;
+					}
+				}
+			}
+		}
+		return promoCount;
+	}
+
 	replace Function is runOnFunction(IrFunction is fn){
 		if { fn:isExternal || fn:blocks:length() == 0 } then { return; }
 
@@ -315,6 +461,8 @@ Class of SpecOptimizer is AllocaPromoPass{
 		local Map of String is singleStoreVal: Map();
 		local Map of Int is loadCount: Map();
 		local Map of Int is loadBlock: Map();
+		local Map of [Int] is loadBlocks: Map();
+		local Map of Int is blkFirstLoad: Map();
 		local Map of Int is firstLoadIdx: Map();
 		local Map of Int is entryFirstLoadIdx: Map();
 		local Map of Int is firstStoreIdx: Map();
@@ -323,48 +471,52 @@ Class of SpecOptimizer is AllocaPromoPass{
 			fn: fn, allocTy: allocTy, escaped: escaped,
 			storeCount: storeCount, storeBlock: storeBlock, storeIdx: storeIdx,
 			singleStoreVal: singleStoreVal, loadCount: loadCount, loadBlock: loadBlock,
+			loadBlocks: loadBlocks, blkFirstLoad: blkFirstLoad,
+			firstLoadIdx: firstLoadIdx, entryFirstLoadIdx: entryFirstLoadIdx, firstStoreIdx: firstStoreIdx
+		);
+		forwardIntraBlockLoads(fn: fn, allocTy: allocTy, escaped: escaped);
+
+		storeCount: Map();
+		storeBlock: Map();
+		storeIdx: Map();
+		singleStoreVal: Map();
+		loadCount: Map();
+		loadBlock: Map();
+		loadBlocks: Map();
+		blkFirstLoad: Map();
+		firstLoadIdx: Map();
+		entryFirstLoadIdx: Map();
+		firstStoreIdx: Map();
+		scanAllocaUses(
+			fn: fn, allocTy: allocTy, escaped: escaped,
+			storeCount: storeCount, storeBlock: storeBlock, storeIdx: storeIdx,
+			singleStoreVal: singleStoreVal, loadCount: loadCount, loadBlock: loadBlock,
+			loadBlocks: loadBlocks, blkFirstLoad: blkFirstLoad,
 			firstLoadIdx: firstLoadIdx, entryFirstLoadIdx: entryFirstLoadIdx, firstStoreIdx: firstStoreIdx
 		);
 
-		# Classify promotable allocas:
-		#   entryPromo[slot] = true -> single store in entry block dominating all loads (or dead alloca)
-		#   localPromo[slot] = blockIdx -> all stores and loads in one block, first store precedes first load
 		local Map of Boolean is entryPromo: Map();
 		local Map of Int is localPromo: Map();
-		local Int is promoCount: 0;
-		times allocaOrder:length() { (Int is ai)
-			local String is slot: allocaOrder:get(index: ai);
-			if { !escaped:has(key: slot) } then {
-				local Int is sc: storeCount:get(key: slot, default: 0);
-				local Int is lc: loadCount:get(key: slot, default: 0);
-				if { sc == 0 && lc == 0 } then {
-					entryPromo:set(key: slot, value: true);
-					promoCount++;
-				} else {
-					local Int is sb: storeBlock:get(key: slot, default: -2);
-					local Int is lb: loadBlock:get(key: slot, default: -1);
-					if { sc == 1 && sb == 0 } then {
-						local Int is efl: entryFirstLoadIdx:get(key: slot, default: -1);
-						if { efl < 0 || efl >= storeIdx:get(key: slot, default: 0) } then {
-							entryPromo:set(key: slot, value: true);
-							promoCount++;
-						}
-					} else {
-						if { sc >= 1 && sb >= 0 && (lc == 0 || (lb == sb && firstStoreIdx:get(key: slot, default: 0) < firstLoadIdx:get(key: slot, default: 0))) } then {
-							localPromo:set(key: slot, value: sb);
-							promoCount++;
-						}
-					}
-				}
-			}
-		}
+		local Int is promoCount: classifyPromotableAllocas(
+			fn: fn, allocaOrder: allocaOrder, escaped: escaped,
+			storeCount: storeCount, storeBlock: storeBlock, storeIdx: storeIdx,
+			loadCount: loadCount, loadBlock: loadBlock, loadBlocks: loadBlocks,
+			blkFirstLoad: blkFirstLoad, firstLoadIdx: firstLoadIdx,
+			entryFirstLoadIdx: entryFirstLoadIdx, firstStoreIdx: firstStoreIdx,
+			entryPromo: entryPromo, localPromo: localPromo
+		);
 		if { promoCount == 0 } then { return; }
-		applyPromotions(fn: fn, entryPromo: entryPromo, localPromo: localPromo);
+		applyPromotions(fn: fn, entryPromo: entryPromo, localPromo: localPromo, singleStoreVal: singleStoreVal);
 	}
 
-	local Function is applyPromotions(IrFunction is fn, Map of Boolean is entryPromo, Map of Int is localPromo){
+	local Function is applyPromotions(IrFunction is fn, Map of Boolean is entryPromo, Map of Int is localPromo, Map of String is singleStoreVal){
 		local Map of String is subst: Map();
 		local Map of String is entryVals: Map();
+		each entryPromo:keys() { (String is ek)
+			if { singleStoreVal:has(key: ek) } then {
+				entryVals:set(key: ek, value: singleStoreVal:get(key: ek, default: ''));
+			}
+		}
 		times fn:blocks:length() { (Int is bi)
 			local IrBlock is blk: fn:blocks:get(index: bi);
 			local Map of String is blockVals: Map();

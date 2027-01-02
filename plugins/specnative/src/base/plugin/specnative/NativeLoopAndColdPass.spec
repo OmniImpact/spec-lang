@@ -11,6 +11,8 @@ Class of INativePass is NativeLoopAndColdPass{
 		['base', 'struct', [Array, Map]]
 	];
 
+	Map of Boolean is noReturnFns: Map();
+
 	replace Function of String is name(){
 		return 'native-loop-cold';
 	}
@@ -87,7 +89,7 @@ Class of INativePass is NativeLoopAndColdPass{
 					},
 					IrInst:IrCall: local Function(String is _d, Boolean is _h, IrType is _r, String is callee, [IrType] is _at, [String] is args){
 						local String is bare: stripAt(sym: callee);
-						local Boolean is isTrap: RuntimeSymbols:isPanic(callee: bare);
+						local Boolean is isTrap: RuntimeSymbols:isPanic(callee: bare) || noReturnFns:has(key: bare);
 						if { isTrap } then {
 							cold: true;
 						}
