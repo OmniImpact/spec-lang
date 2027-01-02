@@ -27,6 +27,7 @@ Class is IrLibCacheEmitter{
 	local Map of Boolean is loadedSpecSliceIds: Map();
 	local Map of Boolean is inProgressSpecSliceIds: Map();
 	local Map of DecodedLibMeta is preDecodedMeta: Map();
+	local Map of Boolean is uncachedDefinedFns: Map();
 
 	replace Function is init(IrBuilder is b){
 		:b: b;
@@ -639,6 +640,10 @@ Class is IrLibCacheEmitter{
 			}
 			return;
 		}
+		if { !slice:fnNames:has(key: sym) && uncachedDefinedFns:has(key: sym) } then {
+			hasUncachedSpecRef:set(index: 0, item: true);
+			return;
+		}
 		if { !slice:fnNames:has(key: sym) && specFnByName:has(key: sym) } then {
 			if { fromStruct } then {
 				hasUncachedSpecRef:set(index: 0, item: true);
@@ -676,12 +681,24 @@ Class is IrLibCacheEmitter{
 		}
 	}
 
+	local Function of Boolean is isSharedSyntheticThunk(String is fnName){
+		return fnName:startsWith(prefix: '__ctor_ref_') || fnName:startsWith(prefix: '__held_ref_')
+			|| fnName:startsWith(prefix: '__bound_def_')
+			|| fnName == 'SpecUnion__destroy' || fnName == 'SpecUnion__visit'
+			|| fnName == '__bound_self_destroy' || fnName == '__bound_self_visit';
+	}
+
 	local Function is finalizePendingLibSlices(){
 		if { b:pendingLibSlices:length() == 0 } then { return; }
 		local Map of IrFunction is specFnByName: Map();
+		uncachedDefinedFns: Map();
 		each b:mod:functions { (IrFunction is mf0)
-			if { mf0:isSpecializedGeneric && !mf0:isExternal } then {
-				specFnByName:set(key: mf0:name, value: mf0);
+			if { !mf0:isExternal } then {
+				if { mf0:isSpecializedGeneric } then {
+					specFnByName:set(key: mf0:name, value: mf0);
+				} else if { !fnToSpecSliceDep:has(key: mf0:name) && !isSharedSyntheticThunk(fnName: mf0:name) } then {
+					uncachedDefinedFns:set(key: mf0:name, value: true);
+				}
 			}
 		}
 		local [LibCacheSlice] is activeSlices: b:pendingLibSlices;
@@ -698,6 +715,7 @@ Class is IrLibCacheEmitter{
 					changed: true;
 					each slice:fnsList { (IrFunction is droppedFn)
 						fnToSpecSliceDep:remove(key: droppedFn:name);
+						uncachedDefinedFns:set(key: droppedFn:name, value: true);
 					}
 				}
 			}
