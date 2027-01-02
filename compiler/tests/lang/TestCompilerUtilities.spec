@@ -14,10 +14,10 @@ Class of SpecUnitTest is TestCompilerUtilities{
 		['base', 'compiler', 'loader', [Loader, InstanceImportSynthesizer]],
 		['base', 'compiler', 'checker', [TypeChecker, CheckerScopeState, TypeAssignability, ThreadingChecker, AccessAndVisibilityChecker]],
 		['base', 'compiler', 'checker', as SemTypes()],
-		['base', 'compiler', 'ir', [ClassAbiHash, IrType]],
+		['base', 'compiler', 'ir', [ClassAbiHash, IrBlock, IrFunction, IrInst, IrModule, IrType]],
 		['base', 'compiler', 'lower', [IrBuilder, IrFnState, ControlFlowCallLowerer, InlineScopeSnapshot, GenericSpecializer]],
 		['base', 'plugin', 'specllvm', [LlvmInstEmitter, LlvmStructLayout, LlvmRuntimePrelude]],
-		['base', 'compiler', 'opt', OptimizerPipeline],
+		['base', 'compiler', 'opt', [IrInlinePass, OptimizerPipeline]],
 		['base', 'sys', [DateTime, SourceLocation]],
 		['base', 'sys', [as DateTime(), as File()]]
 	];
@@ -210,6 +210,53 @@ Class of SpecUnitTest is TestCompilerUtilities{
 		Assert:isTrue(names:contains(needle: 'ir-licm'));
 		Assert:isTrue(names:contains(needle: 'ir-prune'));
 		Assert:isTrue(LlvmRuntimePrelude:definedSymbols():length() >= 45);
+	}
+
+	## Verifies IrInlinePass performs 2-level tiny-leaf inlining (outer -> mid -> leaf).
+	Function is testIrInlinePassTwoLevelTinyLeaf(){
+		local IrModule is mod: ();
+		local IrFunction is leaf: (name: 'leafAdd1', retType: IrType:I64);
+		leaf:addParam(name: '%x', ty: IrType:I64);
+		local IrBlock is lb: leaf:addBlock(label: 'entry');
+		lb:append(inst: IrInst:ConstInt(dst: '%one', value: 1));
+		lb:append(inst: IrInst:BinOp(dst: '%r', op: '+', lhs: '%x', rhs: '%one', ty: IrType:I64));
+		lb:append(inst: IrInst:Ret(hasVal: true, val: '%r', ty: IrType:I64));
+
+		local IrFunction is mid: (name: 'midDouble', retType: IrType:I64);
+		mid:addParam(name: '%y', ty: IrType:I64);
+		local IrBlock is mb: mid:addBlock(label: 'entry');
+		mb:append(inst: IrInst:IrCall(dst: '%a', hasDst: true, retType: IrType:I64, callee: 'leafAdd1', argTypes: [IrType:I64], args: ['%y']));
+		mb:append(inst: IrInst:BinOp(dst: '%b', op: '+', lhs: '%a', rhs: '%a', ty: IrType:I64));
+		mb:append(inst: IrInst:Ret(hasVal: true, val: '%b', ty: IrType:I64));
+
+		local IrFunction is outer: (name: 'outerFn', retType: IrType:I64);
+		outer:addParam(name: '%z', ty: IrType:I64);
+		local IrBlock is ob: outer:addBlock(label: 'entry');
+		ob:append(inst: IrInst:IrCall(dst: '%res', hasDst: true, retType: IrType:I64, callee: 'midDouble', argTypes: [IrType:I64], args: ['%z']));
+		ob:append(inst: IrInst:Ret(hasVal: true, val: '%res', ty: IrType:I64));
+
+		mod:addFunction(fn: leaf);
+		mod:addFunction(fn: mid);
+		mod:addFunction(fn: outer);
+
+		local IrInlinePass is pass: ();
+		pass:runOnModule(mod: mod);
+
+		local Boolean is hasCallLeft: false;
+		times outer:blocks:length() { (Int is bi)
+			local IrBlock is blk: outer:blocks:get(index: bi);
+			times blk:insts:length() { (Int is ii)
+				match blk:insts:get(index: ii) when [
+					IrInst:IrCall: local Function(String is _d, Boolean is _hd, IrType is _rt, String is callee, [IrType] is _at, [String] is _args){
+						if { callee == 'midDouble' || callee == 'leafAdd1' } then {
+							hasCallLeft: true;
+						}
+					},
+					else: {}
+				]
+			}
+		}
+		Assert:isFalse(hasCallLeft);
 	}
 
 	## Verifies semTypeFromAst distinguishes top-level unions from container union arguments.
