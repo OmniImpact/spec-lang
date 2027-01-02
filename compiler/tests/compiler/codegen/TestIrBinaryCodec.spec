@@ -7,7 +7,7 @@ Class of SpecUnitTest is TestIrBinaryCodec{
 	merge [[String]] is using: [
 		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()],
-		['base', 'compiler', 'ir', [IrModule, IrStruct, IrFunction, IrType, as IrBinaryCodec(), as PackageCacheKey()]],
+		['base', 'compiler', 'ir', [IrBlock, IrModule, IrStruct, IrFunction, IrInst, IrType, as IrBinaryCodec(), as PackageCacheKey()]],
 		['base', 'struct', Map],
 		['base', 'sys', as File()],
 		['base', 'sys', as Uri()]
@@ -116,5 +116,74 @@ Class of SpecUnitTest is TestIrBinaryCodec{
 		Assert:areEqualInt(-1, IrBinaryCodec:decodeStdlibMeta(
 			data: 'BAD!', targetMod: IrModule(), seenFns: Map(), unitVariantsOut: []
 		));
+	}
+
+	Function is testIrSliceRoundTripAndStringRemap(){
+		local IrModule is srcMod: ();
+		srcMod:internStringLiteral(value: 'unused_s0');
+		local Int is sidA: srcMod:internStringLiteral(value: 'hello_slice');
+		local Int is sidB: srcMod:internStringLiteral(value: 'world_slice');
+
+		local IrFunction is fn: (name: 'Slice_compute', retType: IrType:I64);
+		fn:isLeaf: true;
+		fn:alwaysInline: true;
+		fn:sourceFile: 'stdlib/src/base/Demo.spec';
+		fn:line: 42;
+		fn:addParam(name: 'a', ty: IrType:I64);
+		local IrBlock is blk: fn:addBlock(label: 'entry');
+		blk:loopDepth: 1;
+		blk:isCold: false;
+		blk:appendAt(inst: IrInst:ConstString(dst: '%s0', strId: sidA), line: 43, col: 2);
+		blk:appendAt(inst: IrInst:ConstString(dst: '%s1', strId: sidB), line: 44, col: 3);
+		blk:appendAt(inst: IrInst:ConstInt(dst: '%c1', value: 7), line: 45, col: 1);
+		blk:appendAt(inst: IrInst:BinOp(dst: '%sum', op: '+', lhs: '%a', rhs: '%c1', ty: IrType:I64), line: 46, col: 1);
+		blk:appendAt(inst: IrInst:Ret(hasVal: true, val: '%sum', ty: IrType:I64), line: 47, col: 1);
+
+		local String is blob: IrBinaryCodec:encodeIrSlice(fns: [fn], strings: srcMod:stringLiterals);
+		Assert:isTrue(blob:length() > 16);
+
+		# Decode into a module that already has different strings so IDs must be remapped.
+		local IrModule is dstMod: ();
+		dstMod:internStringLiteral(value: 'pre0');
+		dstMod:internStringLiteral(value: 'pre1');
+		local [IrFunction] is decFns: IrBinaryCodec:decodeIrSlice(data: blob, targetMod: dstMod);
+		Assert:areEqualInt(1, decFns:length());
+		local IrFunction is dFn: decFns:get(index: 0);
+		Assert:areEqualString('Slice_compute', dFn:name);
+		Assert:isTrue(dFn:isPreOptimized);
+		Assert:isTrue(dFn:isLeaf);
+		Assert:isTrue(dFn:alwaysInline);
+		Assert:areEqualInt(42, dFn:line);
+		Assert:areEqualInt(1, dFn:params:length());
+		Assert:areEqualInt(1, dFn:blocks:length());
+		local IrBlock is dBlk: dFn:blocks:get(index: 0);
+		Assert:areEqualInt(1, dBlk:loopDepth);
+		Assert:areEqualInt(5, dBlk:insts:length());
+		Assert:areEqualInt(43, dBlk:instLines:get(index: 0));
+		Assert:areEqualInt(2, dBlk:instCols:get(index: 0));
+		Assert:areEqualInt(4, dstMod:stringLiterals:length());
+
+		local Int is mappedA: -1;
+		local Int is mappedB: -1;
+		match dBlk:insts:get(index: 0) when [
+			IrInst:ConstString: local Function(String is _d, Int is sid){ mappedA: sid; },
+			else: {}
+		]
+		match dBlk:insts:get(index: 1) when [
+			IrInst:ConstString: local Function(String is _d, Int is sid){ mappedB: sid; },
+			else: {}
+		]
+		Assert:areEqualInt(2, mappedA);
+		Assert:areEqualInt(3, mappedB);
+		Assert:areEqualString('hello_slice', dstMod:stringLiterals:get(index: mappedA));
+		Assert:areEqualString('world_slice', dstMod:stringLiterals:get(index: mappedB));
+
+		# Truncated payload must return empty without mutating targetMod.
+		local IrModule is truncMod: ();
+		local [IrFunction] is badFns: IrBinaryCodec:decodeIrSlice(
+			data: blob:substring(start: 0, end: blob:length() - 5), targetMod: truncMod
+		);
+		Assert:areEqualInt(0, badFns:length());
+		Assert:areEqualInt(0, truncMod:stringLiterals:length());
 	}
 }

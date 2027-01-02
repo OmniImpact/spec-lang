@@ -247,17 +247,22 @@ Class is LibCachePolicy{
 		return found;
 	}
 
-	## Formats the canonical cache-flags key shared by AST (`.speci`) and IR (`.meta`/`.o`) caches.
+	## Formats the canonical cache-flags key shared by AST (`.speci`) and IR (`.meta`/`.o`/`.specir`) caches.
 	held Function of String is formatLibFlagsKey(
 		String is optFlag,
 		Boolean is useThinLto,
 		Boolean is debugMode,
 		Boolean is noOpt,
 		Boolean is nativeCpu,
-		String is targetOs: ''
+		String is targetOs: '',
+		String is cacheMode: ''
 	){
 		local String is effOs: if({ targetOs != '' }, { targetOs }, { Process:osName() });
-		return "opt={{optFlag}}|lto={{useThinLto}}|dbg={{debugMode}}|noopt={{noOpt}}|cpu={{nativeCpu}}|os={{effOs}}";
+		local String is base: "opt={{optFlag}}|lto={{useThinLto}}|dbg={{debugMode}}|noopt={{noOpt}}|cpu={{nativeCpu}}|os={{effOs}}";
+		if { cacheMode != '' } then {
+			return "{{base}}|cache={{cacheMode}}";
+		}
+		return base;
 	}
 
 	## Returns a deterministic `|col=...` suffix when [classes] contains bare-name collisions
@@ -296,5 +301,10 @@ Class is LibCachePolicy{
 	## Returns the `.o` object shard path for [sliceName], [cacheKey], and [shardIndex] inside [irDir].
 	held Function of String is objPath(String is irDir, String is sliceName, String is cacheKey, Int is shardIndex){
 		return "{{irDir}}/{{sliceName}}_{{cacheKey}}_{{shardIndex}}.o";
+	}
+
+	## Returns the `.specir` binary IR slice path for [sliceName] and [cacheKey] inside [irDir].
+	held Function of String is irSlicePath(String is irDir, String is sliceName, String is cacheKey){
+		return "{{irDir}}/{{sliceName}}_{{cacheKey}}.specir";
 	}
 }

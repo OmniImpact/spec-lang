@@ -212,6 +212,11 @@ Class of SpecUnitTest is TestMetaSoundness{
 			'opt=-Og|lto=false|dbg=false|noopt=false|cpu=false|os=linux',
 			LibCachePolicy:formatLibFlagsKey(optFlag: '-Og', useThinLto: false, debugMode: false, noOpt: false, nativeCpu: false, targetOs: 'linux')
 		);
+		Assert:areEqualString(
+			'opt=-O0|lto=false|dbg=false|noopt=false|cpu=false|os=linux|cache=ir',
+			LibCachePolicy:formatLibFlagsKey(optFlag: '-O0', useThinLto: false, debugMode: false, noOpt: false, nativeCpu: false, targetOs: 'linux', cacheMode: 'ir')
+		);
+		Assert:areEqualString('/tmp/ir/pkg_abc.specir', LibCachePolicy:irSlicePath(irDir: '/tmp/ir', sliceName: 'pkg', cacheKey: 'abc'));
 
 		local SpecDepRecord is rec: (depName: 'cls_spec_List__Int', depKey: 'abcd', tplPath: 'stdlib/src/base/struct/List.spec', tplSha: '1234');
 		local SpecDepRecord is dec: SpecDepRecord:decode(raw: rec:encode());

@@ -5,7 +5,7 @@ Class is IrBinaryCodec{
 	replace [String] is namespace: ['base', 'compiler', 'ir'];
 
 	merge [[String]] is using: [
-		['base', 'compiler', 'ir', [DecodedLibMeta, IrModule, IrStruct, IrFunction, IrParam, IrType]],
+		['base', 'compiler', 'ir', [DecodedLibMeta, IrModule, IrSliceCodec, IrStruct, IrFunction, IrParam, IrType]],
 		['base', 'data', [BinaryWriter, BinaryReader]],
 		['base', 'struct', Map],
 		['base', 'iterator']
@@ -471,5 +471,15 @@ Class is IrBinaryCodec{
 			unwindOut: unwindOut, nonEscOut: nonEscOut, specDepsOut: specDepsOut,
 			overriddenMethods: overriddenMethods, fnNamesOut: fnNamesOut
 		);
+	}
+
+	## Encodes [fns] together with their referenced literals from [strings] into a `.specir` payload.
+	Function of String is encodeIrSlice([IrFunction] is fns, [String] is strings){
+		return IrSliceCodec():encodeIrSlice(fns: fns, strings: strings);
+	}
+
+	## Decodes a `.specir` payload into [IrFunction]s, remapping `ConstString` IDs into [targetMod].
+	Function of [IrFunction] is decodeIrSlice(String is data, IrModule is targetMod){
+		return IrSliceCodec():decodeIrSlice(data: data, targetMod: targetMod);
 	}
 }

@@ -20,6 +20,7 @@ Class is IrFunction{
 	String is sysAbiOs: '';
 	Boolean is alwaysInline: false;
 	Boolean is isLeaf: false;
+	Boolean is isPreOptimized: false;
 	String is sourceFile: '';
 	Int is line: 0;
 

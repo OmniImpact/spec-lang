@@ -96,6 +96,10 @@ Class of IBackendPlugin is MockTextBackend{
 		return false;
 	}
 
+	replace Function of Boolean is supportsObjLibCache(){
+		return false;
+	}
+
 	replace Function of String is emitText(IrModule is mod, String is targetOs: ''){
 		local Array of String is fnNames: Array();
 		each mod:functions { (IrFunction is fn)

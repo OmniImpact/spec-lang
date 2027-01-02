@@ -26,6 +26,11 @@ Interface is IBackendPlugin{
 	## attached to [BackendBuildConfig:astView] after IR construction.
 	Function of Boolean is needsThinAst();
 
+	## True when this backend caches compiled library slices as external `.o` object shards
+	## (linked later by the backend). When false, the driver caches optimized Spec IR slices
+	## (`.specir`) instead so the backend still receives a complete [IrModule].
+	Function of Boolean is supportsObjLibCache();
+
 	## Emits full textual target IR (e.g. LLVM IR) for [mod] targeting [targetOs].
 	Function of String is emitText(IrModule is mod, String is targetOs: '');
 
