@@ -13,7 +13,7 @@ Class is Elf64Writer{
 	held Int is BASE_VADDR: 0x400000;
 	held Int is CODE_OFFSET: 0x80;
 	held Int is DYN_CODE_OFFSET: 0x180;
-	held Int is INTERP_OFFSET: 0x120;
+	held Int is INTERP_OFFSET: 0x158;
 	held String is LINUX_INTERP: '/lib64/ld-linux-x86-64.so.2';
 
 	ByteBuf is rodata: ();
@@ -163,15 +163,25 @@ Class is Elf64Writer{
 		patchDynEntry(idx: di + 9, tag: 0, val: 0);
 	}
 
-	local Function is writePhdr(ByteBuf is out, Int is pType, Int is pFlags, Int is pOff, Int is pVaddr, Int is pSize, Int is pAlign){
+	local Function is writePhdrSized(
+		ByteBuf is out, Int is pType, Int is pFlags, Int is pOff,
+		Int is pVaddr, Int is pFilesz, Int is pMemsz, Int is pAlign
+	){
 		out:writeI32(v: pType);
 		out:writeI32(v: pFlags);
 		out:writeU64(v: pOff);
 		out:writeU64(v: pVaddr);
 		out:writeU64(v: pVaddr);
-		out:writeU64(v: pSize);
-		out:writeU64(v: pSize);
+		out:writeU64(v: pFilesz);
+		out:writeU64(v: pMemsz);
 		out:writeU64(v: pAlign);
+	}
+
+	local Function is writePhdr(ByteBuf is out, Int is pType, Int is pFlags, Int is pOff, Int is pVaddr, Int is pSize, Int is pAlign){
+		writePhdrSized(
+			out: out, pType: pType, pFlags: pFlags, pOff: pOff,
+			pVaddr: pVaddr, pFilesz: pSize, pMemsz: pSize, pAlign: pAlign
+		);
 	}
 
 	## Registers a non-loaded ELF64 section (e.g. `.symtab`, `.strtab`, `.debug_*`) to append after `.data`.
@@ -305,7 +315,7 @@ Class is Elf64Writer{
 		local Int is daOff: dataOffset(textLen: textLen);
 		local Int is padData: daOff - (roOff + rodata:length());
 		local Int is fileSize: daOff + data:length();
-		local Int is phnum: if({ isDynamic }, { 4 }, { 1 });
+		local Int is phnum: if({ isDynamic }, { 5 }, { 1 });
 
 		# 64-byte ELF64 header
 		out:writeU8(v: 0x7F);
@@ -330,7 +340,7 @@ Class is Elf64Writer{
 
 		if { isDynamic } then {
 			local Int is interpLen: Elf64Writer:LINUX_INTERP:byteLength() + 1;
-			writePhdr(out: out, pType: 6, pFlags: 4, pOff: 64, pVaddr: Elf64Writer:BASE_VADDR + 64, pSize: 224, pAlign: 8);
+			writePhdr(out: out, pType: 6, pFlags: 4, pOff: 64, pVaddr: Elf64Writer:BASE_VADDR + 64, pSize: 280, pAlign: 8);
 			writePhdr(
 				out: out, pType: 3, pFlags: 4, pOff: Elf64Writer:INTERP_OFFSET,
 				pVaddr: Elf64Writer:BASE_VADDR + Elf64Writer:INTERP_OFFSET, pSize: interpLen, pAlign: 1
@@ -341,6 +351,8 @@ Class is Elf64Writer{
 				out: out, pType: 2, pFlags: 6, pOff: dynFileOff,
 				pVaddr: Elf64Writer:BASE_VADDR + dynFileOff, pSize: dynEntryCount * 16, pAlign: 8
 			);
+			# PT_TLS (256-byte zeroed Local-Exec TLS at fs:[-256..-8] for main + all pthread workers)
+			writePhdrSized(out: out, pType: 7, pFlags: 4, pOff: 0, pVaddr: 0, pFilesz: 0, pMemsz: 256, pAlign: 16);
 			out:writeString(text: Elf64Writer:LINUX_INTERP, nulTerminate: true);
 		} else {
 			writePhdr(out: out, pType: 1, pFlags: 7, pOff: 0, pVaddr: Elf64Writer:BASE_VADDR, pSize: fileSize, pAlign: 0x1000);

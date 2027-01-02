@@ -8,7 +8,7 @@ Class is SpecNativeLowerer{
 
 	merge [[String]] is using: [
 		['base', 'compiler', 'ir', [IrBlock, IrDebugVar, IrFunction, IrInst, IrModule, IrParam, IrStruct, IrType]],
-		['base', 'plugin', 'specnative', [AddrReloc, ByteBuf, Elf64DebugEmitter, Elf64Writer, LinuxRegistryEmitter, LinuxRuntimeStubs, StaticStringSlot, SymReloc, X64Encoder, X64Features, X64RegAlloc]],
+		['base', 'plugin', 'specnative', [AcyclicStructAnalysis, AddrReloc, ByteBuf, Elf64DebugEmitter, Elf64Writer, LinuxRegistryEmitter, LinuxRuntimeStubs, StaticStringSlot, SymReloc, X64Encoder, X64Features, X64RegAlloc]],
 		['base', 'struct', [Array, Map]],
 		['base', 'sys', as Mem()]
 	];
@@ -43,6 +43,7 @@ Class is SpecNativeLowerer{
 	local Array of SymReloc is fnAddrRelocs: Array();
 	local Array of StaticStringSlot is staticStrings: Array();
 	local Map of Boolean is knownFnNames: Map();
+	local Map of Boolean is acyclicStructs: Map();
 	local Map of Int is structSizes: Map();
 	local Map of Boolean is seenUnsupported: Map();
 	local String is unsupportedList: '';
@@ -1170,7 +1171,8 @@ Class is SpecNativeLowerer{
 		} else {
 			enc:xorRR(dst: X64Encoder:RSI, src: X64Encoder:RSI);
 		}
-		callRelocs:add(item: SymReloc(patchPos: enc:callRel32Placeholder(), name: 'spec_alloc_obj'));
+		local String is allocSym: if({ acyclicStructs:get(key: structName, default: false) }, { 'spec_rt_alloc_acyclic' }, { 'spec_alloc_obj' });
+		callRelocs:add(item: SymReloc(patchPos: enc:callRel32Placeholder(), name: allocSym));
 		emitInitObjHeader(structName: structName, objReg: X64Encoder:RAX);
 		emitStoreResult(slots: slots, nextOff: nextOff, dst: dst, srcReg: X64Encoder:RAX);
 	}
@@ -1238,10 +1240,11 @@ Class is SpecNativeLowerer{
 		String is bareCallee,
 		[String] is args
 	){
-		if { elf:isDynamic } then { return false; }
+		local Int is tlsBase: if({ elf:isDynamic }, { -256 }, { 0 });
+		local Int is poolTopDisp: tlsBase + 32;
 		local Int is argc: args:length();
 		if { argc == 0 && bareCallee == 'spec_pool_frame' } then {
-			enc:fsLoadMem(dst: X64Encoder:RAX, disp: 32);
+			enc:fsLoadMem(dst: X64Encoder:RAX, disp: poolTopDisp);
 			if { hasDst && dst != '' } then {
 				emitStoreResult(slots: slots, nextOff: nextOff, dst: dst, srcReg: X64Encoder:RAX);
 			}
@@ -1249,7 +1252,7 @@ Class is SpecNativeLowerer{
 		}
 		if { argc == 1 && bareCallee == 'spec_pool_release_to' } then {
 			local Int is markReg: resolveRegOrLoad(slots: slots, val: args:get(index: 0, default: '0'), scratchReg: X64Encoder:RDI);
-			enc:fsLoadMem(dst: X64Encoder:RAX, disp: 32);
+			enc:fsLoadMem(dst: X64Encoder:RAX, disp: poolTopDisp);
 			enc:cmpRR(lhs: X64Encoder:RAX, rhs: markReg);
 			local Int is skipRel: enc:jleRel32Placeholder();
 			enc:movRR(dst: X64Encoder:RDI, src: markReg);
@@ -1259,7 +1262,7 @@ Class is SpecNativeLowerer{
 		}
 		if { argc == 2 && bareCallee == 'spec_pool_release_to_transfer' } then {
 			local Int is markReg: resolveRegOrLoad(slots: slots, val: args:get(index: 0, default: '0'), scratchReg: X64Encoder:RDI);
-			enc:fsLoadMem(dst: X64Encoder:RAX, disp: 32);
+			enc:fsLoadMem(dst: X64Encoder:RAX, disp: poolTopDisp);
 			enc:cmpRR(lhs: X64Encoder:RAX, rhs: markReg);
 			local Int is skipTr: enc:jleRel32Placeholder();
 			enc:movRR(dst: X64Encoder:RDI, src: markReg);
@@ -1271,7 +1274,7 @@ Class is SpecNativeLowerer{
 		if { argc == 1 && bareCallee == '__spec_mem_tls_get_i64' } then {
 			local String is slotArg: args:get(index: 0, default: '0');
 			if { fnConstInts:has(key: slotArg) } then {
-				local Int is disp: (fnConstInts:get(key: slotArg, default: 0) & 31) * 8;
+				local Int is disp: tlsBase + ((fnConstInts:get(key: slotArg, default: 0) & 31) * 8);
 				enc:fsLoadMem(dst: X64Encoder:RAX, disp: disp);
 				if { hasDst && dst != '' } then {
 					emitStoreResult(slots: slots, nextOff: nextOff, dst: dst, srcReg: X64Encoder:RAX);
@@ -1282,7 +1285,7 @@ Class is SpecNativeLowerer{
 		if { argc == 2 && bareCallee == '__spec_mem_tls_set_i64' } then {
 			local String is slotArg: args:get(index: 0, default: '0');
 			if { fnConstInts:has(key: slotArg) } then {
-				local Int is disp: (fnConstInts:get(key: slotArg, default: 0) & 31) * 8;
+				local Int is disp: tlsBase + ((fnConstInts:get(key: slotArg, default: 0) & 31) * 8);
 				local Int is valReg: resolveRegOrLoad(slots: slots, val: args:get(index: 1, default: '0'), scratchReg: X64Encoder:RAX);
 				enc:fsStoreMem(disp: disp, src: valReg);
 				return true;
@@ -2021,12 +2024,30 @@ Class is SpecNativeLowerer{
 		if { ii + 1 != blk:insts:length() - 1 } then { return false; }
 		return match blk:insts:get(index: ii) when [
 			IrInst:Cmp: local Function of Boolean(String is dst, String is op, String is lhs, String is rhs, IrType is ty){
-				if { isFloatType(ty: ty) || regAlloc:useCounts:get(key: dst, default: 0) != 1 } then { return false; }
+				if { regAlloc:useCounts:get(key: dst, default: 0) != 1 } then { return false; }
 				return match blk:insts:get(index: ii + 1) when [
 					IrInst:CondBr: local Function of Boolean(String is cond, String is thenLabel, String is elseLabel){
 						if { cond != dst } then { return false; }
-						emitIntCmpFlags(slots: slots, lhs: lhs, rhs: rhs);
-						local Int is cc: cmpCcForOp(op: op);
+						local Int is cc: 0;
+						if { isFloatType(ty: ty) } then {
+							local Boolean is isGt: op == '>' || op == 'ogt' || op == '<' || op == 'olt';
+							local Boolean is isGe: op == '>=' || op == 'oge' || op == '<=' || op == 'ole';
+							if { !isGt && !isGe } then { return false; }
+							emitLoadFloatVal(slots: slots, val: lhs, ty: ty, dstXmm: X64Encoder:XMM0);
+							emitLoadFloatVal(slots: slots, val: rhs, ty: ty, dstXmm: X64Encoder:XMM1);
+							local Boolean is swap: op == '<' || op == 'olt' || op == '<=' || op == 'ole';
+							local Int is aX: if({ swap }, { X64Encoder:XMM1 }, { X64Encoder:XMM0 });
+							local Int is bX: if({ swap }, { X64Encoder:XMM0 }, { X64Encoder:XMM1 });
+							if { ty == IrType:F32 } then {
+								enc:ucomiss(lhsXmm: aX, rhsXmm: bX);
+							} else {
+								enc:ucomisd(lhsXmm: aX, rhsXmm: bX);
+							}
+							cc: if({ isGt }, { 0x97 }, { 0x93 });
+						} else {
+							emitIntCmpFlags(slots: slots, lhs: lhs, rhs: rhs);
+							cc: cmpCcForOp(op: op);
+						}
 						if { thenLabel == curNextBlock && elseLabel != curNextBlock } then {
 							brRelocs:add(item: SymReloc(patchPos: enc:jccRel32Placeholder(cc: cc ^ 1), name: elseLabel));
 						} else {
@@ -2495,6 +2516,7 @@ Class is SpecNativeLowerer{
 		fnAddrRelocs: Array();
 		staticStrings: Array();
 		knownFnNames: Map();
+		acyclicStructs: Map();
 		structSizes: Map();
 		seenUnsupported: Map();
 		unsupportedList: '';
@@ -2710,6 +2732,8 @@ Class is SpecNativeLowerer{
 			knownFnNames:set(key: reachable:get(index: ri):name, value: true);
 		}
 		collectFieldPtrStructSizes(fns: reachable);
+		local AcyclicStructAnalysis is acyc: ();
+		acyclicStructs: acyc:compute(structs: mod:structs);
 
 		times reachable:length() { (Int is fi)
 			lowerFunction(mod: mod, fn: reachable:get(index: fi));
