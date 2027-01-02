@@ -8,9 +8,10 @@ Class is SpecNativeLowerer{
 
 	merge [[String]] is using: [
 		['base', 'compiler', 'ir', [IrBlock, IrDebugVar, IrFunction, IrInst, IrModule, IrParam, IrType]],
-		['base', 'plugin', 'specnative', [AddrReloc, ByteBuf, Elf64DebugEmitter, Elf64Writer, LinuxRuntimeStubs, LinuxTrampolineEmitter, NativeBlockLayoutPass, NativeDataLayout, NativeFnPlan, NativeLeafFramePass, NativeLoopAndColdPass, NativePipeline, SymReloc, X64Encoder, X64Features, X64RegAlloc]],
+		['base', 'plugin', 'specnative', [AddrReloc, ByteBuf, Elf64DebugEmitter, Elf64Writer, LinuxRuntimeStubs, LinuxTrampolineEmitter, LoweredChunk, NativeBlockLayoutPass, NativeDataLayout, NativeFnPlan, NativeLeafFramePass, NativeLoopAndColdPass, NativePipeline, SymReloc, X64Encoder, X64Features, X64RegAlloc]],
 		['base', 'struct', [Array, Map]],
-		['base', 'sys', as Mem()]
+		['base', 'sys', as Mem()],
+		['base', 'sys', 'thread', [Task, ThreadScope]]
 	];
 
 	String is errorMessage: '';
@@ -2115,10 +2116,134 @@ Class is SpecNativeLowerer{
 		}
 	}
 
-	## Lowers [mod] into a runnable Linux x86-64 ELF64 executable buffer (static by default, dynamic when using `DynLib`, `libm`, or C externs).
-	## When [debugMode] is true, emits DWARF v4 `.debug_abbrev`, `.debug_info`, `.debug_line`, and `.debug_str` in addition to `.symtab`/`.strtab`.
-	## Returns an empty [ByteBuf] with [errorMessage] set on failure.
-	Function of ByteBuf is buildExecutable(IrModule is mod, X64Features is features: (), Boolean is debugMode: false, String is inputPath: ''){
+	## Lowers a contiguous slice `[sIdx, eIdx)` of [reachable] into an isolated [LoweredChunk].
+	Function of LoweredChunk is lowerRangeChunk(
+		IrModule is mod,
+		NativeDataLayout is sharedLayout,
+		Map of Int is sharedRtOffsets,
+		Boolean is isDynamic,
+		Array of IrFunction is reachable,
+		Int is sIdx,
+		Int is eIdx
+	){
+		resetState();
+		emitDebug: false;
+		layout: sharedLayout;
+		rt:runtimeOffsets: sharedRtOffsets;
+		elf:isDynamic: isDynamic;
+		local Array of String is names: Array();
+		local Array of Int is offs: Array();
+		local Int is fi: sIdx;
+		while { fi < eIdx } {
+			local IrFunction is fn: reachable:get(index: fi);
+			names:add(item: fn:name);
+			offs:add(item: enc:pos());
+			lowerFunction(mod: mod, fn: fn);
+			fi++;
+		}
+		return LoweredChunk(
+			code: enc:code,
+			fnNames: names,
+			fnRelOffsets: offs,
+			callRelocs: callRelocs,
+			dataRelocs: dataRelocs,
+			fnAddrRelocs: fnAddrRelocs,
+			unsupportedList: unsupportedList,
+			unresolvedGlobals: unresolvedGlobals
+		);
+	}
+
+	local Function of Task of LoweredChunk is spawnLowerWorker(
+		ThreadScope is scope,
+		IrModule is mod,
+		NativeDataLayout is sharedLayout,
+		Map of Int is sharedRtOffsets,
+		Boolean is isDynamic,
+		Array of IrFunction is reachable,
+		Int is sIdx,
+		Int is eIdx
+	){
+		local >>IrModule<< is modQ: ();
+		local >>NativeDataLayout<< is layQ: ();
+		local >>Map of Int<< is rtQ: ();
+		local >>Array of IrFunction<< is fnQ: ();
+		modQ:push(item: mod);
+		layQ:push(item: sharedLayout);
+		rtQ:push(item: sharedRtOffsets);
+		fnQ:push(item: reachable);
+		return scope:spawnTyped(task: local Function of LoweredChunk(){
+			local IrModule is wMod: modQ:pop(default: IrModule());
+			local NativeDataLayout is wLay: layQ:pop(default: NativeDataLayout());
+			local Map of Int is wRt: rtQ:pop(default: Map());
+			local Array of IrFunction is wFns: fnQ:pop(default: Array());
+			local SpecNativeLowerer is worker: ();
+			return worker:lowerRangeChunk(
+				mod: wMod, sharedLayout: wLay, sharedRtOffsets: wRt, isDynamic: isDynamic,
+				reachable: wFns, sIdx: sIdx, eIdx: eIdx
+			);
+		});
+	}
+
+	local Function is mergeLoweredChunk(LoweredChunk is chunk){
+		local Int is baseOff: enc:pos();
+		enc:code:writeBuf(other: chunk:code);
+		times chunk:fnNames:length() { (Int is i)
+			fnOffsets:set(key: chunk:fnNames:get(index: i, default: ''), value: baseOff + chunk:fnRelOffsets:get(index: i, default: 0));
+		}
+		times chunk:callRelocs:length() { (Int is i)
+			local SymReloc is r: chunk:callRelocs:get(index: i);
+			callRelocs:add(item: SymReloc(patchPos: baseOff + r:patchPos, name: r:name));
+		}
+		times chunk:dataRelocs:length() { (Int is i)
+			local AddrReloc is r: chunk:dataRelocs:get(index: i);
+			dataRelocs:add(item: AddrReloc(patchPos: baseOff + r:patchPos, kind: r:kind, offset: r:offset));
+		}
+		times chunk:fnAddrRelocs:length() { (Int is i)
+			local SymReloc is r: chunk:fnAddrRelocs:get(index: i);
+			fnAddrRelocs:add(item: SymReloc(patchPos: baseOff + r:patchPos, name: r:name));
+		}
+		if { chunk:unsupportedList != '' } then {
+			if { unsupportedList != '' } then { unsupportedList: unsupportedList . ', '; }
+			unsupportedList: unsupportedList . chunk:unsupportedList;
+		}
+		if { chunk:unresolvedGlobals != '' } then {
+			if { unresolvedGlobals != '' } then { unresolvedGlobals: unresolvedGlobals . ', '; }
+			unresolvedGlobals: unresolvedGlobals . chunk:unresolvedGlobals;
+		}
+	}
+
+	local Function is lowerAllParallel(IrModule is mod, Array of IrFunction is reachable, ThreadScope is scope, Int is threads){
+		layout:freezeForParallel(mod: mod, runtimeOffsets: rt:runtimeOffsets);
+		local Int is nFn: reachable:length();
+		local Int is maxW: nFn / 16;
+		if { maxW < 1 } then { maxW: 1; }
+		local Int is nWorkers: if({ threads < maxW }, { threads }, { maxW });
+		local Int is baseCount: nFn / nWorkers;
+		local Int is rem: nFn % nWorkers;
+		local [Task of LoweredChunk] is tasks: [];
+		local Int is curStart: 0;
+		times nWorkers { (Int is w)
+			local Int is cnt: baseCount + if({ w < rem }, { 1 }, { 0 });
+			local Int is sIdx: curStart;
+			local Int is eIdx: curStart + cnt;
+			curStart: eIdx;
+			tasks:push(item: spawnLowerWorker(
+				scope: scope, mod: mod, sharedLayout: layout, sharedRtOffsets: rt:runtimeOffsets,
+				isDynamic: elf:isDynamic, reachable: reachable, sIdx: sIdx, eIdx: eIdx
+			));
+		}
+		times tasks:length() { (Int is ti)
+			mergeLoweredChunk(chunk: tasks:get(index: ti):await());
+		}
+	}
+
+	local Function of ByteBuf is buildExecutableCore(
+		IrModule is mod,
+		X64Features is features,
+		Boolean is debugMode,
+		String is inputPath,
+		Function of Void(Array of IrFunction) is lowerAll
+	){
 		resetState();
 		emitDebug: debugMode;
 		local String is entryName: 'main';
@@ -2146,10 +2271,7 @@ Class is SpecNativeLowerer{
 			features: features, gotOffsets: elf:gotSymOffsets, isDynamic: elf:isDynamic, usedSyms: usedRtSyms
 		);
 		layout:prepareMetadata(mod: mod, reachable: reachable);
-
-		times reachable:length() { (Int is fi)
-			lowerFunction(mod: mod, fn: reachable:get(index: fi));
-		}
+		lowerAll(reachable);
 		if { unsupportedList != '' } then {
 			errorMessage: "specnative: unsupported IR op(s): {{unsupportedList}}.";
 			return ByteBuf();
@@ -2224,5 +2346,41 @@ Class is SpecNativeLowerer{
 		isDynamicOutput: elf:isDynamic;
 		attachSymbolAndDebugSections(textVaddr: textVaddr, textLen: textLen, inputPath: inputPath);
 		return elf:buildExecutable(textBuf: enc:code, entryCodeOffset: rt:startOffset);
+	}
+
+	## Lowers [mod] into a runnable Linux x86-64 ELF64 executable buffer on a single thread.
+	Function of ByteBuf is buildExecutable(IrModule is mod, X64Features is features: (), Boolean is debugMode: false, String is inputPath: ''){
+		return buildExecutableCore(
+			mod: mod, features: features, debugMode: debugMode, inputPath: inputPath,
+			lowerAll: local Function(Array of IrFunction is reachable){
+				times reachable:length() { (Int is fi)
+					lowerFunction(mod: mod, fn: reachable:get(index: fi));
+				}
+			}
+		);
+	}
+
+	## Lowers [mod] into a runnable Linux x86-64 ELF64 executable buffer, lowering reachable
+	## functions in parallel across up to [threads] workers in [scope] when `!debugMode`.
+	Function of ByteBuf is buildExecutableScoped(
+		IrModule is mod,
+		X64Features is features: (),
+		ThreadScope is scope,
+		Int is threads: 1,
+		Boolean is debugMode: false,
+		String is inputPath: ''
+	){
+		return buildExecutableCore(
+			mod: mod, features: features, debugMode: debugMode, inputPath: inputPath,
+			lowerAll: local Function(Array of IrFunction is reachable){
+				if { !debugMode && threads > 1 && reachable:length() >= 32 } then {
+					lowerAllParallel(mod: mod, reachable: reachable, scope: scope, threads: threads);
+				} else {
+					times reachable:length() { (Int is fi)
+						lowerFunction(mod: mod, fn: reachable:get(index: fi));
+					}
+				}
+			}
+		);
 	}
 }

@@ -2360,7 +2360,7 @@ Class is Driver{
 			backend: backend, args: args, br: br, useShards: useShards, shardLlPaths: shardLlPaths, tempLlPath: tempLlPath,
 			emitLlvmPath: emitLlvmPath, inputPath: inputPath, outputPath: outputPath, effOs: effOs, optFlag: optFlag,
 			useThinLto: useThinLto, debugMode: debugMode, nativeCpu: nativeCpu, specLines: specLines,
-			llLines: llLines, genMs: genMs, t0: t0, scope: scope, report: report
+			llLines: llLines, genMs: genMs, t0: t0, threadCount: threadCount, scope: scope, report: report
 		);
 	}
 
@@ -2428,6 +2428,7 @@ Class is Driver{
 		Int is llLines,
 		Int is genMs,
 		Int is t0,
+		Int is threadCount,
 		ThreadScope is scope,
 		CompilationReport is report
 	){
@@ -2474,6 +2475,7 @@ Class is Driver{
 			extraLinkObjs: extraLinkObjs,
 			linkFlags: llOsFlags,
 			irCacheDir: PackageCacheKey:irCacheDir(),
+			maxWorkers: threadCount,
 			astView: br:astView
 		);
 		cfg:onSubstep: local Function(String is label, String is detail){

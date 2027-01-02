@@ -8,7 +8,8 @@ Class is NativeDataLayout{
 	merge [[String]] is using: [
 		['base', 'compiler', 'ir', [AcyclicStructAnalysis, IrBlock, IrFunction, IrInst, IrModule, IrStruct, IrType]],
 		['base', 'plugin', 'specnative', [Elf64Writer, LinuxRegistryEmitter, StaticStringSlot]],
-		['base', 'struct', [Array, Map]]
+		['base', 'struct', [Array, Map]],
+		['base', 'sys', as Process()]
 	];
 
 	Map of Int is stringHdrOffsets: Map();
@@ -65,7 +66,7 @@ Class is NativeDataLayout{
 		return if({ neg }, { 0 - acc }, { acc });
 	}
 
-	## Returns the byte size of [structName] (at least 16 bytes), caching the result in [structSizes].
+	## Returns the byte size of [structName] (at least 16 bytes) from precomputed [structSizes] or [mod:structMap].
 	Function of Int is structSize(IrModule is mod, String is structName){
 		local Int is bytes: 16;
 		if { structSizes:has(key: structName) } then {
@@ -79,7 +80,6 @@ Class is NativeDataLayout{
 			if { mapBytes > bytes } then { bytes: mapBytes; }
 		}
 		if { bytes < 16 } then { bytes: 16; }
-		structSizes:set(key: structName, value: bytes);
 		return bytes;
 	}
 
@@ -106,14 +106,31 @@ Class is NativeDataLayout{
 		}
 	}
 
-	## Computes acyclic struct set and registers known reachable function names.
+	## Computes acyclic struct set, precomputes struct sizes, and registers known reachable function names.
 	Function is prepareMetadata(IrModule is mod, Array of IrFunction is reachable){
 		times reachable:length() { (Int is ri)
 			knownFnNames:set(key: reachable:get(index: ri):name, value: true);
 		}
 		collectFieldPtrStructSizes(fns: reachable);
+		times mod:structs:length() { (Int is si)
+			local IrStruct is st: mod:structs:get(index: si);
+			structSizes:set(key: st:name, value: structSize(mod: mod, structName: st:name));
+		}
 		local AcyclicStructAnalysis is acyc: ();
 		acyclicStructs: acyc:compute(structs: mod:structs);
+	}
+
+	## Freezes all read-only lookup maps so parallel lowering workers can share them safely.
+	Function is freezeForParallel(IrModule is mod, Map of Int is runtimeOffsets){
+		Process:mapFreeze(m: stringHdrOffsets);
+		Process:mapFreeze(m: stringCstrOffsets);
+		Process:mapFreeze(m: globalDataOffsets);
+		Process:mapFreeze(m: rodataSymOffsets);
+		Process:mapFreeze(m: knownFnNames);
+		Process:mapFreeze(m: acyclicStructs);
+		Process:mapFreeze(m: structSizes);
+		Process:mapFreeze(m: runtimeOffsets);
+		Process:mapFreeze(m: mod:structMap);
 	}
 
 	local Function is enqueueReachable(

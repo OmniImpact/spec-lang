@@ -91,9 +91,15 @@ Class of IBackendPlugin is SpecNativePlugin{
 			return 1;
 		}
 		local X64Features is features: X64Features:fromCpuMode(mode: config:cpuMode, nativeFlag: config:nativeCpu);
+		local Int is workers: config:maxWorkers;
+		if { workers <= 0 } then {
+			workers: Process:threadCount() / 2;
+			if { workers < 1 } then { workers: 1; }
+		}
 		local SpecNativeLowerer is lowerer: ();
-		local ByteBuf is exeBuf: lowerer:buildExecutable(
-			mod: mod, features: features, debugMode: config:debugMode, inputPath: config:inputPath
+		local ByteBuf is exeBuf: lowerer:buildExecutableScoped(
+			mod: mod, features: features, scope: scope, threads: workers,
+			debugMode: config:debugMode, inputPath: config:inputPath
 		);
 		if { exeBuf:length() == 0 } then {
 			config:errorMessage: lowerer:errorMessage;

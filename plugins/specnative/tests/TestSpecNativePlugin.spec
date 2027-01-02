@@ -7,10 +7,10 @@ Class of SpecUnitTest is TestSpecNativePlugin{
 
 	merge [[String]] is using: [
 		['specunit', [SpecUnitTest, TestScope, as Assert()]],
-		['base', 'compiler', 'ir', IrType],
+		['base', 'compiler', 'ir', [IrBlock, IrFunction, IrInst, IrType]],
 		['base', 'compiler', 'plugin', BackendRegistry],
 		['base', 'plugin', 'specllvm', SpecLlvmPlugin],
-		['base', 'plugin', 'specnative', [ByteBuf, Elf64DebugEmitter, Elf64Writer, SpecNativePlugin, X64Features]],
+		['base', 'plugin', 'specnative', [ByteBuf, Elf64DebugEmitter, Elf64Writer, NativeBlockLayoutPass, NativeFnPlan, NativeLeafFramePass, NativeLoopAndColdPass, NativePipeline, SpecNativePlugin, X64Features, X64RegAlloc]],
 		['base', 'struct', Array]
 	];
 
@@ -121,5 +121,95 @@ Class of SpecUnitTest is TestSpecNativePlugin{
 		local X64Features is nat: X64Features:fromCpuMode(mode: 'native');
 		Assert:isFalse(nat:useRuntimeDispatch);
 		Assert:isTrue(nat:hasStatic(bits: X64Features:SSE2));
+	}
+
+	Function is testNativePipelineOrderAndLeafXmmRegAlloc(){
+		local NativePipeline is pipe: ();
+		pipe:register(pass: NativeLeafFramePass());
+		pipe:register(pass: NativeBlockLayoutPass());
+		pipe:register(pass: X64RegAlloc());
+		pipe:register(pass: NativeLoopAndColdPass());
+
+		Assert:areEqualString('native-loop-cold, x64-regalloc, native-block-layout, native-leaf-frame', pipe:passNames());
+
+		# Build a pure leaf F64 loop function: sum = 0.0; while (i < n) { sum += x; i++; }
+		local IrFunction is fn: (name: 'leafSum', retType: IrType:F64);
+		fn:addParam(name: '%n', ty: IrType:I64);
+		fn:addParam(name: '%x', ty: IrType:F64);
+		local IrBlock is entry: fn:addBlock(label: 'entry');
+		entry:append(inst: IrInst:Alloca(slot: '%sum', ty: IrType:F64));
+		entry:append(inst: IrInst:Alloca(slot: '%i', ty: IrType:I64));
+		entry:append(inst: IrInst:ConstFloat(dst: '%z', text: '0.0'));
+		entry:append(inst: IrInst:Store(slot: '%sum', val: '%z', ty: IrType:F64));
+		entry:append(inst: IrInst:ConstInt(dst: '%zi', value: 0));
+		entry:append(inst: IrInst:Store(slot: '%i', val: '%zi', ty: IrType:I64));
+		entry:append(inst: IrInst:Br(target: 'loop'));
+
+		local IrBlock is lp: fn:addBlock(label: 'loop');
+		lp:append(inst: IrInst:Load(dst: '%iv', slot: '%i', ty: IrType:I64));
+		lp:append(inst: IrInst:Cmp(dst: '%c', op: '<', lhs: '%iv', rhs: '%n', ty: IrType:I64));
+		lp:append(inst: IrInst:CondBr(cond: '%c', thenLabel: 'body', elseLabel: 'done'));
+
+		local IrBlock is body: fn:addBlock(label: 'body');
+		body:append(inst: IrInst:Load(dst: '%sv', slot: '%sum', ty: IrType:F64));
+		body:append(inst: IrInst:BinOp(dst: '%sv2', op: '+', lhs: '%sv', rhs: '%x', ty: IrType:F64));
+		body:append(inst: IrInst:Store(slot: '%sum', val: '%sv2', ty: IrType:F64));
+		body:append(inst: IrInst:ConstInt(dst: '%one', value: 1));
+		body:append(inst: IrInst:BinOp(dst: '%iv2', op: '+', lhs: '%iv', rhs: '%one', ty: IrType:I64));
+		body:append(inst: IrInst:Store(slot: '%i', val: '%iv2', ty: IrType:I64));
+		body:append(inst: IrInst:Br(target: 'loop'));
+
+		local IrBlock is done: fn:addBlock(label: 'done');
+		done:append(inst: IrInst:Load(dst: '%res', slot: '%sum', ty: IrType:F64));
+		done:append(inst: IrInst:Ret(hasVal: true, val: '%res', ty: IrType:F64));
+
+		local NativeFnPlan is plan: pipe:planFunction(fn: fn, debugMode: false);
+		Assert:isTrue(plan:isLeaf);
+		Assert:areEqualInt(0, plan:blockLoopDepths:get(index: 0, default: -1));
+		Assert:areEqualInt(1, plan:blockLoopDepths:get(index: 1, default: -1));
+		Assert:areEqualInt(1, plan:blockLoopDepths:get(index: 2, default: -1));
+		Assert:isTrue(plan:allocaRegs:has(key: '%i'));
+		Assert:isTrue(plan:xmmRegs:has(key: '%sum'));
+	}
+
+	Function is testColdBlockLayoutAndFramelessLeaf(){
+		local NativePipeline is pipe: ();
+		pipe:register(pass: NativeLoopAndColdPass());
+		pipe:register(pass: X64RegAlloc());
+		pipe:register(pass: NativeBlockLayoutPass());
+		pipe:register(pass: NativeLeafFramePass());
+
+		# Function with cold panic block in the middle -> layout moves it to tail
+		local IrFunction is fn: (name: 'checkedAdd', retType: IrType:I64);
+		fn:addParam(name: '%a', ty: IrType:I64);
+		local IrBlock is b0: fn:addBlock(label: 'entry');
+		b0:append(inst: IrInst:ConstInt(dst: '%z', value: 0));
+		b0:append(inst: IrInst:Cmp(dst: '%neg', op: '<', lhs: '%a', rhs: '%z', ty: IrType:I64));
+		b0:append(inst: IrInst:CondBr(cond: '%neg', thenLabel: 'fail', elseLabel: 'ok'));
+
+		local IrBlock is b1: fn:addBlock(label: 'fail');
+		b1:append(inst: IrInst:IrCall(dst: '', hasDst: false, retType: IrType:Void, callee: 'spec_panic', argTypes: [IrType:Ptr], args: ['null']));
+		b1:append(inst: IrInst:Ret(hasVal: true, val: '%z', ty: IrType:I64));
+
+		local IrBlock is b2: fn:addBlock(label: 'ok');
+		b2:append(inst: IrInst:Ret(hasVal: true, val: '%a', ty: IrType:I64));
+
+		local NativeFnPlan is p1: pipe:planFunction(fn: fn, debugMode: false);
+		Assert:isFalse(p1:isLeaf);
+		Assert:isFalse(p1:isFramelessLeaf);
+		Assert:isTrue(p1:blockIsCold:get(index: 1, default: false));
+		Assert:areEqualInt(0, p1:blockOrder:get(index: 0, default: -1));
+		Assert:areEqualInt(2, p1:blockOrder:get(index: 1, default: -1));
+		Assert:areEqualInt(1, p1:blockOrder:get(index: 2, default: -1));
+
+		# Pure zero-slot leaf function returning a constant -> isFramelessLeaf = true
+		local IrFunction is leafFn: (name: 'const42', retType: IrType:I64);
+		local IrBlock is lb: leafFn:addBlock(label: 'entry');
+		lb:append(inst: IrInst:ConstInt(dst: '%c', value: 42));
+		lb:append(inst: IrInst:Ret(hasVal: true, val: '%c', ty: IrType:I64));
+
+		local NativeFnPlan is p2: pipe:planFunction(fn: leafFn, debugMode: false);
+		Assert:isTrue(p2:isLeaf);
+		Assert:isTrue(p2:isFramelessLeaf);
 	}
 }
