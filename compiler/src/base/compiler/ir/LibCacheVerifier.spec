@@ -22,14 +22,16 @@ Class is LibCacheVerifier{
 		Map of String is shaCache,
 		Map of Boolean is visited: Map(),
 		Map of Boolean is verifiedDeps: Map(),
-		Map of LibMetaSummary is depSummaries: Map()
+		Map of LibMetaSummary is depSummaries: Map(),
+		Boolean is requireObjShards: true
 	){
 		local Boolean is ok: true;
 		each specDeps { (String is rawDep)
 			if { ok } then {
 				ok: LibCacheVerifier:verifyOneSpecDep(
 					rawDep: rawDep, irDir: irDir, pk: pk, bc: bc, shaCache: shaCache,
-					visited: visited, verifiedDeps: verifiedDeps, depSummaries: depSummaries
+					visited: visited, verifiedDeps: verifiedDeps, depSummaries: depSummaries,
+					requireObjShards: requireObjShards
 				);
 			}
 		}
@@ -44,7 +46,8 @@ Class is LibCacheVerifier{
 		Map of String is shaCache,
 		Map of Boolean is visited,
 		Map of Boolean is verifiedDeps,
-		Map of LibMetaSummary is depSummaries
+		Map of LibMetaSummary is depSummaries,
+		Boolean is requireObjShards: true
 	){
 		local SpecDepRecord is rec: SpecDepRecord:decode(raw: rawDep);
 		if { !rec:valid } then { return false; }
@@ -85,8 +88,14 @@ Class is LibCacheVerifier{
 			return false;
 		}
 		local Boolean is objsOk: true;
-		range 0 nSh { (Int is si)
-			if { !File:fileExists(path: LibCachePolicy:objPath(irDir: irDir, sliceName: rec:depName, cacheKey: rec:depKey, shardIndex: si)) } then {
+		if { requireObjShards } then {
+			range 0 nSh { (Int is si)
+				if { !File:fileExists(path: LibCachePolicy:objPath(irDir: irDir, sliceName: rec:depName, cacheKey: rec:depKey, shardIndex: si)) } then {
+					objsOk: false;
+				}
+			}
+		} else {
+			if { !File:fileExists(path: LibCachePolicy:irSlicePath(irDir: irDir, sliceName: rec:depName, cacheKey: rec:depKey)) } then {
 				objsOk: false;
 			}
 		}
@@ -98,7 +107,8 @@ Class is LibCacheVerifier{
 		if { subDeps:length() > 0 } then {
 			subOk: LibCacheVerifier:verifySpecDeps(
 				specDeps: subDeps, irDir: irDir, pk: pk, bc: bc, shaCache: shaCache,
-				visited: visited, verifiedDeps: verifiedDeps, depSummaries: depSummaries
+				visited: visited, verifiedDeps: verifiedDeps, depSummaries: depSummaries,
+				requireObjShards: requireObjShards
 			);
 		}
 		verifiedDeps:set(key: depId, value: subOk);
@@ -126,7 +136,8 @@ Class is LibCacheVerifier{
 		IrBinaryCodec is bc,
 		Map of String is shaCache,
 		Map of Boolean is verifiedDeps: Map(),
-		Map of LibMetaSummary is depSummaries: Map()
+		Map of LibMetaSummary is depSummaries: Map(),
+		Boolean is requireObjShards: true
 	){
 		local String is jKey: pk:computePackageKey(
 			compilerId: compFp, flagsKey: libCacheFlags,
@@ -148,15 +159,22 @@ Class is LibCacheVerifier{
 			return LibCacheProbeResult(name: job:name, key: jKey, hit: false);
 		}
 		local Boolean is ok: true;
-		range 0 nSh { (Int is si)
-			if { !File:fileExists(path: LibCachePolicy:objPath(irDir: irDir, sliceName: job:name, cacheKey: jKey, shardIndex: si)) } then {
+		if { requireObjShards } then {
+			range 0 nSh { (Int is si)
+				if { !File:fileExists(path: LibCachePolicy:objPath(irDir: irDir, sliceName: job:name, cacheKey: jKey, shardIndex: si)) } then {
+					ok: false;
+				}
+			}
+		} else {
+			if { !File:fileExists(path: LibCachePolicy:irSlicePath(irDir: irDir, sliceName: job:name, cacheKey: jKey)) } then {
 				ok: false;
 			}
 		}
 		if { ok && sDeps:length() > 0 } then {
 			ok: LibCacheVerifier:verifySpecDeps(
 				specDeps: sDeps, irDir: irDir, pk: pk, bc: bc, shaCache: shaCache,
-				visited: Map(), verifiedDeps: verifiedDeps, depSummaries: depSummaries
+				visited: Map(), verifiedDeps: verifiedDeps, depSummaries: depSummaries,
+				requireObjShards: requireObjShards
 			);
 		}
 		if { !ok } then {

@@ -87,33 +87,53 @@ Class is OptimizerPipeline{
 		return names:join(separator: ', ');
 	}
 
-	local Function of [IrFunction] is detachExternFunctions(IrModule is mod){
+	local Function of [IrFunction] is detachExternFunctions(IrModule is mod, [Boolean] is wasDetachedOut){
 		local [IrFunction] is externs: [];
 		if { !mod:isLibCacheBuild && !mod:isOsShardOnly } then { return externs; }
 		local [IrFunction] is defined: [];
 		each mod:functions { (IrFunction is fn)
-			if { fn:isExternal } then {
+			if { fn:isExternal || fn:isPreOptimized } then {
 				externs:push(item: fn);
+				wasDetachedOut:push(item: true);
 			} else {
 				defined:push(item: fn);
+				wasDetachedOut:push(item: false);
 			}
 		}
 		mod:functions: defined;
 		return externs;
 	}
 
-	local Function is reattachExternFunctions(IrModule is mod, [IrFunction] is externs){
+	local Function is reattachExternFunctions(IrModule is mod, [IrFunction] is externs, [Boolean] is wasDetached){
+		if { externs:length() == 0 } then { return; }
+		if { wasDetached:length() == externs:length() + mod:functions:length() } then {
+			local [IrFunction] is merged: [];
+			local Int is ei: 0;
+			local Int is di: 0;
+			each wasDetached { (Boolean is isDet)
+				if { isDet } then {
+					merged:push(item: externs:get(index: ei));
+					ei++;
+				} else {
+					merged:push(item: mod:functions:get(index: di));
+					di++;
+				}
+			}
+			mod:functions: merged;
+			return;
+		}
 		each externs { (IrFunction is fn)
 			mod:functions:push(item: fn);
 		}
 	}
 
 	Function is run(IrModule is mod){
-		local [IrFunction] is externs: detachExternFunctions(mod: mod);
+		local [Boolean] is wasDetached: [];
+		local [IrFunction] is externs: detachExternFunctions(mod: mod, wasDetachedOut: wasDetached);
 		times passes:length() { (Int is i)
 			passes:get(index: i):runOnModule(mod: mod);
 		}
-		reattachExternFunctions(mod: mod, externs: externs);
+		reattachExternFunctions(mod: mod, externs: externs, wasDetached: wasDetached);
 	}
 
 	## Runs all registered passes over [mod] using [scope] and [threads], invoking optional progress callbacks.
@@ -125,11 +145,12 @@ Class is OptimizerPipeline{
 		Function(Int, Int, String, Int, Int, Int) is onPassDone: local Function(Int is _idx, Int is _tot, String is _name, Int is _ord, Int is _ms, Int is _fns){},
 		Function of Boolean() is isCancelled: local Function of Boolean(){ false }
 	){
-		local [IrFunction] is externs: detachExternFunctions(mod: mod);
+		local [Boolean] is wasDetached: [];
+		local [IrFunction] is externs: detachExternFunctions(mod: mod, wasDetachedOut: wasDetached);
 		local Int is total: passes:length();
 		times total { (Int is i)
 			if { isCancelled() } then {
-				reattachExternFunctions(mod: mod, externs: externs);
+				reattachExternFunctions(mod: mod, externs: externs, wasDetached: wasDetached);
 				return;
 			}
 			local SpecOptimizer is p: passes:get(index: i);
@@ -141,6 +162,6 @@ Class is OptimizerPipeline{
 			local Int is elapsed: Process:clockMs() - t0;
 			onPassDone(i + 1, total, pName, pOrd, elapsed, mod:functions:length());
 		}
-		reattachExternFunctions(mod: mod, externs: externs);
+		reattachExternFunctions(mod: mod, externs: externs, wasDetached: wasDetached);
 	}
 }

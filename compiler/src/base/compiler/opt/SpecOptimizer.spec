@@ -33,7 +33,7 @@ Class is SpecOptimizer{
 		local Int is i: 0;
 		while { i < mod:functions:length() } {
 			local IrFunction is fn: mod:functions:get(index: i);
-			if { !fn:isExternal } then {
+			if { !fn:isExternal && !fn:isPreOptimized } then {
 				runOnFunction(fn: fn);
 			}
 			i++;
@@ -60,7 +60,7 @@ Class is SpecOptimizer{
 			local SpecOptimizer is p: passQ:pop(default: SpecOptimizer());
 			range sIdx eIdx { (Int is k)
 				local IrFunction is fn: m:functions:get(index: k);
-				if { !fn:isExternal } then {
+				if { !fn:isExternal && !fn:isPreOptimized } then {
 					p:runOnFunction(fn: fn);
 				}
 			}

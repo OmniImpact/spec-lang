@@ -103,7 +103,9 @@ Class is IrBuilder{
 	Map of Int is structTierMap: Map();
 	String is libCacheFlags: '';
 	String is libCacheCompilerId: '';
+	Boolean is useIrSliceCache: false;
 	[String] is cachedLibObjPaths: [];
+	Int is cachedIrSliceCount: 0;
 	Map of String is precomputedLibKeys: Map();
 	Map of LibMetaSummary is preloadedMetaBySlice: Map();
 	Map of LibMetaSummary is depMetaById: Map();
@@ -1492,6 +1494,7 @@ Class is IrBuilder{
 		local GenericSpecializer is specializer: ();
 		if { useLibCache && libCacheCompilerId != '' } then {
 			specializer:useLibCache: true;
+			specializer:useIrSliceCache: useIrSliceCache;
 			specializer:libCacheCompilerId: libCacheCompilerId;
 			specializer:libCacheFlags: libCacheFlags;
 			specializer:libTierPrefixes: libTierPrefixes;
@@ -1576,6 +1579,7 @@ Class is IrBuilder{
 			|| reachableClassMethods:has(key: 'Introspection:invokeVoid');
 		local Map of Boolean is seenFns: Map();
 		cachedLibObjPaths: [];
+		cachedIrSliceCount: 0;
 		pendingLibSlices: [];
 		pendingLibFnNames: Map();
 		if { useLibCache } then {

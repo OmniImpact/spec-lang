@@ -414,7 +414,8 @@ Class is IrBinaryCodec{
 		Map of Boolean is nonEscOut: Map(),
 		[String] is specDepsOut: [],
 		Map of Boolean is overriddenMethods: Map(),
-		[String] is fnNamesOut: []
+		[String] is fnNamesOut: [],
+		Boolean is skipFnDecls: false
 	){
 		if { !dm:valid } then { return -1; }
 		each dm:specDeps { (String is sd) specDepsOut:push(item: sd); }
@@ -439,7 +440,7 @@ Class is IrBinaryCodec{
 		}
 		each dm:fns { (IrFunction is fn)
 			fnNamesOut:push(item: fn:name);
-			if { !seenFns:has(key: fn:name) } then {
+			if { !skipFnDecls && !seenFns:has(key: fn:name) } then {
 				seenFns:set(key: fn:name, value: true);
 				targetMod:addFunction(fn: fn);
 			}
@@ -463,19 +464,31 @@ Class is IrBinaryCodec{
 		Map of Boolean is nonEscOut: Map(),
 		[String] is specDepsOut: [],
 		Map of Boolean is overriddenMethods: Map(),
-		[String] is fnNamesOut: []
+		[String] is fnNamesOut: [],
+		Boolean is skipFnDecls: false
 	){
 		local DecodedLibMeta is dm: parseStdlibMeta(data: data);
 		return applyDecodedMeta(
 			dm: dm, targetMod: targetMod, seenFns: seenFns, unitVariantsOut: unitVariantsOut,
 			unwindOut: unwindOut, nonEscOut: nonEscOut, specDepsOut: specDepsOut,
-			overriddenMethods: overriddenMethods, fnNamesOut: fnNamesOut
+			overriddenMethods: overriddenMethods, fnNamesOut: fnNamesOut,
+			skipFnDecls: skipFnDecls
 		);
 	}
 
 	## Encodes [fns] together with their referenced literals from [strings] into a `.specir` payload.
 	Function of String is encodeIrSlice([IrFunction] is fns, [String] is strings){
 		return IrSliceCodec():encodeIrSlice(fns: fns, strings: strings);
+	}
+
+	## Pure, thread-safe parser for a `.specir` payload.
+	Function of Boolean is parseIrSlice(String is data, [IrFunction] is fnsOut, [String] is stringsOut){
+		return IrSliceCodec():parseIrSlice(data: data, fnsOut: fnsOut, stringsOut: stringsOut);
+	}
+
+	## Interns [localStrings] into [targetMod] and remaps string references inside [fns].
+	Function is applyDecodedIrSlice([IrFunction] is fns, [String] is localStrings, IrModule is targetMod){
+		IrSliceCodec():applyDecodedIrSlice(fns: fns, localStrings: localStrings, targetMod: targetMod);
 	}
 
 	## Decodes a `.specir` payload into [IrFunction]s, remapping `ConstString` IDs into [targetMod].

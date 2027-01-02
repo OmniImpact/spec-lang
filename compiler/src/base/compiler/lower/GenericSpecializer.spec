@@ -44,6 +44,7 @@ Class is GenericSpecializer{
 	Array of String is pendingMethodMangled: Array();
 	String is curOwnerClassName: '';
 	Boolean is useLibCache: false;
+	Boolean is useIrSliceCache: false;
 	String is libCacheCompilerId: '';
 	String is libCacheFlags: '';
 	[String] is libTierPrefixes: [];
@@ -488,15 +489,22 @@ Class is GenericSpecializer{
 		);
 		if { nSh < 1 } then { return false; }
 		local Boolean is ok: true;
-		range 0 nSh { (Int is si)
-			if { !File:fileExists(path: LibCachePolicy:objPath(irDir: irCacheDir, sliceName: sName, cacheKey: sKey, shardIndex: si)) } then {
+		if { !useIrSliceCache } then {
+			range 0 nSh { (Int is si)
+				if { !File:fileExists(path: LibCachePolicy:objPath(irDir: irCacheDir, sliceName: sName, cacheKey: sKey, shardIndex: si)) } then {
+					ok: false;
+				}
+			}
+		} else {
+			if { !File:fileExists(path: LibCachePolicy:irSlicePath(irDir: irCacheDir, sliceName: sName, cacheKey: sKey)) } then {
 				ok: false;
 			}
 		}
 		if { ok && sDeps:length() > 0 } then {
 			ok: LibCacheVerifier:verifySpecDeps(
 				specDeps: sDeps, irDir: irCacheDir, pk: pk, bc: bc, shaCache: shaCache,
-				visited: Map(), verifiedDeps: verifiedDeps, depSummaries: depMetaById
+				visited: Map(), verifiedDeps: verifiedDeps, depSummaries: depMetaById,
+				requireObjShards: !useIrSliceCache
 			);
 		}
 		if { !ok } then { return false; }

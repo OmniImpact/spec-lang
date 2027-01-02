@@ -135,6 +135,7 @@ Class of SpecUnitTest is TestIrBinaryCodec{
 		blk:isCold: false;
 		blk:appendAt(inst: IrInst:ConstString(dst: '%s0', strId: sidA), line: 43, col: 2);
 		blk:appendAt(inst: IrInst:ConstString(dst: '%s1', strId: sidB), line: 44, col: 3);
+		blk:appendAt(inst: IrInst:GlobalAddr(dst: '%g0', globalName: ".str.{{sidB}}"), line: 44, col: 4);
 		blk:appendAt(inst: IrInst:ConstInt(dst: '%c1', value: 7), line: 45, col: 1);
 		blk:appendAt(inst: IrInst:BinOp(dst: '%sum', op: '+', lhs: '%a', rhs: '%c1', ty: IrType:I64), line: 46, col: 1);
 		blk:appendAt(inst: IrInst:Ret(hasVal: true, val: '%sum', ty: IrType:I64), line: 47, col: 1);
@@ -158,7 +159,7 @@ Class of SpecUnitTest is TestIrBinaryCodec{
 		Assert:areEqualInt(1, dFn:blocks:length());
 		local IrBlock is dBlk: dFn:blocks:get(index: 0);
 		Assert:areEqualInt(1, dBlk:loopDepth);
-		Assert:areEqualInt(5, dBlk:insts:length());
+		Assert:areEqualInt(6, dBlk:insts:length());
 		Assert:areEqualInt(43, dBlk:instLines:get(index: 0));
 		Assert:areEqualInt(2, dBlk:instCols:get(index: 0));
 		Assert:areEqualInt(4, dstMod:stringLiterals:length());
@@ -173,8 +174,14 @@ Class of SpecUnitTest is TestIrBinaryCodec{
 			IrInst:ConstString: local Function(String is _d, Int is sid){ mappedB: sid; },
 			else: {}
 		]
+		local String is mappedGlob: '';
+		match dBlk:insts:get(index: 2) when [
+			IrInst:GlobalAddr: local Function(String is _d, String is gn){ mappedGlob: gn; },
+			else: {}
+		]
 		Assert:areEqualInt(2, mappedA);
 		Assert:areEqualInt(3, mappedB);
+		Assert:areEqualString('.str.3', mappedGlob);
 		Assert:areEqualString('hello_slice', dstMod:stringLiterals:get(index: mappedA));
 		Assert:areEqualString('world_slice', dstMod:stringLiterals:get(index: mappedB));
 

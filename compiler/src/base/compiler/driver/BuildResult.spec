@@ -21,6 +21,7 @@ Class is BuildResult{
 	Int is checkMs: 0;
 	Int is irGenT0: 0;
 	[String] is cachedLibObjPaths: [];
+	Int is cachedIrSliceCount: 0;
 	[LibCacheSlice] is pendingLibSlices: [];
 	Map of Boolean is pendingLibFnNames: Map();
 	Map of String is pendingSpeciPaths: Map();

@@ -27,7 +27,7 @@ Class is Driver{
 		['base', 'plugin', 'specnative', SpecNativePlugin],
 		['base', 'compiler', 'driver', [BuildResult, CompilationReport, OsLinkFlags]],
 		['base', 'compiler', 'ir', [
-			ClassAbiHash, IrModule, LibCachePolicy, LibCacheProbeJob, LibCacheProbeResult,
+			ClassAbiHash, IrBlock, IrFunction, IrInst, IrModule, IrType, LibCachePolicy, LibCacheProbeJob, LibCacheProbeResult,
 			LibCacheSlice, LibCacheVerifier, LibMetaSummary, NamespaceMerkleHasher, as IrBinaryCodec(), as PackageCacheKey()
 		]],
 		['base', 'compiler', 'opt', OptimizerPipeline],
@@ -433,7 +433,8 @@ Class is Driver{
 		Map of Boolean is sharedVerifiedLibPaths: Map(),
 		String is sharedCompFp: '',
 		Boolean is debugMode: false,
-		Boolean is retainThinAst: false
+		Boolean is retainThinAst: false,
+		Boolean is useIrSliceCache: false
 	){
 		local BuildResult is br: ();
 		if { !hasExplicitPlugins && plugins:isEmpty() && !plugins:explicitEmpty && !pluginScopes:hasScopedRoots() } then {
@@ -490,7 +491,8 @@ Class is Driver{
 			skippedTcClasses: skippedTcClasses + prepareLibTypecheckCache(
 				program: program, loader: loader, libDirs: libDirs, compFp: compFp,
 				libCacheFlags: libCacheFlags, scope: scope, threads: threadCount,
-				br: br, verifiedLibPaths: sharedVerifiedLibPaths
+				br: br, verifiedLibPaths: sharedVerifiedLibPaths,
+				requireObjShards: !useIrSliceCache
 			);
 		} else {
 			reparseOmittedWithoutCache(program: program, loader: loader, scope: scope, threads: threadCount);
@@ -517,14 +519,9 @@ Class is Driver{
 		report:stage(n: 2, total: 6, label: "type checking · {{errCount}} errors · {{checkPeakMb}} MB");
 		local Int is checkedNow: classCount - skippedTcClasses;
 		report:substep(label: "checked {{checkedNow}} classes across {{threadCount}} thread(s)", detail: "{{br:checkMs}}ms");
-		if { errCount > 0 } then {
+		if { errCount > 0 || report:isCancelled() } then {
 			if { !useSharedLoader } then { loader:cleanup(); }
-			reportTypeErrors(typeErrors: typeErrors, report: report);
-			br:failed: true;
-			return br;
-		}
-		if { report:isCancelled() } then {
-			if { !useSharedLoader } then { loader:cleanup(); }
+			if { errCount > 0 } then { reportTypeErrors(typeErrors: typeErrors, report: report); }
 			br:failed: true;
 			return br;
 		}
@@ -532,7 +529,7 @@ Class is Driver{
 		# 3. Entry resolution + IR construction.
 		runIrBuildStage(
 			program: program, inputPath: inputPath, loader: loader, useSharedLoader: useSharedLoader,
-			useLibCache: useLibCache, libDirs: libDirs, libCacheFlags: libCacheFlags, compFp: compFp,
+			useLibCache: useLibCache, useIrSliceCache: useIrSliceCache, libDirs: libDirs, libCacheFlags: libCacheFlags, compFp: compFp,
 			targetOs: targetOs, emitOsShardsDir: emitOsShardsDir, debugMode: debugMode,
 			retainThinAst: retainThinAst, scope: scope, threadCount: threadCount, br: br, report: report
 		);
@@ -642,6 +639,7 @@ Class is Driver{
 		Loader is loader,
 		Boolean is useSharedLoader,
 		Boolean is useLibCache,
+		Boolean is useIrSliceCache,
 		[String] is libDirs,
 		String is libCacheFlags,
 		String is compFp,
@@ -672,6 +670,7 @@ Class is Driver{
 		irb:entryInitTakesMap: entryInitTakesMap;
 		if { useLibCache && compFp != '' } then {
 			irb:useLibCache: true;
+			irb:useIrSliceCache: useIrSliceCache;
 			irb:libDirs: libDirs;
 			irb:libCacheFlags: libCacheFlags;
 			irb:libCacheCompilerId: compFp;
@@ -699,6 +698,7 @@ Class is Driver{
 		if { !useSharedLoader } then { loader:cleanup(); }
 		br:irMod: irMod;
 		br:cachedLibObjPaths: irb:cachedLibObjPaths;
+		br:cachedIrSliceCount: irb:cachedIrSliceCount;
 		br:pendingLibSlices: irb:pendingLibSlices;
 		br:pendingLibFnNames: irb:pendingLibFnNames;
 		local Int is irBuildMs: Process:clockMs() - br:irGenT0;
@@ -786,6 +786,29 @@ Class is Driver{
 	}
 
 	local Function is saveLibCacheSlice(LibCacheSlice is sl, String is tmpTag, BuildResult is br){
+		if { sl:saveIrSlicePath != '' && sl:saveIrSliceData != '' } then {
+			if { sl:saveMetaPath != '' && fileExists(path: sl:saveMetaPath) } then { return; }
+			local String is tmpIr: "{{sl:saveIrSlicePath}}.tmp.{{tmpTag}}";
+			if { !fileWrite(path: tmpIr, content: sl:saveIrSliceData) } then {
+				fileRemove(path: tmpIr);
+				return;
+			}
+			if { !replaceFileAtomically(src: tmpIr, dst: sl:saveIrSlicePath) } then {
+				fileRemove(path: tmpIr);
+				return;
+			}
+			if { sl:saveMetaPath != '' && sl:saveMetaData != '' } then {
+				local String is tmpMeta: "{{sl:saveMetaPath}}.tmp.{{tmpTag}}";
+				if { fileWrite(path: tmpMeta, content: sl:saveMetaData) } then {
+					if { replaceFileAtomically(src: tmpMeta, dst: sl:saveMetaPath) } then {
+						writeSliceCacheMarkers(sl: sl, tmpTag: tmpTag, br: br);
+					}
+				} else {
+					fileRemove(path: tmpMeta);
+				}
+			}
+			return;
+		}
 		if { sl:saveObjs:length() == 0 || sl:saveObjs:length() != sl:saveLls:length() } then { return; }
 		if { sl:saveMetaPath != '' && fileExists(path: sl:saveMetaPath) } then { return; }
 		local Boolean is allSaved: true;
@@ -1272,7 +1295,8 @@ Class is Driver{
 		ThreadScope is scope,
 		Int is threads,
 		BuildResult is br,
-		Map of Boolean is verifiedLibPaths: Map()
+		Map of Boolean is verifiedLibPaths: Map(),
+		Boolean is requireObjShards: true
 	){
 		local [String] is libPrefixes: LibCachePolicy:normalizeDirPrefixes(libDirs: libDirs);
 		local String is irDir: PackageCacheKey:irCacheDir();
@@ -1319,7 +1343,8 @@ Class is Driver{
 		local Map of Boolean is hitByPkg: Map();
 		probeLibCacheKeys(
 			jobs: jobs, compFp: compFp, libCacheFlags: libCacheFlags, irDir: irDir,
-			scope: scope, threads: threads, br: br, hitByPkg: hitByPkg
+			scope: scope, threads: threads, br: br, hitByPkg: hitByPkg,
+			requireObjShards: requireObjShards
 		);
 		each jobs { (LibCacheProbeJob is job2)
 			local String is cName: job2:name;
@@ -1385,12 +1410,14 @@ Class is Driver{
 		ThreadScope is scope,
 		Int is threads,
 		BuildResult is br,
-		Map of Boolean is hitByPkg
+		Map of Boolean is hitByPkg,
+		Boolean is requireObjShards: true
 	){
 		if { threads > 1 && jobs:length() >= 8 } then {
 			probeLibCacheKeysParallel(
 				jobs: jobs, compFp: compFp, libCacheFlags: libCacheFlags, irDir: irDir,
-				scope: scope, threads: threads, br: br, hitByPkg: hitByPkg
+				scope: scope, threads: threads, br: br, hitByPkg: hitByPkg,
+				requireObjShards: requireObjShards
 			);
 			return;
 		}
@@ -1402,7 +1429,8 @@ Class is Driver{
 			local LibCacheProbeResult is res: LibCacheVerifier:probeJob(
 				job: job, compFp: compFp, libCacheFlags: libCacheFlags,
 				irDir: irDir, pk: pk, bc: bc, shaCache: shaCache,
-				verifiedDeps: verifiedDeps, depSummaries: br:preloadedDepMeta
+				verifiedDeps: verifiedDeps, depSummaries: br:preloadedDepMeta,
+				requireObjShards: requireObjShards
 			);
 			br:precomputedLibKeys:set(key: res:name, value: res:key);
 			hitByPkg:set(key: res:name, value: res:hit);
@@ -1420,7 +1448,8 @@ Class is Driver{
 		ThreadScope is scope,
 		Int is threads,
 		BuildResult is br,
-		Map of Boolean is hitByPkg
+		Map of Boolean is hitByPkg,
+		Boolean is requireObjShards: true
 	){
 		local Int is nJobs: jobs:length();
 		local >>LibCacheProbeJob<< is jobQ: ();
@@ -1447,7 +1476,8 @@ Class is Driver{
 						resQ:push(item: LibCacheVerifier:probeJob(
 							job: job, compFp: compFp, libCacheFlags: libCacheFlags,
 							irDir: irDir, pk: pk, bc: bc, shaCache: shaCache,
-							verifiedDeps: verifiedDeps, depSummaries: depSummaries
+							verifiedDeps: verifiedDeps, depSummaries: depSummaries,
+							requireObjShards: requireObjShards
 						));
 					}
 				}
@@ -2203,6 +2233,100 @@ Class is Driver{
 		return llLines;
 	}
 
+	local Function of [IrFunction] is collectSliceFnsWithSynthesized(
+		LibCacheSlice is sl,
+		Map of IrFunction is definedByName,
+		Map of Boolean is ownedBySlices
+	){
+		local [IrFunction] is out: [];
+		local Map of Boolean is inSlice: Map();
+		each sl:fnsList { (IrFunction is fn0)
+			out:push(item: fn0);
+			inSlice:set(key: fn0:name, value: true);
+		}
+		local Int is qi: 0;
+		while { qi < out:length() } {
+			local IrFunction is cur: out:get(index: qi);
+			qi++;
+			each cur:blocks { (IrBlock is blk)
+				each blk:insts { (IrInst is inst)
+					local String is rawSym: '';
+					match inst when [
+						IrInst:IrCall: local Function(String is _d, Boolean is _h, IrType is _rt, String is callee, [IrType] is _at, [String] is _a){
+							rawSym: callee;
+						},
+						IrInst:IrCallVariadic: local Function(
+							String is _d, Boolean is _h, IrType is _rt, String is callee,
+							[IrType] is _ft, [IrType] is _at, [String] is _a
+						){
+							rawSym: callee;
+						},
+						IrInst:GlobalAddr: local Function(String is _d, String is globalName){
+							rawSym: globalName;
+						},
+						IrInst:AllocObj: local Function(String is _d, String is _st, String is destroyFn){
+							rawSym: destroyFn;
+						},
+						else: {}
+					]
+					if { rawSym != '' } then {
+						local String is sym: if({ rawSym:startsWith(prefix: '@') }, { rawSym:substring(start: 1, end: rawSym:length()) }, { rawSym });
+						if { sym != '' && !inSlice:has(key: sym) && !ownedBySlices:has(key: sym) && definedByName:has(key: sym) } then {
+							inSlice:set(key: sym, value: true);
+							out:push(item: definedByName:get(key: sym, default: IrFunction()));
+						}
+					}
+				}
+			}
+		}
+		return out;
+	}
+
+	local Function is preparePendingIrSlices(BuildResult is br){
+		if { br:pendingLibSlices:length() == 0 } then { return; }
+		local String is irDir: PackageCacheKey:irCacheDir();
+		local Map of IrFunction is definedByName: Map();
+		each br:irMod:functions { (IrFunction is mf)
+			if { !mf:isExternal } then {
+				definedByName:set(key: mf:name, value: mf);
+			}
+		}
+		each br:pendingLibSlices { (LibCacheSlice is sl)
+			if { sl:fnsList:length() > 0 } then {
+				local [IrFunction] is sliceFns: collectSliceFnsWithSynthesized(
+					sl: sl, definedByName: definedByName, ownedBySlices: br:pendingLibFnNames
+				);
+				sl:saveIrSlicePath: LibCachePolicy:irSlicePath(irDir: irDir, sliceName: sl:name, cacheKey: sl:cacheKey);
+				sl:saveIrSliceData: IrBinaryCodec:encodeIrSlice(fns: sliceFns, strings: br:irMod:stringLiterals);
+				sl:saveMetaPath: LibCachePolicy:metaPath(irDir: irDir, sliceName: sl:name, cacheKey: sl:cacheKey);
+				sl:saveMetaData: IrBinaryCodec:encodeStdlibMeta(
+					mod: br:irMod,
+					startString: sl:startStr,
+					endString: sl:endStr,
+					startGlobal: sl:startGlob,
+					endGlobal: sl:endGlob,
+					startVisit: sl:startVis,
+					endVisit: sl:endVis,
+					startStruct: sl:startSt,
+					endStruct: sl:endSt,
+					unitVariants: sl:unitVariants,
+					anonCounter: sl:savedAnon,
+					fns: sl:fnsList,
+					shardCount: 1,
+					unwindCallees: sl:unwindCallees,
+					unwindSummaries: sl:unwindSummaries,
+					nonEscParams: sl:nonEscParams,
+					extraStructs: sl:extraStructs,
+					extraGlobalIndices: sl:extraGlobalIndices,
+					specDeps: sl:specDeps,
+					extCallees: sl:extCallees,
+					linkLibs: sl:linkLibs,
+					linkFrameworks: sl:linkFrameworks
+				);
+			}
+		}
+	}
+
 	local Function is emitOsShardFiles(
 		IBackendPlugin is backend,
 		BuildResult is br,
@@ -2239,6 +2363,60 @@ Class is Driver{
 			}
 		}
 		return llOsFlags;
+	}
+
+	local Function of Int is runBackendEmitStage(
+		IBackendPlugin is backend,
+		BuildResult is br,
+		Boolean is useShards,
+		Array of String is shardLlPaths,
+		String is emitLlvmPath,
+		String is tempLlPath,
+		String is emitOsShardsDir,
+		String is effOs,
+		Map of String is args,
+		Boolean is debugMode,
+		Boolean is nativeCpu,
+		Int is threadCount,
+		ThreadScope is scope,
+		CompilationReport is report,
+		String is tmpTok
+	){
+		local Boolean is emitTextIr: backend:supportsObjLibCache() || emitLlvmPath != '';
+		local String is emitPhaseLabel: if({ emitTextIr }, { 'emitting LLVM IR' }, { 'preparing IR' });
+		report:stageStart(n: 5, total: 6, phase: 'emit', label: emitPhaseLabel);
+		local Int is emitT0: Process:clockMs();
+		local Int is llLines: 0;
+		if { useShards } then {
+			llLines: emitShardsAndPendingSlices(
+				backend: backend, debugMode: debugMode, br: br, tmpTok: tmpTok, threadCount: threadCount,
+				scope: scope, report: report, shardLlPaths: shardLlPaths
+			);
+		} else if { emitTextIr } then {
+			local String is llText: backend:emitModuleScoped(mod: br:irMod, scope: scope, threads: threadCount, debugMode: debugMode);
+			llLines: llText:countByte(byteVal: 10);
+			fileWrite(path: tempLlPath, content: llText);
+		}
+		if { br:cachedIrSliceCount > 0 } then {
+			report:substep(label: "library IR cache hit ({{br:cachedIrSliceCount}} slices)", detail: 'cached');
+		}
+		if { emitOsShardsDir != '' } then {
+			emitOsShardFiles(
+				backend: backend, br: br, emitOsShardsDir: emitOsShardsDir, effOs: effOs,
+				args: args, debugMode: debugMode, nativeCpu: nativeCpu, threadCount: threadCount,
+				scope: scope, report: report
+			);
+		}
+		local Int is emitMs: Process:clockMs() - emitT0;
+		local Int is emitPeakMb: Process:peakMemoryKb() / 1024;
+		if { emitTextIr } then {
+			report:stage(n: 5, total: 6, label: "emitting LLVM IR · {{llLines}} lines · {{emitPeakMb}} MB");
+			local String is shardLabel: if({ useShards }, { "{{shardLlPaths:length()}} parallel shard(s)" }, { 'single module' });
+			report:substep(label: "wrote {{shardLabel}}", detail: "{{emitMs}}ms");
+		} else {
+			report:stage(n: 5, total: 6, label: "preparing IR · {{br:irMod:functions:length()}} functions · {{emitPeakMb}} MB");
+		}
+		return llLines;
 	}
 
 	local Function of Int is runPipeline(
@@ -2283,11 +2461,15 @@ Class is Driver{
 		local String is buildMode: resolveBuildMode(debugMode: debugMode, optFlag: optFlag, useThinLto: useThinLto);
 		local String is peekedBackend: peekBackendName(targetOs: effOs, buildMode: buildMode);
 		local Boolean is retainThinAst: peekedBackend != '' && backends:has(name: peekedBackend) && backends:get(name: peekedBackend):needsThinAst();
-		local Boolean is useLibCache: useShardsCfg && !cli:getBool(name: 'debug') && !cli:getBool(name: 'no-cache') && !isReleaseOpt && emitOsShardsDir == ''
-			&& (peekedBackend == '' || peekedBackend == 'specllvm');
+		local Boolean is peekSupportsObj: peekedBackend == ''
+			|| (backends:has(name: peekedBackend) && backends:get(name: peekedBackend):supportsObjLibCache());
+		local Boolean is useLibCache: useShardsCfg && !cli:getBool(name: 'debug') && !cli:getBool(name: 'no-cache') && !isReleaseOpt && emitOsShardsDir == '';
+		local Boolean is useIrSliceCache: useLibCache && !peekSupportsObj;
+		local String is cacheMode: if({ useIrSliceCache }, { 'ir' }, { '' });
 		local String is libFlagsKey: LibCachePolicy:formatLibFlagsKey(
 			optFlag: optFlag, useThinLto: useThinLto, debugMode: debugMode,
-			noOpt: cli:getBool(name: 'no-opt'), nativeCpu: nativeCpu, targetOs: effOs
+			noOpt: cli:getBool(name: 'no-opt'), nativeCpu: nativeCpu, targetOs: effOs,
+			cacheMode: cacheMode
 		);
 		local BuildResult is br: loadCheckAndBuildIr(
 			inputPath: inputPath, sourceDirs: sourceDirs, libDirs: libDirs, useLibCache: useLibCache,
@@ -2295,7 +2477,7 @@ Class is Driver{
 			targetOs: targetOs, emitOsShardsDir: emitOsShardsDir,
 			useSharedLoader: useSharedLoader, sharedLoader: sharedLoader,
 			sharedVerifiedLibPaths: sharedVerifiedLibPaths, sharedCompFp: sharedCompFp,
-			debugMode: debugMode, retainThinAst: retainThinAst
+			debugMode: debugMode, retainThinAst: retainThinAst, useIrSliceCache: useIrSliceCache
 		);
 		if { br:failed } then {
 			return failPipeline(report: report, inputPath: inputPath, outputPath: outputPath, exitCode: 1, t0: t0, isCancelled: report:isCancelled());
@@ -2303,7 +2485,7 @@ Class is Driver{
 
 		# 4. IR optimization passes.
 		local Boolean is devFastOpt: !isReleaseOpt && optFlag != '-O1' && emitLlvmPath == ''
-			&& br:pendingLibSlices:length() == 0 && br:cachedLibObjPaths:length() > 0;
+			&& br:pendingLibSlices:length() == 0 && (br:cachedLibObjPaths:length() > 0 || br:cachedIrSliceCount > 0);
 		runIrOptimization(
 			args: args, debugMode: debugMode, nativeCpu: nativeCpu, irMod: br:irMod,
 			scope: scope, threadCount: threadCount, report: report, devFast: devFastOpt
@@ -2311,42 +2493,25 @@ Class is Driver{
 		if { report:isCancelled() } then {
 			return failPipeline(report: report, inputPath: inputPath, outputPath: outputPath, exitCode: 130, t0: t0, isCancelled: true);
 		}
+		if { useIrSliceCache && br:pendingLibSlices:length() > 0 } then {
+			preparePendingIrSlices(br: br);
+		}
 
 		# 5. Backend IR emission.
 		local String is effBuildMode: resolveBuildMode(debugMode: debugMode, optFlag: optFlag, useThinLto: useThinLto);
 		local IBackendPlugin is backend: activeBackend(targetOs: effOs, buildMode: effBuildMode);
-		report:stageStart(n: 5, total: 6, phase: 'emit', label: 'emitting LLVM IR');
-		local Int is emitT0: Process:clockMs();
-		local Boolean is useShards: useShardsCfg
+		local Boolean is useShards: useShardsCfg && backend:supportsObjLibCache()
 			&& (br:irMod:functions:length() >= 32 || br:cachedLibObjPaths:length() > 0 || br:pendingLibSlices:length() > 0);
-		local Int is llLines: 0;
-		local String is tempLlPath: emitLlvmPath;
 		local Array of String is shardLlPaths: Array();
 		local String is tmpTok: makePipelineTmpToken(outputPath: outputPath);
-		if { useShards } then {
-			llLines: emitShardsAndPendingSlices(
-				backend: backend, debugMode: debugMode, br: br, tmpTok: tmpTok, threadCount: threadCount,
-				scope: scope, report: report, shardLlPaths: shardLlPaths
-			);
-		} else {
-			local String is llText: backend:emitModuleScoped(mod: br:irMod, scope: scope, threads: threadCount, debugMode: debugMode);
-			llLines: llText:countByte(byteVal: 10);
-			if { tempLlPath == '' } then { tempLlPath: "{{Uri:systemTempDir()}}/_spec_stage_{{tmpTok}}.ll"; }
-			fileWrite(path: tempLlPath, content: llText);
-		}
-		if { emitOsShardsDir != '' } then {
-			emitOsShardFiles(
-				backend: backend, br: br, emitOsShardsDir: emitOsShardsDir, effOs: effOs,
-				args: args, debugMode: debugMode, nativeCpu: nativeCpu, threadCount: threadCount,
-				scope: scope, report: report
-			);
-		}
+		local String is tempLlPath: if({ emitLlvmPath != '' }, { emitLlvmPath }, { "{{Uri:systemTempDir()}}/_spec_stage_{{tmpTok}}.ll" });
+		local Int is llLines: runBackendEmitStage(
+			backend: backend, br: br, useShards: useShards, shardLlPaths: shardLlPaths,
+			emitLlvmPath: emitLlvmPath, tempLlPath: tempLlPath, emitOsShardsDir: emitOsShardsDir,
+			effOs: effOs, args: args, debugMode: debugMode, nativeCpu: nativeCpu,
+			threadCount: threadCount, scope: scope, report: report, tmpTok: tmpTok
+		);
 		local Int is genMs: Process:clockMs() - br:irGenT0;
-		local Int is emitMs: Process:clockMs() - emitT0;
-		local Int is emitPeakMb: Process:peakMemoryKb() / 1024;
-		report:stage(n: 5, total: 6, label: "emitting LLVM IR · {{llLines}} lines · {{emitPeakMb}} MB");
-		local String is shardLabel: if({ useShards }, { "{{shardLlPaths:length()}} parallel shard(s)" }, { 'single module' });
-		report:substep(label: "wrote {{shardLabel}}", detail: "{{emitMs}}ms");
 
 		if { outputPath == '' || outputPath == '/dev/null' || outputPath == 'nul' || outputPath == 'NUL' } then {
 			return finishEmitOnlyPipeline(
@@ -2493,6 +2658,7 @@ Class is Driver{
 		cfg:onLinkSuccess: local Function(){
 			if { br:pendingLibSlices:length() > 0 || br:pendingSpeciPaths:keys():length() > 0 } then {
 				Dir:makeDirAll(path: PackageCacheKey:irCacheDir());
+				Dir:makeDirAll(path: PackageCacheKey:astCacheDir());
 				local String is tmpTag: "{{Process:getPid()}}_{{Process:clockMs()}}";
 				each br:pendingLibSlices { (LibCacheSlice is sl)
 					saveLibCacheSlice(sl: sl, tmpTag: tmpTag, br: br);

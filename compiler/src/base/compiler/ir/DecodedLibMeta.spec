@@ -12,6 +12,9 @@ Class is DecodedLibMeta{
 
 	String is sliceName: '';
 	String is rawMeta: '';
+	String is irSlicePath: '';
+	[IrFunction] is irSliceFns: [];
+	[String] is irSliceStrings: [];
 	Boolean is valid: false;
 	Int is savedAnon: 0;
 	[String] is specDeps: [];

@@ -89,18 +89,41 @@ Class is IrSliceCodec{
 		return out;
 	}
 
+	local Function of Int is parseStrGlobalId(String is globalName){
+		if { !globalName:startsWith(prefix: '.str.') } then { return -1; }
+		local String is suffix: globalName:substring(start: 5, end: globalName:length());
+		if { suffix == '' } then { return -1; }
+		local Int is val: 0;
+		range 0 suffix:length() { (Int is i)
+			local Int is ch: suffix:byteAt(index: i);
+			if { ch < 48 || ch > 57 } then { return -1; }
+			val: val * 10 + (ch - 48);
+		}
+		return val;
+	}
+
+	local Function is internSliceString(Int is strId, [String] is modStrings, [String] is localStrings, Map of Int is strIdMap){
+		local String is key: "{{strId}}";
+		if { !strIdMap:has(key: key) } then {
+			local Int is localId: localStrings:length();
+			local String is val: if({ strId >= 0 && strId < modStrings:length() }, { modStrings:get(index: strId) }, { '' });
+			localStrings:push(item: val);
+			strIdMap:set(key: key, value: localId);
+		}
+	}
+
 	local Function is collectStrings([IrFunction] is fns, [String] is modStrings, [String] is localStrings, Map of Int is strIdMap){
 		each fns { (IrFunction is fn)
 			each fn:blocks { (IrBlock is blk)
 				each blk:insts { (IrInst is inst)
 					match inst when [
 						IrInst:ConstString: local Function(String is _dst, Int is strId){
-							local String is key: "{{strId}}";
-							if { !strIdMap:has(key: key) } then {
-								local Int is localId: localStrings:length();
-								local String is val: if({ strId >= 0 && strId < modStrings:length() }, { modStrings:get(index: strId) }, { '' });
-								localStrings:push(item: val);
-								strIdMap:set(key: key, value: localId);
+							internSliceString(strId: strId, modStrings: modStrings, localStrings: localStrings, strIdMap: strIdMap);
+						},
+						IrInst:GlobalAddr: local Function(String is _dst, String is globalName){
+							local Int is sid: parseStrGlobalId(globalName: globalName);
+							if { sid >= 0 } then {
+								internSliceString(strId: sid, modStrings: modStrings, localStrings: localStrings, strIdMap: strIdMap);
 							}
 						},
 						else: {}
@@ -243,7 +266,13 @@ Class is IrSliceCodec{
 			IrInst:GlobalAddr: local Function(String is dst, String is globalName){
 				w:writeByte(v: 17);
 				w:writeString(s: dst);
-				w:writeString(s: globalName);
+				local Int is sid: parseStrGlobalId(globalName: globalName);
+				if { sid >= 0 } then {
+					local Int is localId: strIdMap:get(key: "{{sid}}", default: 0);
+					w:writeString(s: ".str.{{localId}}");
+				} else {
+					w:writeString(s: globalName);
+				}
 			},
 			IrInst:AllocObj: local Function(String is dst, String is structName, String is destroyFn){
 				w:writeByte(v: 18);
@@ -608,6 +637,13 @@ Class is IrSliceCodec{
 							local Int is mapped: if({ strId >= 0 && strId < nRemap }, { strRemap:get(index: strId) }, { 0 });
 							blk:insts:set(index: ii, item: IrInst:ConstString(dst: dst, strId: mapped));
 						},
+						IrInst:GlobalAddr: local Function(String is dst, String is globalName){
+							local Int is sid: parseStrGlobalId(globalName: globalName);
+							if { sid >= 0 } then {
+								local Int is mapped: if({ sid < nRemap }, { strRemap:get(index: sid) }, { 0 });
+								blk:insts:set(index: ii, item: IrInst:GlobalAddr(dst: dst, globalName: ".str.{{mapped}}"));
+							}
+						},
 						else: {}
 					]
 				}
@@ -631,14 +667,13 @@ Class is IrSliceCodec{
 		return w:toString();
 	}
 
-	## Decodes a `.specir` payload produced by [encodeIrSlice], remapping all `ConstString` IDs
-	## into [targetMod] via `internStringLiteral` and marking each decoded function `isPreOptimized`.
-	## Returns an empty list without mutating [targetMod] if [data] is invalid or truncated.
-	Function of [IrFunction] is decodeIrSlice(String is data, IrModule is targetMod){
+	## Pure, thread-safe parser for a `.specir` payload. Populates [fnsOut] and [stringsOut]
+	## with slice-local string IDs; returns `false` on any format or truncation error.
+	Function of Boolean is parseIrSlice(String is data, [IrFunction] is fnsOut, [String] is stringsOut){
 		streamTruncated: false;
-		if { data:length() < 5 } then { return []; }
+		if { data:length() < 5 } then { return false; }
 		local BinaryReader is r: BinaryReader:fromString(data: data);
-		if { r:readHeaderOr(expectedMagic: sliceMagic, default: 0) != sliceVersion } then { return []; }
+		if { r:readHeaderOr(expectedMagic: sliceMagic, default: 0) != sliceVersion } then { return false; }
 		local [String] is localStrings: readStringList(r: r);
 		local Int is nFns: readCount(r: r);
 		local [IrFunction] is fns: [];
@@ -648,8 +683,16 @@ Class is IrSliceCodec{
 			}
 		}
 		if { streamTruncated || r:hasError() || r:remaining() != 0 } then {
-			return [];
+			return false;
 		}
+		each localStrings { (String is s) stringsOut:push(item: s); }
+		each fns { (IrFunction is fn) fnsOut:push(item: fn); }
+		return true;
+	}
+
+	## Interns [localStrings] into [targetMod] and remaps all `ConstString` and `.str.<id>`
+	## `GlobalAddr` references inside [fns] to [targetMod]'s string IDs.
+	Function is applyDecodedIrSlice([IrFunction] is fns, [String] is localStrings, IrModule is targetMod){
 		local [Int] is strRemap: [];
 		each localStrings { (String is s)
 			strRemap:push(item: targetMod:internStringLiteral(value: s));
@@ -657,6 +700,18 @@ Class is IrSliceCodec{
 		if { strRemap:length() > 0 } then {
 			remapConstStrings(fns: fns, strRemap: strRemap);
 		}
+	}
+
+	## Decodes a `.specir` payload produced by [encodeIrSlice], remapping all `ConstString` and
+	## `.str.<id>` references into [targetMod] and marking each decoded function `isPreOptimized`.
+	## Returns an empty list without mutating [targetMod] if [data] is invalid or truncated.
+	Function of [IrFunction] is decodeIrSlice(String is data, IrModule is targetMod){
+		local [IrFunction] is fns: [];
+		local [String] is localStrings: [];
+		if { !parseIrSlice(data: data, fnsOut: fns, stringsOut: localStrings) } then {
+			return [];
+		}
+		applyDecodedIrSlice(fns: fns, localStrings: localStrings, targetMod: targetMod);
 		return fns;
 	}
 }

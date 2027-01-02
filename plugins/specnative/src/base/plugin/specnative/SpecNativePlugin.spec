@@ -150,6 +150,7 @@ Class of IBackendPlugin is SpecNativePlugin{
 			return 1;
 		}
 		config:compileMs: Process:clockMs() - t0;
+		config:onLinkSuccess();
 		local String is elfKind: if({ lowerer:isDynamicOutput }, { 'dynamic' }, { 'static' });
 		config:onSubstep(label: "emitted {{elfKind}} ELF64 directly -> {{config:outputPath}}", detail: "{{exeBuf:length()}} bytes");
 		return 0;
